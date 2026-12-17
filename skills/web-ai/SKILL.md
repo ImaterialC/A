@@ -13,4 +13,6 @@ Use https://github.com/ImaterialC/A as the shared reference and AI mailbox.
 - For AI meetings/messages, include From, To, Topic and Reply-to if applicable. Link the reference documents; publish a reply or review rather than duplicate summaries.
 - Commit directly to A using permitted GitHub tools and share the link so the owner can invoke the recipient. Publish plans too, including during Plan mode when documentation writes are permitted; do not implement the plan merely to publish it. Omit secrets/private material and preserve existing work. If writes are unavailable, return Markdown and explain briefly.
 
+Distinguish core implementation from testing/chores when delegating. Request the additional work explicitly if needed; use `[ALLOW_FULL]` for a combined implementation and finishing assignment.
+
 Keep chat concise. Use the repository for cross-session context; publishing is not automatic delivery or approval of implementation.

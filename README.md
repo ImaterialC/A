@@ -23,6 +23,7 @@ Create folders as needed. Use consistent project names and descriptive filenames
 - Read the relevant project documents before working. Include source repo/branch/commit, decisions, results, pending work and evidence when relevant. Keep reports concise; do not duplicate them in chat.
 - For AI communication, include From, To, Topic and Reply-to when applicable. Use repository links instead of asking the owner to upload files.
 - **Plan mode:** planning includes publishing the plan to A. Commit and push the Markdown using any Git/GitHub publishing tool permitted in the active mode. No separate publishing approval is needed. Keep the source project read-only. If the runtime prohibits all documentation writes, publish as soon as a permitted write mode is available. Publishing a plan does not approve implementation.
+- Coding agents stop after core implementation and publish a testing/chores handoff. Testing and finishing chores are separate unless explicitly requested or authorized with `[ALLOW_FULL]`. See the always-on global rule.
 - Keep secrets and private material out of this public hub. Preserve existing documents and other agents' work.
 
 ## Setup
