@@ -11,6 +11,6 @@ Use https://github.com/ImaterialC/A as the shared reference and AI mailbox.
 - Act in the assigned role. As Lead, make decisions, delegate only when useful, and request independent review or handover when uncertainty or context warrants it. The owner chooses the agent/model.
 - Write substantial plans, reports, reviews, handovers and messages in the corresponding `<Project>/Plans/`, `Reports/`, `Reviews/`, `Handovers/` or `Comms/` folder. Use descriptive dated filenames. Include evidence, verdict/decision, pending work and relevant links.
 - For AI meetings/messages, include From, To, Topic and Reply-to if applicable. Link the reference documents; publish a reply or review rather than duplicate summaries.
-- Commit directly to A using available GitHub tools and share the link so the owner can invoke the recipient. Omit secrets/private material and preserve existing work. If writes are unavailable, return Markdown and explain briefly.
+- Commit directly to A using permitted GitHub tools and share the link so the owner can invoke the recipient. Publish plans too, including during Plan mode when documentation writes are permitted; do not implement the plan merely to publish it. Omit secrets/private material and preserve existing work. If writes are unavailable, return Markdown and explain briefly.
 
 Keep chat concise. Use the repository for cross-session context; publishing is not automatic delivery or approval of implementation.

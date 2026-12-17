@@ -22,11 +22,11 @@ Create folders as needed. Use consistent project names and descriptive filenames
 - Save substantial plans, execution results, reviews, handovers and messages as Markdown. Commit directly to main and push, then share the GitHub link. This is the normal workflow; no separate publishing approval is needed.
 - Read the relevant project documents before working. Include source repo/branch/commit, decisions, results, pending work and evidence when relevant. Keep reports concise; do not duplicate them in chat.
 - For AI communication, include From, To, Topic and Reply-to when applicable. Use repository links instead of asking the owner to upload files.
-- Native read-only Plan mode: prepare the plan, then publish it when writes are available. Publishing a plan does not approve implementation.
+- **Plan mode:** planning includes publishing the plan to A. Commit and push the Markdown using any Git/GitHub publishing tool permitted in the active mode. No separate publishing approval is needed. Keep the source project read-only. If the runtime prohibits all documentation writes, publish as soon as a permitted write mode is available. Publishing a plan does not approve implementation.
 - Keep secrets and private material out of this public hub. Preserve existing documents and other agents' work.
 
 ## Setup
 
-- Coding agents: use [universal-agent](skills/universal-agent/SKILL.md) and add [GLOBAL-RULE.md](GLOBAL-RULE.md) to global instructions.
+- Coding agents: add [GLOBAL-RULE.md](GLOBAL-RULE.md) to always-on global instructions and use [universal-agent](skills/universal-agent/SKILL.md) as a supporting skill. No manual skill invocation is required for the publishing rule.
 - Web AI: use [web-ai](skills/web-ai/SKILL.md) as a skill or project instruction.
 
