@@ -1,0 +1,31 @@
+# GLOSS-01 — G8C regression re-verification
+
+**Lead disposition:** G8B repair approach accepted for verification only; runtime and actual local diff are still unverified by Lead. Existing PROJECT-LEAD-GO permits this local verification. No delivery authorization.
+
+## Inputs
+
+- [G8B implementation report and Remaining Tests](https://github.com/ImaterialC/A/blob/ffe1247a57f37f34675e97162c1462ca81b2544c/Misora/Reports/GLOSS-01_G8B_Focused_Repair_Report_2026-12-18.md)
+- [G8B Lead repair directive and next-gate checklist](https://github.com/ImaterialC/A/blob/9c4431c183628398b9dba5e3fc0b6b2dd3c4cc49/Misora/Comms/GLOSS-01_G8B_Focused_Repair_2026-12-18.md)
+- [G8A prior verification report](https://github.com/ImaterialC/A/blob/d0c79845922a56fe382d51610a61dc7caa34604c/Misora/Reports/GLOSS-01_G8A_Resume_Verification_Report_2026-12-18.md)
+- [Approved execution pack](https://github.com/ImaterialC/A/blob/c363629f5b003069a94d49b540e8ff4621701729/Misora/Plans/GLOSS-01_Approved_Execution_Pack_2026-12-18.md)
+
+## Task
+
+Verify the repaired local dirty implementation in `D:\Misora-Editor`, baseline `ef5d709f58e1c1b2cdff9a0296ccb3707942077b`, without redesign or production edits. Reconcile HEAD/status; preserve all G1–G8B work and unrelated files. Confirm locally the actual edited source, not just the G8B narrative. Record SHA-256 of the tested `misora.py` and new suite, and exact changed paths/status. Compare the repair against pre-repair source if available; otherwise state that the exact repair-only delta cannot be reconstructed and inspect the actual relevant symbols in the current diff. Include compact actual code excerpts or precise source evidence for the changed helper, preference persistence, Copy dispatch and teardown in the report to support independent Lead review. Report any unexpected source change or overlapping edit before proceeding.
+
+## Ordered checks
+
+1. Run the G8B report's repaired trio with the given `py -3.12 -B -W error::SyntaxWarning -m unittest -v ...` command under a bounded timeout. Require both W1B failed cases and PA-03 Copy matrix to pass without unexpected modal, plus all applicable pinned conformance expectations. If new root-cause engineering or any formerly failed test is still failing, preserve evidence and stop the affected track; do not modify production or weaken tests.
+2. Run all exact 37 suites from the current workflow manifest, with bounded execution; zero FAIL/ERROR, justify any skips, retain exact count pins and 134 profile accounting. Record actual counts, command, exit and time. Execute remaining G7 targeted modules from G8B report, avoiding duplicate runs of modules already conclusively exercised at the same source state; cite exact outcomes and commands for every required module. In particular verify teardown and preference failure behavior (temporary config, no production files).
+3. Inspect the new `_safe_host_attr` path: expected missing attributes on uninitialized Tk instances are safely read, unrelated exceptions are not swallowed, and initialized Tk/non-Tk method dispatch remains intact. Verify default-OFF host/persistence contracts; a preference write must not inadvertently replace a valid enabled config with a default or bypass a pending override. Cancel/failure preserves committed config and session; positive armed config remains armed with an unavailable catalogue. Verify changed MeCab teardown clears its runtime independently of whether a glossary store exists, and glossary cleanup remains effective. Use existing tests where sufficient; for missing checks use bounded standalone synthetic probes in temporary files, record reproducible inputs and observations; do not edit existing tests, add a registered suite, or change source.
+4. Run the focused native Windows checks in G8B report (ordinary and armed Copy with explicit True and post-publication drift preserving prior generations, save/XU003, multi-doc Replace All/reload, lifetime, MeCab + glossary teardown and weakref). Use disposable documents and temp preferences. Verify real OS display 125% DPI Light/Dark if safely available; capture evidence indicating actual OS DPI, not Tk simulation. Do not change the owner's global display settings without permission; if unavailable, report the specific remaining gate, and continue other independent checks. Retain the previous successful pure-core benchmark, catalogue smoke and unaffected QA rather than repeating without cause.
+5. Verify 1,024 eligible targets accepted and 1,025 rejected atomically without partial or destructive publication (not just the earlier 1,000-box stress sample). Verify source-aware capacity check; use independently prepared synthetic data. Report actual inputs/outcomes.
+6. Run BOM-safe in-memory compilation of all modified/new Python files, `git diff --check`, zero .pyc, version 1.4.15.38, existing callable locks 55/26/13, five Options categories and 37 registered suites. Record final git status and the exact tested source hashes. The working tree must not be changed by this verification.
+
+## Delivery
+
+Publish one dated verification report under `Misora/Reports/GLOSS-01_G8C_Regression_Reverification_Report_2026-12-18.md` in `ImaterialC/A`, and return the pinned link. Include PASS/FAIL/BLOCKED, checked source identity, actual diff inspection evidence (not a claim of reviewing an unavailable pre-repair snapshot), complete executed command/count/exit/time evidence, conformance/cap/native QA, any skipped or unverified gates with reasons, and precise reproduction/source pointers for failures. Verify reported screenshots/logs do not include production content or secrets. Stop after verification.
+
+No production fixes, assertion changes, source staging, branch, commit, push, PR, merge, release, reset, clean or stash in Misora or sister repositories. The A mailbox is documentation-only. DEC-27/spec/architecture/features/manual QA documentation, N-4 generation/check and hosted exact-head CI remain later stages after Lead review; do not attempt index generation against dirty indexed source. External paid API budget $0.
+
+Lead remote observation: Misora main is still identical to the approved baseline. Lead has read the G8B report, but the dirty working tree, repair diff and runtime results are not available remotely. G8B coding is accepted provisionally for testing, not final acceptance.
