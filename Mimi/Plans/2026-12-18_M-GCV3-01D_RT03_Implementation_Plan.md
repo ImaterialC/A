@@ -3,7 +3,8 @@
 Date: 2026-12-18
 From: Smart Agent (Plan Mode)
 To: Mimi Lead Project AI / Owner
-Topic: M-GCV3-01D (RT-03) Implementation Plan (Read-Only Plan Artifact)
+Topic: M-GCV3-01D (RT-03) Implementation Plan — Revision 2 (Read-Only Plan Artifact)
+Reply-to: f53d705c6f226801bdb75c4e6d314a78b2165586
 Baseline: ImaterialC/Leave-it-to-Mimi main@8fddf2dec9794a7882fab08e02d0ba953b0dfaeb
 
 
@@ -42,6 +43,11 @@ Specifically, RT-03 delivers:
 
 > [!NOTE]
 > **Existing RT-02 test updates required**: `tests/test_glossary_profile_and_readonly.py` currently asserts `extract` returns exit code `4` under `v3-safe-external-1` in two places (lines 770 and 814). Those two assertions will be updated to reflect the RT-03 boundary lift (retaining all 13 remaining held commands and adding pre-workspace fail-closed checks for `v3-safe-external-1` `extract` with missing, malformed, and v2-schema glossary files).
+
+> [!CAUTION]
+> **Explicit Repo-Scoped Git Boundaries for Execution**
+> - **`ImaterialC/Leave-it-to-Mimi` (`D:\Leave-it-to-Mimi`)**: Create a dedicated local feature branch from `origin/main@8fddf2dec9794a7882fab08e02d0ba953b0dfaeb`, implement the approved plan, leave all source/test changes **uncommitted** (no `git commit`, `git push`, PR creation, or merge), and return exact changed file paths, SHA-256 digests, and the **Remaining Tests** handoff for Chores Agent.
+> - **`ImaterialC/A` (`D:\A`)**: Authorized to publish the revised plan and execution report if clean (without disturbing unrelated local untracked files); otherwise return the report Markdown verbatim in chat.
 
 ---
 
@@ -215,7 +221,7 @@ Exact decision algorithm for `unit_profile.unit_name` and `unit_background.unit_
        - If not `field_has_parens`: withhold (`"withheld_missing_variant_evidence"`), return `lexical`.
        - `var_matched = _matches_canonical_entry(snapshot, lexical.matched_variant_entry_ids, int(ov["variant_entry_id"]))`
        - If not `var_matched`: withhold (`"withheld_variant_mismatch"`), return `lexical`.
-       - Else: **apply** (`"applied_lexical_match"`), return override `DisplayResolution` (`file_stem=None`, `source="unit_override"`, `display_en=ov["display_en"]`, `base_en`, `variant_en`, `matched_base_entry_ids=lexical.matched_base_entry_ids`, `matched_variant_entry_ids=lexical.matched_variant_entry_ids`, `display_ref_entry_id=ov_entry_id`, `display_ref_variant_entry_id=int(ov["variant_entry_id"])`).
+       - Else: **apply** (`"applied_lexical_match"`), return override `DisplayResolution` (`file_stem=None`, `source="unit_override"`, `display_en=str(ov["display_en"])`, `base_en=str(ov["base_en"]) if "base_en" in ov else None`, `variant_en=str(ov["variant_en"]) if "variant_en" in ov else None`, `matched_base_entry_ids=lexical.matched_base_entry_ids`, `matched_variant_entry_ids=lexical.matched_variant_entry_ids`, `display_ref_entry_id=ov_entry_id`, `display_ref_variant_entry_id=int(ov["variant_entry_id"])`). **Never invent missing optional `base_en`/`variant_en` components** (matching 01B `glossary_v3_display.py`).
      - **Branch B (`"variant_entry_id" not in ov` — custom display override without cataloged variant)**:
        - If `unit_data_name_jp` is present and non-empty:
          - Parse `ud_base, ud_var, ud_has_parens = split_display_name_jp(unit_data_name_jp)` and normalize.
@@ -224,10 +230,10 @@ Exact decision algorithm for `unit_profile.unit_name` and `unit_background.unit_
          - If `ud_has_parens`:
            - If not `field_has_parens`: withhold (`"withheld_missing_variant_evidence"`), return `lexical`.
            - If `norm_field_var != norm_ud_var`: withhold (`"withheld_variant_mismatch"`), return `lexical`.
-           - Else: **apply** (`"applied_surface_match"`), return override `DisplayResolution`.
+           - Else: **apply** (`"applied_surface_match"`), return override `DisplayResolution` preserving `base_en=None` / `variant_en=None` whenever omitted from `ov`.
          - Else (bare `unit_data`):
            - If `field_has_parens`: withhold (`"withheld_variant_mismatch"`), return `lexical`.
-           - Else: **apply** (`"applied_surface_match"`), return override `DisplayResolution`.
+           - Else: **apply** (`"applied_surface_match"`), return override `DisplayResolution` preserving `base_en=None` / `variant_en=None` whenever omitted from `ov`.
        - Else (`unit_data_name_jp` is absent):
          - If `lexical.resolved` and `lexical.display_en == ov["display_en"]` and `base_matched`: return `lexical` (`"not_needed_lexical_agrees"`).
          - Else: withhold (`"withheld_no_unit_surface_evidence"`), return `lexical`.
@@ -264,8 +270,8 @@ Deterministic evaluation steps:
    - `en_mismatch_with_unit_data`: secondary field resolved EN differs from `unit_data` resolved EN (e.g. withheld override falling back to bare `"Maho"` vs `"Maho (GuP)"`).
    - `jp_diff_en_agree` (diagnostic/informational): secondary field `decoded_jp` differs from `unit_data.unit_name_jp` while both resolved to the exact same `candidate_en` (e.g. hiragana `ぺコリーヌ` aliases, `427101` `ドクロ親父`).
 3. **Existing workspace translation & corpus discrepancy detection** (strictly read-only):
-   - `existing_translation_mismatch`: resolved candidate entry already has a non-`UNTRANSLATED`, non-empty `translations` row with `en_text != candidate_en`.
-   - `shared_key_existing_translation_mismatch`: another active entry sharing `key_collapsed_sha` with a resolved candidate already has a non-`UNTRANSLATED`, non-empty `translations` row with `en_text != candidate_en`.
+   - `existing_translation_mismatch`: resolved candidate entry already has a non-`UNTRANSLATED`, non-empty `translations` row with `en_text != candidate_en`. Each record explicitly includes `entry_id`, `source_table`, `field_path`, `record_key`, `decoded_jp`, `candidate_en`, `existing_en`, `existing_status`, `existing_origin`, and `source_sha_matches`.
+   - `shared_key_existing_translation_mismatch`: another active entry sharing `key_collapsed_sha` with a resolved candidate already has a non-`UNTRANSLATED`, non-empty `translations` row with `en_text != candidate_en`. Each record explicitly includes `key_collapsed_sha`, `entry_id`, `source_table`, `field_path`, `record_key`, `decoded_jp`, `candidate_en`, `existing_en`, `existing_status`, `existing_origin`, and `source_sha_matches`.
    - `existing_corpus_mismatch`: unscoped `tl_corpus_entries` (when indexed in DB) has `en_value != candidate_en` for `form_trim_collapsed_sha == key_collapsed_sha`.
 4. **Shared-key exposure grouping** (computed over ALL active extracted rows by `key_collapsed_sha` BEFORE any status/category/pattern/retirement filtering):
    - Group all active extracted rows by `key_collapsed_sha`.
@@ -341,10 +347,10 @@ Deterministic evaluation steps:
          glossary_path: Path | None = None,
      ) -> ExtractResult:
      ```
-   - Validate `glossary` via explicit `isinstance`:
+   - Validate `glossary` via explicit `isinstance(glossary, (GlossaryBundle, GlossarySnapshot))` at the **very start** of `extract_derived_db` — strictly **before** reading `schema_path`, calling `sha256_file`, calling `load_kyouka_provenance`, or opening SQLite:
      - `GlossarySnapshot` -> `is_v3 = True`, `active_profile = glossary.profile`.
      - `GlossaryBundle` -> `is_v3 = False`, `active_profile = GLOSSARY_PROFILE_V2`.
-     - Otherwise -> raise `TypeError`.
+     - Otherwise -> raise `TypeError` immediately.
    - Inside the extraction loop:
      - When `primary_unit_id is not None and primary_unit_id in graph.units`:
        - Set `ctx["unit_name_jp"]` and (if non-empty) `ctx["unit_name_en"]`.
@@ -352,7 +358,14 @@ Deterministic evaluation steps:
      - Retain temporary `_ctx` dict and `_raw_unit_id` on in-memory `extracted_rows` items until right before DB upsert so v3 candidate metadata can be merged into `ctx` cleanly before `json.dumps(ctx, ensure_ascii=False)`.
    - Inside `with store.transaction() as conn:`:
      - When `is_v3`:
-       - Read existing `translations` (`entry_id, source_sha256, en_text, status, origin`) and unscoped `tl_corpus_entries` (`form_trim_collapsed_sha, en_value, line_no, rel_path` where `scope_json IS NULL`) **read-only**.
+       - Read existing `translations` (`SELECT entry_id, source_sha256, en_text, status, origin FROM translations`) and unscoped `tl_corpus_entries` joined with `tl_corpus_files` **read-only**:
+         ```sql
+         SELECT e.form_trim_collapsed_sha, e.en_value, e.line_no, f.rel_path
+         FROM tl_corpus_entries e
+         JOIN tl_corpus_files f ON f.file_id = e.file_id
+         WHERE e.scope_json IS NULL OR TRIM(e.scope_json) = ''
+         ORDER BY f.rel_path, e.line_no
+         ```
        - Run `analysis = analyze_v3_naming_candidates(...)`.
        - Merge `analysis.entry_context_meta[eid]` into `ctx["glossary_v3_name"]` for every evaluated naming entry, then serialize `context_json`.
        - Merge `"glossary"` (profile, schema_version, contract_revision, sha256, updated_at, glossary_path) and `"naming_candidates"` (compact summary counts) into the snapshot's `provenance` dict written to `snapshots.provenance_json`.
@@ -425,7 +438,7 @@ Comprehensive offline synthetic test suite verifying every RT-03 invariant:
    - Shared key exposed to non-name fields (`event_navi_comment.character_name`, `emblem_data.emblem_name`, `unit_enemy_data.unit_name`, `story_detail.title`) -> `exposure_class == "SHARED_EXPOSED"`, exact counts and breakdown, **not** marked conflict, **zero** propagation into `translations`.
 4. **Hard non-mutation, delta & CLI guarantees**:
    - Fresh `v3-safe-external-1` CLI `extract` writes zero rows to `translations`, zero rows to `translation_history`, zero rows to `glossary_terms`, preserves `meta.schema_version == "2"`, writes `snapshots.provenance_json["glossary"]`, writes `v3_naming_candidates.json` & `.md`, and `mimi --glossary-profile v3-safe-external-1 status` succeeds.
-   - Repeat `extract` on identical DB/glossary is idempotent (`new_entries == 0`, `unchanged_entries == total_extracted`, deterministic report output); modifying the v3 glossary file on disk immediately updates `glossary_sha256` (no stale cache).
+   - Repeat `extract` on identical DB/glossary is idempotent (`new_entries == 0`, `unchanged_entries == total_extracted`, and the candidate/discrepancy/shared-key exposure payload is deterministically identical across runs, excluding per-run `snapshot_id`); modifying the v3 glossary file on disk immediately updates `glossary_sha256` (no stale cache).
    - Existing `glossary_terms` populated under v2 remain untouched when v3 `extract` runs.
    - Patch-delta `STALE` marking on changed `source_sha256` and `REMOVED` marking on dropped rows work identically under v3.
    - CLI `extract` under `v3-safe-external-1` with missing, malformed, or v2-schema glossary fails closed before creating `WorkspaceStore` (absent DB/parent dir).
@@ -433,29 +446,48 @@ Comprehensive offline synthetic test suite verifying every RT-03 invariant:
 
 ---
 
+### Component 7: Minimal Documentation Update
+
+#### [MODIFY] [README.md]((https://github.com/ImaterialC/Leave-it-to-Mimi/blob/8fddf2dec9794a7882fab08e02d0ba953b0dfaeb/file:///d:/Leave-it-to-Mimi/README.md))
+
+Update line 65 (the RT-02 profile boundary sentence) to reflect the RT-03 boundary without altering any other section:
+
+```markdown
+In RT-03, `v3-safe-external-1` supports read-only `validate-glossary` and `extract` (plus profile-checked `status`); v3 `extract` emits deterministic naming candidate, discrepancy, and shared-key exposure reports without auto-inserting translations or modifying `glossary_terms`, while the remaining 13 M-GCV3-02 downstream commands (`index-tl`, `sync-edits`, `seed`, `split`, `env-init`, `import`, `validate`, `approve`, `export`, `effective-map`, `audit`, `run`, `finish`) still fail closed before opening `mimi.db`. Recovery (`undo`) remains independent of current glossary state.
+```
+
+---
+
 ## Verification Plan
 
-### Automated Tests (Targeted & Full Suite)
+### Smart Agent Post-Coding Gate (Strict Stop-After-Coding)
 
-1. **Targeted RT-03 + regression tests (Smart Agent post-coding check)**:
-   ```powershell
-   py -3.12 -m pytest -q tests/test_glossary_v3_extract_and_candidates.py tests/test_glossary_profile_and_readonly.py tests/test_extract_and_delta.py tests/test_glossary_v3_loader.py tests/test_glossary_v3_display.py tests/test_glossary_v2.py
-   py -3.12 -m ruff check src tests
-   ```
-2. **Full test suite (Chores Agent verification pass)**:
-   ```powershell
-   py -3.12 -m pytest -q
-   py -3.12 -m ruff check src tests
-   ```
+During implementation execution, **Smart Agent stops immediately after core coding, test authoring, and lightweight syntax/compile verification only**:
+```powershell
+py -3.12 -m py_compile src/mimi/extract/glossary_sync.py src/mimi/extract/relations.py src/mimi/extract/glossary_v3_candidates.py src/mimi/extract/extractor.py src/mimi/extract/__init__.py src/mimi/cli.py tests/test_glossary_v3_extract_and_candidates.py tests/test_glossary_profile_and_readonly.py
+```
+- **Do NOT run `pytest`, `ruff`, or native MasterDB probes during Smart Agent execution.**
+- Leave `D:\Leave-it-to-Mimi` changes uncommitted on the dedicated local feature branch created from `origin/main@8fddf2dec9794a7882fab08e02d0ba953b0dfaeb`, and return exact changed paths, SHA-256 digests, and the **Remaining Tests** handoff below.
 
-### Native Windows Read-Only MasterDB Verification (Disposable Temp Workspace)
+### Remaining Tests Handoff (Chores Agent Verification)
 
-Run against `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` (strictly read-only, never mutated) and the pinned upstream `03b6abce8c8ccef1a77d24e8d2c662d9525fcb7b:docs/glossary/glossary.json` extracted to a temp file, targeting a fresh disposable temp `--workspace-db` and temp `reports_dir`:
-1. Record before/after SHA-256 of `master_cdb_derived.db` (must remain `5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c`) and confirm zero SQLite sidecars (`-wal`/`-shm`/`-journal`).
-2. Run `mimi --json --glossary-profile v3-safe-external-1 --glossary-path <tmp_v3> --derived-db D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db --workspace-db <tmp_ws> extract` twice (and once under stripped non-UTF-8 stdout env):
+All automated test suites, linting, and native MasterDB probes execute under **Chores Agent**:
+
+#### 1. Targeted & Full Automated Tests + Ruff
+```powershell
+py -3.12 -m pytest -q tests/test_glossary_v3_extract_and_candidates.py tests/test_glossary_profile_and_readonly.py tests/test_extract_and_delta.py tests/test_glossary_v3_loader.py tests/test_glossary_v3_display.py tests/test_glossary_v2.py
+py -3.12 -m pytest -q
+py -3.12 -m ruff check src tests
+```
+
+#### 2. Native Windows Read-Only MasterDB Verification (Disposable Temp Workspace)
+Run against `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` (strictly read-only, never mutated) and the pinned upstream `03b6abce8c8ccef1a77d24e8d2c662d9525fcb7b:docs/glossary/glossary.json` extracted to a temp file, targeting a fresh disposable temp `--workspace-db <tmp_ws>` AND explicitly setting **`MIMI_REPORTS_DIR=<tmp_reports_dir>`** in the environment (since `cli.py` has no `--reports-dir` flag) so `D:\Leave-it-to-Mimi\reports\` is never written:
+1. Record before/after SHA-256 of `master_cdb_derived.db` (must remain `5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c`) and confirm zero SQLite sidecars (`-wal`/`-shm`/`-journal`) and zero writes inside `D:\Leave-it-to-Mimi\reports\`.
+2. With `MIMI_REPORTS_DIR=<tmp_reports_dir>`, run `py -3.12 -m mimi --json --glossary-profile v3-safe-external-1 --glossary-path <tmp_v3> --derived-db D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db --workspace-db <tmp_ws> extract` twice (and once under stripped non-UTF-8 stdout env):
    - Verify exit code `0`, `glossary_sha256 == 86e147023c7412d66e8bf6c10dd4a262b02cb5b42c672079e816b090b3488756`, `meta.schema_version == "2"`.
-   - Verify exact census parity in `v3_naming_candidates.json`: `1,113` resolved naming candidates (`447` `unit_data` + `362` `unit_profile` + `304` `unit_background`), `52` unresolved `unit_background` rows, `18` unresolved non-playable `unit_data` rows, `382` unique candidate keys, `363` shared keys exposed to `6,468` other field occurrences, `0` candidate EN conflicts.
-   - Verify `translations` count `== 0`, `translation_history` count `== 0`, `glossary_terms` count `== 0`, zero `voice_summary` keys in `entries.context_json`, and second run has `new_entries == 0`, `unchanged_entries == total_extracted`.
-   - Verify `mimi --json --glossary-profile v3-safe-external-1 --workspace-db <tmp_ws> status` exits `0` and shows `snapshots.provenance_json` containing v3 glossary digest.
+   - Verify exact census parity in `<tmp_reports_dir>\v3_naming_candidates.json`: `1,113` resolved naming candidates (`447` `unit_data` + `362` `unit_profile` + `304` `unit_background`), `52` unresolved `unit_background` rows, `18` unresolved non-playable `unit_data` rows, `382` unique candidate keys, `363` shared keys exposed to `6,468` other field occurrences, `0` candidate EN conflicts.
+   - Verify `translations` count `== 0`, `translation_history` count `== 0`, `glossary_terms` count `== 0`, zero `voice_summary` keys in `entries.context_json`.
+   - Verify second run has `new_entries == 0`, `unchanged_entries == total_extracted`, and byte-identical candidate/discrepancy/shared-key exposure payload (excluding per-run `snapshot_id`).
+   - Verify `py -3.12 -m mimi --json --glossary-profile v3-safe-external-1 --workspace-db <tmp_ws> status` exits `0` and shows `snapshots.provenance_json` containing v3 glossary digest.
    - Verify still-held downstream command (e.g. `split` or `export --dry-run`) under `v3-safe-external-1` exits `4` (`GLOSSARY_PROFILE_ERROR`).
-   - Clean up all disposable temp files/dirs afterwards.
+   - Clean up all disposable temp files/dirs (`<tmp_v3>`, `<tmp_ws>`, `<tmp_reports_dir>`) afterwards.
