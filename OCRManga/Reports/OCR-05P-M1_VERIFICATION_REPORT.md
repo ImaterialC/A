@@ -16,8 +16,8 @@ Result: **M1 not accepted**. The lifecycle regression gate failed; live verifica
 
 | Command | Exit | Result |
 |---|---:|---|
-| ` .\.venv\Scripts\python.exe -m unittest discover -s test -p "test_sugoi.py" -v` | 0 | PASS, 11 tests in 0.184 s |
-| ` .\.venv\Scripts\python.exe -m unittest discover -s test -p "test_server_lifecycle.py" -v` | 1 (interrupted) | FAIL/stopped. Three auth tests passed. The idempotency test failed; the following queue test emitted an asyncio event-loop binding error and stalled. No suite summary/count was produced. |
+| `.\.venv\Scripts\python.exe -m unittest discover -s test -p "test_sugoi.py" -v` | 0 | PASS, 11 tests in 0.184 s |
+| `.\.venv\Scripts\python.exe -m unittest discover -s test -p "test_server_lifecycle.py" -v` | 1 (interrupted) | FAIL/stopped. Three auth tests passed. The idempotency test failed; the following queue test emitted an asyncio event-loop binding error and stalled. No suite summary/count was produced. |
 | Targeted reproduction: set `PYTHONPATH=.;test`; run the `test_idempotency_dedup_mismatch_409_and_reconciliation_zero_duplicate` method via `unittest.TextTestRunner` | 1 | FAIL, reproducible assertion at `test/test_server_lifecycle.py:572`: expected status 409, got 200. One test ran. |
 
 The full lifecycle command was stopped after the observed failure, as required. Its output also included `RuntimeError: <asyncio.locks.Event ...> is bound to a different event loop` from `server/myqueue.py:129`, raised by `wait_in_queue` at `server/myqueue.py:355` while the next queue-saturation test was running. No core fix or test modification was attempted.
@@ -77,3 +77,4 @@ Branch `ocrmanga/sugoi-ja-en-only`; HEAD remains `d7ede06e605a52a8918929c13ae8b2
 ```
 
 No unexpected status changes were observed after verification. The requested report itself is outside the source repository at `D:\OCRManga\OCR-05P-M1_VERIFICATION_REPORT.md`.
+
