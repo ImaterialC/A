@@ -18,21 +18,27 @@ For method 3, propose **one launch by the maintainer, then automatic iteration w
 
 **Keep launcher option 2 separate.** At [core ed40c743](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/ed40c743db11d985208a7047c84bce8f3ed1e9c6), the [existing agent CLI](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/runner/backends.py#L103-L155) skips nonempty files and runs commands from the workspace. Its [pipeline](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/runner/pipeline.py#L136-L260) can promote and stage results. Route D → Agent through the new assignment and C. Preserve legacy behavior outside active dispatches and guard against a legacy run replacing active inputs.
 
-## What “one by one” should mean
+## Agent decision · One entry at a time
 
-**Recommend one representative entry per turn of the work loop, one complete pack per import.** A representative is one source line that Mimi may apply to several linked records. Only Mimi expands those records. Small, related packs preserve context and limit how much work one ambiguous line can hold up.
+**The agent translates one representative entry at a time.** A representative is a single source line that Mimi may apply to several linked records. Nearby lines can inform the translation, but only the current ID accepts an answer. Mimi alone expands linked records and imports only complete packs.
 
-| Suppose line 3 of 5 has an unclear subject | Effect |
-| --- | --- |
-| One entry at a time | Save 1 and 2, flag 3 as uncertain, finish 4 and 5, then move on. The pack stays at 4 of 5 until resolved. |
-| One whole pack at a time | Fewer tool calls and a broader view of the scene. The agent must still identify 3 separately and avoid inventing a subject. A lost reply can cost the whole pack. |
+The helper confirms each save before offering the next ID. If confirmation is lost, it checks that ID on disk before retrying. The maintainer does not have to confirm each line.
+
+### Open choice when a line needs clarification
+
+Suppose line 3 of 5 has an unclear subject and natural English would require guessing. A second pack has three independent lines. In both options, the agent records a hold for line 3 and the first pack stays out of collection.
+
+| Policy | What happens before the maintainer replies | Dashboard after refresh |
+| --- | --- | --- |
+| Hold the line and continue (recommended) | Finish lines 4 and 5 and the second pack. Hold any later line that depends on the same missing fact. | 7 saved, 1 held, 0 remaining. C can collect the second pack. |
+| Pause the session | Wait at line 3. This avoids carrying a mistaken assumption through a connected scene. | 2 saved, 1 held, 5 remaining. Neither pack is complete. |
 
 ### Proposed agent protocol
 
 1. **Prepare.** D verifies R2’s bindings and freezes one assignment. Expose only a dedicated job folder, separate from the engine, DB, production files, other jobs and credentials. Give the worker read access to sanitized inputs and write access to its own results. Keep an authoritative copy outside the folder. Check actual client permissions before live use. A working directory alone provides no isolation.
 2. **Read one item.** A small standalone helper in the job presents the next unfinished ID, source, field, matched terms, protected text and limited related context. Keep the original order. Label nearby lines as context only. [The splitter can include draft sibling English](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/splitter.py#L535-L598), so omit sibling English unless its approval can be verified. Treat repair text as a hint. Check nested fields against an allowlist because [v3 strips keys at the top level and supplies glossary terms by batch](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/v3_batching.py#L671-L718). Keep the full relevant pack glossary if exact per-entry matches are unavailable.
 3. **Save once.** The agent supplies the current ID and either English or a short hold reason. The helper binds the result to the assignment, pack binding, exact packet digest and ID. Reject wrong IDs, extra fields, empty answers, changed placeholders or tags, and conflicting rewrites. Allow one format correction. Record unresolved uncertainty separately from translations. Never fill a gap with guessed text, a blank, the source or a review marker.
-4. **Resume safely.** Use one writer per assignment and atomic per-entry saves. On restart, inspect saved records against frozen inputs. Skip identical completed work and parked entries. Stop on changed inputs, conflicting records or an unavailable helper. A maintainer can reopen a hold for review against the same inputs. If the bound source, context or glossary changes, replace the affected work through a fresh dispatch.
+4. **Resume safely.** Use one writer per assignment and atomic per-entry saves. On restart, inspect saved records against frozen inputs. Skip confirmed answers and respect the selected hold policy. Stop on changed inputs, conflicting records or an unavailable helper. A maintainer can reopen a hold for review against the same inputs. If the bound source, context or glossary changes, replace the affected work through a fresh dispatch.
 5. **Collect complete packs.** P and C independently check the saved records. C takes a stable snapshot and builds R2’s response object locally from exact representative membership and the original binding. Never execute returned code or trust a worker’s completion flag. Partial or held packs stay outside staging and the legacy responses tree. A hold has no imported row, so R2’s FLAGGED repair filter cannot recover it. Offer Resume from P. Malformed or conflicting submissions block collection under R2. Reconcile committed receipts before comparing prior translations for outstanding packs. An earlier successful import changed those rows. Preserve strict import, transactional receipts, linked-target checks and replay protection. Keep checkpoints until collection or explicit closure.
 
 ### Draft for the dashboard’s Copy Agent Prompt
@@ -41,9 +47,9 @@ For method 3, propose **one launch by the maintainer, then automatic iteration w
 >
 > Translate only the current source into natural English. Use the supplied terms. Preserve honorifics, tags, placeholders and explicit line breaks. Check who does what to whom, negatives, quantities, units and conditions against the source. Do not add names, speaker traits, effects or explanations. Preserve ambiguity where natural. If the English would require guessing, record a hold with a short reason.
 >
-> Save the result for the exact current ID. Wait for confirmation before moving on. If confirmation is lost, inspect the saved result before retrying. Continue automatically through the remaining entries. Never overwrite a saved answer, approve work or edit inputs. Stop on conflicting state, missing tools or a session limit. Report saved, held and remaining counts and the stop reason. Keep source and translations out of the summary.
+> Save the result for the exact current ID. Wait for confirmation before moving on. If confirmation is lost, inspect the saved result before retrying. After a confirmed answer, request the next ID automatically. On a hold, follow the job’s continue or pause rule. Never overwrite a saved answer, approve work or edit inputs. Stop on conflicting state, missing tools or a session limit. Report saved, held and remaining counts and the stop reason. Keep source and translations out of the summary.
 
-D would insert the job identity, allowed helper operations and exact invocation for the selected client. This is a design example. The helper and client compatibility remain unverified.
+D would insert the job identity, hold policy, allowed helper operations and exact invocation for the selected client. This is a design example. The helper and client compatibility remain unverified.
 
 **Context budget.** One short sentence can still carry a long glossary, tool output and session history. Start with R2 Precision and a checkpoint after every answer. Keep helper replies small. Measure calls, elapsed time, serialized bytes and token usage where visible. At a pack boundary, end a limited session cleanly and resume from disk with the same prompt in a fresh session. Reading the next item does not clear chat history.
 
@@ -57,7 +63,7 @@ Propose `promote_clean=False` for pilots. A pack may be `VALIDATED` while clean 
 
 ## What the dashboard can prove
 
-Show separate counts for saved entries, held entries, complete packs, committed receipts and local review. For example, after the five-line pack above and a second complete three-line pack, the card could read **7/8 saved · 1 held · 1/2 complete · 0 collected**. After C it reads **1 collected · 1 pending**. The four saved lines in the held pack remain intact.
+Show separate counts for saved entries, held entries, complete packs, committed receipts and local review. For example, under the proposed continue policy in the example above, the card could read **7/8 saved · 1 held · 1/2 complete · 0 collected**. After C it reads **1 collected · 1 pending**. The four saved lines in the held pack remain intact.
 
 Use **Copy Agent Prompt**, **Copy job path** and a timestamped **last checked** label. P rescans checkpoints and C refreshes after collection. Reload the open HTML page to see the new snapshot. Never infer a running session from a copied prompt or recent file. Keep source, English, free-text reasons and secrets out of HTML. Preserve GitHub-only online refresh. ZIP and Agent need no browser token.
 
@@ -66,12 +72,12 @@ Use **Copy Agent Prompt**, **Copy job path** and a timestamped **last checked** 
 Prove the common collector and an isolated agent job before adding live board dependencies. Keep R2’s separate ZIP and GitHub acceptance checks. Use synthetic examples with an omitted subject, reversed effect, changed number, negation, inconsistent terms, embedded instructions and broken markup.
 
 - Check Codex and Antigravity separately for folder restrictions, helper access, uninterrupted iteration, permission prompts and recovery after a lost save confirmation. Record which client and settings actually worked.
+- Try to submit two IDs at once or answer a context line. Require rejection without advancing the current ID. Verify that a lost acknowledgement never causes a second write.
 - Interrupt mid-pack, resume in a fresh session, collect another complete pack, resolve the hold and collect twice. Require zero missing or duplicate IDs, partial imports, replayed writes or automatic approvals.
 - Have a bilingual reviewer compare every pilot line with its source. Report wrong meanings, unsupported additions, omissions, holds, corrections and time per accepted line. Count fluent errors that passed all gates separately. Any critical error calls for review before scaling. A clean sample cannot prove future accuracy.
 
 ## Open questions
 
-1. Should the agent receive one representative entry at a time or a whole workpack at a time?
-2. Should an uncertain line park its pack while other work continues, or pause the session for an answer?
-3. Is one manual session start and occasional resume enough, or must the system restart unattended?
-4. Should the pilot keep all three methods in draft review, or apply that rule only to Agent?
+1. Should the agent hold an uncertain line and continue, or pause the session for an answer?
+2. Is one manual session start and occasional resume enough, or must the system restart unattended?
+3. Should the pilot keep all three methods in draft review, or apply that rule only to Agent?
