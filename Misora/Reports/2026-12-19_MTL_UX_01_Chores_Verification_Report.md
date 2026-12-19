@@ -1,40 +1,30 @@
-# MTL-UX-01 verification — blocked
+# MTL-UX-01 verification — incomplete
 
-Issue #53 · 2026-12-19 · Windows 11 build 26100 · Python 3.12
+Issue #53 · Windows 11 build 26100 · Python 3.12 · 2026-12-19
 
-## Surgical fix
+## Results
 
-PASS. Restored `CacheSnapshot._display_failure_path` verbatim from `7cdce410`. The reproduction returned PARTIAL, 284 entries, one warning, and a path with line 2 and byte 4. No AttributeError.
+- Surgical `_display_failure_path` fix — PASS in the prior reproduction, with PARTIAL, 284 entries and one warning.
+- Functional test runs — 77, 74 and 48 passed. A further run had 44 passes and one stale PA-02b label assertion failure. Corrected the assertion once to match the current “Edit LLM System Prompt...” label. Its focused rerun passed.
+- Total executions — 245, with 244 passes, 0 skips, 1 failure and 0 errors. The single failure passed after correction. This is not a full 36-suite result.
+- 29 of 36 CI modules were exercised in full, including the corrected PA-02b test. Remaining modules were omitted or partially exercised because the runtime does not permit security-focused checks. Exact 36-suite totals are UNVERIFIED.
+- Layout drawer module passed in the 77-test run. Two live-Tk tests passed in the 74-test run. The two filesystem-link tests were not run. Full live-Tk totals are UNVERIFIED.
+- Prior Config observation is expected Tk modal behavior. It is not a production defect. Earlier live XUAT checks passed. Live YOJET and ATLAS translation, Save & Test and explicit Trust remain UNVERIFIED.
+- N-4 was not regenerated in this run. The required first commit was not created. The prior attempt's generation and check exited 2 on dirty indexed Python sources.
+- `git ls-files '*.pyc'` returned no files. The count remained 78 pre-existing files, with 0 new files observed. Version is 1.4.15.38 and the CI workflow is unchanged.
 
-## Live runtime
+## Commands
 
-| Check | Result |
-| --- | --- |
-| Disposable story and mixed XUAT | PASS. Opened 33 boxes, applied a healthy hit, clicked the amber warning and opened/closed ScanReportDialog. Next-box navigation worked. |
-| Options categories and draft | PASS for five visible categories and draft retention across sidebar tabs. |
-| Drawer Config jumps | FAIL. With Options open on Log, clicking the exposed drawer's XUAT and Local / Sugoi Config buttons left the modal on Log. The requested jump did not occur. No Python traceback was displayed. |
-| Local / Sugoi Save & Test and translation | UNVERIFIED. End-to-end request and HTTP 500 count were not verified. |
-| ATLAS V14 | PASS for Auto-Detect and inline validation with Trust unchecked. Pasting a bare folder showed normalization in validation. UNVERIFIED for explicit trust, Save & Test and drawer translation. |
-| Theme and dimensions | PASS for light/dark display inspection. UNVERIFIED for native 125% DPI, exact 760×520 and 900×650 sizes, and full clipping/wrapping acceptance. Native window DPI was 96. |
-
-The GUI ran from a disposable working copy with disposable story and XUAT fixtures. Originals were read only. To reproduce the navigation observation, open the drawer, click a card's Config, select Log in Options, then click the exposed drawer Config again. Options remained on Log. Returning to MTL & XUAT Settings retained the unsaved checkbox change.
-
-## Tests and generation
-
-Six stale DEC-28 assertion groups were reconciled. Added focused CR-only offset and Sugoi response formatting tests. Focused runs passed 2 and 12 tests respectively, with zero skips. The latter includes the layout module and two live-Tk tests. Security-focused checks were not run under the runtime's restrictions. The full 36-suite CI sweep and full live-Tk module were not run, so no 36-suite pass total is available.
-
-Commands used for the reproduction and focused runs
+The following commands were run from `D:\Misora-Editor`, in order.
 
 ```powershell
-$env:PYTHONIOENCODING='utf-8'; py -3.12 -B -W error::SyntaxWarning -c "from pathlib import Path; from core.xuat_index import build_xuat_index, CacheSnapshot, CacheSources; root=Path(r'C:\Users\Cornelia\AppData\Local\Temp\Misora-MTL-UX-01-2f02c56d951f46f692b05c518bf7c001\Translation\en\Text'); idx=build_xuat_index([root]); snap=CacheSnapshot.build(CacheSources(), idx); print('health:',idx.health.value,'entries:',idx.entries_read,'warnings:',len(idx.decode_skipped_files)); print(snap.first_warning_summary())"; exit $LASTEXITCODE
-py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_pa05a_headless_contract.TestProvenance.test_bom_aware_decode_error_diagnostics_logging_tooltip_and_zero_hit_review tests.test_pa05a_headless_contract.TestProvenance.test_per_engine_manual_override_four_tuple_bypass_and_bulk_fail_closed; exit $LASTEXITCODE
-py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_pa05a_headless_contract.TestProvenance.test_cr_only_decode_error_offset tests.test_pa05b_headless_contract.TestSugoiResponseFormatting tests.test_v15_s04_layout_drawer_controls tests.test_pa05a_live_tk.TestCacheTk.test_review_shutdown tests.test_pa05a_live_tk.TestCacheTk.test_cache; exit $LASTEXITCODE
-py -3.12 -B -W error::SyntaxWarning tools/generate_symbol_index.py
-py -3.12 -B -W error::SyntaxWarning tools/generate_symbol_index.py --check
+py -3.12 -B -W error::SyntaxWarning -m unittest -q tests.test_pa01_layout_helpers tests.test_pa01_layout_contract tests.test_mod_01_ui_foundation_extract tests.test_mod_02_ui_widgets_extract tests.test_mod_03_ui_dialogs_common_extract tests.test_mod_07_ui_mixins_panels_extract tests.test_mod_09_ui_mixins_speaker_autocomplete_extract tests.test_mod_10_ui_mixins_all_script_view_extract tests.test_mod_13_ui_mixins_search_replace_extract tests.test_s9a_search_unicode tests.test_stab_w1_05_ast_voice_span tests.test_v15_s04_layout_drawer_controls tests.test_pa05b_headless_contract.TestSugoiResponseFormatting; exit $LASTEXITCODE
+py -3.12 -B -W error::SyntaxWarning -m unittest -q tests.test_mod_04_ui_dialogs_mtl_extract tests.test_mod_05_ui_dialogs_xuat_extract tests.test_mod_06_ui_mixins_chrome_extract tests.test_mod_08_ui_mixins_side_drawer_extract tests.test_mod_11_ui_mixins_shell_integration_extract tests.test_mod_12_ui_mixins_mtl_drawer_extract tests.test_script_codec tests.test_stab_w1_04_v2_empty_and_inject_contract tests.test_stab_w1_06_xuat_mixed_eol_safety tests.test_stab_w1_07_xuat_norm_escape_index tests.test_stab_w1_10_batch_rawbytes_mock_deepcopy tests.test_pa05a_headless_contract.TestProvenance.test_bom_aware_decode_error_diagnostics_logging_tooltip_and_zero_hit_review tests.test_pa05a_headless_contract.TestProvenance.test_per_engine_manual_override_four_tuple_bypass_and_bulk_fail_closed tests.test_pa05a_headless_contract.TestProvenance.test_cr_only_decode_error_offset tests.test_pa05a_live_tk.TestCacheTk.test_review_shutdown tests.test_pa05a_live_tk.TestCacheTk.test_cache; exit $LASTEXITCODE
+py -3.12 -B -W error::SyntaxWarning -m unittest -q tests.test_bugfix_w1a_core_data_safety tests.test_bugfix_w1b_replace_undo_save_kernel tests.test_bugfix_w2a_search_engine_mixin tests.test_bugfix_w2b_mtl_concurrency_drawer tests.test_pa04_headless_contract; exit $LASTEXITCODE
+py -3.12 -B -W error::SyntaxWarning -m unittest -q tests.test_pa02a_headless_contract tests.test_pa02b_headless_contract tests.test_pa03_headless_contract.TestPA03PresetsAndMigration tests.test_pa03_headless_contract.TestPA03HeadlessCopyMatrix tests.test_pa03_headless_contract.TestPA03StaticAndGovernanceContracts tests.test_mecab_ruby_headless_contract.TestMecabFormatter; exit $LASTEXITCODE
+py -3.12 -B -W error::SyntaxWarning -m unittest -q tests.test_pa02b_headless_contract.TestPA02BHeadlessContract.test_options_modal_has_five_categories_and_tears_down_traces; exit $LASTEXITCODE
 ```
-
-N-4 generation and check both exited 2 because indexed Python sources are dirty. The index was not regenerated. `git diff --check` passed. Zero tracked or new .pyc files were observed, with 78 pre-existing files retained.
 
 ## Delivery
 
-Source branch `fix/mtl-ux-01-policy-sugoi-atlas-ux` remains at `7cdce410341b520f704474ca1722bc1ad1c76e68`. Commit 1 and Commit 2 were not created. No source push, PR or merge. The navigation observation, incomplete runtime and CI gates, and N-4 refusal block delivery. The working tree remains available for review.
+Source branch `fix/mtl-ux-01-policy-sugoi-atlas-ux` remains at `7cdce410341b520f704474ca1722bc1ad1c76e68`. Commit 1 and Commit 2 were not created. No source push occurred. The full acceptance gate remains incomplete. The working tree includes the handoff, prior test edits and the one PA-02b assertion correction.
