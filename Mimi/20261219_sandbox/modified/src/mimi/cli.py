@@ -1,0 +1,697 @@
+"""Command-line interface for Leave-it-to-Mimi."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from mimi import __version__
+from mimi.audit.auditor import audit_priconnere_tl
+from mimi.audit.reporter import emit_audit_fix_workpacks, write_audit_reports
+from mimi.config import GLOSSARY_PROFILE_V2, GLOSSARY_PROFILE_V3, MimiConfig, load_config
+from mimi.db.store import WorkspaceStore, utc_now_iso
+from mimi.extract.extractor import SchemaDriftError, extract_derived_db
+from mimi.extract.glossary_sync import (
+    GlossaryBundle,
+    GlossaryProfileError,
+    GlossarySchemaError,
+    load_and_sync_glossary,
+    load_glossary_bundle,
+    require_v2_runtime_profile,
+    require_v2_workspace_snapshot,
+    validate_glossary_against_db,
+    validate_glossary_profile,
+)
+from mimi.extract.glossary_v3 import GlossarySnapshot, GlossaryV3Error, load_glossary_v3
+from mimi.extract.readonly import DatabaseSafetyError
+from mimi.runner.pipeline import run_finish_pipeline, run_full_pipeline
+from mimi.workpack.env_builder import build_translation_environment
+from mimi.workpack.importer import import_responses
+from mimi.workpack.splitter import split_workpacks
+from mimi.workpack.validator import validate_translation
+from mimi.xuat.archiver import list_archive_runs, undo_run
+from mimi.xuat.exporter import build_export_plans, export_translations
+from mimi.xuat.indexer import index_priconnere_tl, sync_manual_edits
+from mimi.xuat.ownership import MANAGED_ROOT, ExportConflictError
+from mimi.xuat.patterns import load_pattern_rules
+from mimi.xuat.seeder import seed_from_corpus
+from mimi.xuat.simulator import diff_effective_maps, simulate_xuat_load
+
+# Explicit RT-03 CLI command classification (evaluated before WorkspaceStore construction):
+# 1. validate-glossary: strictly read-only, never constructs WorkspaceStore, supports v2 & v3-safe-external-1.
+# 2. extract: explicit dual-profile command (v2 & v3-safe-external-1), pre-validated before WorkspaceStore.
+# 3. _V2_ONLY_GLOSSARY_SYNC_COMMANDS: require v2 profile, pre-validated v2 glossary, and non-v3 workspace snapshot.
+# 4. _V3_HELD_NO_GLOSSARY_COMMANDS: held for v3-safe-external-1 pending M-GCV3-02, plus non-v3 workspace snapshot guard.
+# 5. _GLOSSARY_INDEPENDENT_PROFILE_CHECKED_COMMANDS: workspace inspection; no glossary file or v3 hold, rejects unknown profile.
+# 6. _RECOVERY_COMMANDS: recovery/undo; completely independent of current glossary state, profile, or snapshot profile.
+_V2_ONLY_GLOSSARY_SYNC_COMMANDS = frozenset(
+    {
+        "sync-edits",
+        "split",
+        "env-init",
+        "import",
+        "validate",
+        "audit",
+        "run",
+        "finish",
+    }
+)
+_V3_HELD_NO_GLOSSARY_COMMANDS = frozenset(
+    {
+        "index-tl",
+        "seed",
+        "approve",
+        "export",
+        "effective-map",
+    }
+)
+_GLOSSARY_INDEPENDENT_PROFILE_CHECKED_COMMANDS = frozenset({"status"})
+_RECOVERY_COMMANDS = frozenset({"undo"})
+
+
+def _can_encode(text: str, encoding: str) -> bool:
+    """Return True if text can be strictly encoded with encoding."""
+    try:
+        text.encode(encoding)
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def _emit(payload: dict[str, Any], *, as_json: bool) -> None:
+    enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+    if as_json:
+        text = json.dumps(payload, ensure_ascii=False, indent=2)
+        if not _can_encode(text, enc):
+            text = json.dumps(payload, ensure_ascii=True, indent=2)
+        print(text)
+        return
+    for k, v in payload.items():
+        if isinstance(v, (dict, list)):
+            line = f"{k}: {json.dumps(v, ensure_ascii=False)}"
+            if not _can_encode(line, enc):
+                line = f"{k}: {json.dumps(v, ensure_ascii=True)}"
+        else:
+            line = f"{k}: {v}"
+        if not _can_encode(line, enc):
+            line = line.encode(enc, errors="backslashreplace").decode(enc)
+        print(line)
+
+
+def _parse_csv(val: str | None) -> list[str] | None:
+    if not val:
+        return None
+    parts = [p.strip() for p in val.split(",") if p.strip()]
+    return parts or None
+
+
+def _parse_int_csv(val: str | None) -> list[int] | None:
+    parts = _parse_csv(val)
+    return [int(p) for p in parts] if parts else None
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="mimi",
+        description="Leave-it-to-Mimi: Princess Connect! Re:Dive localization pipeline for PriconneRe-TL",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--config", type=Path, default=None, help="Path to override JSON config")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    parser.add_argument("--derived-db", type=str, default=None, help="Override master_cdb_derived.db path")
+    parser.add_argument("--ref-master-db", type=str, default=None, help="Optional read-only master.db path")
+    parser.add_argument("--tl-root", type=str, default=None, help="Override PriconneRe-TL root directory")
+    parser.add_argument("--glossary-path", type=str, default=None, help="Override canonical glossary.json path")
+    parser.add_argument(
+        "--glossary-profile",
+        type=str,
+        default=None,
+        help="Glossary profile to use (default: v2; explicit opt-in: v3-safe-external-1)",
+    )
+    parser.add_argument("--workspace-db", type=str, default=None, help="Override mimi.db path")
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_ext = sub.add_parser("extract", help="Extract translatable text from master_cdb_derived.db into mimi.db")
+    p_ext.add_argument("--copy-snapshot", action="store_true", help="Copy DB to temp dir before reading")
+
+    sub.add_parser("index-tl", help="Index PriconneRe-TL Text/ with 3-state ownership awareness")
+    sub.add_parser("sync-edits", help="Import manual human edits from Mimi-managed files back into mimi.db")
+    sub.add_parser("seed", help="Conservatively seed UNTRANSLATED entries from PriconneRe-TL")
+    sub.add_parser("status", help="Show workspace, migration, archive, and translation status")
+
+    p_split = sub.add_parser("split", help="Split target entries into deduplicated JSON workpacks + Web AI .prompt.md files")
+    p_split.add_argument("--category", type=str, default=None, help="Comma-separated categories (e.g. Skills,HomeScreen)")
+    p_split.add_argument("--unit", type=str, default=None, help="Comma-separated unit IDs")
+    p_split.add_argument("--status", type=str, default=None, help="Comma-separated statuses (default: UNTRANSLATED,STALE,FLAGGED)")
+    p_split.add_argument("--limit", type=int, default=None, help="Maximum entries to pack (applied after sibling grouping)")
+    p_split.add_argument("--max-entries", type=int, default=None, help="Max entries per batch")
+    p_split.add_argument("--clean-stale", action="store_true", help="Prune VALIDATED stale workpack files")
+    p_split.add_argument(
+        "--include-skill-action-regex",
+        action="store_true",
+        help="Opt in to packing skill_action_regex template entries (disabled by default)",
+    )
+
+    sub.add_parser("env-init", help="Generate self-contained workspace/ (AGENTS.md, GEMINI.md, rules, glossary, prompts)")
+
+    p_imp = sub.add_parser("import", help="Import JSON/Markdown responses from workspace/responses/ with 7-Gate validation")
+    p_imp.add_argument("--responses-dir", type=Path, default=None)
+    p_imp.add_argument("--origin", type=str, default="web_ai")
+    p_imp.add_argument("--promote-clean", action="store_true", help="Mark clean passing entries as REVIEWED")
+
+    p_val = sub.add_parser("validate", help="Re-run 7-Gate validation on existing translations in mimi.db")
+    p_val.add_argument("--status", type=str, default="DRAFT,REVIEWED,FLAGGED")
+
+    p_app = sub.add_parser("approve", help="Promote REVIEWED (or DRAFT) entries to APPROVED")
+    p_app.add_argument("--category", type=str, default=None)
+    p_app.add_argument("--include-draft", action="store_true")
+
+    p_exp = sub.add_parser("export", help="Export XUAT .txt files under Text/0_MasterDB/ (non-mutating default on unmanaged files)")
+    p_exp.add_argument("--min-status", type=str, default="REVIEWED", choices=["SEEDED", "DRAFT", "REVIEWED", "APPROVED"])
+    p_exp.add_argument("--category", type=str, default=None, help="Filter categories (staging / dry-run only)")
+    p_exp.add_argument("--unit", type=str, default=None, help="Filter unit IDs (staging / dry-run only)")
+    p_exp.add_argument("--apply", action="store_true", help="Write full Text/0_MasterDB/ tree into PriconneRe-TL/Text/")
+    p_exp.add_argument("--stage", action="store_true", help="Write staged Text/0_MasterDB/ tree into out/xuat/")
+    p_exp.add_argument("--dry-run", action="store_true", help="Preview plan without writing any files")
+    p_exp.add_argument("--force", action="store_true", help="Overwrite Mimi-managed files even if manually edited")
+    p_exp.add_argument(
+        "--retire-duplicates",
+        type=str,
+        default="none",
+        choices=["none", "identical", "all"],
+        help="Opt-in duplicate retirement on unmanaged files (default: none)",
+    )
+    p_exp.add_argument("--allow-vertical-wrap", action="store_true", help="Allow \\n? in skill_action regexes")
+    p_exp.add_argument("--verify-dotnet", action="store_true", help="Verify generated regexes with .NET Regex")
+    p_exp.add_argument(
+        "--include-skill-action-regex",
+        action="store_true",
+        help="Opt in to exporting single-row skill_action_regex rules (disabled by default)",
+    )
+
+    p_eff = sub.add_parser("effective-map", help="Simulate Kevga XUAT 5.2 load order and diff effective translations")
+    p_eff.add_argument("--staged", action="store_true", help="Overlay staged out/xuat/0_MasterDB/ files")
+    p_eff.add_argument("--min-status", type=str, default="REVIEWED", choices=["SEEDED", "DRAFT", "REVIEWED", "APPROVED"])
+    p_eff.add_argument(
+        "--include-skill-action-regex",
+        action="store_true",
+        help="Opt in to including skill_action_regex rules when simulating without --staged",
+    )
+
+    p_undo = sub.add_parser("undo", help="Revert an export/retirement run (LIFO) or selectively restore one file")
+    p_undo.add_argument("--list", action="store_true", dest="list_runs", help="List recorded archive/export runs")
+    p_undo.add_argument("--latest", action="store_true", help="Undo the latest active run")
+    p_undo.add_argument("--run-id", type=str, default=None, help="Specific run_id to undo")
+    p_undo.add_argument("--file", type=str, default=None, dest="target_file", help="Selectively restore one relative file")
+    p_undo.add_argument("--force", action="store_true", help="Bypass LIFO and destination hash guards")
+
+    p_aud = sub.add_parser("audit", help="Run read-only audit on PriconneRe-TL Text/")
+    p_aud.add_argument("--out-dir", type=Path, default=None)
+    p_aud.add_argument("--emit-fix-workpacks", action="store_true")
+
+    sub.add_parser(
+        "validate-glossary",
+        help="Validate canonical docs/glossary/glossary.json schema and live master_cdb_derived.db coverage",
+    )
+
+    p_run = sub.add_parser("run", help="One-click $0-budget pipeline (prepare | agent-cli)")
+    p_run.add_argument("--backend", type=str, default="prepare", choices=["prepare", "agent-cli"])
+    p_run.add_argument("--category", type=str, default=None)
+    p_run.add_argument("--unit", type=str, default=None)
+    p_run.add_argument("--limit", type=int, default=None)
+    p_run.add_argument("--apply", action="store_true")
+    p_run.add_argument("--copy-snapshot", action="store_true")
+    p_run.add_argument("--agent-cmd", type=str, default=None)
+    p_run.add_argument(
+        "--retire-duplicates",
+        type=str,
+        default="none",
+        choices=["none", "identical", "all"],
+    )
+    p_run.add_argument(
+        "--include-skill-action-regex",
+        action="store_true",
+        help="Opt in to skill_action_regex workpacks and export (disabled by default)",
+    )
+
+    p_fin = sub.add_parser("finish", help="Finish Web AI workflow: import -> export -> audit")
+    p_fin.add_argument("--responses-dir", type=Path, default=None)
+    p_fin.add_argument("--category", type=str, default=None)
+    p_fin.add_argument("--apply", action="store_true")
+    p_fin.add_argument(
+        "--retire-duplicates",
+        type=str,
+        default="none",
+        choices=["none", "identical", "all"],
+    )
+    p_fin.add_argument(
+        "--include-skill-action-regex",
+        action="store_true",
+        help="Opt in to exporting skill_action_regex rules (disabled by default)",
+    )
+
+    return parser
+
+
+def _load_cfg_from_args(args: argparse.Namespace) -> MimiConfig:
+    overrides: dict[str, Any] = {}
+    if args.derived_db:
+        overrides["derived_db_path"] = args.derived_db
+    if args.ref_master_db:
+        overrides["ref_master_db_path"] = args.ref_master_db
+    if args.tl_root:
+        overrides["priconne_tl_root"] = args.tl_root
+    if args.glossary_path:
+        overrides["glossary_path"] = args.glossary_path
+    if args.glossary_profile is not None:
+        overrides["glossary_profile"] = args.glossary_profile
+    if args.workspace_db:
+        overrides["workspace_db_path"] = args.workspace_db
+    if getattr(args, "agent_cmd", None):
+        overrides.setdefault("runner", {})["agent_cli_cmd"] = args.agent_cmd
+    if getattr(args, "max_entries", None):
+        overrides.setdefault("split", {})["max_entries_per_batch"] = args.max_entries
+    return load_config(config_path=args.config, overrides=overrides)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        cfg = _load_cfg_from_args(args)
+        cmd = args.command
+
+        if cmd == "validate-glossary":
+            res = validate_glossary_against_db(
+                glossary_path=cfg.resolved_glossary_path,
+                derived_db_path=cfg.derived_db_path,
+                profile=cfg.glossary_profile,
+            )
+            _emit(res, as_json=args.as_json)
+            return 0 if res["ok"] else 5
+
+        preloaded_glossary: GlossaryBundle | None = None
+        preloaded_v3_snapshot: GlossarySnapshot | None = None
+        check_v2_workspace = False
+        if cmd == "extract":
+            validated_profile = validate_glossary_profile(cfg.glossary_profile)
+            if validated_profile == GLOSSARY_PROFILE_V2:
+                preloaded_glossary = load_glossary_bundle(
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=validated_profile,
+                )
+            elif validated_profile == GLOSSARY_PROFILE_V3:
+                preloaded_v3_snapshot = load_glossary_v3(cfg.resolved_glossary_path)
+        elif cmd in _V2_ONLY_GLOSSARY_SYNC_COMMANDS:
+            require_v2_runtime_profile(cfg.glossary_profile, operation=cmd)
+            preloaded_glossary = load_glossary_bundle(
+                glossary_path=cfg.resolved_glossary_path,
+                profile=cfg.glossary_profile,
+            )
+            check_v2_workspace = True
+        elif cmd in _V3_HELD_NO_GLOSSARY_COMMANDS:
+            require_v2_runtime_profile(cfg.glossary_profile, operation=cmd)
+            check_v2_workspace = True
+        elif cmd in _GLOSSARY_INDEPENDENT_PROFILE_CHECKED_COMMANDS:
+            validate_glossary_profile(cfg.glossary_profile)
+        elif cmd in _RECOVERY_COMMANDS:
+            pass
+        else:
+            return 2
+
+        # Opening WorkspaceStore immediately enables WAL and migrates the file.
+        workspace = cfg.workspace_db_path
+        for source in (cfg.derived_db_path, cfg.ref_master_db_path, cfg.resolved_glossary_path):
+            if source is None:
+                continue
+            if workspace.resolve() == source.resolve() or (
+                workspace.exists() and source.exists() and workspace.samefile(source)
+            ):
+                raise DatabaseSafetyError("Workspace aliases a configured input file")
+        with WorkspaceStore(workspace) as store:
+            if check_v2_workspace:
+                require_v2_workspace_snapshot(store, operation=cmd)
+
+            if cmd == "extract":
+                if preloaded_v3_snapshot is not None:
+                    res = extract_derived_db(
+                        store=store,
+                        derived_db_path=cfg.derived_db_path,
+                        schema_path=cfg.extraction_schema_path,
+                        glossary=preloaded_v3_snapshot,
+                        ref_master_db_path=cfg.ref_master_db_path,
+                        reports_dir=cfg.reports_dir,
+                        copy_snapshot=args.copy_snapshot,
+                        glossary_path=cfg.resolved_glossary_path,
+                    )
+                else:
+                    glossary = load_and_sync_glossary(
+                        store,
+                        glossary_path=cfg.resolved_glossary_path,
+                        profile=cfg.glossary_profile,
+                        bundle=preloaded_glossary,
+                    )
+                    res = extract_derived_db(
+                        store=store,
+                        derived_db_path=cfg.derived_db_path,
+                        schema_path=cfg.extraction_schema_path,
+                        glossary=glossary,
+                        ref_master_db_path=cfg.ref_master_db_path,
+                        reports_dir=cfg.reports_dir,
+                        copy_snapshot=args.copy_snapshot,
+                        glossary_path=cfg.resolved_glossary_path,
+                    )
+                _emit(res.to_dict(), as_json=args.as_json)
+                return 0
+
+            if cmd == "index-tl":
+                res = index_priconnere_tl(
+                    store=store,
+                    tl_text_dir=cfg.tl_text_dir,
+                    tl_config_ini=cfg.tl_config_ini,
+                )
+                _emit(res.to_dict(), as_json=args.as_json)
+                return 0
+
+            if cmd == "sync-edits":
+                glossary = load_and_sync_glossary(
+                    store,
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=cfg.glossary_profile,
+                    bundle=preloaded_glossary,
+                )
+                res = sync_manual_edits(
+                    store=store,
+                    tl_text_dir=cfg.tl_text_dir,
+                    glossary=glossary,
+                    val_config=cfg.validation,
+                )
+                _emit(res, as_json=args.as_json)
+                return 0 if res.get("files_blocked", 0) == 0 else 5
+
+            if cmd == "seed":
+                res = seed_from_corpus(store)
+                _emit(res.to_dict(), as_json=args.as_json)
+                return 0
+
+            if cmd == "status":
+                _emit(store.get_status_summary(), as_json=args.as_json)
+                return 0
+
+            if cmd == "split":
+                glossary = load_and_sync_glossary(
+                    store,
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=cfg.glossary_profile,
+                    bundle=preloaded_glossary,
+                )
+                res = split_workpacks(
+                    store=store,
+                    workpack_dir=cfg.workpack_dir,
+                    glossary=glossary,
+                    split_config=cfg.split,
+                    statuses=_parse_csv(args.status),
+                    categories=_parse_csv(args.category),
+                    unit_ids=_parse_int_csv(args.unit),
+                    limit=args.limit,
+                    pattern_rules_path=cfg.pattern_rules_path,
+                    clean_stale=args.clean_stale,
+                    include_skill_action_regex=args.include_skill_action_regex,
+                )
+                _emit(res.to_dict(), as_json=args.as_json)
+                return 0
+
+            if cmd == "env-init":
+                glossary = load_and_sync_glossary(
+                    store,
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=cfg.glossary_profile,
+                    bundle=preloaded_glossary,
+                )
+                res = build_translation_environment(
+                    workpack_dir=cfg.workpack_dir,
+                    priconne_tl_root=cfg.priconne_tl_root,
+                    glossary=glossary,
+                )
+                _emit(res, as_json=args.as_json)
+                return 0
+
+            if cmd == "import":
+                glossary = load_and_sync_glossary(
+                    store,
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=cfg.glossary_profile,
+                    bundle=preloaded_glossary,
+                )
+                res = import_responses(
+                    store=store,
+                    responses_dir=args.responses_dir or (cfg.workpack_dir / "responses"),
+                    glossary=glossary,
+                    val_config=cfg.validation,
+                    origin=args.origin,
+                    promote_clean=args.promote_clean,
+                )
+                _emit(res.to_dict(), as_json=args.as_json)
+                return 0 if not res.parse_errors else 5
+
+            if cmd == "validate":
+                glossary = load_and_sync_glossary(
+                    store,
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=cfg.glossary_profile,
+                    bundle=preloaded_glossary,
+                )
+                statuses = _parse_csv(args.status) or ["DRAFT", "REVIEWED", "FLAGGED"]
+                ph = ",".join("?" for _ in statuses)
+                rows = [
+                    dict(r)
+                    for r in store.conn.execute(
+                        f"""
+                        SELECT e.*, t.en_text, t.status AS tl_status, t.origin, t.origin_ref
+                        FROM entries e
+                        JOIN translations t ON t.entry_id = e.entry_id
+                        WHERE e.presence_status = 'ACTIVE' AND t.status IN ({ph})
+                        """,
+                        statuses,
+                    ).fetchall()
+                ]
+                passed = 0
+                flagged = 0
+                now = utc_now_iso()
+                with store.transaction():
+                    for r in rows:
+                        vres = validate_translation(
+                            entry=r,
+                            en_text=str(r["en_text"]),
+                            glossary=glossary,
+                            val_config=cfg.validation,
+                            store=store,
+                        )
+                        if vres.ok:
+                            passed += 1
+                            new_status = "REVIEWED" if r["tl_status"] == "FLAGGED" else str(r["tl_status"])
+                        else:
+                            flagged += 1
+                            new_status = "FLAGGED"
+                        store.upsert_translation(
+                            entry_id=str(r["entry_id"]),
+                            source_sha256=str(r["source_sha256"]),
+                            en_text=str(r["en_text"]),
+                            status=new_status,
+                            origin=str(r["origin"]),
+                            origin_ref=str(r["origin_ref"]),
+                            validation=vres.to_dict(),
+                            now_iso=now,
+                        )
+                _emit({"checked": len(rows), "passed": passed, "flagged": flagged}, as_json=args.as_json)
+                return 0 if flagged == 0 else 5
+
+            if cmd == "approve":
+                allowed = ["REVIEWED", "DRAFT"] if args.include_draft else ["REVIEWED"]
+                ph = ",".join("?" for _ in allowed)
+                sql = f"""
+                    UPDATE translations
+                    SET status = 'APPROVED', updated_at = ?
+                    WHERE status IN ({ph})
+                      AND entry_id IN (SELECT entry_id FROM entries WHERE presence_status = 'ACTIVE'
+                """
+                params: list[Any] = [utc_now_iso(), *allowed]
+                cats = _parse_csv(args.category)
+                if cats:
+                    cph = ",".join("?" for _ in cats)
+                    sql += f" AND category IN ({cph})"
+                    params.extend(cats)
+                sql += ")"
+                with store.transaction() as conn:
+                    cur = conn.execute(sql, params)
+                    approved = cur.rowcount
+                _emit({"approved": approved}, as_json=args.as_json)
+                return 0
+
+            if cmd == "export":
+                res = export_translations(
+                    store=store,
+                    tl_root=cfg.priconne_tl_root,
+                    tl_text_dir=cfg.tl_text_dir,
+                    staging_dir=cfg.staging_dir,
+                    archive_dir=cfg.archive_dir,
+                    pattern_rules_path=cfg.pattern_rules_path,
+                    min_status=args.min_status,
+                    categories=_parse_csv(args.category),
+                    unit_ids=_parse_int_csv(args.unit),
+                    apply_to_tl=args.apply,
+                    dry_run=args.dry_run,
+                    stage=args.stage,
+                    force_overwrite_manual=args.force,
+                    retire_duplicates=args.retire_duplicates,
+                    allow_vertical_wrap=args.allow_vertical_wrap,
+                    verify_dotnet=args.verify_dotnet,
+                    include_skill_action_regex=args.include_skill_action_regex,
+                )
+                _emit(res.to_dict(), as_json=args.as_json)
+                return 0
+
+            if cmd == "effective-map":
+                before = simulate_xuat_load(cfg.tl_text_dir)
+                overlay: dict[str, str] = {}
+                if args.staged:
+                    staged_root = cfg.staging_dir / MANAGED_ROOT
+                    if not staged_root.is_dir():
+                        raise FileNotFoundError(f"Staged directory not found: {staged_root}")
+                    for fpath in sorted(staged_root.rglob("*.txt")):
+                        rel = fpath.relative_to(cfg.staging_dir).as_posix()
+                        overlay[rel] = fpath.read_text(encoding="utf-8-sig", errors="replace")
+                else:
+                    rules = load_pattern_rules(cfg.pattern_rules_path)
+                    plans, _sk, _w, _op = build_export_plans(
+                        store=store,
+                        min_status=args.min_status,
+                        pattern_rules=rules,
+                        include_skill_action_regex=args.include_skill_action_regex,
+                    )
+                    for p in plans:
+                        overlay[p.rel_path] = p.content
+                after = simulate_xuat_load(cfg.tl_text_dir, overlay_files=overlay)
+                diff = diff_effective_maps(before, after, managed_prefix=f"{MANAGED_ROOT}/")
+                _emit(diff, as_json=args.as_json)
+                return 0
+
+            if cmd == "undo":
+                if args.list_runs:
+                    _emit({"runs": list_archive_runs(store)}, as_json=args.as_json)
+                    return 0
+                if not args.latest and not args.run_id:
+                    parser.error("Specify --list, --latest, or --run-id <id>")
+                res = undo_run(
+                    store=store,
+                    tl_text_dir=cfg.tl_text_dir,
+                    run_id=None if args.latest else args.run_id,
+                    target_file=args.target_file,
+                    force=args.force,
+                )
+                _emit(res, as_json=args.as_json)
+                return 0
+
+            if cmd == "audit":
+                glossary = load_and_sync_glossary(
+                    store,
+                    glossary_path=cfg.resolved_glossary_path,
+                    profile=cfg.glossary_profile,
+                    bundle=preloaded_glossary,
+                )
+                rep = audit_priconnere_tl(
+                    tl_text_dir=cfg.tl_text_dir,
+                    glossary=glossary,
+                    val_config=cfg.validation,
+                    store=store,
+                )
+                out_dir = args.out_dir or cfg.reports_dir
+                jpath, mpath = write_audit_reports(rep, out_dir)
+                payload: dict[str, Any] = {
+                    "json_report": str(jpath),
+                    "md_report": str(mpath),
+                    "files_scanned": rep.files_scanned,
+                    "entries_scanned": rep.entries_scanned,
+                    "counts_by_severity": rep.counts_by_severity,
+                    "counts_by_category": rep.counts_by_category,
+                }
+                if args.emit_fix_workpacks:
+                    payload["fix_workpacks"] = emit_audit_fix_workpacks(rep, cfg.workpack_dir)
+                _emit(payload, as_json=args.as_json)
+                return 0
+
+            if cmd == "run":
+                res = run_full_pipeline(
+                    cfg=cfg,
+                    store=store,
+                    backend_name=args.backend,
+                    categories=_parse_csv(args.category),
+                    unit_ids=_parse_int_csv(args.unit),
+                    limit=args.limit,
+                    apply_to_tl=args.apply,
+                    retire_duplicates=args.retire_duplicates,
+                    copy_snapshot=args.copy_snapshot,
+                    include_skill_action_regex=args.include_skill_action_regex,
+                )
+                _emit(res, as_json=args.as_json)
+                return 0
+
+            if cmd == "finish":
+                res = run_finish_pipeline(
+                    cfg=cfg,
+                    store=store,
+                    responses_dir=args.responses_dir,
+                    categories=_parse_csv(args.category),
+                    apply_to_tl=args.apply,
+                    retire_duplicates=args.retire_duplicates,
+                    include_skill_action_regex=args.include_skill_action_regex,
+                )
+                _emit(res, as_json=args.as_json)
+                return 0
+
+            return 2
+    except ExportConflictError as exc:
+        _emit(
+            {
+                "error": "EXPORT_CONFLICT",
+                "message": str(exc),
+                "conflicts": [c.to_dict() for c in exc.conflicts],
+            },
+            as_json=args.as_json,
+        )
+        return 5
+    except DatabaseSafetyError as exc:
+        _emit({"error": "DATABASE_SAFETY_ERROR", "message": str(exc)}, as_json=args.as_json)
+        return 3
+    except GlossaryProfileError as exc:
+        _emit({"error": "GLOSSARY_PROFILE_ERROR", "message": str(exc)}, as_json=args.as_json)
+        return 4
+    except GlossaryV3Error as exc:
+        _emit(
+            {
+                "error": "GLOSSARY_V3_ERROR",
+                "code": exc.code,
+                "location": exc.location,
+                "message": str(exc),
+            },
+            as_json=args.as_json,
+        )
+        return 4
+    except GlossarySchemaError as exc:
+        _emit({"error": "GLOSSARY_SCHEMA_ERROR", "message": str(exc)}, as_json=args.as_json)
+        return 4
+    except SchemaDriftError as exc:
+        _emit({"error": "SCHEMA_DRIFT", "message": str(exc)}, as_json=args.as_json)
+        return 4
+    except FileNotFoundError as exc:
+        _emit({"error": "NOT_FOUND", "message": str(exc)}, as_json=args.as_json)
+        return 3
+    except Exception as exc:
+        _emit({"error": type(exc).__name__, "message": str(exc)}, as_json=args.as_json)
+        return 1

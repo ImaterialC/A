@@ -1,0 +1,203 @@
+FFFFFFFFFFFFFFFFFFFFFFFFF                                                [100%]
+=================================== FAILURES ===================================
+_________________________ test_workspace_source_alias __________________________
+tests/test_sandbox_guards.py:87: in test_workspace_source_alias
+    assert (rc, src.read_bytes() == before) == (3, True)
+E   assert (0, False) == (3, True)
+E     
+E     At index 0 diff: 0 != 3
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+snapshot: None
+entries: {}
+translations_active: {}
+categories: []
+corpus_by_ownership: {}
+managed_files: 0
+archived_lines: {}
+active_archive_runs: 0
+workpacks: {}
+______________________________ test_wal_snapshot _______________________________
+tests/test_sandbox_guards.py:102: in test_wal_snapshot
+    assert snapshot.execute("SELECT COUNT(*) FROM sample").fetchone()[0] == 1
+E   assert 0 == 1
+_____________________ test_approved_human_untouched[True] ______________________
+tests/test_sandbox_guards.py:114: in test_approved_human_untouched
+    assert tuple(row) == ("Human", "APPROVED", "human")
+E   AssertionError: assert ('Agent', 'RE...ED', 'web_ai') == ('Human', 'APPROVED', 'human')
+E     
+E     At index 0 diff: 'Agent' != 'Human'
+E     Use -v to get more diff
+_____________________ test_approved_human_untouched[False] _____________________
+tests/test_sandbox_guards.py:114: in test_approved_human_untouched
+    assert tuple(row) == ("Human", "APPROVED", "human")
+E   AssertionError: assert ('Agent', 'RE...ED', 'web_ai') == ('Human', 'APPROVED', 'human')
+E     
+E     At index 0 diff: 'Agent' != 'Human'
+E     Use -v to get more diff
+_____________________ test_bad_response_no_write[kwargs0] ______________________
+tests/test_sandbox_guards.py:128: in test_bad_response_no_write
+    assert res.entries_imported == 0 and res.parse_errors
+E   assert (1 == 0)
+E    +  where 1 = ImportResult(files_processed=1, entries_imported=1, entries_passed=1, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]).entries_imported
+_____________________ test_bad_response_no_write[kwargs1] ______________________
+tests/test_sandbox_guards.py:128: in test_bad_response_no_write
+    assert res.entries_imported == 0 and res.parse_errors
+E   assert (0 == 0 and [])
+E    +  where 0 = ImportResult(files_processed=1, entries_imported=0, entries_passed=0, entries_flagged=0, entries_skipped_unknown=1, parse_errors=[]).entries_imported
+E    +  and   [] = ImportResult(files_processed=1, entries_imported=0, entries_passed=0, entries_flagged=0, entries_skipped_unknown=1, parse_errors=[]).parse_errors
+_____________________ test_bad_response_no_write[kwargs2] ______________________
+tests/test_sandbox_guards.py:128: in test_bad_response_no_write
+    assert res.entries_imported == 0 and res.parse_errors
+E   assert (1 == 0)
+E    +  where 1 = ImportResult(files_processed=1, entries_imported=1, entries_passed=1, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]).entries_imported
+_____________________ test_bad_response_no_write[kwargs3] ______________________
+tests/test_sandbox_guards.py:128: in test_bad_response_no_write
+    assert res.entries_imported == 0 and res.parse_errors
+E   assert (2 == 0)
+E    +  where 2 = ImportResult(files_processed=1, entries_imported=2, entries_passed=2, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]).entries_imported
+__________________________ test_partial_not_validated __________________________
+tests/test_sandbox_guards.py:135: in test_partial_not_validated
+    assert sample[1].conn.execute("SELECT status FROM workpacks").fetchone()[0] == "IMPORTED"
+E   AssertionError: assert 'VALIDATED' == 'IMPORTED'
+E     
+E     - IMPORTED
+E     + VALIDATED
+_______________________ test_drift_cannot_be_revalidated _______________________
+tests/test_sandbox_guards.py:148: in test_drift_cannot_be_revalidated
+    assert row is None, tuple(row)
+E   AssertionError: ('REVIEWED', 'changed')
+E   assert <sqlite3.Row object at 0x7fa61680c910> is None
+----------------------------- Captured stdout call -----------------------------
+checked: 1
+passed: 1
+flagged: 0
+____________________________ test_broken_provenance ____________________________
+tests/test_sandbox_guards.py:154: in test_broken_provenance
+    with pytest.raises(GlossaryProfileError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE GlossaryProfileError
+______________________ test_dirty_or_untracked_file[True] ______________________
+tests/test_sandbox_guards.py:174: in test_dirty_or_untracked_file
+    assert p.exists() and p.read_bytes() == b"manual=unique\n"
+E   AssertionError: assert (False)
+E    +  where False = exists()
+E    +    where exists = PosixPath('/tmp/pytest-of-agent/pytest-11/test_dirty_or_untracked_file_T0/PriconneRe-TL/src/BepInEx/Translation/en/Text/0_MasterDB/Items.txt').exists
+_____________________ test_dirty_or_untracked_file[False] ______________________
+tests/test_sandbox_guards.py:174: in test_dirty_or_untracked_file
+    assert p.exists() and p.read_bytes() == b"manual=unique\n"
+E   AssertionError: assert (True and b'// [mimi:ma...3\xb3=Human\n' == b'manual=unique\n'
+E    +  where True = exists()
+E    +    where exists = PosixPath('/tmp/pytest-of-agent/pytest-11/test_dirty_or_untracked_file_F0/PriconneRe-TL/src/BepInEx/Translation/en/Text/0_MasterDB/Items.txt').exists
+E     
+E     At index 0 diff: b'/' != b'm'
+E     Use -v to get more diff)
+_____________________ test_undo_preserves_recreated_orphan _____________________
+tests/test_sandbox_guards.py:191: in test_undo_preserves_recreated_orphan
+    assert p.read_bytes() == b"new=work\n"
+E   AssertionError: assert b'// [mimi:ma...3\xb3=Human\n' == b'new=work\n'
+E     
+E     At index 0 diff: b'/' != b'n'
+E     Use -v to get more diff
+_______________________ test_undo_blocks_missing_backup ________________________
+tests/test_sandbox_guards.py:202: in test_undo_blocks_missing_backup
+    with pytest.raises(RuntimeError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE RuntimeError
+________________________ test_finish_bad_json_no_apply _________________________
+tests/test_sandbox_guards.py:227: in test_finish_bad_json_no_apply
+    assert (rc != 0, (cfg.tl_text_dir / "0_MasterDB" / "Items.txt").is_file()) == (True, False)
+E   assert (False, True) == (True, False)
+E     
+E     At index 0 diff: False != True
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+import: {"files_processed": 0, "entries_imported": 0, "entries_passed": 0, "entries_flagged": 0, "entries_skipped_unknown": 0, "parse_errors": ["bad.json: Could not locate a valid JSON object/array in response"]}
+export: {"run_id": "run_20261219_051831_968452_000008", "applied": true, "dry_run": false, "staged": false, "output_root": "/tmp/pytest-of-agent/pytest-11/test_finish_bad_json_no_apply0/PriconneRe-TL/src/BepInEx/Translation/en/Text/0_MasterDB", "files_planned": 1, "entries_exported": 1, "entries_skipped_codec": 0, "orphans_pruned": 0, "duplicate_identical_count": 0, "duplicate_conflicting_count": 0, "duplicate_files_count": 0, "archive_summary": null, "warnings": ["Skipped 1 skill_action_regex entry/entries (0 eligible at current min_status): skill_action regex export is disabled by default until multi-action _detailTextList assembly parity is verified; pass --include-skill-action-regex to opt in (see docs/ledger/PLUGINS_AND_SKILL_HOOKS.md)."]}
+audit: {"json_report": "/tmp/mimi-review.DWteYQA4/reports/audit_report.json", "md_report": "/tmp/mimi-review.DWteYQA4/reports/audit_report.md", "counts_by_severity": {}}
+________________________ test_resplit_changes_identity _________________________
+tests/test_sandbox_guards.py:241: in test_resplit_changes_identity
+    assert item["workpack_id"] not in ids
+E   AssertionError: assert 'items_Items_p01' not in ['items_Items_p01']
+_________________________ test_out_of_pack_existing_id _________________________
+tests/test_sandbox_guards.py:251: in test_out_of_pack_existing_id
+    assert respond(sample, target=outside).entries_imported == 0
+E   AssertionError: assert 1 == 0
+E    +  where 1 = ImportResult(files_processed=1, entries_imported=1, entries_passed=1, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]).entries_imported
+E    +    where ImportResult(files_processed=1, entries_imported=1, entries_passed=1, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]) = respond((MimiConfig(project_root=PosixPath('/tmp/mimi-review.DWteYQA4/control'), derived_db_path=PosixPath('/tmp/pytest-of-age...t-11/test_out_of_pack_existing_id0/PriconneRe-TL/docs/glossary/glossary.json'), <sqlite3.Row object at 0x7fa616c27f40>), target='2825670c2e4552bbca021818e50620f949c10ee278247e02f2b04a88b252f94f')
+_____________________________ test_undo_wrong_root _____________________________
+tests/test_sandbox_guards.py:266: in test_undo_wrong_root
+    assert path.exists()
+E   AssertionError: assert False
+E    +  where False = exists()
+E    +    where exists = PosixPath('/tmp/pytest-of-agent/pytest-11/test_undo_wrong_root0/other/Text/0_MasterDB/Items.txt').exists
+___________________________ test_non_utf8_retirement ___________________________
+tests/test_sandbox_guards.py:290: in test_non_utf8_retirement
+    assert p.read_bytes() == initial
+E   AssertionError: assert b'Other=\xef\xbf\xbd\r\n' == b'\xe3\x83\x9...ther=\x80\r\n'
+E     
+E     At index 0 diff: b'O' != b'\xe3'
+E     Use -v to get more diff
+___________________________ test_bad_linked_metadata ___________________________
+tests/test_sandbox_guards.py:297: in test_bad_linked_metadata
+    assert respond(sample).entries_imported == 0
+E   AssertionError: assert 1 == 0
+E    +  where 1 = ImportResult(files_processed=1, entries_imported=1, entries_passed=1, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]).entries_imported
+E    +    where ImportResult(files_processed=1, entries_imported=1, entries_passed=1, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]) = respond((MimiConfig(project_root=PosixPath('/tmp/mimi-review.DWteYQA4/control'), derived_db_path=PosixPath('/tmp/pytest-of-age...ytest-11/test_bad_linked_metadata0/PriconneRe-TL/docs/glossary/glossary.json'), <sqlite3.Row object at 0x7fa616860310>))
+_________________________ test_partial_finish_no_apply _________________________
+tests/test_sandbox_guards.py:325: in test_partial_finish_no_apply
+    assert (rc != 0, (cfg.tl_text_dir / "0_MasterDB" / "Items.txt").is_file()) == (True, False)
+E   assert (False, True) == (True, False)
+E     
+E     At index 0 diff: False != True
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+import: {"files_processed": 1, "entries_imported": 1, "entries_passed": 1, "entries_flagged": 0, "entries_skipped_unknown": 0, "parse_errors": []}
+export: {"run_id": "run_20261219_051832_062305_000011", "applied": true, "dry_run": false, "staged": false, "output_root": "/tmp/pytest-of-agent/pytest-11/test_partial_finish_no_apply0/PriconneRe-TL/src/BepInEx/Translation/en/Text/0_MasterDB", "files_planned": 1, "entries_exported": 1, "entries_skipped_codec": 0, "orphans_pruned": 0, "duplicate_identical_count": 0, "duplicate_conflicting_count": 0, "duplicate_files_count": 0, "archive_summary": null, "warnings": ["Skipped 1 skill_action_regex entry/entries (0 eligible at current min_status): skill_action regex export is disabled by default until multi-action _detailTextList assembly parity is verified; pass --include-skill-action-regex to opt in (see docs/ledger/PLUGINS_AND_SKILL_HOOKS.md)."]}
+audit: {"json_report": "/tmp/mimi-review.DWteYQA4/reports/audit_report.json", "md_report": "/tmp/mimi-review.DWteYQA4/reports/audit_report.md", "counts_by_severity": {}}
+___________________ test_old_pack_cannot_replace_new_review ____________________
+tests/test_sandbox_guards.py:342: in test_old_pack_cannot_replace_new_review
+    assert store.conn.execute("SELECT en_text FROM translations").fetchone()[0] == "New"
+E   AssertionError: assert 'First' == 'New'
+E     
+E     - New
+E     + First
+_______________________ test_partial_id_set_unknown_only _______________________
+tests/test_sandbox_guards.py:347: in test_partial_id_set_unknown_only
+    assert sample[1].conn.execute("SELECT status FROM workpacks").fetchone()[0] == "OPEN"
+E   AssertionError: assert 'VALIDATED' == 'OPEN'
+E     
+E     - OPEN
+E     + VALIDATED
+________________ test_mixed_workpack_preserves_protected_member ________________
+tests/test_sandbox_guards.py:369: in test_mixed_workpack_preserves_protected_member
+    assert result.entries_imported == 0
+E   assert 2 == 0
+E    +  where 2 = ImportResult(files_processed=1, entries_imported=2, entries_passed=2, entries_flagged=0, entries_skipped_unknown=0, parse_errors=[]).entries_imported
+=========================== short test summary info ============================
+FAILED tests/test_sandbox_guards.py::test_workspace_source_alias - assert (0,...
+FAILED tests/test_sandbox_guards.py::test_wal_snapshot - assert 0 == 1
+FAILED tests/test_sandbox_guards.py::test_approved_human_untouched[True] - As...
+FAILED tests/test_sandbox_guards.py::test_approved_human_untouched[False] - A...
+FAILED tests/test_sandbox_guards.py::test_bad_response_no_write[kwargs0] - as...
+FAILED tests/test_sandbox_guards.py::test_bad_response_no_write[kwargs1] - as...
+FAILED tests/test_sandbox_guards.py::test_bad_response_no_write[kwargs2] - as...
+FAILED tests/test_sandbox_guards.py::test_bad_response_no_write[kwargs3] - as...
+FAILED tests/test_sandbox_guards.py::test_partial_not_validated - AssertionEr...
+FAILED tests/test_sandbox_guards.py::test_drift_cannot_be_revalidated - Asser...
+FAILED tests/test_sandbox_guards.py::test_broken_provenance - Failed: DID NOT...
+FAILED tests/test_sandbox_guards.py::test_dirty_or_untracked_file[True] - Ass...
+FAILED tests/test_sandbox_guards.py::test_dirty_or_untracked_file[False] - As...
+FAILED tests/test_sandbox_guards.py::test_undo_preserves_recreated_orphan - A...
+FAILED tests/test_sandbox_guards.py::test_undo_blocks_missing_backup - Failed...
+FAILED tests/test_sandbox_guards.py::test_finish_bad_json_no_apply - assert (...
+FAILED tests/test_sandbox_guards.py::test_resplit_changes_identity - Assertio...
+FAILED tests/test_sandbox_guards.py::test_out_of_pack_existing_id - Assertion...
+FAILED tests/test_sandbox_guards.py::test_undo_wrong_root - AssertionError: a...
+FAILED tests/test_sandbox_guards.py::test_non_utf8_retirement - AssertionErro...
+FAILED tests/test_sandbox_guards.py::test_bad_linked_metadata - AssertionErro...
+FAILED tests/test_sandbox_guards.py::test_partial_finish_no_apply - assert (F...
+FAILED tests/test_sandbox_guards.py::test_old_pack_cannot_replace_new_review
+FAILED tests/test_sandbox_guards.py::test_partial_id_set_unknown_only - Asser...
+FAILED tests/test_sandbox_guards.py::test_mixed_workpack_preserves_protected_member
+25 failed in 0.53s

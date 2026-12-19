@@ -1,0 +1,185 @@
+........................................................................ [ 35%]
+F.F..................................................................... [ 70%]
+.........................................F...................            [100%]
+=================================== FAILURES ===================================
+___ test_v3_extract_full_report_idempotency_corpus_and_cross_profile_guards ____
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-9/test_v3_extract_full_report_id0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd140330920>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fd13febb6e0>
+
+    def test_v3_extract_full_report_idempotency_corpus_and_cross_profile_guards(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        db_path = _build_rt03_derived_db(tmp_path / "inputs" / "master_cdb_derived.db")
+        tl_root = create_synthetic_priconne_tl(tmp_path / "PriconneRe-TL")
+        v3_path = _write_v3_glossary(tmp_path / "v3" / "glossary.json")
+        cfg = _make_cfg(tmp_path, db_path, tl_root, v3_path)
+        monkeypatch.setenv("MIMI_REPORTS_DIR", str(cfg.reports_dir))
+    
+        # Populate a mixed v2 -> v3 workspace: pre-existing glossary_terms, translations, and tl_corpus entries
+        with WorkspaceStore(cfg.workspace_db_path) as store:
+            v2_bundle = load_and_sync_glossary(store, priconne_tl_root=tl_root)
+            # Seed a legacy v2 extraction first to populate entries & translations for discrepancy tests
+            extract_derived_db(
+                store=store,
+                derived_db_path=db_path,
+                schema_path=cfg.extraction_schema_path,
+                glossary=v2_bundle,
+            )
+            prior_terms = store.conn.execute(
+                "SELECT kind, jp, preferred_en FROM glossary_terms ORDER BY kind, jp"
+            ).fetchall()
+            assert len(prior_terms) > 0
+    
+            # Add an existing translation mismatch on unit_data 103601 ('キョウカ' -> 'WrongKyouka')
+            ud_kyouka = store.conn.execute(
+                "SELECT entry_id, source_sha256 FROM entries "
+                "WHERE source_table='unit_data' AND record_key='unit_id=103601' AND field_path='unit_name'"
+            ).fetchone()
+            store.upsert_translation(
+                entry_id=str(ud_kyouka["entry_id"]),
+                source_sha256=str(ud_kyouka["source_sha256"]),
+                en_text="WrongKyouka",
+                status="REVIEWED",
+                origin="human",
+                commit=True,
+            )
+            # Add an existing translation on shared-key emblem 'キョウカ' -> 'EmblemKyoka'
+            emb_kyouka = store.conn.execute(
+                "SELECT entry_id, source_sha256 FROM entries "
+                "WHERE source_table='emblem_data' AND record_key='emblem_id=1' AND field_path='emblem_name'"
+            ).fetchone()
+            store.upsert_translation(
+                entry_id=str(emb_kyouka["entry_id"]),
+                source_sha256=str(emb_kyouka["source_sha256"]),
+                en_text="EmblemKyoka",
+                status="APPROVED",
+                origin="human",
+                commit=True,
+            )
+            # Insert unscoped corpus entries (disagreement + blank_mapping) and a scoped entry (must be ignored)
+            from mimi.xuat.lookup_forms import compute_four_forms
+    
+            k_kyouka = compute_four_forms("\u30ad\u30e7\u30a6\u30ab").trimmed_collapsed_sha
+            k_maho = compute_four_forms("\u30de\u30db").trimmed_collapsed_sha
+            with store.transaction() as conn:
+                conn.execute(
+                    "INSERT INTO tl_corpus_files(rel_path, file_sha256, ownership, line_count, key_count, regex_count, indexed_at) "
+                    "VALUES ('Common.txt', 'abc', 'UNMANAGED', 3, 3, 0, '2026-12-18T00:00:00Z')"
+                )
+                fid = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
+                conn.executemany(
+                    "INSERT INTO tl_corpus_entries("
+                    "file_id, line_no, raw_key, decoded_key, form_exact_sha, form_trim_sha, "
+                    "form_collapsed_sha, form_trim_collapsed_sha, en_value, scope_json"
+                    ") VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    [
+                        (fid, 1, "\u30ad\u30e7\u30a6\u30ab", "\u30ad\u30e7\u30a6\u30ab", k_kyouka, k_kyouka, k_kyouka, k_kyouka, "Kyoka", None),
+                        (fid, 2, "\u30de\u30db", "\u30de\u30db", k_maho, k_maho, k_maho, k_maho, "   ", ""),
+                        (fid, 3, "\u30ad\u30e7\u30a6\u30ab", "\u30ad\u30e7\u30a6\u30ab", k_kyouka, k_kyouka, k_kyouka, k_kyouka, "ScopedOther", '{"scope": 1}'),
+                    ],
+                )
+    
+        # Run v3 extract via CLI
+        rc = cli.main(
+            [
+                "--json",
+                "--glossary-profile",
+                GLOSSARY_PROFILE_V3,
+                "--glossary-path",
+                str(v3_path),
+                "--derived-db",
+                str(db_path),
+                "--tl-root",
+                str(tl_root),
+                "--workspace-db",
+                str(cfg.workspace_db_path),
+                "extract",
+            ]
+        )
+        out1 = json.loads(capsys.readouterr().out)
+>       assert rc == 0
+E       assert 3 == 0
+
+tests/test_glossary_v3_extract_and_candidates.py:852: AssertionError
+____________________ test_v3_extract_cp1252_stdout_fallback ____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-9/test_v3_extract_cp1252_stdout_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd13fed44d0>
+
+    def test_v3_extract_cp1252_stdout_fallback(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        db_path = _build_rt03_derived_db(tmp_path / "inputs" / "master_cdb_derived.db")
+        tl_root = create_synthetic_priconne_tl(tmp_path / "PriconneRe-TL")
+        v3_path = _write_v3_glossary(tmp_path / "v3" / "glossary.json")
+        cfg = _make_cfg(tmp_path, db_path, tl_root, v3_path)
+        monkeypatch.setenv("MIMI_REPORTS_DIR", str(cfg.reports_dir))
+    
+        raw_buf = io.BytesIO()
+        cp1252_stdout = io.TextIOWrapper(raw_buf, encoding="cp1252", errors="strict")
+        monkeypatch.setattr(sys, "stdout", cp1252_stdout)
+    
+        rc = cli.main(
+            [
+                "--json",
+                "--glossary-profile",
+                GLOSSARY_PROFILE_V3,
+                "--glossary-path",
+                str(v3_path),
+                "--derived-db",
+                str(db_path),
+                "--tl-root",
+                str(tl_root),
+                "--workspace-db",
+                str(cfg.workspace_db_path),
+                "extract",
+            ]
+        )
+        cp1252_stdout.flush()
+        payload = json.loads(raw_buf.getvalue().decode("cp1252", errors="strict"))
+>       assert rc == 0
+E       assert 3 == 0
+
+tests/test_glossary_v3_extract_and_candidates.py:1249: AssertionError
+_____ test_chara_story_regex_requires_ascii_numbers_and_group1_dictionary ______
+
+synthetic_env = (MimiConfig(project_root=PosixPath('/tmp/mimi-review.DWteYQA4/Leave-it-to-Mimi'), derived_db_path=PosixPath('/tmp/pyte...puts/master_cdb_derived.db'), PosixPath('/tmp/pytest-of-agent/pytest-9/test_chara_story_regex_require0/PriconneRe-TL'))
+
+    def test_chara_story_regex_requires_ascii_numbers_and_group1_dictionary(synthetic_env) -> None:
+        cfg, derived_db, tl_root = synthetic_env
+        conn = sqlite3.connect(derived_db)
+        try:
+            conn.execute(
+                "UPDATE chara_story_status SET unlock_story_name=? WHERE story_id=1036001",
+                ("\u30ad\u30e7\u30a6\u30ab\u306e\u30a8\u30d4\u30bd\u30fc\u30c9\u7b2c1\u8a71",),
+            )
+            conn.execute(
+                "INSERT INTO chara_story_status(story_id, chara_id_1, unlock_story_name) VALUES (?,?,?)",
+                (1036002, 1036, "\u30ad\u30e7\u30a6\u30ab\u306e\u30a8\u30d4\u30bd\u30fc\u30c9\u7b2c\uff11\u8a71"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        (cfg.tl_text_dir / "Dictionary.txt").write_text("\u30ad\u30e7\u30a6\u30ab=Kyouka\n", encoding="utf-8")
+        with WorkspaceStore(cfg.workspace_db_path) as store:
+            glossary = load_and_sync_glossary(store, priconne_tl_root=tl_root)
+            extract_derived_db(store=store, derived_db_path=derived_db, schema_path=cfg.extraction_schema_path, glossary=glossary)
+            index_priconnere_tl(store=store, tl_text_dir=cfg.tl_text_dir)
+            known = {
+                str(row[0]) for row in store.conn.execute(
+                    "SELECT DISTINCT form_trim_collapsed_sha FROM tl_corpus_entries"
+                )
+            }
+            rules = load_pattern_rules(cfg.pattern_rules_path)
+>           rule = next(item for item in rules if item.rule_id == "chara_story_episode")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           StopIteration
+
+tests/test_phase6_regressions.py:343: StopIteration
+=========================== short test summary info ============================
+FAILED tests/test_glossary_v3_extract_and_candidates.py::test_v3_extract_full_report_idempotency_corpus_and_cross_profile_guards
+FAILED tests/test_glossary_v3_extract_and_candidates.py::test_v3_extract_cp1252_stdout_fallback
+FAILED tests/test_phase6_regressions.py::test_chara_story_regex_requires_ascii_numbers_and_group1_dictionary
+3 failed, 202 passed in 1.37s

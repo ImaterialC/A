@@ -1,0 +1,145 @@
+{
+  "coverage": {
+    "ok": true,
+    "scope": "read_only_masterdb_coverage_only",
+    "profile": "v3-safe-external-1",
+    "schema_version": 3,
+    "counts": {
+      "unit_data_total": 465,
+      "unit_data_resolved": 447,
+      "unit_data_unresolved": 18,
+      "playable_units_total": 378,
+      "playable_units_resolved": 378,
+      "playable_units_unresolved": 0,
+      "playable_by_source": {
+        "character": 129,
+        "character_variant": 243,
+        "non_playable_unit": 4,
+        "unit_override": 2
+      },
+      "non_playable_units_total": 87,
+      "non_playable_units_resolved": 69,
+      "non_playable_units_unresolved": 18,
+      "non_playable_by_source": {
+        "character": 43,
+        "character_variant": 18,
+        "non_playable_unit": 8,
+        "unresolved": 18
+      },
+      "applicable_variants_total": 61,
+      "applicable_variants_resolved": 61,
+      "applicable_variants_missing": 0,
+      "guilds_total": 26,
+      "guilds_resolved": 26,
+      "guilds_missing": 0,
+      "guilds_conflicting": 0
+    }
+  },
+  "extract": {
+    "snapshot_id": 1,
+    "game_version": "",
+    "db_sha256": "5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c",
+    "tables_processed": 31,
+    "total_extracted": 74649,
+    "new_entries": 74649,
+    "unchanged_entries": 0,
+    "changed_entries_marked_stale": 0,
+    "removed_entries": 0,
+    "unit_count": 465,
+    "quarantined_non_jp": 1189,
+    "warnings": [],
+    "glossary_profile": "v3-safe-external-1",
+    "glossary_sha256": "a29749047baa74a9257d9f0316ef6deaaa0d6d805b5935ca170efc08d7f64fa0",
+    "naming_summary": {
+      "deterministic_name_entries_total": 1183,
+      "candidates_resolved_total": 1113,
+      "unresolved_total": 70,
+      "reserved_from_llm_workpack_total": 1111,
+      "requires_manual_review_total": 72,
+      "unique_name_keys_total": 447,
+      "unique_resolved_candidate_keys_total": 382,
+      "by_table": {
+        "unit_background": {
+          "total": 356,
+          "resolved": 304,
+          "unresolved": 52
+        },
+        "unit_data": {
+          "total": 465,
+          "resolved": 447,
+          "unresolved": 18
+        },
+        "unit_profile": {
+          "total": 362,
+          "resolved": 362,
+          "unresolved": 0
+        }
+      },
+      "by_resolution_source": {
+        "character": 371,
+        "character_variant": 724,
+        "non_playable_unit": 12,
+        "unit_override": 6,
+        "unresolved": 70
+      },
+      "by_override_applicability": {
+        "applied_lexical_match": 4,
+        "authoritative_non_playable_unit": 12,
+        "authoritative_unit_override": 2,
+        "not_applicable": 1164,
+        "withheld_surface_mismatch": 1
+      },
+      "by_evidence_class": {
+        "authoritative_unit_data": 14,
+        "lexical_unique": 4,
+        "none": 1165
+      },
+      "discrepancies_total": 79,
+      "discrepancies_by_kind": {
+        "en_mismatch_with_unit_data": 1,
+        "jp_diff_en_agree": 6,
+        "missing_unit_data": 1,
+        "override_withheld": 1,
+        "unresolved_non_playable_unit_data": 18,
+        "unresolved_secondary_field": 52
+      },
+      "shared_keys_with_non_name_exposure": 364,
+      "shared_other_field_occurrences_total": 6469,
+      "shared_keys_with_candidate_en_conflict": 0,
+      "shared_keys_with_identity_ambiguity": 0,
+      "exposure_class_counts": {
+        "NAME_FIELDS_ONLY_SHARED": 5,
+        "SHARED_EXPOSED": 363,
+        "UNIQUE": 14,
+        "UNRESOLVED": 65
+      },
+      "other_exposure_fields_breakdown": {
+        "caravan_navi_comment.character_name": 47,
+        "dear_story_detail.sub_title": 1,
+        "emblem_data.emblem_name": 356,
+        "event_navi_comment.character_name": 5946,
+        "seven_navi_comment.character_name": 85,
+        "story_detail.sub_title": 1,
+        "story_detail.title": 1,
+        "unit_enemy_data.unit_name": 31,
+        "unit_profile.race": 1
+      }
+    }
+  },
+  "repeat": {
+    "snapshot_id": 2,
+    "game_version": "",
+    "db_sha256": "5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c",
+    "tables_processed": 31,
+    "total_extracted": 74649,
+    "new_entries": 0,
+    "unchanged_entries": 74649,
+    "changed_entries_marked_stale": 0,
+    "removed_entries": 0,
+    "unit_count": 465,
+    "quarantined_non_jp": 1189,
+    "warnings": [],
+    "glossary_profile": "v3-safe-external-1",
+    "glossary_sha256": "a29749047baa74a9257d9f0316ef6deaaa0d6d805b5935ca170efc08d7f64fa0"
+  }
+}

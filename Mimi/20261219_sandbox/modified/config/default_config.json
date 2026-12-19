@@ -1,0 +1,29 @@
+{
+  "derived_db_path": "D:\\Kyouka-Asset-Explorer-Beta\\master_cdb_derived.db",
+  "ref_master_db_path": "",
+  "priconne_tl_root": "C:\\[Gacha]\\PriconneRe-TL",
+  "glossary_path": "",
+  "glossary_profile": "v2",
+  "workspace_db_path": "data/mimi.db",
+  "archive_dir": "data/archive",
+  "workpack_dir": "workspace",
+  "staging_dir": "out/xuat",
+  "reports_dir": "reports",
+  "extraction_schema_path": "config/extraction_schema.json",
+  "pattern_rules_path": "config/pattern_rules.json",
+  "split": {
+    "max_entries_per_batch": 80,
+    "max_jp_chars_per_batch": 6000,
+    "max_terms_per_batch": 60
+  },
+  "validation": {
+    "max_dialogue_line_chars": 65,
+    "max_dialogue_lines": 3,
+    "max_ui_label_chars": 80
+  },
+  "runner": {
+    "timeout_seconds": 120,
+    "max_repair_rounds": 1,
+    "agent_cli_cmd": ""
+  }
+}
