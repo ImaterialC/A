@@ -1,6 +1,6 @@
 # M-OPS-01 · Three ways to dispatch translation work · Revision 3
 
-A maintainer should be able to give Codex or Antigravity one prompt, let it work through an assignment in order, and come back to a list of lines that need judgment. The useful guarantee is that Mimi can account for every line and refuse incomplete work. **A prompt cannot guarantee correct meaning.**
+Mimi will support GitHub MCP, ZIP and a single prompt for Codex or Antigravity. **A human reviews every pilot translation across all three methods.** Mimi checks completeness and structure. A reviewer checks the meaning against the source.
 
 This is a proposed amendment to [Revision 2](./2026-12-20_M-OPS-01_Implementation_PlanR2.md). It replaces the two-method limit and revises the pilot, worker, dashboard and collection rules below. Retain R2 for unchanged details, including its GitHub and ZIP procedures. [Revision 1](./2026-12-20_M-OPS-01_Implementation_Plan.md) and the [roadmap](./2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md) explain the original tradeoffs.
 
@@ -56,17 +56,28 @@ D would insert the job identity, allowed helper operations and exact invocation 
 
 **Context budget.** One short sentence can still carry a long glossary, tool output and session history. Start with R2 Precision and a checkpoint after every answer. Keep helper replies small. Measure calls, elapsed time, serialized bytes and token usage where visible. If a limit is approaching, stop after a confirmed save and report remaining work. A sudden interruption must also be recoverable mid-pack. Reading the next item does not clear chat history.
 
-## Collection and quality gaps
+## Pilot decision · Human review for all three methods
 
-**Proposal · Keep clean pilot translations in draft across all three methods.** R2 proposes `promote_clean=True`. The [importer](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/importer.py#L763-L814) can mark clean targets `REVIEWED`, which meets the [default export threshold](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/cli.py#L254-L282). “Increase damage by 10%” and “Decrease damage by 10%” can both look structurally valid.
+**Collect with `promote_clean=False` for GitHub MCP, ZIP and Agent.** This replaces R2’s collection example, importer argument and clean-result rule for the pilot. A structurally clean pack can be `VALIDATED` while each translation remains `DRAFT`. “Increase damage by 10%” and “Decrease damage by 10%” can both pass structural checks.
 
-Propose `promote_clean=False` for pilots. A pack may be `VALIDATED` while clean translations stay `DRAFT`. Show soft warnings separately and keep hard failures `FLAGGED`. Give the maintainer a local source and English comparison by ID with linked occurrences. Use scoped approval after review. A lower export threshold can still include drafts, so keep pilot data isolated. C never approves, acknowledges warnings or exports.
+| Result | What Mimi records | Next action |
+| --- | --- | --- |
+| Agent hold | A checkpoint with a reason. The pack stays pending outside import. | Resolve the missing information and finish the pack. |
+| Clean target | `DRAFT` awaiting human review | Compare the English with the source and check each linked use. |
+| Unacknowledged soft warning | `DRAFT` with a distinct warning badge | Review the meaning and the warning. Only the maintainer can acknowledge an acceptable warning. |
+| Hard failure | `FLAGGED` | Repair and validate again before approval. |
+
+**Review locally.** Show the reviewer the source, English, linked occurrences and findings by ID. Use [scoped approval](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/cli.py#L254-L282) only for the exact IDs checked. If a translation needs correction, review the revised text before approval. C never approves, acknowledges warnings, stages or exports.
+
+**Keep pilot data isolated.** The [importer](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/importer.py#L763-L814) can promote clean entries to `REVIEWED`, which meets the default export threshold. A lower threshold can include drafts. Keep production export outside the pilot. Finishing the pilot does not automatically enable promotion.
 
 **Keep evidence consistent.** The importer strips outer whitespace when saving. Reject unintended outer whitespace before submission and flag meaningful boundary whitespace for review. Preserve raw and canonical response digests separately. [V2 currently selects at most 60 terms](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/splitter.py#L766-L786). Surface overflow before dispatch instead of promising every match is present. Keep v3 exclusions intact.
 
 ## What the dashboard can prove
 
-Show separate counts for saved entries, held entries, complete packs, committed receipts and local review. List held IDs by pack and direct the maintainer to the local review view for reasons. For the example above, show **7/8 saved · 1 held · 0 unprocessed · 1/2 packs complete · 0 collected**. After C it reads **1 collected · 1 pending**. The four saved lines in the held pack remain intact.
+Show separate counts for saved entries, held entries, complete packs, committed receipts and local review. List held IDs by pack and direct the maintainer to the local review view for reasons. For the example above, show **7/8 saved · 1 held · 0 unprocessed · 1/2 packs complete · 0 collected**. If each of the three entries in the second pack maps to one clean target, C shows **1 pack collected · 1 pending · 3 drafts awaiting review · 0 approved**. The four saved lines in the held pack remain intact.
+
+For all three methods, refresh review counts from current local records. Keep the original receipt as import history. A merged PR, delivered ZIP, finished agent pass or validated pack never increments the human approval count.
 
 Use **Copy Agent Prompt**, **Copy job path** and a timestamped **last checked** label. P rescans checkpoints and C refreshes after collection. Reload the open HTML page to see the new snapshot. Never infer a running session from a copied prompt or recent file. Keep source, English, free-text reasons and secrets out of HTML. Preserve GitHub-only online refresh. ZIP and Agent need no browser token.
 
@@ -78,15 +89,5 @@ Prove the common collector and an isolated agent job before adding live board de
 - Try to submit two IDs at once or answer a context line. Require rejection without advancing the current ID. Verify that a lost acknowledgement never causes a second write.
 - Hold an ambiguous entry and a later line that depends on it. Verify that independent entries continue, the held IDs survive restart and the pass ends without reissuing either hold. Confirm that a failed save stops the loop.
 - Interrupt mid-pack and paste the unchanged prompt into a fresh session without sharing chat history. Verify that it requests the first pending ID. Collect another complete pack, resolve the hold and collect twice. Require zero missing or duplicate IDs, partial imports, replayed writes or automatic approvals.
+- For each method, collect a pack with clean targets, a soft warning and a hard failure. Verify exact per-target states, no automatic promotion and no export. Approve one checked draft locally, refresh P and repeat C. Only the selected ID should change, with no repeated import.
 - Have a bilingual reviewer compare every pilot line with its source. Report wrong meanings, unsupported additions, omissions, holds, corrections and time per accepted line. Count fluent errors that passed all gates separately. Any critical error calls for review before scaling. A clean sample cannot prove future accuracy.
-
-## Open question
-
-Which methods should keep clean pilot translations in `DRAFT` until a human checks the meaning?
-
-| Scope | Agent | GitHub MCP and ZIP |
-| --- | --- | --- |
-| All three methods (recommended) | DRAFT | DRAFT |
-| Agent only | DRAFT | REVIEWED under R2 |
-
-Both options keep hard failures flagged and unacknowledged soft warnings in draft. The second option reduces manual review for GitHub and ZIP, but a fluent mistake from either method can qualify for default export.
