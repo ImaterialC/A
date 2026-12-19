@@ -1,0 +1,9 @@
+misnested tags accepted True
+staged planned, txt on disk 0 1
+pruned dry/apply 0 1
+keys before, projected, applied 6 6 5
+diff reported changes 0
+winner, reported shadow count 0_First.txt 0
+.files changed 1 registered runs 0 manifest IN_PROGRESS
+.
+2 passed in 0.17s

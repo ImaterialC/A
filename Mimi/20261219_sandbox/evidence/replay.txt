@@ -1,0 +1,32 @@
+Disposable test root: /tmp/mimi-review.DWteYQA4
+07af5dcea71c95565afdadef086bbdea165ef2654d490cbf2cf4dee4ba858d08  upload/Leave-it-to-Mimi.zip
+c094906555b60c2dcd0a1e532e5b74230977bc64b1c8fcb0c655e56eef0f1dbf  upload/conformance_vectors.json
+Python 3.12.16
+pytest 9.2.0
+ruff 0.17.8
+3 failed, 202 passed in 1.37s
+pytest exit 1
+All checks passed!
+205 passed in 1.38s
+control exit 0
+25 failed in 0.53s
+control-red exit 1
+2 passed in 0.17s
+observations exit 0
+misnested tags accepted True
+staged planned, txt on disk 0 1
+pruned dry/apply 0 1
+keys before, projected, applied 6 6 5
+diff reported changes 0
+winner, reported shadow count 0_First.txt 0
+.files changed 1 registered runs 0 manifest IN_PROGRESS
+.
+2 passed in 0.17s
+230 passed in 1.59s
+green exit 0
+All checks passed!
+/tmp/mimi-review.DWteYQA4/Kyouka-Asset-Explorer-Beta/master_cdb_derived.db: OK
+/tmp/mimi-review.DWteYQA4/PriconneRe-TL/docs/glossary/glossary.json: OK
+/tmp/mimi-review.DWteYQA4/PriconneRe-TL/docs/glossary/glossary.schema.json: OK
+upload/conformance_vectors.json: OK
+Projected vector checks 55 failed 0 UNVERIFIED 72

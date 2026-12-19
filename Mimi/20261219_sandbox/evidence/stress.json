@@ -1,0 +1,66 @@
+{
+  "python": "3.12.16",
+  "sqlite": "3.55.0",
+  "source_quick_check": "ok",
+  "source_query_only": 1,
+  "source_sidecars": 0,
+  "held": {
+    "index-tl": 4,
+    "sync-edits": 4,
+    "seed": 4,
+    "split": 4,
+    "env-init": 4,
+    "import": 4,
+    "validate": 4,
+    "approve": 4,
+    "export": 4,
+    "effective-map": 4,
+    "audit": 4,
+    "run": 4,
+    "finish": 4
+  },
+  "reserved_without_snapshot": 0,
+  "reserved_without_last_id": 0,
+  "active": 74649,
+  "prepare_s": 7.294,
+  "reserved": 1111,
+  "skipped_regex": 10931,
+  "eligible": 62607,
+  "representatives": 44112,
+  "reserved_id_leaks": 0,
+  "reserved_keys": 382,
+  "overlapping_keys": 364,
+  "overlapping_occurrences": 6470,
+  "abstentions": 1051,
+  "conflicts": 0,
+  "multiple_contexts": 282,
+  "different_term_sets": 0,
+  "60": {
+    "warnings": 0,
+    "batches": 2100,
+    "maxima": {
+      "terms": 45,
+      "items": 80,
+      "chars": 5996,
+      "glossary_bytes": 15903
+    },
+    "plan_and_render_s": 0.328
+  },
+  "15": {
+    "warnings": 0,
+    "batches": 2176,
+    "maxima": {
+      "terms": 15,
+      "items": 80,
+      "chars": 5996,
+      "glossary_bytes": 6100
+    },
+    "plan_and_render_s": 0.342
+  },
+  "one_item_one_char_limit": {
+    "first_batch_items": 4,
+    "chars": 144,
+    "warnings": 0
+  },
+  "linux_peak_rss_kib": 242088
+}
