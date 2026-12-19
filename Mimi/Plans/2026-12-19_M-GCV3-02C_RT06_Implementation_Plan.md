@@ -14,6 +14,35 @@
 
 ---
 
+## Revision 3 Adjudication Addendum (Approved Pre-Execution Simplifications & Bug Fixes)
+
+Following pre-execution audit (`Mimi/Reviews/2026-12-19_M-GCV3-02C_RT06_Plan_Rev2_PreExecution_Audit.md`, `ImaterialC/A@21f1e8f`), the owner approved implementing all recommended simplifications and codebase/corpus-verified bug fixes:
+
+1. **Lean Warning Acknowledgement (`Option A`, replaces `warning_receipts.py` / 129-char CLI receipt flags):**
+   - Replaced `src/mimi/workpack/warning_receipts.py` and `--warning-receipt` / `--warning-receipts-file` / `--review-reason` (across `validate`, `approve`, `sync-edits`) with `src/mimi/workpack/warning_review.py` and `meta['warning_ack:<entry_id>']`.
+   - Preserves the exact drift-detecting SHA-256 fingerprint over `(schema_version=1, profile, contract_revision, entry_id, source_sha256, en_sha256, glossary_sha256, glossary_context, warning_digest)`, anti-forgery on external AI responses (`ack_warnings=False` in `import_responses()`), unwaivable hard errors, and automatic invalidation on JP/EN/glossary/context/warning-set drift.
+   - Owner acknowledges soft-flagged `enforce="warning"` rows via `mimi approve --ack-warnings` (optionally scoped by `--category`, `--entry-id`, `--include-draft`, and `--ack-reason`).
+   - Added `delete_warning_ack()` cleanup whenever `import`, `validate`, or `approve` confirms a v3 row has zero warning hits (preventing stale `meta` accumulation).
+   - Dedicated `WarningAckError(ValueError)` caught in `cli.main()` → `{"error": "WARNING_ACK_ERROR", ...}`, `exit 5`.
+2. **Deferred v3 `indexer.py` Plumbing to RT-07:**
+   - `sync_manual_edits()` in `src/mimi/xuat/indexer.py` now enforces strict UTF-8 decoding, physical raw-line `scan_raw_xuat_line_rhs()` (`XU003` + `TL_NOTE_LEAK`), and decoded `scan_translation_rhs()` + `validate_rich_tag_nesting()` even when `glossary is None`.
+   - v3 `GlossaryV3Matcher` / warning-ack wiring inside `sync_manual_edits()` is intentionally deferred to RT-07 (when `sync-edits` is unlocked and shared-key fan-out is refactored).
+3. **Bug Fix 1 — Live-Corpus Dual-Color NGUI Gradient Tags (`rhs_scanner.py`):**
+   - Extended NGUI color-open token matching to support dual-color gradient tags `[RRGGBB,RRGGBB]` (and 8-digit RGBA variants) verified across 69 live `PriconneRe-TL` files (e.g. `Abyss Battle/Abyss Battle.txt:48-49`, `Arena.txt:54`), alongside `[rub:...]...[/rub]`.
+4. **Bug Fix 2 — `exporter.py` `pattern_rule` & Chunked SQLite Queries:**
+   - `validation_json` checks apply only to `literal` and `skill_action_regex` items (never `pattern_rule.entry_ids`, which reference covered untranslated rows).
+   - `pattern_rule` runs `scan_raw_xuat_line_rhs(rule_line)`, `scan_translation_rhs(rule.replacement)`, and `validate_rich_tag_nesting(rule.replacement, source_text=None)` (never passing regex LHS as `source_text`).
+   - `validation_json` lookup chunks `IN (...)` queries at 500 `entry_id`s per query to stay below SQLite's bind-parameter limit on full exports.
+5. **Bug Fix 3 — `auditor.py` Multi-Context Dedup & Per-Call Match Memo:**
+   - Added a per-call `(key, context) -> OccurrenceMatchResult` dict memo inside `audit_priconnere_tl()`.
+   - Deduplicated per-line v3 avoid findings across multiple DB contexts by `(glossary_entry_id, avoid_literal)`, retaining highest severity (`ERROR` > `WARNING` > `INFO`).
+6. **Bug Fix 4 — `cli.py` `APPROVED` Preservation, `load_and_sync_glossary` Bypass & History Reuse:**
+   - Under `v3-safe-external-1`, `import`, `validate`, `approve`, and `audit` pass `preloaded_v3_snapshot` directly without calling `load_and_sync_glossary()`.
+   - In `cmd == "validate"`, `APPROVED` rows are preserved (`new_status = "APPROVED"`, `allow_protected = True`) and newly flagged warnings count in `soft_flagged` (`exit 5`) without demoting human work to `DRAFT`.
+   - `approve_translations()` reuses `store.upsert_translation(..., commit=False)` to log `translation_history` automatically rather than duplicating raw SQL.
+
+---
+
 ## Revision 2 Adjudication Summary (Deltas 1–5 from `ImaterialC/A@0948dde4`)
 
 All 4 architectural decisions and all 7 engineering suggestions from Rev 1 (`ImaterialC/A@8edc4c8c`) are locked as approved. All 5 review deltas are incorporated below, with two targeted refinements:
