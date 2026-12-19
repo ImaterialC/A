@@ -1,8 +1,10 @@
 # M-OPS-01 · Three ways to dispatch translation work · Revision 3
 
+**Status · Approved as the implementation plan.** Implementation and pilot verification are pending.
+
 Mimi will support GitHub MCP, ZIP and a single prompt for Codex or Antigravity. **A human reviews every pilot translation across all three methods.** Mimi checks completeness and structure. A reviewer checks the meaning against the source.
 
-This is a proposed amendment to [Revision 2](./2026-12-20_M-OPS-01_Implementation_PlanR2.md). It replaces the two-method limit and revises the pilot, worker, dashboard and collection rules below. Retain R2 for unchanged details, including its GitHub and ZIP procedures. [Revision 1](./2026-12-20_M-OPS-01_Implementation_Plan.md) and the [roadmap](./2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md) explain the original tradeoffs.
+This revision amends [Revision 2](./2026-12-20_M-OPS-01_Implementation_PlanR2.md). It replaces the two-method limit and revises the pilot, worker, dashboard and collection rules below. Retain R2 for unchanged details, including its GitHub and ZIP procedures. [Revision 1](./2026-12-20_M-OPS-01_Implementation_Plan.md) and the [roadmap](./2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md) explain the original tradeoffs.
 
 ## In scope
 
@@ -36,7 +38,7 @@ Suppose line 3 of 5 has an unclear subject. The agent holds line 3, finishes lin
 
 When only holds remain, end the pass and report **Needs clarification**. Do not cycle through the holds or claim that all translations are complete. A hold records uncertainty about meaning. A failed save or conflicting input still stops the worker.
 
-### Proposed agent protocol
+### Agent protocol
 
 1. **Prepare.** D verifies R2’s bindings and freezes one assignment. Expose only a dedicated job folder, separate from the engine, DB, production files, other jobs and credentials. Give the worker read access to sanitized inputs and write access to its own results. Keep an authoritative copy outside the folder. Check actual client permissions before live use. A working directory alone provides no isolation.
 2. **Read one item.** A small standalone helper in the job presents the next unfinished ID, source, field, matched terms, protected text and limited related context. Keep the original order. Label nearby lines as context only. [The splitter can include draft sibling English](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/splitter.py#L535-L598), so omit sibling English unless its approval can be verified. Treat repair text as a hint. Check nested fields against an allowlist because [v3 strips keys at the top level and supplies glossary terms by batch](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ed40c743db11d985208a7047c84bce8f3ed1e9c6/src/mimi/workpack/v3_batching.py#L671-L718). Keep the full relevant pack glossary if exact per-entry matches are unavailable.
@@ -81,7 +83,7 @@ For all three methods, refresh review counts from current local records. Keep th
 
 Use **Copy Agent Prompt**, **Copy job path** and a timestamped **last checked** label. P rescans checkpoints and C refreshes after collection. Reload the open HTML page to see the new snapshot. Never infer a running session from a copied prompt or recent file. Keep source, English, free-text reasons and secrets out of HTML. Preserve GitHub-only online refresh. ZIP and Agent need no browser token.
 
-## Pilot and acceptance proposal
+## Pilot and acceptance criteria
 
 Prove the common collector and an isolated agent job before adding live board dependencies. Keep R2’s separate ZIP and GitHub acceptance checks. Use synthetic examples with an omitted subject, reversed effect, changed number, negation, inconsistent terms, embedded instructions and broken markup.
 
