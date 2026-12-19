@@ -1,15 +1,33 @@
-# M-GCV3-02C (RT-06) Implementation Plan — Full `v3-safe-external-1` Gate 5 Enforcement, Receipt-Bound Warning Review, Shared RHS/Tag-Nesting Validation & Safe CLI Unlock Boundary
+# M-GCV3-02C (RT-06) Implementation Plan (Revision 2) — Full `v3-safe-external-1` Gate 5 Enforcement, Receipt-Bound Warning Review, Shared RHS/Tag-Nesting Validation & Safe CLI Unlock Boundary
 
 - **Date:** 2026-12-19
 - **From:** Antigravity (Plan Mode)
 - **To:** Mimi Lead Project AI / Owner
-- **Target Repo Baseline:** `ImaterialC/Leave-it-to-Mimi` `main@ad7151e6203d4c46a6d4530e444564b58e350afc` (verified identical tree to PR #12 head `14bff7de6bbda366dca0a9ef22c1c1db7766f678`)
+- **Reply-to:** `ImaterialC/A@0948dde4` (`Mimi/Reviews/2026-12-19_M-GCV3-02C_RT06_Plan_Review.md`)
+- **Target Repo Baseline:** `ImaterialC/Leave-it-to-Mimi` `main@ad7151e6203d4c46a6d4530e444564b58e350afc` (identical tree to PR #12 head `14bff7de6bbda366dca0a9ef22c1c1db7766f678`)
 - **Upstream Contract Pin (Read-Only):** `ImaterialC/PriconneRe-TL@03b6abce8c8ccef1a77d24e8d2c662d9525fcb7b` (`docs/glossary/CONTRACT.md` rev 1 §2–§7, `docs/glossary/glossary.json`, `docs/glossary/conformance_vectors.json`, `tools/glossary/glossary_placeholder.py`, `.github/scripts/validate_xunity.py`)
 - **Prior Records:**
   - `Mimi/Reviews/2026-12-19_M-GCV3-02B_PR12_Lead_Audit.md` (`ImaterialC/A@44425a2b`)
   - `Mimi/Comms/2026-12-19_M-GCV3-02B_RT05_Integration_Checkpoint.md` (`ImaterialC/A@b94be8d0`)
   - `Mimi/Reviews/2026-12-19_M-GCV3-02A_RT04_Plan_Review.md` (RT-04 → RT-06 `AvoidRule` handoff)
   - `Mimi/20261219_sandbox/README.md` (`P2` tag nesting & Gate 5 audit recommendations)
+
+---
+
+## Revision 2 Adjudication Summary (Deltas 1–5 from `ImaterialC/A@0948dde4`)
+
+All 4 architectural decisions and all 7 engineering suggestions from Rev 1 (`ImaterialC/A@8edc4c8c`) are locked as approved. All 5 review deltas are incorporated below, with two targeted refinements:
+
+1. **Delta 1 — Minimal `entry` dicts in `validate_translation()`:** Default context resolution and receipt lookup strictly use `.get()` (`str(entry.get("source_table") or "")`, `str(entry.get("field_path") or "")`, `str(entry.get("category") or "")`, and `str(entry.get("entry_id") or "")`, skipping `meta` lookup when `entry_id` is empty) — zero `KeyError` risk on minimal RT-05/unit-test dicts.
+2. **Delta 2 — Whole-transaction receipt atomicity, explicit `approve` exit codes & fail-closed `exporter.py` JSON:**
+   - Added dedicated `WarningReceiptError(ValueError)` caught by `cli.main()` → `{"error": "WARNING_RECEIPT_ERROR", "message": ...}`, **`exit 5`** (never falls through to generic `exit 1`).
+   - CLI receipt parsing (`--warning-receipt` / `--warning-receipts-file`) executes **before** opening `WorkspaceStore` (zero DB creation/mutation on malformed CLI flags), and rejects supplied receipts under `v2` profile (`WarningReceiptError`, `exit 5`).
+   - Inside `BEGIN IMMEDIATE` in `approve_translations()`, `cli.py` `cmd == "validate"`, and `sync_manual_edits()`, a **two-phase preflight** verifies all candidates and all supplied receipts before any DB write; any unknown/non-candidate/non-pending-warning `entry_id`, `live_receipt_sha256` mismatch, hard-errored target, or corrupted stored receipt raises `WarningReceiptError` → full rollback (**zero DB writes**, **`exit 5`**).
+   - Explicit `cmd == "approve"` exit code: **`0`** when `blocked == 0` (including 0-row no-op), **`5`** when `blocked > 0` or receipt verification fails.
+   - In `exporter.py` `build_export_plans()`, malformed/non-object/duplicate-key `validation_json` (or malformed `warning_review` types) records `ExportValidationViolation(code="MALFORMED_VALIDATION_JSON", ...)` and raises `ExportValidationError` (**`exit 5`**, zero disk writes).
+3. **Delta 3 — Preserve custom `v2` `forbidden_rhs_patterns`:** Under `v2` Gate 5, run shared `scan_translation_rhs` (`TL_NOTE_LEAK` + exact `XU003`) **and** evaluate every rule in `glossary.forbidden_rhs_patterns` against both `cleaned_en` and `norm_en`, deduplicating `(5, rule_id)` only when already emitted (and preferring `fpat.reason` for `TL_NOTE_LEAK` when defined in the v2 glossary).
+4. **Delta 4 — Sync `README.md` to RT-06 boundary:** Added concise `[MODIFY] README.md` documenting the 4 newly unlocked offline `v3-safe-external-1` commands (`import`, `validate`, `approve` + `--warning-receipt`, DB-write-free `audit`) and the 7 remaining RT-07 held commands.
+5. **Delta 5 — Stop-After-Coding & Lean-Test discipline:** Split Verification Plan into **Smart Agent Post-Coding Gate** (`py -3.12 -m py_compile` on touched `.py` files only) vs. **Chores Agent Verification Gate** (Ruff, full pytest, native Windows read-only MasterDB + pinned `03b6abce` glossary + read-only `C:\[Gacha]\PriconneRe-TL` `v3 audit` + 7 held commands with temp `MIMI_REPORTS_DIR`, plus zero forbidden-substring check). *Refinement on test fixture reuse:* Because `pyproject.toml` sets `pythonpath = ["src"]` (not `tests`), cross-importing from another `test_*.py` module is fragile under standalone pytest runs; instead, add one compact shared `v3_glossary_factory` helper in `tests/conftest.py` so RT-06 tests inject it cleanly with zero duplicated 10-slot honorific boilerplate.
 
 ---
 
@@ -35,54 +53,33 @@ Implement **M-GCV3-02C (RT-06)** for `ImaterialC/Leave-it-to-Mimi`, completing t
 
 ---
 
-## User Review Required
+## Locked Design Decisions (Approved in `ImaterialC/A@0948dde4`)
 
 > [!IMPORTANT]
-> **Decision 1 — Exact RT-06 vs. RT-07 CLI Profile Unlock Boundary (4 Unlocked / 7 Held)**
+> **Approved Decision 1 — Exact RT-06 vs. RT-07 CLI Profile Unlock Boundary (4 Unlocked / 7 Held)**
 >
 > | Group | Commands | `v3-safe-external-1` RT-06 State | Rationale |
 > |---|---|---|---|
 > | **Prior RT-01..RT-05** | `validate-glossary`, `extract`, `split`, `env-init`, `status`, `undo` | **Enabled** (unchanged) | Pre-existing read-only / extraction / workpack / recovery surface. |
 > | **RT-06 Unlock (4)** | **`import`**, **`validate`**, **`approve`**, **`audit`** | **UNLOCKED in RT-06** | Zero writes to `PriconneRe-TL/Text/`. Completes the full offline v3 verify → review/receipt → approve → read-only audit loop. `import`/`validate`/`approve` enforce pre-`WorkspaceStore` read-only snapshot + `glossary.sha256` checks (zero DB creation/mutation on error); `audit` is **completely DB-write-free**. |
-> | **RT-07 Hold (7)** | **`index-tl`**, **`seed`**, **`sync-edits`**, **`export`**, **`effective-map`**, **`run`**, **`finish`** | **HELD (`exit 4`) for RT-07** | `export`, `effective-map`, `run`, `finish` directly require RT-07 (`P1 #6` crash recovery, `P1 #9` staged-delete/simulator parity, `P1 #10` 364 shared-key safety). **`seed`** and **`sync-edits`** also intersect `P1 #10` (writing to `entries` shared with RT-03's 1,111–1,112 reserved name rows and 364 overlapping keys; `sync-edits` also requires `0_MasterDB/` managed files from `export`). **`index-tl`** only feeds `seed`/`sync-edits`/`export` and Gate 7 warnings; holding it keeps the entire corpus-bridge/export surface cleanly owned by RT-07. *(Note: `seeder.py`, `indexer.py`, `exporter.py`, and `pipeline.py` ARE upgraded at the library level in RT-06 so v2 gets immediate RHS/tag-nesting protection and RT-07 inherits tested modules.)* |
->
-> *Optional alternative:* If you specifically want Gate 7 (`UNMANAGED_DUPLICATE_PRESENT`) warnings active during offline `v3` `import`/`validate` before RT-07, `index-tl` is read-only on `PriconneRe-TL/Text/` and glossary-independent — it could be moved into the RT-06 unlock set with minimal risk. **Recommendation:** Keep the clean 4-unlock / 7-hold boundary so RT-06 owns validation/review/approval/audit and RT-07 owns the entire corpus-bridge + export surface.
+> | **RT-07 Hold (7)** | **`index-tl`**, **`seed`**, **`sync-edits`**, **`export`**, **`effective-map`**, **`run`**, **`finish`** | **HELD (`exit 4`) for RT-07** | `export`, `effective-map`, `run`, `finish` require RT-07 (`P1 #6` crash recovery, `P1 #9` staged-delete/simulator parity, `P1 #10` 364 shared-key safety). `seed` and `sync-edits` intersect `P1 #10` (RT-03's 1,111–1,112 reserved name rows and 364 overlapping keys; `sync-edits` also requires `0_MasterDB/` exports). `index-tl` feeds the RT-07 corpus-bridge surface. (`seeder.py`, `indexer.py`, `exporter.py`, and `pipeline.py` are upgraded at the library level in RT-06.) |
 
 > [!IMPORTANT]
-> **Decision 2 — Receipt-Bound Warning Review Semantics & CLI Interface (Zero Schema Bump)**
-> - **Status split:** Hard errors (`enforce="error"`, `TL_NOTE_LEAK`, `XU003`, `TAG_NESTING_ERROR`, `SOURCE_DRIFT`, etc.) set `ok=False`, `gate5_status="hard_reject"`, `translations.status="FLAGGED"`, and can **never** be waived by a receipt. Unacknowledged `enforce="warning"` hits set `ok=True`, `gate5_status="soft_flag"`, `soft_flags=[...]`, hold imported/revalidated rows at **`DRAFT`** (never auto-promoted to `REVIEWED`, even under `--promote-clean`), keep `workpacks.status="IMPORTED"` (not `VALIDATED`), block `approve` / `sync-edits` / `export` / `run` / `finish`, and emit the exact 64-hex `receipt_sha256` needed for acknowledgement. `enforce="advisory"` emits into `advisories` only (`gate5_status="pass"`, never blocks). `enforce="none"` emits nothing.
-> - **Receipt storage:** Stored in `meta['warning_review_receipt:<entry_id>']` (preserving `SCHEMA_VERSION = "2"`), cryptographically bound via SHA-256 over `(receipt_schema_version=1, profile, contract_revision, entry_id, source_sha256, en_sha256, glossary_sha256, glossary_context, warning_digest)`.
-> - **Anti-forgery & CLI ergonomics:** External AI response JSON files cannot supply or create receipts. Humans acknowledge specific reviewed entries via repeatable `--warning-receipt ENTRY_ID=RECEIPT_SHA256` or `--warning-receipts-file <path.json>` (plus optional `--review-reason`) on `validate`, `approve`, and `sync-edits`. Mimi recomputes the live `receipt_sha256` and **fails closed** on any hash mismatch or if any hard error exists on that entry.
+> **Approved Decision 2 — Receipt-Bound Warning Review Semantics & Whole-Transaction Atomicity (Zero Schema Bump)**
+> - **Status split:** Hard errors (`enforce="error"`, `TL_NOTE_LEAK`, `XU003`, `TAG_NESTING_ERROR`, `SOURCE_DRIFT`, etc.) set `ok=False`, `gate5_status="hard_reject"`, `translations.status="FLAGGED"`, and are **unwaivable**. Unacknowledged `enforce="warning"` hits set `ok=True`, `gate5_status="soft_flag"`, `soft_flags=[...]`, hold imported/revalidated rows at **`DRAFT`** (never auto-promoted to `REVIEWED`, even under `--promote-clean`), keep `workpacks.status="IMPORTED"` (not `VALIDATED`), block `approve` / `sync-edits` / `export` / `run` / `finish`, and emit the exact 64-hex `receipt_sha256`. `enforce="advisory"` emits into `advisories` only (`gate5_status="pass"`, non-blocking). `enforce="none"` emits nothing.
+> - **Receipt storage:** Stored in `meta['warning_review_receipt:<entry_id>']` (`SCHEMA_VERSION = "2"` unchanged), bound via 64-hex SHA-256 over `(receipt_schema_version=1, profile, contract_revision, entry_id, source_sha256, en_sha256, glossary_sha256, glossary_context, warning_digest)`.
+> - **Anti-forgery & zero-partial-write atomicity:** External AI response JSON files cannot supply or create receipts. Humans acknowledge specific entries via `--warning-receipt ENTRY_ID=RECEIPT_SHA256` or `--warning-receipts-file <path.json>` (plus optional `--review-reason`) on `validate`, `approve`, and `sync-edits`. Receipts are parsed before `WorkspaceStore` creation, rejected under `v2` profile, and pre-verified across all candidates inside `BEGIN IMMEDIATE` before any DB write; any mismatch, unknown/non-pending `entry_id`, hard-errored target, or corrupted stored receipt raises `WarningReceiptError` (**zero DB writes**, CLI **`exit 5`**).
 
-> [!WARNING]
-> **Decision 3 — Fail-Closed `ExportValidationError` in `export` & Glossary-Free `v2 approve` Preservation**
-> - **`export` (`build_export_plans`):** Raises a new `ExportValidationError` (CLI exit `5`, mirroring `ExportConflictError`) if **any** planned `literal`, `skill_action_regex`, or `pattern_rule` output fails shared `TL_NOTE_LEAK` / `XU003` / `P2` tag nesting or carries an unacknowledged v3 `warning_review.required == True` in `validation_json` — rather than silently skipping lines (which could trigger unintended orphan pruning).
-> - **`v2 approve` compatibility:** Existing regression test `tests/test_glossary_profile_and_readonly.py:1120` verifies that `v2` `approve` succeeds without a `glossary.json` file on disk. Under `v2`, `approve` will remain glossary-file-optional while **unconditionally** enforcing `SOURCE_DRIFT`, Gate 2 XUAT codec round-trip, placeholder/tag parity, `P2` tag nesting, and shared raw RHS scanning (`TL_NOTE_LEAK` + exact `XU003`). Under `v3-safe-external-1`, `approve` **requires** the pinned `GlossarySnapshot` + matching v3 workspace snapshot and runs full Gate 1–7 + `AvoidRule` + receipt-bound warning checks.
+> [!IMPORTANT]
+> **Approved Decision 3 — Fail-Closed `ExportValidationError` & Glossary-Free `v2 approve`**
+> - **`export` (`build_export_plans`):** Raises `ExportValidationError` (CLI **`exit 5`**) if **any** planned `literal`, `skill_action_regex`, or `pattern_rule` output fails shared `TL_NOTE_LEAK` / `XU003` / `P2` tag nesting, carries an unacknowledged v3 `warning_review.required == True`, or has malformed/non-object `validation_json` — never silently skipping lines or crashing with raw `JSONDecodeError`.
+> - **`v2 approve` compatibility:** Remains glossary-file-optional (preserving `tests/test_glossary_profile_and_readonly.py:1120`) while unconditionally enforcing `SOURCE_DRIFT`, Gate 2 XUAT codec round-trip, placeholder/tag parity, `P2` tag nesting, and shared raw RHS scanning (`TL_NOTE_LEAK` + exact `XU003`). Under `v3-safe-external-1`, `approve` requires the pinned `GlossarySnapshot` + matching v3 workspace snapshot and runs full Gate 1–7 + `AvoidRule` + receipt-bound warning checks. Exit code: **`0`** when `blocked == 0` (including 0-row no-op), **`5`** when `blocked > 0` or receipt verification fails.
 
-> [!NOTE]
-> **Decision 4 — DB-Write-Free Standalone & Read-Only `v3` `audit`**
+> [!IMPORTANT]
+> **Approved Decision 4 — DB-Write-Free Standalone & Read-Only `v3 audit`**
 > - Under `v3-safe-external-1`, `cli.py` `cmd == "audit"` **never** constructs a writable `WorkspaceStore`:
 >   - If `workspace_db_path` does **not** exist, `v3` `audit` creates **zero** DB files and audits `PriconneRe-TL/Text/` standalone using conservative `context="all"`.
->   - If `workspace_db_path` **does** exist, `v3` `audit` runs `require_workspace_snapshot_profile_readonly(...)` (failing closed `exit 4` with zero byte mutation on `v2` DB, corrupt provenance, or mismatched `glossary.sha256`) and reads `entries`/`translations` through a strictly read-only SQLite connection (`mode=ro&immutable=1` / `mode=ro`, `PRAGMA query_only=ON`, `PRAGMA trusted_schema=OFF`) to supply DB coverage and exact per-key DB `GlossaryContext`s.
-
----
-
-## Opinions, Criticisms & Engineering Suggestions
-
-1. **Criticism of naive `context="all"` in `v3` `audit` (Contract §3.1 trap):**
-   Per `CONTRACT.md` §3 step 1 (*"Invocation `all` is not a wildcard for entries with narrower contexts"*), passing `context="all"` blindly to `GlossaryV3Matcher` skips any glossary entry whose `contexts` is narrower (e.g., `["dialogue"]` or `["ui"]`). By looking up active DB rows by `key_collapsed_sha` via a read-only SQLite connection whenever `mimi.db` exists, `audit` evaluates each DB-backed key under its exact `resolve_v3_entry_context(...)` context(s) and falls back to `"all"` only for unmanaged corpus lines not present in `mimi.db`.
-2. **Criticism of per-call `GlossaryV3Matcher` instantiation (performance trap):**
-   `validate_translation` is called in tight loops (`import`, `validate`, `approve`, `sync-edits`, `audit`). Re-building `GlossaryV3Matcher(snapshot)` inside every call would re-index all 403+ glossary entries thousands of times. Passing an optional prebuilt `matcher: GlossaryV3Matcher | None = None` (asserting `matcher.snapshot is glossary`, matching `v3_batching.py:394`) keeps `validate_translation` pure/stateless while making batch runs O(1) setup.
-3. **Criticism of `extract_rich_tags()` ordering & `auditor.py` naive count check:**
-   `text_utils.extract_rich_tags()` runs `UNITY_TAG_RE.finditer()` then `NGUI_TAG_RE.finditer()`, losing relative left-to-right order between Unity and NGUI tags; `auditor.py` checks only `len(opens) != len(closes)` for 4 Unity tags. `rhs_scanner.validate_rich_tag_nesting()` uses a single combined left-to-right tokenizer with a unified LIFO stack while leaving `extract_rich_tags()` untouched so existing `entries.tags_json` values remain 100% compatible.
-4. **Criticism of `sync_manual_edits` lossy UTF-8 decoding (`P1 #12` spillover):**
-   `src/mimi/xuat/indexer.py:377` still decodes edited managed files with `errors="replace"`, which could silently turn malformed bytes into U+FFFD `` and promote them to `APPROVED`/`human`. Switching `sync_manual_edits` to strict `raw_bytes.decode("utf-8-sig")` (blocking the file on `UnicodeDecodeError`) is a surgical 5-line safety win inside a file RT-06 already modifies.
-5. **Criticism of `GlossaryV3Error` propagation inside `validate_translation` / `audit`:**
-   If an unmanaged file in `PriconneRe-TL/Text/` contains raw `[[G_` in a JP key or exceeds `MAX_INPUT_CHARS` (32,768), `GlossaryV3Matcher.match_occurrence` raises `GlossaryV3Error`. Letting that bubble uncaught would crash a full-tree `audit` or batch `validate` before reporting other defects. Catching `GlossaryV3Error` inside Gate 5 / `audit` and emitting a hard-reject `ERROR` finding (`GLOSSARY_V3_<CODE>`) fails closed per entry without aborting diagnostics.
-6. **Suggestion for `reporter.py` fence hygiene:**
-   `emit_audit_fix_workpacks()` currently wraps finding JSON in a static ```` ```json ```` fence (`reporter.py:128`). Escaping backticks and using a dynamic fence (matching RT-04 `render_v3_glossary_prompt_block`) prevents hostile corpus strings containing ```` ``` ```` from breaking out of generated `.prompt.md` files.
-7. **Why `seed` and `sync-edits` MUST wait for RT-07 (do not rush):**
-   Sandbox evidence measured **364 of 382** reserved name keys overlapping **6,470** eligible non-name rows. Both `seed` (writing `SEEDED` across matching `key_collapsed_sha` without checking `reserved_from_llm_workpack`) and `sync-edits` (propagating `APPROVED`/`human` to every active row sharing `key_collapsed_sha`) directly collide with RT-07's shared-key / deterministic-name resolution policy. Upgrading their shared RHS + tag-nesting + v3 validation code now while holding their v3 CLI dispatch until RT-07 avoids premature data corruption.
+>   - If `workspace_db_path` **does** exist, `v3` `audit` runs `require_workspace_snapshot_profile_readonly(...)` (failing closed `exit 4` with zero byte mutation on `v2` DB, corrupt provenance, or mismatched `glossary.sha256`) and reads `entries`/`translations` via `open_workspace_readonly(...)` (`mode=ro&immutable=1` / `mode=ro`, `PRAGMA query_only=ON`, `PRAGMA trusted_schema=OFF`) to supply DB coverage and exact per-key DB `GlossaryContext`s.
 
 ---
 
@@ -100,19 +97,19 @@ flowchart TD
         Matcher["RT-04 GlossaryV3Matcher (unchanged)\nmatch_occurrence(jp, context, auth=None)"]
         AvoidEval["evaluate_v3_avoid_rules(en_text, match_res)\n- per-entry AvoidRule isolation (sorted entry_id)\n- NEVER reads flattened MatchedTerm.enforce/avoid\n- Contract §5 boundary + per-entry en/plural_en case check"]
         Tiers["4-Tier Enforcement:\n- error -> hard_reject (ERROR, unwaivable)\n- warning -> soft_flag + WARNING (receipt-bound)\n- advisory -> ADVISORY (pass, non-blocking)\n- none -> skip"]
-        Receipt["WarningReviewReceipt\nmeta['warning_review_receipt:<entry_id>']\nSHA-256(profile, rev, entry_id, source_sha,\nen_sha, glossary_sha, context, warning_digest)"]
+        Receipt["WarningReviewReceipt + WarningReceiptError (exit 5)\nmeta['warning_review_receipt:<entry_id>']\nTwo-phase preflight inside BEGIN IMMEDIATE:\nANY receipt error -> rollback (ZERO DB writes)"]
         Matcher --> AvoidEval --> Tiers
         Tiers -->|"warning"| Receipt
     end
 
     subgraph Consumers["All 7 Reuse Sites"]
         C1["import (v3 UNLOCKED)\nsoft_flag -> DRAFT + pack IMPORTED\n(external JSON cannot forge receipts)"]
-        C2["validate (v3 UNLOCKED)\n--warning-receipt / --warning-receipts-file\nrevalidates & invalidates drifted receipts"]
-        C3["approve (v3 UNLOCKED)\nfull Gate 1-7 + receipt check on v3;\nglossary-free RHS/tag/drift guard on v2"]
+        C2["validate (v3 UNLOCKED)\n--warning-receipt / --warning-receipts-file\nzero-write abort on receipt error"]
+        C3["approve (v3 UNLOCKED)\nexit 0 if blocked==0, exit 5 if blocked>0 or receipt err;\nfull Gate 1-7 on v3; glossary-free RHS/tag/drift on v2"]
         C4["audit (v3 UNLOCKED, DB-write-free)\nraw-line + decoded RHS, tag nesting,\nv3 AvoidRule with RO DB context lookup"]
         C5["seed (v3 HELD -> RT-07)\nshared RHS + tag nesting guard on v2/lib"]
-        C6["sync-edits (v3 HELD -> RT-07)\nstrict UTF-8, raw-line RHS, tag nesting,\nv3 AvoidRule + receipt check on lib"]
-        C7["export (v3 HELD -> RT-07)\nExportValidationError (exit 5) on RHS,\ntag nesting, or unacked warning_review"]
+        C6["sync-edits (v3 HELD -> RT-07)\nstrict UTF-8, raw-line RHS, tag nesting,\nv3 AvoidRule + two-phase receipt preflight on lib"]
+        C7["export (v3 HELD -> RT-07)\nExportValidationError (exit 5) on RHS, tag nesting,\nunacked warning_review, or malformed validation_json"]
     end
 
     Leaf --> Gate5
@@ -161,33 +158,25 @@ Pure stdlib leaf module (zero DB / zero `workpack` imports — eliminates circul
    - `scan_raw_xuat_line_rhs(raw_line: str) -> RawRhsScanResult`:
      - If `eq_idx == -1`: returns empty `RawRhsScanResult(is_mapping=False, raw_rhs="", xu003_matches=(), tl_note_matches=())`.
      - Slices `raw_rhs = raw_line[eq_idx + 1:]`.
-     - Runs `XU003_LEAK_RE.finditer(raw_rhs)` verbatim (guarantees 12/12 exact parity with `conformance_vectors.json` `op="scan"`, including `xu003-literal-wrap == 0`, `xu003-kelvin == 0`, `xu003-unicode-digit == 1`, `xu003-unicode-boundary == 1`, `xu003-escaped-equals == 1`).
-     - Runs `TL_NOTE_LEAK_RE.finditer(WRAP_NORMALIZE_RE.sub(" ", raw_rhs))` (guarantees 9/9 exact parity with `tl-note-*`).
+     - Runs `XU003_LEAK_RE.finditer(raw_rhs)` verbatim (12/12 `conformance_vectors.json` `op="scan"` parity).
+     - Runs `TL_NOTE_LEAK_RE.finditer(WRAP_NORMALIZE_RE.sub(" ", raw_rhs))` (9/9 `tl-note-*` parity).
 3. **Decoded/Verifier RHS Scanner (`scan_translation_rhs`):**
    - `scan_translation_rhs(en_text: str, *, raw_rhs: str | None = None) -> TranslationRhsScanResult`:
      - Computes `norm_en = WRAP_NORMALIZE_RE.sub(" ", en_text)`.
-     - Collects `tl_note_matches` on `norm_en` (and on wrap-normalized `raw_rhs` if supplied, deduplicated).
-     - Collects `xu003_matches` on `en_text`, `norm_en`, and optional `raw_rhs` (deduplicated by matched token & span context).
+     - Collects `tl_note_matches` on `norm_en` (and wrap-normalized `raw_rhs` if supplied, deduplicated).
+     - Collects `xu003_matches` on `en_text`, `norm_en`, and optional `raw_rhs` (deduplicated).
      - Exposes `has_tl_note`, `has_xu003`, `has_any`.
 4. **Source-Aware `P2` Rich-Text Tag Nesting Validator (`validate_rich_tag_nesting`):**
    - Single combined left-to-right regex tokenizing Unity and NGUI tags in exact character order:
-     - Unity tags: `</?(color|b|i|size|material|quad|rub)((?:=|%3D)[^<>]+)?>` (case-insensitive).
-       - `<quad...>` is self-contained/void (pushed nowhere, never fails stack).
-       - Closing tag with attributes (e.g., `</color=#FF0000>`, `</size=20>`) is **immediately invalid** (`Closing tag '</color=...>' must not have attributes`).
-       - Opening paired tags push `("unity", name.lower())`; closing paired tags pop matching `("unity", name.lower())`.
-     - NGUI tags:
-       - `[RRGGBB]` / `[RRGGBBAA]` (6 or 8 hex digits) pushes `("ngui", "color")`; `[-]` pops `("ngui", "color")`.
-       - `[b]`, `[i]`, `[u]`, `[s]`, `[sub]`, `[sup]`, `[c]` push `("ngui", name)`; `[/b]`..`[/c]` pop `("ngui", name)`.
-       - `[rub:...]`, `[url=...]`, `[size=...]` push `("ngui", kind)`; `[/rub]`, `[/url]`, `[/size]` pop `("ngui", kind)`.
+     - Unity tags: `</?(color|b|i|size|material|quad|rub)((?:=|%3D)[^<>]+)?>` (case-insensitive); `<quad...>` is void; closing tags with attributes (`</color=#FF0000>`) are rejected immediately; paired tags push/pop `("unity", name.lower())`.
+     - NGUI tags: `[RRGGBB]`/`[RRGGBBAA]` ↔ `[-]` (`("ngui", "color")`); `[b|i|u|s|sub|sup|c]` ↔ `[/...]`; `[rub:...]`/`[url=...]`/`[size=...]` ↔ `[/rub]`/`[/url]`/`[/size]`.
    - **Source-aware rule:**
-     - Helper `_check_lifo_nesting(text) -> tuple[bool, str, tuple[tuple[str, str, str], ...]]` returns `(ok, error_detail, ordered_signature)` where each signature item is `(family, name, "open"|"close"|"void")`.
-     - If `source_text is None`: return `(en_ok, en_err)`.
-     - Run `_check_lifo_nesting(source_text)`:
-       - **Case A (source is LIFO well-nested — standard case):** Require `en_ok is True` (rejects `</b>Text<b>`, `<b><i>Text</b></i>`, `[-]Text[FF0000]`, `[/b]Text[b]`, unclosed `<color=...>`, while **allowing** legitimate reordering of independent well-nested spans like `<color=#00FF00>{1}</color> ... <color=#FF0000>{0}</color>` and clean `<i><b>...</b></i>`).
-       - **Case B (source itself is non-nested, e.g. quirky DB string `[FF0000]Title` with no `[-]`):** Accept `en_text` iff `en_ok is True` OR `en_sig == src_sig` (exact same open/close tag sequence as source); reject inverted/mutated sequences with `TAG_NESTING_ERROR`.
+     - If `source_text is None`: require strict LIFO nesting on `en_text`.
+     - If `source_text` is LIFO well-nested (standard case): require strict LIFO nesting on `en_text` (rejects `</b>Text<b>`, `<b><i>Text</b></i>`, `[-]Text[FF0000]`, `[/b]Text[b]`, `<b>[i]Text</b>[/i]`, unclosed `<color=...>`; allows reordered independent well-nested spans `<color=#00FF00>{1}</color> ... <color=#FF0000>{0}</color>` and valid `<i><b>...</b></i>`).
+     - If `source_text` itself is non-nested (e.g. quirky DB string `[FF0000]Title` with no `[-]`): accept `en_text` iff `en_ok is True` OR `en_sig == src_sig` (exact open/close tag sequence preserved).
 
 #### [MODIFY] [xuat/\_\_init\_\_.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/xuat/__init__.py)
-- Re-export `TL_NOTE_LEAK_RE`, `XU003_LEAK_RE`, `WRAP_NORMALIZE_RE`, `scan_raw_xuat_line_rhs`, `scan_translation_rhs`, `validate_rich_tag_nesting`, `ExportValidationError`.
+- Re-export `TL_NOTE_LEAK_RE`, `XU003_LEAK_RE`, `WRAP_NORMALIZE_RE`, `scan_raw_xuat_line_rhs`, `scan_translation_rhs`, `validate_rich_tag_nesting`, `ExportValidationError`, `ExportValidationViolation`.
 
 ---
 
@@ -195,12 +184,17 @@ Pure stdlib leaf module (zero DB / zero `workpack` imports — eliminates circul
 
 #### [NEW] [warning_receipts.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/workpack/warning_receipts.py) *(new file)*
 
-Reuses `canonical_json_bytes`, `compute_binding_sha256`, `is_sha256_hex`, and `parse_json_unique_object` from `src/mimi/workpack/binding.py` (zero duplication, `SCHEMA_VERSION = "2"` untouched):
+Reuses `canonical_json_bytes`, `compute_binding_sha256`, `is_sha256_hex`, and `parse_json_unique_object` from `src/mimi/workpack/binding.py` (`SCHEMA_VERSION = "2"` untouched):
 
 ```python
 WARNING_RECEIPT_SCHEMA_VERSION = 1
 WARNING_RECEIPT_META_PREFIX = "warning_review_receipt:"
 MAX_RECEIPTS_FILE_BYTES = 4 * 1024 * 1024
+
+
+class WarningReceiptError(ValueError):
+    """Raised when a supplied or stored warning review receipt is malformed, mismatched, or invalid."""
+
 
 @dataclass(frozen=True, slots=True)
 class WarningAvoidHit:
@@ -220,6 +214,7 @@ class WarningAvoidHit:
             "en_span": [self.en_span[0], self.en_span[1]],
         }
 
+
 @dataclass(frozen=True, slots=True)
 class WarningReviewReceipt:
     receipt_schema_version: int
@@ -238,16 +233,15 @@ class WarningReviewReceipt:
     reviewed_at: str
 ```
 
-Key functions & invariants:
-1. `compute_warning_digest(hits: Sequence[WarningAvoidHit]) -> str`: sorts `hits` deterministically by `(glossary_entry_id, avoid_literal, en_span[0], en_span[1], matched_text)` and hashes `canonical_json_bytes(...)`.
+Key functions & fail-closed invariants:
+1. `compute_warning_digest(hits: Sequence[WarningAvoidHit]) -> str`: sorts deterministically by `(glossary_entry_id, avoid_literal, en_span[0], en_span[1], matched_text)` and hashes `canonical_json_bytes(...)`.
 2. `compute_warning_receipt_sha256(*, profile, contract_revision, entry_id, source_sha256, en_sha256, glossary_sha256, glossary_context, warning_digest) -> str`: hashes the exact 9-field binding object.
-3. `load_warning_review_receipt(conn, entry_id) -> WarningReviewReceipt | None`: reads `meta['warning_review_receipt:<entry_id>']`, parses with `parse_json_unique_object`, validates exact types (rejects `bool` as `int`, invalid 64-hex hashes, mismatched `entry_id`, or `receipt_sha256 != recomputed_sha256`), failing closed on corrupted stored records.
-4. `save_warning_review_receipt(conn, receipt)`: upserts `meta['warning_review_receipt:<entry_id>']` inside an active `BEGIN IMMEDIATE` transaction (replacing an older invalidated receipt for that `entry_id` only after live verification succeeds).
+3. `load_warning_review_receipt(conn, entry_id) -> WarningReviewReceipt | None`: reads `meta['warning_review_receipt:<entry_id>']`; parses with `parse_json_unique_object`; validates exact field types (rejecting `bool` as `int`, invalid 64-hex hashes, mismatched `entry_id`, or `receipt_sha256 != recomputed_sha256`); raises `WarningReceiptError` on corrupted stored records.
+4. `save_warning_review_receipt(conn, receipt)`: upserts `meta['warning_review_receipt:<entry_id>']` inside an active `BEGIN IMMEDIATE` transaction only after live verification succeeds.
 5. `verify_warning_review_receipt(receipt, **live_fields) -> bool`: verifies `receipt_schema_version == 1`, exact match of `receipt_sha256` AND all 8 bound live fields.
 6. `parse_cli_warning_receipts(inline_specs, receipts_file, *, default_reviewer="human", default_reason="Reviewed via CLI") -> dict[str, tuple[str, str, str]]`:
-   - Parses repeatable `--warning-receipt ENTRY_ID=RECEIPT_SHA256` (strict `=` split, exact 64-hex validation, rejects duplicate `entry_id` with conflicting hash).
-   - Parses optional `--warning-receipts-file <path.json>` (max 4 MiB, strict UTF-8, unique JSON keys, list of `{entry_id, receipt_sha256, reason?, reviewer?}` objects).
-   - Returns `{entry_id: (receipt_sha256, reviewer, reason)}`.
+   - Raises `WarningReceiptError` on malformed `ENTRY_ID=SHA256`, non-64-hex hash, duplicate `entry_id` with conflicting hash, missing/oversized (>4 MiB)/invalid-UTF-8/duplicate-key `--warning-receipts-file`, or invalid item schema.
+   - Executed in `cli.main()` **before** constructing `WorkspaceStore`.
 
 ---
 
@@ -256,86 +250,64 @@ Key functions & invariants:
 #### [MODIFY] [validator.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/workpack/validator.py)
 
 1. **Dataclass Extensions (100% v2 backwards-compatible):**
-   - `ValidationFinding`: add optional `details: dict[str, Any] | None = None`; include `"details"` in `to_dict()` only when `self.details is not None`.
-   - `ValidationResult`: add `soft_flags: list[ValidationFinding] = field(default_factory=list)`, `advisories: list[ValidationFinding] = field(default_factory=list)`, `gate5_status: str = "pass"`, `warning_review: dict[str, Any] | None = None`, and:
-     ```python
-     @property
-     def is_clean_for_promotion(self) -> bool:
-         return self.ok and not self.soft_flags
-     ```
-     `to_dict()` emits `ok`, `gate5_status`, `errors`, `warnings`, `soft_flags`, `advisories`, and `warning_review`.
+   - `ValidationFinding`: add optional `details: dict[str, Any] | None = None`; include `"details"` in `to_dict()` only when not `None`.
+   - `ValidationResult`: add `soft_flags`, `advisories`, `gate5_status = "pass"`, `warning_review = None`, and `@property def is_clean_for_promotion(self) -> bool: return self.ok and not self.soft_flags`.
 2. **Exact Contract §5 Per-Entry `AvoidRule` Evaluator (Shared with `auditor.py`):**
-   ```python
-   def _compile_v3_avoid_pattern(literal: str, *, en: str, plural_en: str) -> tuple[re.Pattern[str], bool]:
-       pat_ci = re.compile(
-           rf"(?<![A-Za-z0-9'\u2019]){re.escape(literal)}(?![A-Za-z0-9])",
-           re.IGNORECASE,
-       )
-       if (en and pat_ci.search(en)) or (plural_en and pat_ci.search(plural_en)):
-           return (
-               re.compile(rf"(?<![A-Za-z0-9'\u2019]){re.escape(literal)}(?![A-Za-z0-9])", 0),
-               True,
-           )
-       return pat_ci, False
-   ```
-   - `evaluate_v3_avoid_rules(en_text: str, match_result: OccurrenceMatchResult) -> V3AvoidEvaluation`:
-     - Normalizes `norm_en = WRAP_NORMALIZE_RE.sub(" ", en_text)` (read-only inspection copy).
-     - Builds a source-span map from `match_result.span_matches` + `match_result.stutter_skips` keyed by `(source_entry_id, resolved_term_id)` for rich diagnostics.
-     - Collects all `AvoidRule` objects across `match_result.matched_terms`, deduplicated by `rule.entry_id` and iterated in `sorted(rules_by_id.keys())` order. **Never** reads `term.enforce` or `term.avoid`.
-     - Skips `rule.enforce == "none"`.
-     - For each non-empty `bad` in `rule.avoid`: compiles `_compile_v3_avoid_pattern(bad, en=rule.en, plural_en=rule.plural_en)`, searches `norm_en`, and classifies:
-       - `rule.enforce == "error"` → `error_findings` (`code="GLOSSARY_FORBIDDEN_SPELLING"`, `severity="ERROR"`)
-       - `rule.enforce == "warning"` → `warning_findings` (`code="GLOSSARY_FORBIDDEN_SPELLING"`, `severity="WARNING"`) + `warning_hits` (`WarningAvoidHit`)
-       - `rule.enforce == "advisory"` → `advisory_findings` (`code="GLOSSARY_AVOID_ADVISORY"`, `severity="ADVISORY"`)
-     - Every finding's `details` carries `glossary_entry_id`, `enforce`, `jp`, `recommended_en`, `avoid_literal`, `matched_text`, `en_span`, `source_spans`, `case_sensitive`.
-3. **Updated `validate_translation(...)` Signature & Pipeline:**
-   - Additive optional kwargs (100% backwards-compatible):
-     - `matcher: GlossaryV3Matcher | None = None` (asserts `matcher.snapshot is glossary` if provided)
-     - `glossary_context: GlossaryContext | None = None` (defaults to `resolve_v3_entry_context(source_table, field_path, category)`)
-     - `warning_receipt: WarningReviewReceipt | None = None` (optional pre-loaded receipt; if `None` and `store is not None`, loads `meta['warning_review_receipt:<entry_id>']` automatically)
-     - `accept_receipt_sha256: str | None = None` (optional newly-supplied operator receipt SHA-256 to check against `live_receipt_sha256` without mutating DB inside pure `validate_translation`; callers persist via `save_warning_review_receipt` only when `vres.ok` and matched!)
-   - **Gate 2:** Captures escaped `ev` when codec round-trip succeeds (passed as `raw_rhs=ev` to Gate 5 RHS scan).
-   - **Gate 3:** After existing `PLACEHOLDER_MISMATCH` and `TAG_MISMATCH` multiset checks, runs `validate_rich_tag_nesting(cleaned_en, source_text=jp)` for **both `v2` and `v3`** → appends `ValidationFinding(3, "TAG_NESTING_ERROR", "ERROR", detail)` on failure.
-   - **Gate 5 (Shared RHS Scan for BOTH `v2` and `v3`):**
-     - Calls `scan_translation_rhs(cleaned_en, raw_rhs=escaped_rhs)` → emits `TL_NOTE_LEAK` (`ERROR`) and/or `XU003_TOKEN_LEAK` (`ERROR`) uniformly in both `v2` and `v3`. (In `v2`, avoids duplicating `TL_NOTE_LEAK` if `glossary.forbidden_rhs_patterns` also contains `TL_NOTE_LEAK`.)
-   - **Gate 5 (`v3` `AvoidRule` + Receipt-Bound Warning Review):**
-     - Runs `active_matcher.match_occurrence(jp, context=occ_context, authorized_entity_ids=None, is_regex_line=False)`. Catches `GlossaryV3Error` → emits `ValidationFinding(5, f"GLOSSARY_V3_{exc.code.upper()}", "ERROR", str(exc))`.
-     - Runs `evaluate_v3_avoid_rules(cleaned_en, match_res)`:
-       - Appends `error_findings` to `errors`, `warning_findings` to `warnings`, `advisory_findings` to `advisories`.
-       - If `warning_hits` is non-empty:
-         - Computes `warning_digest` and `live_receipt_sha256`.
-         - Checks stored `warning_receipt` (or `store` lookup) and/or `accept_receipt_sha256`.
-         - If a valid receipt matches `live_receipt_sha256` **AND** `errors` is empty (hard errors are NEVER waivable!):
-           - `warning_review = {"required": False, "acknowledged": True, "receipt_sha256": live_receipt_sha256, "warning_digest": warning_digest, "glossary_sha256": glossary.sha256, "glossary_context": occ_context, "warning_count": len(warning_hits)}`.
-         - Else:
-           - Appends `warning_findings` to `soft_flags`.
-           - `warning_review = {"required": True, "acknowledged": False, "receipt_sha256": live_receipt_sha256, "warning_digest": warning_digest, "glossary_sha256": glossary.sha256, "glossary_context": occ_context, "warning_count": len(warning_hits)}`.
-       - Computes `gate5_status`: `"hard_reject"` if any Gate 5 error, else `"soft_flag"` if `soft_flags`, else `"pass"`.
-4. **New `approve_translations(...)` Function (Replaces Blind SQL in `cli.py`):**
-   - Signature:
+   - `_compile_v3_avoid_pattern(literal, *, en, plural_en) -> tuple[re.Pattern[str], bool]`: asymmetric boundary `(?<![A-Za-z0-9'\u2019])LITERAL(?![A-Za-z0-9])`, `re.IGNORECASE` unless ignore-case matches `en` or `plural_en`, then case-sensitive (`flags=0`).
+   - `evaluate_v3_avoid_rules(en_text, match_result) -> V3AvoidEvaluation`:
+     - Inspects `norm_en = WRAP_NORMALIZE_RE.sub(" ", en_text)`.
+     - Deduplicates `AvoidRule`s by `rule.entry_id` in sorted order across `match_result.matched_terms`; **never** reads flattened `MatchedTerm.enforce` / `MatchedTerm.avoid`.
+     - Skips `rule.enforce == "none"`; maps `error` → `error_findings`, `warning` → `warning_findings` + `warning_hits`, `advisory` → `advisory_findings`.
+     - Populates `details` (`glossary_entry_id`, `enforce`, `jp`, `recommended_en`, `avoid_literal`, `matched_text`, `en_span`, `source_spans`, `case_sensitive`).
+3. **Updated `validate_translation(...)` (Minimal `entry` Dict Safe + Preserves Custom `v2` Patterns):**
+   - Additive optional kwargs: `matcher: GlossaryV3Matcher | None = None`, `glossary_context: GlossaryContext | None = None`, `warning_receipt: WarningReviewReceipt | None = None`, `accept_receipt_sha256: str | None = None`.
+   - **Minimal `entry` dict safety (Delta 1):**
      ```python
-     def approve_translations(
-         *,
-         store: WorkspaceStore,
-         categories: list[str] | None = None,
-         include_draft: bool = False,
-         glossary: GlossaryBundle | GlossarySnapshot | None = None,
-         val_config: ValidationConfig | None = None,
-         accept_warning_receipts: Mapping[str, tuple[str, str, str]] | None = None,
-     ) -> dict[str, Any]:
+     entry_id = str(entry.get("entry_id") or "")
+     source_table = str(entry.get("source_table") or "")
+     field_path = str(entry.get("field_path") or "")
+     category = str(entry.get("category") or "")
+     occ_context = (
+         glossary_context
+         if glossary_context is not None
+         else resolve_v3_entry_context(source_table, field_path, category)
+     )
      ```
+     Skip `load_warning_review_receipt(store.conn, entry_id)` when `not entry_id`.
+   - **Gate 2:** Captures escaped `ev` (`raw_rhs`) on successful round-trip.
+   - **Gate 3 (Both `v2` & `v3`):** Runs `validate_rich_tag_nesting(cleaned_en, source_text=jp)` → `ValidationFinding(3, "TAG_NESTING_ERROR", "ERROR", detail)`.
+   - **Gate 5 (`v2` — Delta 3 custom pattern preservation):**
+     - Runs shared `rhs_res = scan_translation_rhs(cleaned_en, raw_rhs=escaped_rhs)`:
+       - Emits `TL_NOTE_LEAK` (`ERROR`, using custom `fpat.reason` if defined in `glossary.forbidden_rhs_patterns`, else default reason) and/or `XU003_TOKEN_LEAK` (`ERROR`).
+     - Evaluates every `fpat` in `glossary.forbidden_rhs_patterns` against both `cleaned_en` and `norm_en`; skips appending only if `(5, fpat.rule_id)` was already emitted above — preserving 100% of custom non-`TL_NOTE_LEAK` `v2` patterns with zero duplicate `TL_NOTE_LEAK` entries.
+     - Existing `v2` `GlossaryEntry` avoid loop remains intact.
+   - **Gate 5 (`v3`):**
+     - Runs shared `scan_translation_rhs(cleaned_en, raw_rhs=escaped_rhs)` (`TL_NOTE_LEAK` + exact `XU003`).
+     - Runs `active_matcher.match_occurrence(jp, context=occ_context, authorized_entity_ids=None, is_regex_line=False)` (catching `GlossaryV3Error` as Gate 5 `ERROR` `GLOSSARY_V3_<CODE>`).
+     - Runs `evaluate_v3_avoid_rules(cleaned_en, match_res)`.
+     - On non-empty `warning_hits`, computes `warning_digest` & `live_receipt_sha256`; checks stored receipt (failing closed via `WarningReceiptError` if stored receipt is corrupted) and/or `accept_receipt_sha256`. Hard errors (`errors` non-empty) can **never** be waived; unacknowledged warnings append to `soft_flags` with `warning_review["required"] = True`.
+     - Computes `gate5_status`: `"hard_reject"` if any Gate 5 error, else `"soft_flag"` if `soft_flags`, else `"pass"`.
+4. **New `approve_translations(...)` Function (Two-Phase Preflight, Zero Partial Writes on Receipt Error):**
+   ```python
+   def approve_translations(
+       *,
+       store: WorkspaceStore,
+       categories: list[str] | None = None,
+       include_draft: bool = False,
+       glossary: GlossaryBundle | GlossarySnapshot | None = None,
+       val_config: ValidationConfig | None = None,
+       accept_warning_receipts: Mapping[str, tuple[str, str, str]] | None = None,
+   ) -> dict[str, Any]:
+   ```
+   - Rejects non-empty `accept_warning_receipts` when `not isinstance(glossary, GlossarySnapshot)` with `WarningReceiptError` (**zero DB writes**).
    - Inside a single `BEGIN IMMEDIATE` transaction:
-     - Selects all candidate `ACTIVE` rows with `t.status IN ('REVIEWED'[, 'DRAFT'])` (+ optional `category` filter).
-     - For each candidate:
-       - Always checks `SOURCE_DRIFT` (`t.source_sha256 != e.source_sha256`), Gate 2 XUAT codec round-trip, placeholder/tag parity, `P2` `validate_rich_tag_nesting`, and shared `scan_translation_rhs` (`TL_NOTE_LEAK` + exact `XU003`) — **even when `glossary is None` (`v2` glossary-free CLI compatibility)**.
-       - When `isinstance(glossary, GlossarySnapshot)`: runs full `validate_translation(...)` with prebuilt `GlossaryV3Matcher`.
-         - If `accept_warning_receipts` supplies an entry for `entry_id`:
-           - Rejects if the entry has any hard error (`not vres.ok`) or has no `warning_review` or `supplied_sha != live_receipt_sha256` (fail-closed!).
-           - On exact match with zero hard errors: persists `WarningReviewReceipt` via `save_warning_review_receipt` and clears `soft_flags` for this row!
-         - Blocks approval if `not vres.ok` or `vres.soft_flags` remains non-empty (records exact `entry_id`, `reasons`, and `required_receipt_sha256` in `blocked_details`).
-       - Promotes clean rows (`UPDATE translations SET status = 'APPROVED', validation_json = ..., updated_at = ?` — preserving existing `origin` and `origin_ref`, recording `translation_history` on status transition).
-     - Also validates that no orphan/unknown `entry_id` in `accept_warning_receipts` silently mismatched (reports explicit error / fails closed if a supplied receipt did not match any pending warning!).
-     - Returns `{"approved": int, "blocked": int, "receipts_recorded": int, "blocked_details": [...]}`.
+     - **Phase 1 (Read-Only Preflight over ALL candidates):**
+       - Evaluates every candidate row (`SOURCE_DRIFT`, Gate 2 codec, placeholder/tag parity, `P2` tag nesting, shared `scan_translation_rhs`; plus full `validate_translation` with prebuilt `GlossaryV3Matcher` when `GlossarySnapshot`).
+       - Verifies every entry in `accept_warning_receipts`: if any supplied `entry_id` is not among candidates, has no pending `warning_review`, has any hard error (`not vres.ok`), or mismatches `live_receipt_sha256` → **raises `WarningReceiptError`** (transaction rolls back: **zero DB writes**!).
+       - Separates clean promotable rows, newly verified `WarningReviewReceipt` objects to persist, and blocked rows (`blocked_details` with `entry_id`, `reasons`, and `required_receipt_sha256`).
+     - **Phase 2 (Atomic Apply):**
+       - Persists verified `WarningReviewReceipt`s via `save_warning_review_receipt`, records `translation_history`, and updates clean rows to `status = 'APPROVED'` (preserving `origin` and `origin_ref`).
+   - Returns `{"approved": int, "blocked": int, "receipts_recorded": int, "blocked_details": [...]}`.
 
 ---
 
@@ -343,97 +315,61 @@ Key functions & invariants:
 
 #### [MODIFY] [importer.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/workpack/importer.py)
 - Add `entries_soft_flagged: int = 0` to `ImportResult` and `ImportResult.to_dict()`.
-- Instantiate ONE `v3_matcher = GlossaryV3Matcher(glossary) if is_v3 else None` per `import_responses()` call and pass `matcher=v3_matcher` to `validate_translation(...)`.
-- Ensure external response files can **never** pass `accept_receipt_sha256` (always `None`).
-- Exact Gate 5 status routing in Phase 3:
-  ```python
-  if not vres.ok:
-      status = "FLAGGED"
-      entries_flagged += 1
-      all_clean = False
-  elif vres.soft_flags:
-      status = "DRAFT"  # Soft-flagged candidate: NEVER auto-promoted to REVIEWED
-      entries_soft_flagged += 1
-      all_clean = False
-  else:
-      status = "REVIEWED" if promote_clean else "DRAFT"
-      entries_passed += 1
-  ```
-- Because `all_clean = False` on `vres.soft_flags`, `workpacks.status` stays `"IMPORTED"` (never `"VALIDATED"`) until warnings are resolved or acknowledged via receipt!
+- Reuse one `GlossaryV3Matcher(glossary)` per `import_responses()` call when `is_v3`.
+- External response files never pass `accept_receipt_sha256` (`None`).
+- Route `vres.soft_flags` (when `vres.ok` is True) to `status = "DRAFT"` (never `REVIEWED`, even with `promote_clean=True`), increment `entries_soft_flagged`, set `all_clean = False` (so `workpacks.status` stays `"IMPORTED"`).
 
 #### [MODIFY] [pipeline.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/runner/pipeline.py)
-- Keep `require_v2_runtime_profile` and `require_v2_workspace_snapshot` (both `run` and `finish` remain HELD for RT-07).
-- Add `or imp_res.entries_soft_flagged > 0` to the pre-export stop checks in `run_full_pipeline` and `run_finish_pipeline` (defense-in-depth for RT-07).
+- Keep `require_v2_runtime_profile` / `require_v2_workspace_snapshot` (held for RT-07).
+- Add `or imp_res.entries_soft_flagged > 0` to pre-export stop checks in `run_full_pipeline` and `run_finish_pipeline`.
 
 #### [MODIFY] [env\_builder.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/workpack/env_builder.py)
-- Update `_v3_agents_md_content`, `_v3_parallel_web_ai_guide`, and `_v3_autonomous_agent_prompt` to accurately reflect the RT-06 boundary:
-  - Unlocked offline `v3-safe-external-1` commands: `import`, `validate`, `approve`, `audit` (plus `validate-glossary`, `extract`, `split`, `env-init`, `status`, `undo`).
-  - Held RT-07 commands (`exit 4`): `index-tl`, `seed`, `sync-edits`, `export`, `effective-map`, `run`, `finish`.
+- Update `_v3_agents_md_content`, `_v3_parallel_web_ai_guide`, and `_v3_autonomous_agent_prompt` for the RT-06 boundary (4 newly unlocked offline commands; 7 RT-07 held commands).
 
 #### [MODIFY] [workpack/\_\_init\_\_.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/workpack/__init__.py)
-- Re-export `approve_translations`, `evaluate_v3_avoid_rules`, `WarningAvoidHit`, `WarningReviewReceipt`, `compute_warning_digest`, `compute_warning_receipt_sha256`, `load_warning_review_receipt`, `save_warning_review_receipt`, `verify_warning_review_receipt`.
+- Re-export `approve_translations`, `evaluate_v3_avoid_rules`, `WarningAvoidHit`, `WarningReviewReceipt`, `WarningReceiptError`, `compute_warning_digest`, `compute_warning_receipt_sha256`, `load_warning_review_receipt`, `save_warning_review_receipt`, `verify_warning_review_receipt`, `parse_cli_warning_receipts`.
 
 ---
 
 ### Component 5: Shared Reuse in `seed`, `sync-edits`, `audit`, and `export`
 
 #### [MODIFY] [seeder.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/xuat/seeder.py)
-- Add additive fields `skipped_rhs_guard: int = 0` and `skipped_tag_nesting: int = 0` to `SeedResult` (`to_dict()` updated cleanly; existing counters preserved).
-- Before seeding any candidate `(decoded_jp, en_val)`:
-  1. Run `scan_translation_rhs(en_val)` → if `has_any`, increment `skipped_hazard` & `skipped_rhs_guard` and skip.
-  2. Verify `escape_xuat_field(decoded_jp, is_key=True)` & `escape_xuat_field(en_val, is_key=False)` + `scan_raw_xuat_line_rhs(f"{ek}={ev}")` → on `XuatCodecError` or `has_any`, increment `skipped_hazard` & `skipped_rhs_guard` and skip.
-  3. Run `validate_rich_tag_nesting(en_val, source_text=decoded_jp)` → if not ok, increment `skipped_placeholder_mismatch` & `skipped_tag_nesting` and skip.
+- Add additive `skipped_rhs_guard: int = 0` and `skipped_tag_nesting: int = 0` to `SeedResult`.
+- Before seeding any candidate `(decoded_jp, en_val)`: run `scan_translation_rhs(en_val)`, `escape_xuat_field` + `scan_raw_xuat_line_rhs(f"{ek}={ev}")`, and `validate_rich_tag_nesting(en_val, source_text=decoded_jp)`.
 
 #### [MODIFY] [indexer.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/xuat/indexer.py)
-- Widen `sync_manual_edits` signature:
-  - `glossary: GlossaryBundle | GlossarySnapshot | None = None`
-  - `accept_warning_receipts: Mapping[str, tuple[str, str, str]] | None = None`
-- Replace lossy `raw_bytes.decode("utf-8-sig", errors="replace")` (line 377) with strict `raw_bytes.decode("utf-8-sig")`; on `UnicodeDecodeError`, block the file (`file_blocked = True`) with an explicit UTF-8 error instead of introducing U+FFFD corruption.
-- For **every** physical line in modified managed files (including unknown/added literal lines and regex lines):
-  - Run `scan_raw_xuat_line_rhs(raw_line)`: on `TL_NOTE_LEAK` or `XU003`, set `file_blocked = True` and append explicit line error to `file_errors`.
-- For every modified DB candidate:
-  - When `glossary` & `val_config` are supplied: run `validate_translation(...)` (reusing one `GlossaryV3Matcher` if `GlossarySnapshot`); block file on `not vres.ok` OR unacknowledged `vres.soft_flags` (reporting exact `receipt_sha256`!). If a matching receipt was supplied via `accept_warning_receipts` and `vres.ok` is True, persist it via `save_warning_review_receipt` inside the transaction.
-  - When `glossary is None` (library callers): STILL run `scan_translation_rhs(dec_val, raw_rhs=raw_val)` and `validate_rich_tag_nesting(dec_val, source_text=candidate["decoded_jp"])`, blocking the file on any failure.
+- Widen `sync_manual_edits` to accept `glossary: GlossaryBundle | GlossarySnapshot | None = None` and `accept_warning_receipts: Mapping[str, tuple[str, str, str]] | None = None` (rejecting non-empty receipts when `not isinstance(glossary, GlossarySnapshot)` via `WarningReceiptError`).
+- Strict UTF-8 decoding (`raw_bytes.decode("utf-8-sig")`; block file on `UnicodeDecodeError`).
+- Scan **every** physical line in modified managed files with `scan_raw_xuat_line_rhs(raw_line)`.
+- Run `scan_translation_rhs` + `validate_rich_tag_nesting` even when `glossary is None`.
+- When `glossary` is `GlossarySnapshot`: prebuild one `GlossaryV3Matcher`, pre-verify all supplied `accept_warning_receipts` across staged updates before writing (raising `WarningReceiptError` with zero DB writes on any mismatch/orphan/hard-errored receipt!), block files on `not vres.ok` or unacknowledged `vres.soft_flags`, and persist verified receipts inside the `BEGIN IMMEDIATE` transaction.
 
 #### [MODIFY] [auditor.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/audit/auditor.py) & [reporter.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/audit/reporter.py)
-- Widen `audit_priconnere_tl` to accept `glossary: GlossaryBundle | GlossarySnapshot` and optional `ro_conn: sqlite3.Connection | None = None` (so `v3` `audit` runs 100% DB-write-free).
-- On every physical line with an unescaped `=` (literal entries, regex lines, and malformed lines with multiple `=`):
-  - Run `scan_raw_xuat_line_rhs(raw_line)` → emit `AuditFinding("ERROR", "XU003_TOKEN_LEAK", ...)` and/or `AuditFinding("ERROR", "TL_NOTE_LEAK", ...)`.
-- On every decoded literal entry `(key, val)`:
-  - Run `scan_translation_rhs(val)` (deduplicated against raw-line findings on the same line/code) so wrap-split `TL\nNote:` and `\nG_F_1901` are also caught.
-  - Replace naive `len(opens) != len(closes)` with shared `validate_rich_tag_nesting(val, source_text=key)` → emits `AuditFinding("ERROR", "UNBALANCED_TAGS", ...)`.
-  - When `isinstance(glossary, GlossarySnapshot)`:
-    - Prebuild one `GlossaryV3Matcher(glossary)` once for the entire audit.
-    - If `db_conn` (`store.conn` or `ro_conn`) is available, pre-load a map `{key_collapsed_sha: tuple[GlossaryContext, ...]}` from active `entries` (`source_table`, `field_path`, `category` → `resolve_v3_entry_context`). For each audited entry, match under its DB-resolved contexts (or `("all",)` when the key is not in `mimi.db`).
-    - Evaluate per-entry `AvoidRule`s via `evaluate_v3_avoid_rules(val, match_res)` (deduplicating across contexts by `(glossary_entry_id, avoid_literal, enforce)`):
-      - `error` → `AuditFinding("ERROR", "GLOSSARY_VIOLATION", ...)`
-      - `warning` → `AuditFinding("WARNING", "GLOSSARY_VIOLATION", ...)`
-      - `advisory` → `AuditFinding("INFO", "GLOSSARY_VIOLATION", ...)`
-      - `none` → skip
-    - Catch `GlossaryV3Error` → `AuditFinding("ERROR", "GLOSSARY_V3_SOURCE_REJECTED", ...)`.
-- In `reporter.py`:
-  - Add `"XU003_TOKEN_LEAK"` to `emit_audit_fix_workpacks` actionable categories.
-  - Use backtick-escaped dynamic Markdown fencing in `emit_audit_fix_workpacks` `.prompt.md` output.
+- Widen `audit_priconnere_tl` to accept `glossary: GlossaryBundle | GlossarySnapshot` and optional `ro_conn: sqlite3.Connection | None = None`.
+- Run `scan_raw_xuat_line_rhs(raw_line)` on every physical mapping line (`entry`, `regex`, and malformed lines containing `=`) + `scan_translation_rhs(val)` on decoded entries (deduplicated per line/code) → emits `XU003_TOKEN_LEAK` and `TL_NOTE_LEAK` (`ERROR`).
+- Replace naive `len(opens) != len(closes)` with `validate_rich_tag_nesting(val, source_text=key)` → emits `UNBALANCED_TAGS` (`ERROR`).
+- When `isinstance(glossary, GlossarySnapshot)`: prebuild one `GlossaryV3Matcher`, resolve DB-backed contexts per `key_collapsed_sha` from `store.conn` or `ro_conn` (else `("all",)`), evaluate `evaluate_v3_avoid_rules` (`error` → `ERROR`, `warning` → `WARNING`, `advisory` → `INFO`, `none` → skip), and catch `GlossaryV3Error` as `GLOSSARY_V3_SOURCE_REJECTED` (`ERROR`).
+- In `reporter.py`: add `"XU003_TOKEN_LEAK"` to `emit_audit_fix_workpacks` actionable categories and use backtick-escaped dynamic Markdown fencing for `.prompt.md`.
 
 #### [MODIFY] [exporter.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/xuat/exporter.py)
-- Add `ExportValidationViolation` dataclass and `ExportValidationError(RuntimeError)` (carrying `violations: list[ExportValidationViolation]`, mirroring `ExportConflictError`).
-- In `build_export_plans(...)` (leaving `ownership.py` 100% untouched!):
-  1. Batch-read `validation_json` for all `entry_ids` referenced by `ownership_plan.items_by_file` from `translations`; flag any row whose parsed `validation_json.get("warning_review", {}).get("required") is True` and `acknowledged is not True` as `UNACKNOWLEDGED_WARNING_REVIEW`.
-  2. For every planned `literal`, `skill_action_regex`, and `pattern_rule` line:
-     - Run `scan_translation_rhs(item.en_text)` + `scan_raw_xuat_line_rhs(emitted_line)` → collect `TL_NOTE_LEAK` / `XU003_TOKEN_LEAK` violations.
-     - Run `validate_rich_tag_nesting(item.en_text, source_text=item.decoded_jp if item.kind != "pattern_rule" else None)` → collect `TAG_NESTING_ERROR` violations.
-  3. If any violations exist, raise `ExportValidationError(violations)` **before** any staging or apply disk write happens.
+- Add `ExportValidationViolation` dataclass and `ExportValidationError(RuntimeError)`.
+- In `build_export_plans(...)` (leaving `ownership.py` untouched!):
+  1. Batch-read `validation_json` for all planned `entry_ids`:
+     - Parse strictly with `parse_json_unique_object` (allowing `""` / `"{}"` as empty; failing closed with `MALFORMED_VALIDATION_JSON` on invalid JSON, duplicate keys, non-object JSON, or malformed `warning_review` structure/types).
+     - Flag `warning_review.required is True and warning_review.acknowledged is not True` as `UNACKNOWLEDGED_WARNING_REVIEW`.
+  2. For every planned `literal`, `skill_action_regex`, and `pattern_rule` line: run `scan_translation_rhs`, `scan_raw_xuat_line_rhs`, and `validate_rich_tag_nesting`.
+  3. Raise `ExportValidationError(violations)` **before** writing any staged or applied file.
 
 ---
 
-### Component 6: Read-Only Workspace Helper & Exact RT-06 CLI Dispatch Boundary
+### Component 6: Read-Only Workspace Helper, Exact RT-06 CLI Dispatch & `README.md` Sync
 
 #### [MODIFY] [glossary\_sync.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/extract/glossary_sync.py) & [extract/\_\_init\_\_.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/extract/__init__.py)
-- Extract reusable `@contextmanager def open_workspace_readonly(db_path: Path) -> Iterator[sqlite3.Connection]` using `mode=ro&immutable=1` (closed DBs) or `mode=ro` (active `-wal`/`-journal`) + `PRAGMA query_only = ON;` + `PRAGMA trusted_schema = OFF;`, shared by `inspect_workspace_snapshot_readonly` and DB-write-free `v3` `audit`.
-- Update `require_v2_runtime_profile()` error message for the RT-06 boundary (10 usable commands; 7 remaining commands held pending RT-07).
+- Extract reusable `@contextmanager def open_workspace_readonly(db_path: Path)` (`mode=ro&immutable=1` on closed DBs or `mode=ro` with active `-wal`/`-journal`, `PRAGMA query_only=ON`, `PRAGMA trusted_schema=OFF`), shared by `inspect_workspace_snapshot_readonly` and DB-write-free `v3` `audit`.
+- Update `require_v2_runtime_profile()` error message for the RT-06 boundary (7 held commands pending RT-07).
 
 #### [MODIFY] [cli.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/src/mimi/cli.py)
-- Update explicit command classification sets:
+- Command classification sets:
   ```python
   _DUAL_PROFILE_OFFLINE_COMMANDS = frozenset({"split", "env-init", "import", "validate", "approve", "audit"})
   _V3_HELD_RT07_GLOSSARY_COMMANDS = frozenset({"sync-edits", "run", "finish"})
@@ -441,71 +377,70 @@ Key functions & invariants:
   _GLOSSARY_INDEPENDENT_PROFILE_CHECKED_COMMANDS = frozenset({"status"})
   _RECOVERY_COMMANDS = frozenset({"undo"})
   ```
-- Pre-`WorkspaceStore` read-only checks for `_DUAL_PROFILE_OFFLINE_COMMANDS`:
-  - **`v3` `env-init`** (unchanged): requires existing extracted `v3` workspace matching `glossary.sha256`; returns before `WorkspaceStore` (DB-write-free).
-  - **`v3` `audit`** (NEW, DB-write-free): if `workspace_db_path.is_file()`, runs `require_workspace_snapshot_profile_readonly(..., expected_profile=GLOSSARY_PROFILE_V3, expected_glossary_sha256=preloaded_v3_snapshot.sha256, require_snapshot=True)` and passes `ro_conn` from `open_workspace_readonly(cfg.workspace_db_path)` to `audit_priconnere_tl`; if `workspace_db_path` does not exist, runs `audit_priconnere_tl(..., store=None, ro_conn=None)` with **zero** DB creation! Never opens `WorkspaceStore`.
-  - **`v3` `split`, `import`, `validate`, `approve`**: require existing extracted `v3` workspace matching `glossary.sha256` via `require_workspace_snapshot_profile_readonly(...)` BEFORE `WorkspaceStore` (zero DB creation/mutation on error!).
-  - **`v2` `approve`**: skips loading `glossary.json` (preserving `test_glossary_profile_and_readonly.py:1120`), checks non-v3 workspace snapshot read-only if file exists, and delegates to `approve_translations(...)` with `glossary=None`.
-- Add CLI arguments to `validate`, `approve`, and `sync-edits`:
-  - `--warning-receipt ENTRY_ID=RECEIPT_SHA256` (`action="append"`, repeatable)
-  - `--warning-receipts-file <path.json>` (`type=Path`, optional)
-  - `--review-reason <text>` (`type=str`, default `"Reviewed via CLI"`)
-- Update `cmd == "validate"` state-transition table:
-  - Preserves `APPROVED` (no demotion/crash, `allow_overwrite_protected=True`), preserves `STALE` on `SOURCE_DRIFT`, never overwrites `translations.source_sha256`.
-  - Reuses one `GlossaryV3Matcher` when `v3`.
-  - Persists any exact-matching supplied warning receipt when `vres.ok` is True; fails closed (`exit 5`) if a supplied receipt mismatches or targets a hard-errored row.
-  - Routes unacknowledged `vres.soft_flags` to `DRAFT` (never `REVIEWED`), increments `soft_flagged`, emits `pending_warning_receipts`, and returns `exit 5` if `flagged > 0 or soft_flagged > 0`.
-- Update `cmd == "import"` for `v3`: passes `preloaded_v3_snapshot` directly to `import_responses(...)` (never calls `load_and_sync_glossary` for `v3`!).
-- Handle `ExportValidationError` in `cli.main()` exception handler → emits `{"error": "EXPORT_VALIDATION_ERROR", "message": ..., "violations": [...]}` and returns exit code **`5`**.
+- Parse `--warning-receipt`, `--warning-receipts-file`, `--review-reason` (added to `validate`, `approve`, `sync-edits`) **before** opening `WorkspaceStore` (failing closed with `WarningReceiptError` → `exit 5` and zero DB creation/mutation on bad flags or when supplied under `v2`).
+- Pre-`WorkspaceStore` read-only checks:
+  - `v3` `env-init`: unchanged (DB-write-free).
+  - `v3` `audit`: completely DB-write-free (standalone zero-DB-creation when `workspace_db_path` absent; read-only snapshot check + `open_workspace_readonly` when present).
+  - `v3` `split`, `import`, `validate`, `approve`: require existing extracted `v3` workspace matching `glossary.sha256` via `require_workspace_snapshot_profile_readonly(...)` before `WorkspaceStore`.
+  - `v2` `approve`: glossary-file-optional (`glossary=None` passed to `approve_translations`), non-v3 workspace check if file exists.
+- **`cmd == "validate"` two-phase transaction:**
+  - Inside `BEGIN IMMEDIATE`, pre-evaluates all selected rows (reusing one `GlossaryV3Matcher` when `v3`), validates all supplied `--warning-receipt`s before writing (raising `WarningReceiptError` with zero DB writes on any mismatch/orphan/non-pending/hard-errored receipt!), then persists verified receipts and upserts all rows (preserving `APPROVED` & `STALE` and `tl_source_sha256`, routing unacknowledged `soft_flags` to `DRAFT`).
+  - Emits `checked`, `passed`, `soft_flagged`, `flagged`, `advisories`, `receipts_recorded`, `pending_warning_receipts`; returns `0` iff `flagged == 0 and soft_flagged == 0`, else `5`.
+- **`cmd == "approve"` exit code:** Calls `approve_translations(...)`, emits result payload, returns **`0`** when `res["blocked"] == 0` (including 0-row no-op), **`5`** when `res["blocked"] > 0` (and **`5`** on `WarningReceiptError`).
+- **`cli.main()` exception handlers:** Catch `ExportValidationError` → `exit 5` (`EXPORT_VALIDATION_ERROR`) and `WarningReceiptError` → `exit 5` (`WARNING_RECEIPT_ERROR`).
+
+#### [MODIFY] [README.md](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/ad7151e6203d4c46a6d4530e444564b58e350afc/README.md)
+- Concise sync of the `v3-safe-external-1` profile section (around lines 65–66) documenting the RT-06 boundary: read-only `validate-glossary`, `extract`, snapshot-bound `split`, DB-write-free `env-init`, `import`, `validate`, `approve` (including receipt-bound `--warning-receipt` / `--warning-receipts-file`), and DB-write-free `audit` (plus `status` / `undo`), while the remaining 7 commands (`index-tl`, `seed`, `sync-edits`, `export`, `effective-map`, `run`, `finish`) remain held (`exit 4`) pending RT-07.
 
 ---
 
 ## Verification Plan
 
-### Automated Tests (Offline, Synthetic, Zero Network / Zero External Runtime Deps)
+### Lean Test Architecture
 
-1. **[NEW] `tests/test_rhs_scanner_and_tag_nesting.py`**
-   - **12/12 upstream Contract §5 `op="scan"` vectors** (copied as synthetic test inputs from pinned `conformance_vectors.json` `03b6abce`): `xu003-token`, `xu003-prefix`, `xu003-unknown`, `xu003-unicode-digit`, `xu003-left`, `xu003-short`, `xu003-unicode-boundary`, `xu003-kelvin`, `xu003-literal-wrap` (0 on raw line, 1 on verifier scan!), `xu003-comment`, `xu003-lhs`, `xu003-escaped-equals`.
-   - **9/9 upstream `tl-note-*` vectors**: `normal`, `joined`, `tab`, `nbsp`, `unicode-left` (`éTL Note:` = pass), `underscore` (`_TL Note:` = pass), `wide-colon` (`TL Note：` = pass), `wrap` (`TL\nNote:` = reject), `cr` (`TL\rNote:` = reject).
-   - **`P2` rich-text tag nesting suite:**
-     - Rejects `</b>Text<b>`, `<b><i>Text</b></i>`, `[-]Text[FF0000]`, `[/b]Text[b]`, `<b>[i]Text</b>[/i]`, `</color=#FF0000>`, unclosed `<color=#FF0000>Text`.
-     - Accepts valid nested `<b><i>Text</i></b>`, flipped valid `<i><b>Text</b></i>`, `<quad material=1 size=20>Text`, reordered independent spans `<color=#00FF00>{1}</color> and <color=#FF0000>{0}</color>`, and source-matched non-nested legacy source `[FF0000]Title` → `[FF0000]Title` (while rejecting `[FF0000]Title` → `Title[-]`).
-2. **[NEW] `tests/test_workpack_rt06_gate5_and_receipts.py`**
-   - **Contract §5 `avoid-*` conformance vectors:** `avoid-error` (`hard_reject`, 0 advisories), `avoid-warning` (`soft_flag`, 1 warning), `avoid-advisory` (`pass`, 1 advisory, 0 soft_flags), `avoid-none` (`pass`, 0 hits), `avoid-escape` (`a.b` literal dot vs `axb`), `avoid-literal`, `avoid-boundaries` (`xMage 'Mage ’Mage`), `avoid-right-apostrophe` (`Mage's`), `avoid-case-sensitive` (`Magic` vs `magic`, plus `plural_en` `Knights` vs `knights`), wrap-normalized avoid across `\n` / `\\n` / `\r\n`, and stuttered surface avoid enforcement.
-   - **RT-04 → RT-06 per-entry `AvoidRule` isolation (zero cross-escalation):**
-     - Canonical `enforce="error"` + same-EN alias `enforce="advisory"` (and opposite direction: canonical `advisory` + alias `error`, plus canonical `warning` + alias `none`): verify each entry's avoid literals trigger **only** their own tier and **never** inherit the sibling's severity.
-     - Verify unauthorized `context_gated` abstentions and equal-priority conflicts do **not** trigger Gate 5 avoid findings.
-     - Verify `GlossaryV3Error` (raw `[[G_` in JP source or >32K chars) fails closed as Gate 5 `ERROR` without crashing.
-   - **Receipt-bound warning review lifecycle & invalidation:**
-     - `import --promote-clean` holds `warning` soft-flag at `DRAFT` and `workpacks.status="IMPORTED"`; external AI response JSON cannot forge/inject a receipt.
-     - `approve --include-draft` blocks unacknowledged `warning` soft-flag with `rc == 5` and returns required `receipt_sha256`.
-     - `validate --warning-receipt <eid>=<sha>` and `approve --include-draft --warning-receipt <eid>=<sha>` accept exact matching receipt, persist `meta['warning_review_receipt:<eid>']`, clear `soft_flags`, and promote cleanly (`rc == 0`).
-     - Automatic invalidation on any change to: (a) JP `source_sha256`, (b) `en_text`, (c) `glossary.sha256`, (d) `glossary_context`, or (e) `warning_digest`.
-     - Receipt **cannot** waive `enforce="error"`, `TL_NOTE_LEAK`, `XU003_TOKEN_LEAK`, or `TAG_NESTING_ERROR`; mismatched `receipt_sha256` fails closed (`rc == 5`).
-   - **Consistent 7-site reuse matrix (`import`, `validate`, `seed`, `sync-edits`, `approve`, `audit`, `export`):**
-     - Dedicated test verifying `TL_NOTE_LEAK`, exact default-Unicode `XU003` (including `G_F_１９０１`, `[[g_`, negative `G_K_1901`), and `</b>Text<b>` tag nesting are caught consistently across all 7 pipelines (including `ExportValidationError` exit `5` in `export` before any disk write, strict UTF-8 rejection in `sync-edits`, and `v3` `audit` DB-backed context + per-entry `AvoidRule` + standalone zero-DB-creation + byte-identical existing `mimi.db`).
-   - **CLI profile unlock/hold boundary:**
-     - End-to-end `v3-safe-external-1` CLI flow: `extract` → `split` → `env-init` → `import` → `validate` → `approve` → `audit` (all `rc == 0` when clean / receipt-acknowledged).
-     - Absent workspace check: `import`, `validate`, `approve` return `rc == 4` with zero DB creation; `audit` returns `rc == 0` with zero DB creation; `audit` on `v2` DB or mismatched `glossary.sha256` returns `rc == 4` with identical SHA-256 bytes on `mimi.db`.
-     - All **7 RT-07 held commands** (`index-tl`, `seed`, `sync-edits`, `export --dry-run`, `effective-map`, `run --backend prepare`, `finish`) return `rc == 4` (`GLOSSARY_PROFILE_ERROR`) with zero DB creation/mutation.
-3. **[MODIFY] `tests/test_glossary_profile_and_readonly.py`**
-   - Update `test_blocked_v3_commands_reject_before_workspace_creation` from the 11 RT-05 held commands to the 7 RT-07 held commands, keeping `test_glossary_profile_and_readonly.py:1120` (`v2 approve` without glossary file) green.
+- **[MODIFY] `tests/conftest.py`**: Add a compact shared v3 glossary helper/fixture (`make_v3_glossary_dict` + `write_v3_glossary` / `v3_glossary_factory`) so RT-06 tests stay lean and never duplicate 10-slot honorific dicts (working cleanly under `pyproject.toml`'s `pythonpath = ["src"]`).
+- **[NEW] `tests/test_rhs_scanner_and_tag_nesting.py`**:
+  - All **12/12** upstream Contract §5 `op="scan"` vectors (`xu003-token`..`xu003-escaped-equals`, incl. `xu003-literal-wrap` = 0 raw / 1 verifier, `xu003-kelvin` = 0, `xu003-unicode-digit` = 1).
+  - All **9/9** upstream `tl-note-*` vectors (`normal`, `joined`, `tab`, `nbsp`, `unicode-left`, `underscore`, `wide-colon`, `wrap`, `cr`).
+  - Source-aware `P2` rich-text tag nesting suite (Unity + NGUI LIFO failures `</b>Text<b>`, `<b><i>Text</b></i>`, `[-]Text[FF0000]`, `[/b]Text[b]`, `</color=#FF0000>`, unclosed `<color=...>`; valid `<quad>`, reordered independent spans + placeholders, and non-nested legacy source parity).
+- **[NEW] `tests/test_workpack_rt06_gate5_and_receipts.py`** (lean, reusing `conftest` v3 glossary factory):
+  - Contract §5 `avoid-*` vectors (`error`/`warning`/`advisory`/`none`, literal escape, asymmetric boundaries, right apostrophe, `en` & `plural_en` case-sensitivity, wrap-normalized & stuttered avoids).
+  - Per-entry `AvoidRule` isolation across same-EN alias & canonical entry with opposite severities (zero cross-escalation), unauthorized `context_gated` abstentions, runtime conflicts, `GlossaryV3Error` fail-closed handling, minimal `entry` dict without `source_table`/`field_path`, and custom non-`TL_NOTE_LEAK` `v2` `forbidden_rhs_patterns`.
+  - Receipt-bound warning review lifecycle: `import --promote-clean` holds `warning` at `DRAFT` + `IMPORTED`; AI response cannot forge receipts; `approve`/`validate` `--warning-receipt` exact match persists & promotes; whole-transaction zero-write abort (`exit 5`) on malformed, orphan, mismatched, v2-profile, corrupted-stored, or hard-error receipts; automatic invalidation on JP/EN/glossary/context/warning-set drift.
+  - 7-site reuse matrix (`import`, `validate`, `seed`, `sync-edits`, `approve`, `audit`, `export`) covering `TL_NOTE_LEAK`, exact `XU003`, `P2` tag nesting, `ExportValidationError` (including malformed `validation_json` and unacked `warning_review`), strict UTF-8 in `sync-edits`, and DB-write-free `v3 audit` (standalone zero-DB-creation + read-only byte-identical `mimi.db` + DB-backed contexts).
+  - End-to-end `v3` CLI flow (`extract` → `split` → `env-init` → `import` → `validate` → `approve` → `audit`), absent-workspace non-creation checks, and 7 RT-07 held commands (`exit 4`).
+- **[MODIFY] `tests/test_glossary_profile_and_readonly.py`**:
+  - Update `test_blocked_v3_commands_reject_before_workspace_creation` from the 11 RT-05 commands to the 7 RT-07 held commands; keep `v2 approve` without glossary file (`line 1120`) green.
 
-### Verification Commands (During Implementation Phase)
+---
+
+### Gate A — Smart Agent Post-Coding Gate (Stop-After-Coding)
+
+During core implementation, the Smart Agent runs **only** a single syntax compilation check on touched `.py` files, publishes one concise handoff report to `ImaterialC/A`, and **stops** (no `pytest`, no `ruff`, no native MasterDB smoke):
 
 ```powershell
-# 1. Lint (from D:\Leave-it-to-Mimi)
-ruff check --no-cache src tests
-
-# 2. Full automated test suite
-py -3.12 -m pytest -q -ra
-
-# 3. Native Windows read-only MasterDB & PriconneRe-TL smoke (disposable temp workspace only)
-# - Verify v3 extract -> split -> env-init -> import -> validate -> approve -> audit (DB SHA-256 unchanged after audit & env-init)
-# - Verify all 7 RT-07 held commands return exit 4 with zero DB creation on absent workspace
+# Run from D:\Leave-it-to-Mimi on touched .py files ONLY
+py -3.12 -m py_compile src/mimi/xuat/rhs_scanner.py src/mimi/workpack/warning_receipts.py src/mimi/workpack/validator.py src/mimi/workpack/importer.py src/mimi/workpack/env_builder.py src/mimi/workpack/__init__.py src/mimi/xuat/seeder.py src/mimi/xuat/indexer.py src/mimi/xuat/exporter.py src/mimi/xuat/__init__.py src/mimi/audit/auditor.py src/mimi/audit/reporter.py src/mimi/extract/glossary_sync.py src/mimi/extract/__init__.py src/mimi/runner/pipeline.py src/mimi/cli.py tests/conftest.py tests/test_rhs_scanner_and_tag_nesting.py tests/test_workpack_rt06_gate5_and_receipts.py tests/test_glossary_profile_and_readonly.py
 ```
 
-### Manual Verification (Post-Implementation Review)
+---
 
-- Confirm `git diff --stat` confirms zero edits to `schema.sql`, `store.py`, `glossary_v3*.py`, `v3_batching.py`, `splitter.py`, `binding.py`, `ownership.py`, `archiver.py`, `simulator.py`, `codec.py`, `config/*`.
-- Inspect generated `audit_report.md` and `audit_report.json` under `v3-safe-external-1` against a disposable copy of `PriconneRe-TL/Text/` to confirm clear `XU003_TOKEN_LEAK`, `TL_NOTE_LEAK`, `UNBALANCED_TAGS`, and per-tier `GLOSSARY_VIOLATION` reporting.
+### Gate B — Chores Agent Verification Gate (Real-Program First)
+
+Executed by the Chores Agent after Smart Agent handoff:
+
+1. **Static Lint & Full Offline Pytest:**
+   ```powershell
+   py -3.12 -m ruff check --no-cache src tests
+   py -3.12 -m pytest -q -ra
+   ```
+2. **Hygiene & Locked-Boundary Check:**
+   - Verify `git diff --stat` confirms zero edits to `schema.sql`, `store.py`, `glossary_v3*.py`, `v3_batching.py`, `splitter.py`, `binding.py`, `ownership.py`, `archiver.py`, `simulator.py`, `codec.py`, `config/*`.
+   - Verify zero occurrences of the forbidden legacy-naming substring across all tracked/touched repository files.
+3. **Native Windows Read-Only Smoke (Disposable Temp Workspace & Temp `MIMI_REPORTS_DIR`):**
+   - Inputs (strictly read-only): MasterDB `5cbca361`, pinned `03b6abce` glossary (`86e14702`), and read-only `C:\[Gacha]\PriconneRe-TL`.
+   - Isolate `MIMI_REPORTS_DIR` and `workspace_db_path` inside a disposable temp directory.
+   - Verify:
+     - `v3` `extract` → `split` → `env-init` → `import` → `validate` → `approve` → `audit` (confirming identical `mimi.db` SHA-256 before/after `env-init` and `audit`, and clean `audit_report.json`/`audit_report.md` output).
+     - Standalone `v3 audit` against an absent `workspace_db_path` returns `rc == 0` with zero DB creation.
+     - All **7 RT-07 held commands** (`index-tl`, `seed`, `sync-edits`, `export --dry-run`, `effective-map`, `run --backend prepare`, `finish`) return `exit 4` (`GLOSSARY_PROFILE_ERROR`) with zero DB creation on absent workspace.
