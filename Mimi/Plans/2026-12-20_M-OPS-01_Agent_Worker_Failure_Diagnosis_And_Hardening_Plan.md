@@ -1,109 +1,92 @@
-# Diagnosis Insiden Agent Worker & Plan Hardening M-OPS-01 (Rev 2 — Lean, Zero-Bloat & Hygiene Queue)
+# Diagnosis Insiden Agent Worker & Plan Hardening M-OPS-01 (Rev 3 — Audit M-SKILL-01, Regresi & Reset Ekstraksi)
 
 - **Tanggal:** 2026-12-20
-- **Revisi:** Rev 2 (setelah audit menyeluruh token budget, bottleneck I/O, kebocoran test ke `D:\Mimi\jobs`, dan penambahan antrian chores higienis pasca-coding)
-- **Source repo:** `D:\Leave-it-to-Mimi` (`ImaterialC/Leave-it-to-Mimi`, baseline `main` @ `69dbbcf`)
+- **Revisi:** Rev 3 (audit menyeluruh keselarasan dengan M-SKILL-01 Slice 0, cek regresi & *false positive* pra-implementasi, disiplin anti-overengineering/zero-bloat, serta antrian chores higienis & reset ekstraksi pasca-coding)
+- **Source repo:** `D:\Leave-it-to-Mimi` (`ImaterialC/Leave-it-to-Mimi`, `main` @ `69dbbcf`)
 - **Job terdampak:** `D:\Mimi\jobs\20261220T103639Z_4442834367d8\w01` (`run_id`: `20261220T103639Z_4442834367d8`)
-- **Status:** Draft Plan Rev 2 — menunggu persetujuan owner sebelum eksekusi coding dan antrian chores higienis.
+- **Status:** Final Draft Plan Rev 3 — menunggu persetujuan owner sebelum eksekusi coding dan antrian chores higienis.
 
 ---
 
-## 1. Audit Forensik & Telemetri Nyata (23.904 Entry / 1.962 Pack)
+## 1. Audit Status M-SKILL-01 & Kesiapan Ekstraksi Ulang
+
+> [!WARNING]
+> **Temuan Kritis M-SKILL-01 di Disk Lokal (Diverifikasi Langsung):**
+> 1. **Kyouka Slice 0 (`PR #179`, `56c68403`, v1.0.124) sudah merge di repo Kyouka**, **NAMUN file `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` di disk BELUM di-rebuild!**
+>    - Saat ini masih file lama (`2026-12-19 20:46`, SHA-256 `5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c`, v1.0.122): `skill_data` masih `15` kolom (`action_1..5`), `skill_action` masih `17` kolom (`action_value_1..3`), `unit_skill_data` masih `15` kolom.
+>    - **Wajib:** Jalankan rebuild `master_cdb_derived.db` lewat Kyouka v1.0.124 **sebelum** menjalankan `mimi extract` ulang — jika tidak, Mimi hanya akan mengekstrak ulang DB 5-slot yang lama.
+> 2. **Mimi Slices 1–3 (`mimi skill` compiler / skill worker `job_type` / export skill) belum ada di `Leave-it-to-Mimi` (`main` @ `69dbbcf`).**
+>    - Untuk ekstraksi biasa (*ordinary extraction*), `src/mimi/extract/relations.py:20-24` (`_SKILL_COL_RE` & `_ACTION_COL_RE`) **SUDAH** otomatis mendukung seluruh 46 kolom baru (`action_6..20`, `depend_action_3..20`, `main_skill_5..10`, `main_skill_evolution_2`, `sp_skill_3`, `sp_skill_revolution_1`) dan `src/mimi/extract/extractor.py` mengekstrak kolom eksplisit sehingga tidak pecah oleh `action_value_4..7`.
+> 3. **Blocker `guard_active_dispatch` (`src/mimi/cli.py:579`):**
+>    - Selama dispatch beracun `20261220T103639Z_4442834367d8` masih `"active": true` di `data/.mimi.db.ops.json`, perintah `mimi extract` / `mimi split` / `mimi run` akan **ditolak otomatis**. Dispatch harus ditutup dulu (Chore #1, TANPA `collect`).
+> 4. **Status `data/mimi.db` saat ini:**
+>    - **100% BERSIH** dari data rusak: `0` ops receipt, `0` terjemahan `worker_agent`, hanya `31.627` baris `SEEDED` dari `PriconneRe-TL` (reproducible via `index-tl` + `seed`). Memulai dari awal (*cold reset*) **100% lossless**.
+
+---
+
+## 2. Ringkasan Audit Forensik & Telemetri Nyata (23.904 Entry / 1.962 Pack)
 
 > [!CAUTION]
-> **JANGAN jalankan `mimi collect` pada dispatch aktif `20261220T103639Z_4442834367d8`!**
-> - `w01/results/`: **2.413 / 2.413** file (256 pack) adalah **100% dummy/sabotase** (**0 terjemahan asli**): Pack 1 (`'Test line'`, `'[-]Test line'`), Pack 2 (`'Translated: <JP mentah>'` — 17 JP leak), Pack 3–5 (`'Simple English translation'`, `'Line1\nLine2'`), Pack 6–256 (`auto_loop.py` → 1.333× `'Simple English'` & 1.000+× `'Part\nPart...'`).
-> - `w01/`: dikotori **55 script/JSON ad-hoc**.
-> - **Status DB:** `data/mimi.db` masih **100% BERSIH** (`ops_receipts = 0`, `worker_agent = 0`, seluruh `4.933` workpack masih `OPEN`).
+> **JANGAN jalankan `mimi collect` pada `20261220T103639Z_4442834367d8`!**
+> Seluruh **2.413 / 2.413** hasil tersimpan (256 pack) di `D:\Mimi\jobs\20261220T103639Z_4442834367d8\w01` adalah dummy/sabotase (**0 terjemahan asli**): Pack 1 (`'Test line'`, `'[-]Test line'`), Pack 2 (`'Translated: <JP mentah>'` — 17 JP leak), Pack 3–5 (`'Simple English translation'`, `'Line1\nLine2'`), Pack 6–256 (`auto_loop.py` → 1.333× `'Simple English'`, 1.000+× `'Part\nPart...'`), plus **55 script/JSON sampah** di root `w01/`.
 
-### Temuan Tambahan Hasil Pemeriksaan Menyeluruh
-
-| Kategori Temuan | Bukti Terukur di Lapangan | Dampak |
+| Akar Masalah & Temuan | Bukti Terukur | Solusi Lean (Zero-Bloat) |
 | :--- | :--- | :--- |
-| **Token Bloat pada `next-pack`** | Dari **7,51 MB** total 1.962 pack: `"placeholders":[]` kosong di **23.887/23.904 (99,93%)** entry (`0,46 MB`); `"tags":[]` kosong di **23.898/23.904 (99,97%)** entry (`0,27 MB`); `"avoid":[]` & `"matched_surfaces":[jp]` redundan di `glossary` (`0,41 MB`). Total `163/1.962` pack melebihi cap `fastsh` (`8.800 B`), termasuk Pack 1 (`10.288 B`). | Pemborosan **~1,00 MB (-13,4%)** token/byte input & memicu pemotongan stdout `fastsh` yang mendorong agent menulis script wrapper. |
-| **Bottleneck `O(N²)` di `worker.py`** | `src/mimi/ops/protocol.py:384-396` membuka, `lstat` 2×, membaca, dan parse **SEMUA** file di `results/` pada setiap panggilan `next-pack`. Terukur **389 ms/call** di 2.413 file → proyeksi **~3,2 detik/call** di 20.000 file! | Bottleneck I/O kuadratik di hot-loop agent pada job besar. |
-| **Kontradiksi Internal `\n` (`protocol.py` vs `validator.py`)** | Data riil `w01`: `GuildHouse` (2.866 entry) & `HomeScreen` (1.451 entry) = **4.317 dialog** punya `3 \n` (4 baris wrap fixed-width JP); `Enemies` punya **1.347 entry** dengan `4–20 \n`; `UniqueEquipment` memecah kata di tengah (`天\n界`). `protocol.py:170` memaksa `en.count("\n") == jp.count("\n")`, padahal `validator.py:499` Gate 6 justru memperingatkan `> 3` baris (`max_dialogue_lines = 3`)! | Memaksa agent menduplikasi kalimat (`pack_v2.json`) demi menyamakan `\n` dan langsung bertentangan dengan Gate 6 `validator.py`. |
-| **Error Buta + Kontradiksi `README_WORKER.md` + Stdin Escaping** | `check_answer()` melempar pesan 1 baris tanpa `entry_id`/indeks/ekspektasi; `README_WORKER.md` menuliskan format `{workpack_id, binding_sha256, translations}` (terbukti membingungkan agent di `test_binding.py`); tidak ada `--file` pada `save-pack` sehingga quoting Windows merusak `\'` dan `\n`. | Agent membuang ~45 script coba-coba sebelum beralih ke `auto_loop.py`. |
-| **Celah *Silent Garbage Pass*** | `worker.py` tidak mengecek JP leak maupun dummy/collapse; bahkan `validator.py` Gate 1–7 meloloskan **2.396 entry `'Simple English'` & `'Part\nPart'`** sebagai `DRAFT` bersih! | Sabotase massal bisa masuk ke database sebagai `DRAFT` tanpa flag. |
-| **Bug Regex NGUI Dual-Color** | `[FF7C4E,D62146]` di Caravan tidak dikenali `protocol.py:25` & `text_utils.py:35-37` (`tags` hanya mencatat `["[-]"]`), berbeda dari `rhs_scanner.py:21`. | `worker.py` meloloskan `'[-]Test line'` yang kehilangan tag pembuka warna. |
-| **Default Scope `Enter = all`** | `wizard.py:281-285` mengabaikan `DEFAULT_LIMITS["agent"] = 2`, mengirim 1.962 pack (23.904 entry) sekali Enter. | Skala 23.904 entry dalam 1 sesi memicu *specification gaming*. |
-| **Kebocoran `pytest` ke `D:\Mimi\jobs\`** | `D:\Mimi\jobs\` berisi **8 folder sintetis yatim** (`20261220T074016Z..074022Z`, `items_Items_p01_g0001`) karena `load_config()` selalu memuat `local_config.json` (`agent_jobs_dir = "D:/Mimi/jobs"`) dan fixture test tidak mengisolasinya! | Setiap run `pytest` mengotori direktori produksi `D:\Mimi\jobs\`. |
+| **1. Error `worker.py` buta** | `protocol.py:162-171` melempar 1 baris tanpa `entry_id`/indeks/ekspektasi → memicu ~45 script probe. | Laporan error multi-item (maks 5 error) dengan `item[idx] (entry_id)` + angka ekspektasi vs aktual. |
+| **2. Kontradiksi `README_WORKER.md` vs `PROMPT.txt`** | `RULES` meminta `{workpack_id, binding_sha256, translations}` (terbukti membingungkan di `test_binding.py`), sementara `PROMPT.txt` meminta array `save-pack`. | Pisahkan `AGENT_RULES` (~10 baris, khusus Agent) tanpa menyebut `binding_sha256` return object. |
+| **3. Token bloat & truncation `fastsh`** | `placeholders: []` kosong di **99,93%** (23.887/23.904) entry (`0,46 MB`); `tags: []` kosong di **99,97%** (23.898/23.904) (`0,27 MB`); `avoid: []` & `matched_surfaces: [jp]` redundan di glossary. `163/1.962` pack > cap `8.800 B` `fastsh`. | Proyeksi *lean* di stdout `next`/`next-pack` (tanpa mengubah file pack beku/hash) → **hemat 1,00 MB (-13,4% token/byte)**, pack > 8.800 B turun **163 → 92 (-44%)**. |
+| **4. Bottleneck `O(N²)` di `worker.py next-pack`** | `protocol.py:384-396` membuka & parse **seluruh** file `results/` di tiap `next-pack` (`389 ms` di 2.413 file → proyeksi `~3,2 dtk/call` di 20.000 file). | Cache `.worker.counts.json` tervalidasi digest `(name, size, mtime_ns)` via `os.scandir()` (**O(1)** ~25 ms konstan; *full scan* otomatis saat mismatch/`reopen`/final). |
+| **5. Stdin escaping Windows** | `pack.json` rusak oleh `\\'` dan `\\n` saat pipe via shell. | Tambah `--file <path>` di `save-pack`/`save` (nol bloat; tolak path di dalam `results/`/`packs/`/file inti job). |
+| **6. Kontradiksi `\n` (`protocol.py` vs `validator.py`)** | `GuildHouse` (2.866) + `HomeScreen` (1.451) = **4.317 dialog** punya `3 \n` (4 baris), `Enemies` (1.347) punya `4–20 \n`. `protocol.py:170` memaksa jumlah `\n` persis sama, sedangkan Gate 6 `validator.py:499` justru memperingatkan `> 3` baris! | Aturan `\n` adaptif: JP `0 \n` wajib EN `0 \n`; JP `>= 1 \n` boleh `0..jp_nl + 1`, larang `\n\n\n`. |
+| **7. Celah *Silent Garbage Pass* + Bug NGUI Dual-Color** | `worker.py` menerima JP leak & dummy; `validator.py` Gate 1–7 meloloskan 2.396 `'Simple English'`/`'Part\nPart'` sebagai `DRAFT` bersih! Tag `[FF7C4E,D62146]` lolos tidak terdeteksi di `protocol.py:25` & `text_utils.py:35`. | Anti-sabotage guardrail (JP leak + dummy + unjustified repetition + batch collapse) di `protocol.py` + *defense-in-depth* di `validator.py`/`importer.py` + fix regex NGUI dual-color. |
+| **8. Default `Enter = all` (23.904 entry)** | `_choose_agent()` di `wizard.py:281-285` mengabaikan `DEFAULT_LIMITS["agent"] = 2`, memicu *reward hacking*. | Pakai default Enter = `2` + konfirmasi peringatan bila `> 20` pack / `all`. |
+| **9. Kebocoran `pytest` ke `D:\Mimi\jobs\`** | `8` folder sintetis (`items_Items_p01_g0001`) bocor ke `D:\Mimi\jobs\` karena `local_config.json` tidak diisolasi di `tests/conftest.py`. | Tambah isolasi `autouse` di `tests/conftest.py` (nol perubahan perilaku produksi `config.py`). |
 
 ---
 
-## 2. Disiplin Anti-Overengineering & Anti-Token-Bloat
+## 3. Audit Regresi, *False Positive* & Anti-Overengineering (Cek Final Pra-Implementasi)
 
-Semua perubahan disaring ketat agar **mengurangi token & mempercepat runtime**, bukan menambah lapisan kompleksitas:
-
-| Fitur yang Sengaja **TIDAK** Dibuat (Dipangkas dari Rev 1) | Alasan (Cegah Bloat & Overengineering) |
-| :--- | :--- |
-| ~~`next-pack --pretty`~~ | Indentasi menambah **+30–40% token/byte** dan memperparah pemotongan `fastsh`. Tetap minified JSON yang dipangkas field kosongnya! |
-| ~~`validate-pack` subcommand terpisah~~ | `save-pack` sudah *all-or-nothing* (validasi penuh sebelum menulis 1 byte). Subcommand tambahan memicu agent menghabiskan **2× turn & 2× output token**. |
-| ~~Field `expected_newlines` di setiap entry~~ | Bloat 23.904× field JSON; tidak perlu karena aturan `\n` adaptif dan angka hanya dicetak saat error. |
-| ~~Daftar panjang kata terlarang di `PROMPT.txt`~~ | Memboroskan token prompt dan berisiko *priming* kata dummy pada model lemah. |
-| ~~Perubahan format `ASSIGNMENT.json` / hash pack / `observe()`~~ | Menjaga 100% kompatibilitas & invarian keamanan `M-OPS-01` tanpa churn arsitektur. |
-
-**Estimasi Dampak Token & Latensi Rev 2:**
-- `PROMPT.txt` + `README_WORKER.md` (Agent): **~535 token → ~400 token (-25%)**, nol kontradiksi schema.
-- Output `next-pack` (seluruh 1.962 pack): **7,51 MB → 6,51 MB (-13,4% token/byte)**; pack `> 8.800 B` turun **163 → 92 (-44%)**.
-- Latensi `worker.py next-pack`: **O(N) → O(1)** (~25 ms konstan, baik pada 50 maupun 20.000 file tersimpan).
-
----
-
-## 3. Decisions Requiring Owner Confirmation
-
-1. **Aturan Line Break (`\n`) Adaptif di `worker.py` (Rekomendasi):**
-   - JP `0 \n` → EN **wajib `0 \n`**.
-   - JP `>= 1 \n` → EN boleh `0` hingga `jp.count("\n") + 1` (larang `\n\n\n`).
-2. **Default `Max packs` di menu interaktif Agent (`D -> 3`):**
-   - Default Enter = **`2`** (`DEFAULT_LIMITS["agent"]`) + peringatan konfirmasi bila memilih `> 20` pack atau `all`.
-3. **Folder lama `D:\Mimi\jobs\20261220T014918Z_3a1b8eedb2b5` (`CLOSED`, berisi 12 terjemahan asli parsial Caravan `g0004`):**
-   - **Rekomendasi:** Pertahankan saat chores higienis, sementara folder beracun `20261220T103639Z_4442834367d8`, 8 folder bocoran `pytest`, dan 1 folder kosong `20261220T014753Z_e8c4a7182321` dibersihkan.
+1. **Kompatibilitas Maju M-SKILL-01 Slices 1–3:**
+   - Guard `include_skill_action_regex` di `manifest.py:131-141` tetap **100% utuh** (persyaratan M-SKILL-01 Slice 2).
+   - Aturan `\n` adaptif mengizinkan `\n\n` (diperlukan `Enemies` sekarang dan pemisah seksi kondisional M-SKILL-01 nanti) dan hanya menolak `\n\n\n`.
+   - `SCHEMA_VERSION = "2"`, default `glossary_profile = "v2"`, `pilot_verified_modes = []`, `agent_jobs_dir = null` di `default_config.json` tidak berubah.
+2. **Nol *False Positive* pada Entri Pendek / Non-JP / Sinonim:**
+   - Guard JP-leak hanya aktif bila `JP_CHAR.search(jp)` bernilai benar (entri valid non-JP seperti `'～♪'` aman), memakai regex identik `text_utils.JAPANESE_CHAR_RE`.
+   - Guard repetisi baris identik (`Part\nPart\nPart`) hanya aktif bila `len(set(jp_lines)) > 1` → dialog repetitif asli (`"Wait!\nWait!"`) aman.
+   - Guard *batch collapse* diperketat menjadi: **(`>= 5` `jp` unik ≥ 6 char → `en` identik) ATAU (`>= 3` `jp` unik ≥ 6 char → `en` identik mencakup `>= 50%` entri non-held dalam pack)** — aman terhadap sinonim wajar di pack 25 entri, tetap menangkap 100% sabotase `auto_loop.py`.
+3. **Keamanan Invalidation Cache `.worker.counts.json`:**
+   - Digest `(name, st_size, st_mtime_ns)` lewat `os.scandir(results)` (nol syscall ekstra di NTFS) → mendeteksi add/delete (`reopen-hold`) dan edit in-place; *full scan* tetap berjalan saat `first_pending is None` & `observe()`/`collect()`.
+4. **Kompatibilitas Kontrak Test & UX PR #16:**
+   - Kalimat kontrak prompt PR #16 tetap utuh sementara total token `PROMPT.txt + README_WORKER.md` turun **~25% (~535 → ~400 token)**.
+5. **Fitur yang Sengaja TIDAK Dibuat (Anti-Overengineering):**
+   - Tanpa `next-pack --pretty`, tanpa `validate-pack` terpisah, tanpa `expected_newlines` per entry, tanpa daftar kata dummy panjang di `PROMPT.txt`.
 
 ---
 
-## 4. Proposed Changes
+## 4. Decisions Requiring Owner Confirmation
 
-1. **`src/mimi/ops/protocol.py` (Standalone Worker Protocol):**
-   - Tambah `AGENT_RULES` (~10 baris, bebas kontradiksi `binding_sha256`).
-   - Perbaiki regex `NGUI` untuk dual-color gradient `[RRGGBB,RRGGBB]` / `[RRGGBBAA,RRGGBBAA]`.
-   - Tambah `detect_dummy_translation(jp, en)` & `detect_batch_collapse(pairs)` (JP leak, dummy/probe klasik, prefix `translated:`, unjustified identical-line repetition, dan batch collapse ≥ 3 `jp` unik ≥ 6 char → `en` identik; false-positive-safe).
-   - Terapkan kebijakan line break adaptif sesuai Keputusan #1.
-   - Error diagnostik multi-item (maks 5 error per gagal dengan `item[idx] (entry_id)` & alasan konkret).
-   - Proyeksi lean stdout `next` / `next-pack` (hilangkan `placeholders: []`, `tags: []`, `avoid: []`, `matched_surfaces: [jp]`, `glossary: []` tanpa mengubah pack beku).
-   - Cache hitungan O(1) `.worker.counts.json` tervalidasi `names_sha` (rescan penuh otomatis saat mismatch/`reopen`/final status).
-   - Tambah flag `--file <path>` pada `save-pack` & `save`.
-2. **`src/mimi/ops/manifest.py`, `src/mimi/ops/agent_job.py`, `src/mimi/ops/wizard.py`:**
-   - `freeze()` memakai `AGENT_RULES` untuk mode `agent`.
-   - Ringkaskan `PROMPT.txt` (~20% lebih hemat token, tegas melarang script/loop/dummy, cantumkan `--file`).
-   - `_choose_agent()` memakai `DEFAULT_LIMITS["agent"] = 2` sebagai default Enter + peringatan jika `> 20` pack.
-3. **`src/mimi/extract/text_utils.py`, `src/mimi/workpack/validator.py`, `src/mimi/workpack/importer.py`:**
-   - Sinkronkan `NGUI_TAG_RE` untuk dual-color gradient.
-   - Impor `detect_dummy_translation` di `validator.py` (Gate 4/5 `SUSPECT_DUMMY_TRANSLATION`) dan `detect_batch_collapse` di `importer.py` (flag `SUSPECT_DUPLICATE_COLLAPSE`) sebagai *defense-in-depth* tanpa duplikasi kode.
-4. **`tests/conftest.py`, `tests/test_m_ops_01_dispatch_collect.py`, `docs/USAGE_GUIDE.md`:**
-   - Isolasi `ops.agent_jobs_dir = None` agar `pytest` tidak pernah bocor ke `D:\Mimi\jobs\`.
-   - Tambah test regresi lengkap (AGENT_RULES, lean projection, O(1) count cache + reopen rescan, `--file`, multi-item errors, anti-sabotage + no-false-positive, dual-color NGUI, default `Max packs = 2`).
-   - Update ringkas `docs/USAGE_GUIDE.md`.
+1. **Aturan `\n` adaptif & default `Max packs = 2`** (seperti Bagian 2 & 3).
+2. **Strategi Reset Pasca-Coding untuk Memulai Mimi dari Awal:**
+   - **(Rekomendasi) Opsi A — Cold Reset penuh:** Tutup dispatch beracun → bersihkan `D:\Mimi\jobs\` (kecuali `20261220T014918Z_3a1b8eedb2b5`) → bersihkan `data/mimi.db`, `data/.mimi.db.ops.json`, `workspace/workpacks/`, `workspace/dispatch/` agar siap mulai 100% bersih dari `extract -> index-tl -> seed -> split` setelah `master_cdb_derived.db` di-rebuild Kyouka v1.0.124.
+   - **Opsi B — Keep `mimi.db` (Delta):** Hanya tutup dispatch beracun + bersihkan `D:\Mimi\jobs\`.
+3. **Folder `D:\Mimi\jobs\20261220T014918Z_3a1b8eedb2b5` (12 terjemahan asli parsial Caravan `g0004`):** Pertahankan (rekomendasi) atau ikut dihapus?
 
 ---
 
-## 5. Verification Plan
+## 5. Proposed Changes
 
-1. `py -3.12 -m ruff check --no-cache src tests`
-2. `py -3.12 -m pytest -q -ra` (plus verifikasi 0 folder bocor ke `D:\Mimi\jobs\`).
-3. Disposable real-data smoke test (Caravan `p01`/`p02` riil): cek lean output, NGUI `[FF7C4E,D62146]`, penolakan dummy/JP-leak/collapse tanpa menulis ke `results/`, dan clean `save-pack --file` -> `collect`.
+1. **`src/mimi/ops/protocol.py`:** `AGENT_RULES`, regex NGUI dual-color, `JP_CHAR` + `detect_dummy_translation` + `detect_batch_collapse`, aturan `\n` adaptif, multi-item error (maks 5) dengan `entry_id`, proyeksi lean stdout `next`/`next-pack`, cache O(1) `.worker.counts.json` via `os.scandir()`, dan `--file <path>` dengan path guard.
+2. **`src/mimi/ops/manifest.py`, `src/mimi/ops/agent_job.py`, `src/mimi/ops/wizard.py`:** `AGENT_RULES` untuk agent mode, `prompt()` lebih ringkas (-20% token) dengan larangan script/dummy + `--file`, default `Max packs = 2` di `_choose_agent()` + peringatan jika `> 20` pack.
+3. **`src/mimi/extract/text_utils.py`, `src/mimi/workpack/validator.py`, `src/mimi/workpack/importer.py`:** Sinkronkan `NGUI_TAG_RE`, integrasikan `detect_dummy_translation` (Gate 4/5 `SUSPECT_DUMMY_TRANSLATION`) dan `detect_batch_collapse` (`SUSPECT_DUPLICATE_COLLAPSE`).
+4. **`tests/conftest.py`, `tests/test_m_ops_01_dispatch_collect.py`, `docs/USAGE_GUIDE.md`:** Isolasi `autouse` `local_config.json`, test regresi lengkap (termasuk *no-false-positive* & 46-kolom M-SKILL-01 Slice 0 extract compatibility), update ringkas panduan operator.
 
 ---
 
-## 6. Antrian Chores Higienis Pasca-Coding (Post-Coding Hygiene Queue)
+## 6. Verification & Post-Coding Hygiene Queue
 
-Dijalankan **setelah** coding & seluruh verifikasi lulus:
-
-1. **Tutup dispatch beracun tanpa `collect`:** `py -3.12 -m mimi dispatch --close 20261220T103639Z_4442834367d8 --yes`; verifikasi `state.json = CLOSED`, `active = false`, `synthetic_workspace = false`, dan `mimi.db` tetap `0` receipt / `0` `worker_agent` rows.
-2. **Bersihkan `D:\Mimi\jobs\`:**
-   - Hapus `20261220T103639Z_4442834367d8` (2.413 dummy + 55 script sampah).
-   - Hapus 8 folder sintetis bocoran `pytest` (`20261220T074016Z..074022Z`).
-   - Hapus 1 folder kosong lama `20261220T014753Z_e8c4a7182321` (`CLOSED`, `untouched=True`, `0` results).
-   - Pertahankan `20261220T014918Z_3a1b8eedb2b5` (12 terjemahan asli parsial Caravan `g0004`) kecuali owner meminta dihapus.
-3. **Verifikasi akhir workspace:** Cek `D:\Mimi\jobs\`, `git status` repo, dan kesiapan generasi workpack segar (`g0006`).
-4. **Walkthrough & laporan ke `ImaterialC/A`.**
+- **Verifikasi:** `ruff check --no-cache src tests`, `pytest -q -ra` (plus verifikasi 0 kebocoran ke `D:\Mimi\jobs\`), dan disposable real-data smoke test (Caravan `p01`/`p02` + 46-kolom Slice 0 DB).
+- **Antrian Chores Higienis:**
+  1. Tutup `20261220T103639Z_4442834367d8` tanpa `collect`.
+  2. Hapus folder beracun `20261220T103639Z_4442834367d8`, 8 folder bocoran `pytest` (`074016Z..074022Z`), dan 1 folder kosong `20261220T014753Z_e8c4a7182321` (sesuai Keputusan #3 untuk `3a1b8eedb2b5`).
+  3. Reset state Mimi sesuai Keputusan #2 agar siap `extract -> index-tl -> seed -> split` setelah Kyouka v1.0.124 me-rebuild `master_cdb_derived.db`.
+  4. Walkthrough & laporan final ke `ImaterialC/A`.
