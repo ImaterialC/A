@@ -1,146 +1,156 @@
 # M-SKILL-01 skill effect implementation plan
 
-Give Mimi maintainers a way to turn dynamic Princess Connect! Re:Dive effects into working XUnity.AutoTranslator (XUAT) rules. Reviewers should be able to check the English and trace each added number to MasterDB before deployment.
+Mimi will translate one complete skill effect popup at a time. The game supplies changing values, MasterDB supplies verified annotations, and AI groups the English clauses. Reviewers get per-character XUnity.AutoTranslator (XUAT) files and a way to trace every number before deployment.
 
-## In scope
+## Decisions and scope
 
-- Read `skill_data`, `skill_action` and related records from a read-only MasterDB. Keep effect work separate from ordinary skill names and descriptions.
-- Translate effect wording and compile XUAT `r:` rules that preserve values supplied by the game. Derive cast time, duration and area or range from verified data. AI must never guess these numbers.
-- Follow the post-revamp examples in KururuX, DaringTact, AlmondEye and GoldenShip. Preserve arrow indicators and two line breaks between conditional sections.
-- Validate every rule offline against sample inputs and existing translations. Require representative in-game checks before deployment. Export dedicated files such as `Akari(Angel)Skill_113701.txt`.
-- Offer optional merge and split tools for Mimi-generated files. Split only reverses a merge recorded by Mimi. Preserve unrelated character lines.
-- Keep existing translations intact while Mimi produces a full export for manual audit. The owner retires old translations manually in stages after that audit.
+- Expand Kyouka’s native extraction first. Mimi reads the derived database in read-only mode. Keep ordinary skill names and descriptions on their existing path.
+- Give AI the whole popup. Mimi controls captures, fixed numbers, metadata, tags, arrows and exactly two line breaks between conditional sections.
+- When indistinguishable inputs have the same meaning, export the common wording once. Omit only conflicting or unverified annotations. Hold conflicting meanings or incompatible value bindings for review.
+- Check every rule offline. Require representative live evidence for each distinct popup behavior before release.
+- Export new translations separately. Merge and split apply only to Mimi outputs. The owner audits the full export and retires old translations manually in stages.
 
-## Shared wording when metadata conflicts
+## Delivery order
 
-**Keep the common translation.** When the same complete input has the same meaning but different annotations, omit only the conflicting fields. Keep every agreed, verified detail and flag the omission for review. A per-character filename cannot tell XUAT which unit is on screen.
+Follow the four slices in the [Lead review](../Reviews/2026-12-20_M-SKILL-01_Plan_Review.md). The [peer review](../Reviews/2026-12-20_M-SKILL-01_Peer_Review.md) adds checks for slot order, runtime lookup, metadata and file ownership. Start with Slice 0 only. Each later slice depends on the preceding evidence. The steps below are proposed implementation and acceptance criteria. No expanded build, generated rules or in-game results are claimed here.
 
-For example, Akari (Angel) skills `1137001` and `1137003` each link to one action in the native extract. Their action descriptions match, but cast times are 0 and 0.59 seconds. If the complete popup inputs also match, omit the cast header on the shared rule. This is a database example, pending live confirmation.
+| Slice | Requires | Deliverable and decision to advance |
+| --- | --- | --- |
+| 0 · Kyouka | Native source and pinned baseline | A verified derived database with 46 additional columns. Stop here if mapping or provenance fails. |
+| 1 · Mimi compiler | Slice 0 database | Reconstruct all 12 reference inputs and prove .NET substitutions with reviewed English before connecting AI. |
+| 2 · Mimi workers | Slice 1 popup and token format | Dispatch, collect, review and recompile a real pilot. Ordinary jobs still work unchanged. |
+| 3 · Mimi export | Reviewed Slice 2 results | Stage ordinary and skill files together and reconcile coverage. Pilot optional reversible operations separately. |
+| Release · owner | Full export, offline results, representative live evidence and manual audit | Activate only reviewed batches with no unresolved conflicts or gaps. Keep old translations active until the owner replaces them. |
 
-**Proposed safeguard.** Compare whole inputs across units, even on a single-unit export. Register each shared rule once and list all owners, affected IDs and omitted values in a private audit record. If meanings or capture bindings differ, hold the rule for review. Dropping a number cannot resolve a translation conflict.
+Start from [Kyouka 266ad448](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/tree/266ad448a62965ab39aa3a31ab85f1730578c20d) and [Mimi 69dbbcf](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/69dbbcf5aaaada0bc4cc6243683baebeef280aba). The [M-OPS-01 merge audit](../Reviews/2026-12-20_M-OPS-01_PR16_Lead_Audit.md) supersedes the original Mimi baseline [4af4b525](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/4af4b5257686c7dbc168a7cbd7e2c23489efbfab). Recheck the target heads before coding. Coordinate the adapter change with [Kyouka M-09](../../Kyouka-Asset-Explorer-Beta/Reports/2026-12-20-m-09-decomposition-plan.md) before editing the anchor registry. Propose landing Slice 0 before M-09 moves that registry in PRs 10–13. If the move is already in progress, let it finish and extend the new adapter module. Record the actual parent and overlapping branch or PR at kickoff. Avoid concurrent edits to the same registry.
 
-## First dependency — expand Kyouka’s native extraction
+Keep Python 3.12, standard-library Python dependencies, Mimi state schema `2`, glossary profile `v2` by default and glossary-independent undo. Use private workspace JSON manifests for skill records and evidence. Keep database contents, raw game text, workpacks and backups out of source control and the loaded Text tree.
 
-**Expand Kyouka before building the Mimi compiler.** Kyouka will supply the missing links and numeric values from the native CDB. Mimi will read the expanded derived database. The older `master.db` helps identify columns during research only. It will not supply live values.
+## Slice 0 · Expand Kyouka’s native extraction
 
-### What the native file contains
+The read-only native database contains 8,192 skills and 24,925 actions. Its sidecar and provenance identify version `10071810`, correcting the handover label. Five action slots and three value fields leave likely gaps in 10 of the 12 reference popups. The older database has 1,058 skills with a sixth action. Use it for mapping research only.
 
-A read-only comparison used the cached `0003.cdb` for version `10071810` and both physical copies of each table. For each candidate, the entire column in primary-key order matched one physical column per copy, except for the 13 all-zero unit slots. The comparison establishes feasibility for this snapshot. It does not establish what each number means in combat.
+| Inspected snapshot | Slots / values | SHA-256 |
+| --- | --- | --- |
+| `master_cdb_derived.db` · 10071810 | 5 / 3 | `5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c` |
+| `master.db` · 10071800 | 20 / 7 | `63e814c87a842bfd940687f965fc962f0a018e867113c8a410978d039f3c288e` |
 
-| Table | Proposed additions with unique matches | Count |
+The earlier read-only investigation compared complete columns in primary-key order against both physical copies in native `0003.cdb`. Each addition below had a unique match per copy. The 30,387,860-byte source matched its manifest and recorded hashes. SQLite `quick_check` returned `ok`. The inspector reported `partial` because signature verification was skipped. Preserve that distinction in the evidence.
+
+| Table | Add to the master adapter | Count |
 | --- | --- | ---: |
-| `skill_data` | `action_6…20` and `depend_action_3…20` | 33 |
+| `skill_data` | `action_6…20`, `depend_action_3…20` | 33 |
 | `skill_action` | `action_value_4…7` | 4 |
 | `unit_skill_data` | `main_skill_5…10`, `main_skill_evolution_2`, `sp_skill_3`, `sp_skill_revolution_1` | 9 |
-| `unit_skill_data_rf` | All five columns already present | 0 |
+| `unit_skill_data_rf` | Keep all five existing fields | 0 |
 
-Keep the 13 indistinguishable unit slots unmapped. If any become populated in a later snapshot, flag the change for mapping review. Extra ownership links do not make every unit playable.
+1. Extend the [master adapter specifications](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/cdb_anchor_map.py#L3177-L3195). Preserve the standalone text export. Use distinguishing rows, including zero values where sparse fields agree on nonzero rows. Preserve [unique matching](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/cdb_anchor_map.py#L1722-L1779). Leave 13 indistinguishable all-zero unit slots unmapped and exercise a drift fixture where one becomes populated. Stop for review on that change. Require a distinct physical column per mapping in each copy.
+2. Confirm the updated specifications change the [computed contract hash](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/cdb_master_adapter.py#L157-L225) and invalidate the five-slot build. The fingerprint changes automatically. Keep the adapter version stable for a spec-only change. Verify that identical source and specs reuse the cache. Rebuild to a fresh destination with its [provenance](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/cdb_master_adapter.py#L767-L793). Do not overwrite the inspected input.
+3. Verify both copies on independent rows, primary keys, all prior values and unchanged row counts on the pinned snapshot. Exercise missing and ambiguous anchors. A failed build must leave the previous database and provenance intact.
 
-The source matched the 30,387,860-byte manifest, MD5 and recorded source and decoded SHA-256 values. SQLite `quick_check` returned `ok`. The existing Kyouka configuration authenticated the payload and skipped signature verification, so the inspector reported `partial`. The temporary inspection produced no persistent database or mapping changes.
+**Exit evidence.** Record the build revision, contract and database hashes, truth version, validation status, table counts and relevant test/CI results. Require all 20 action slots, 20 dependency slots, seven value fields and nine added unit links. Mapping a column alone does not establish its combat meaning.
 
-### Proposed handoff to Mimi
+## Slice 1 · Assemble and compile a whole popup
 
-- Extend [Kyouka’s master adapter specifications](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/9a9b0fa4bf1dfa36667e97c8932089c72fbb4373/src/cdb_anchor_map.py#L3177-L3195). Leave the standalone text export alone. Use distinguishing rows, including zeros where sparse slots agree on their nonzero rows. Preserve the [unique-match requirement](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/9a9b0fa4bf1dfa36667e97c8932089c72fbb4373/src/cdb_anchor_map.py#L1722-L1779).
-- Reuse the [adapter fingerprint](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/9a9b0fa4bf1dfa36667e97c8932089c72fbb4373/src/cdb_master_adapter.py#L157-L225) to invalidate stale output. Verify a fresh native build against both copies and independent rows. Preserve existing keys, values and row counts on the pinned fixture. An unresolved required mapping must leave the previous database intact.
-- Have Mimi check the actual columns and matching provenance before skill work. A stale five-slot database should produce an actionable rebuild message. Keep ordinary translation available. Recheck all 12 reference inputs from native links alone and check duration and radius by action type before enabling those annotations.
+### 1A · Read and inventory
 
-## Evidence from the current extracts
+Propose `mimi skill` with `inventory`, `preview` and `stage` subcommands. Reuse the existing worker commands for dispatch and collection. Let `inventory` write the private records, `preview` explain one rule and `stage` assemble the reviewed export. Keep the [ordinary extraction schema](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/config/extraction_schema.json#L219-L270), `default_config.json`, [static pattern rules](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/config/pattern_rules.json) and the legacy single-row opt-in unchanged. Do not enable both skill generators in one output.
 
-The native database has 8,192 skills and 24,925 actions. Its sidecar and Kyouka provenance both identify version `10071810`, correcting the handover’s version label. The adjacent reference database is older. Both were inspected read-only.
+- Check actual columns, database hash, source version and adapter contract against the sidecar and Kyouka provenance. A stale five-slot database must produce an actionable rebuild message before any skill job. Ordinary translation remains available.
+- Reuse [playable unit and RF ownership](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/extract/relations.py#L342-L414) with the native connection alone. Preserve each unit, slot, skill and RF level interval (`min_lv`, `max_lv`) along the path. Follow upgrades with cycle protection. Report missing links, cycles and ambiguous owners.
+- The ownership graph stores sets. Build a separate ordered stream directly from each `skill_data` row. Read `action_1…20` in numeric order, preserving repeated IDs and gaps. The [ownership matcher](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/extract/relations.py#L20-L24) also accepts dependency columns. Keep dependencies as links, never extra visible clauses by default. Record why each occurrence is visible, hidden or unresolved. Keep `level_up_disp` separate until verified.
+- Construct each lookup from visible clauses using the [plugin behavior](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/docs/ledger/PLUGINS_AND_SKILL_HOOKS.md#L22-L50). Concatenate without separators, strip U+3000 and preserve CR. Model the original LF form and the conditional LF-stripped retry separately. Respect retry exclusions such as `[` and U+203B. Hold unknown visibility or ordering. Never guess from an action ID prefix.
 
-| Source | Action slots | Value fields | SHA-256 |
-| --- | ---: | ---: | --- |
-| `master_cdb_derived.db` · 10071810 | 5 | 3 | `5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c` |
-| `master.db` · 10071800 | 20 | 7 | `63e814c87a842bfd940687f965fc962f0a018e867113c8a410978d039f3c288e` |
+Check duplicate action IDs, reordered physical columns, slot 2 before 10, excluded dependencies and RF boundaries. Trace each reference from raw fields through UI fragments and header boundaries to assembled labels and exact lookup forms. Before connecting workers, capture at least one real trace of initial lookup, LF retry and plugin re-entry. Hold a popup if a description or conditional fragment cannot be placed reliably.
 
-All shared fields match across the four skill tables when comparing native skill names and descriptions with the reference’s `name_jp` and `description_jp`. This comparison cannot verify the extra slots or values. In the older snapshot, 1,058 skills have a sixth action.
+Store one private popup record per owner path and display variant. Include the source and derived hashes, version, adapter contract, compiler revision, ordered slots, stable occurrence IDs (owner path, slot kind and ordinal), action IDs, dependencies, source spans, local token indices, condition boundaries, display forms and metadata evidence. Separate a stable identity from a content hash so edits invalidate stale results.
 
-- **Popup completeness.** With the matching native slot order, 10 of 12 reference rules appear to need visible text beyond slot five. DaringTact `1413003` has 19 linked slots in that snapshot. Never infer ownership or order from an action ID prefix.
-- **Duration.** DaringTact actions `141300103` and `141300202` share type 10 and the same first three values. The older named database and the matching native column show `action_value_4` of 18 and 12, consistent with the reference durations in seconds.
-- **Area.** AlmondEye `1411002` shows a radius of 300 despite zero skill width. The older database and matching native columns put 300 in value 7 for type 36 and value 5 for type 38. Treat these as leads for type-specific checks. A target distance, field radius and skill width have different meanings.
-- **Formatting.** The four files contain 12 anchored rules. All use `►`, eight include a total of 14 double breaks, and six show cast time. Use these confirmed examples to check the new compiler’s handling of fixed and variable numbers.
+### 1B · Resolve values and compile
 
-## Proposed workflow
+Use a small reviewed mapping keyed by `action_type`, `class_id`, detail fields and target context. For each mapping require a positive and a negative case, including reuse of the same value slot with a different meaning. Distinguish missing, NULL, verified zero and unsupported type. Record the source row, field, unit, transformation and evidence for each annotation. Omit unsupported metadata with a reason. Keep every required source clause.
 
-1. **Read the complete effect.** Reuse Mimi’s [unit and RF relations](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/extract/relations.py#L342-L414). Keep the unit slot, RF level range, skill ID and each numbered action occurrence in order. Track dependencies separately. Treat `level_up_disp` as a separate display until verified. Keep a private record of the source hashes, slots, values and wording used.
-2. **Check the lookup text.** The [plugin ledger](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/docs/ledger/PLUGINS_AND_SKILL_HOOKS.md#L22-L50) shows concatenation without a separator, removal of U+3000, and a conditional retry without LF. Preserve CR. Confirm which clauses actually appear. Hold incomplete inputs rather than guessing the missing suffix.
-3. **Translate the wording.** Give AI the complete popup to group and translate. Mimi owns the numbers, regex and formatting. Keep each XUAT rule on one physical line.
-4. **Compile the whole popup.** Extend the [single-row builder](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/patterns.py#L186-L268). Akari (Angel) `1137002` is a useful pilot. Two distinct actions each use `{0}`, so they need independent captures, followed by a fixed clause. Only repeated tokens within the same occurrence share a capture. Keep ordinary extraction and the existing opt-in switch unchanged.
-5. **Validate before deployment.** Require both offline validation and live evidence for the relevant popup behavior. Neither live game behavior nor generated .NET replacements have been verified in this planning pass.
-6. **Export and recover.** Use a separate managed skill run and the existing [export journal](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L776). Ordinary and skill exports must preserve each other’s files. For an optional merged deployment, keep one active copy, record the exact inserted block and file hashes, and refuse to overwrite later edits. Verify split and undo restore the original bytes.
+| Field | First proof and boundary |
+| --- | --- |
+| Cast time | Read `skill_data.skill_cast_time` in seconds. Propose a header for verified positive values and omit zero. KururuX has two 1.05s skills without headers in the reference. Flag such additions for review. |
+| Duration | DaringTact actions `141300103` and `141300202` share type 10 and the first three values. Check value 4 against 18s and 12s respectively. Preserve fractions such as 12.5s. Never assign a timer across effects with different durations. |
+| Radius and range | AlmondEye `1411002` has zero skill width and a radius of 300. Verify type 36 value 7 and type 38 value 5 separately. Keep field radius, skill width and targeting distance distinct. Never display a sentinel as a distance. |
 
-### Proposed compiler boundary
+Reuse the escaping and number handling from the [single-row builder](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/patterns.py#L186-L268) in a separate popup compiler. Escape literal spans for .NET and anchor the whole key. Allocate captures in source order by (occurrence, local token index). Use a backreference only for repeats in that occurrence. Escape fixed numeric spans as literals. For a fully static popup use a fully escaped anchored rule with zero captures. Restrict number formats to verified variants. Reject unbound tokens, bare numeric patterns and unrestricted wildcards.
 
-Keep the existing [literal fields and single-action settings](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/config/extraction_schema.json#L219-L270). Add an explicit skill command that reads the extra columns directly. Leave `default_config.json` defaults and the static [story and tower rules](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/config/pattern_rules.json) unchanged. Generate each pattern from the current popup. Keep a small reviewed table of metadata mappings by action type and subtype, with field, units, applicability and evidence. Omit unknown annotations and report why.
-
-Escape literal spans for .NET and anchor both ends. Key each capture by action occurrence and local token index. Use a backreference for repeated tokens in that occurrence. Accept only verified numeric formats. Escape literal dollar signs in English and emit `${1}` style references. Reject unbound tokens and patterns made entirely of numbers or wildcards.
-
-For example, two independent `{0}` values and a fixed suffix could produce this synthetic rule before file encoding. Test unequal values so accidental reuse is visible.
+**Akari (Angel) pilot.** Unit `113701`, skill `1137002` has two local `{0}` values in actions `113700201` and `113700202`. Bind them independently to M.ATK and M.CRIT. Action `113700203` contributes a fixed 24% clause. Changing one sample value must change only its own English number. For illustration, this simplified rule uses invented source labels and integer captures.
 
 ```text
-r:"^A([0-9]+)B([0-9]+)C$"=► Raise attack by ${1} and defense by ${2}.
+r:"^A([0-9]+)B([0-9]+)C24%$"="►Boosts own M.ATK by ${1}.\n►Boosts own M.CRIT by ${2}.\n►Boosts own M.CRIT DMG by 24%."
 ```
 
-## AI groups effects within Mimi’s rules
+Escape literal dollars in replacement text and use `${N}` to avoid ambiguity next to digits. Pass logical newlines through [Mimi’s codec](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/codec.py#L393-L451) once. Require one physical line per rule and exact decoded pattern and replacement.
 
-**AI writes English and groups clauses for the whole popup.** It can combine related effects and mark where a condition starts. DaringTact `1413003` has 19 linked slots and 13 nonempty descriptions. The community translation uses nine arrows and three double breaks. These counts illustrate one translation, not a fixed layout.
+**Resolve collisions globally.** Compare normalized complete inputs and capture layouts across all owners, including during a unit preview. For Akari `1137001` and `1137003`, the action descriptions match but cast times are 0 and 0.59s. If their complete inputs and meanings agree, emit one shared rule without cast time. Record both owners and the omitted values. Hold ambiguous overlaps for review. A filename cannot select a rule at runtime.
 
-**Mimi controls the values and rendering.** Keep the original lookup order independent of English grouping. Protect each dynamic value, fixed number and game tag before dispatch. Resolve cast time at skill level and duration or area at the relevant effect. Never attach a single duration to a group with different timers. Render `►` for effects, one line break between ordinary lines and exactly two at a conditional boundary.
+### 1C · Prove the compiler before AI
 
-### Proposed worker exchange
+Use reviewed fixtures and independently expected output. Compare all three effects per file in the [confirmed corpus](https://github.com/ImaterialC/PriconneRe-TL/tree/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character). Keep the originals intact. All 12 anchored rules use `►`. They contain 14 double breaks across eight rules and six cast headers. Use these as reference observations, never mandatory totals for new wording.
 
-Send a complete popup as one job, with ordered clause IDs, protected tokens, relevant glossary entries and approved phrasing where available. Keep raw sources private. Return ordered groups with source IDs, English and an optional condition boundary. This example uses invented values.
+| Reference | Unit | Lines | Main check |
+| --- | ---: | --- | --- |
+| KururuX | 141901 | 7, 12, 17 | Fixed values, repeated effects and first activation |
+| DaringTact | 141301 | 7, 12, 17 | Skill `1413003` has 19 slots, 13 nonempty descriptions, nine arrows and three double breaks in the reference translation |
+| AlmondEye | 141101 | 13, 18, 23 | Field radius, decimal durations and target conditions |
+| GoldenShip | 141001 | 10, 15, 20 | Opposite conditions around the 30-second threshold |
 
-| Step | Example |
+Read each serialized file back. The current optional .NET check only compiles patterns. Batch decoded patterns and inputs as data through .NET with a match timeout and process deadline. Assert full match, capture values and complete replacement against expected English. Use a runtime compatible with the target XUAT build and at least two unequal value sets for dynamic inputs. Include ASCII and fullwidth digits, grouped numbers, repeated tokens, malformed commas, literal dollars, groups 1, 9 and 10+, adjacent digits, wrong suffixes, nearby unrelated text, U+3000, LF and CRLF. Compare with the original rules separately and investigate differences.
+
+**Exit evidence.** Require the live lookup trace, a 12/12 reconstruction and an offline match/replace report plus the three Akari cases. Include a stale-database rejection and a conflicting-meaning hold. Stop broad worker dispatch on unexplained differences. Missing .NET support leaves the check unverified.
+
+## Slice 2 · Connect AI grouping and review
+
+Introduce a versioned `job_type` for skill popups in `ops/`. The [ordinary protocol](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/ops/protocol.py#L162-L190) accepts one English string per entry and can enforce unchanged line counts. The [manifest binding](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/ops/manifest.py#L131-L141) rejects the old skill flag. Keep those checks intact.
+
+1. **Dispatch one complete popup per item.** Reuse the M-OPS-01 job directory, assignment, checkpoint and collection mechanisms. Begin with a local agent pilot. Bind the job to source and glossary hashes, ordered clause IDs, condition spans, opaque occurrence tokens, tags and contract version. Include relevant glossary terms and approved phrasing. Keep paths and raw database rows private.
+2. **Collect structured English.** AI returns ordered groups with a condition marker and clause-bound English fragments. For example, one group can join `A → Boosts own M.ATK by {A0}` and `B → and M.CRIT by {B0}.` Mimi checks each fragment against its clause before joining them, then inserts captures, annotations and layout. Grouping cannot reorder the source lookup.
+3. **Validate before review.** Require each clause exactly once and the exact tokens and tags in each clause. Reject `{B0}` in fragment A even if the group contains both tokens. Reject crossed conditions, stale jobs, missing or duplicate clauses, altered tags, invented numbers and worker-supplied regex or layout. Preserve unresolved condition boundaries for human review. A reviewer verifies meaning, including incorrect stat names that token checks may miss.
+4. **Render deterministically.** Put an optional cast header such as `Cast time: 1.05s.` first. Prefix effect lines with `►`. Use one LF between ordinary lines and after a heading. Use exactly two LFs between conditional sections or before a new condition after ordinary effects. Never insert a leading blank line. A conditional transition should decode to `►…\n\nUpon first activation:\n►…` with real line breaks. Recompile and rerun Slice 1C on the rendered output.
+
+**Exit evidence.** Demonstrate dispatch, interruption, resume, collect, repeat collection and reviewed export preview on a private real popup. Identical returns are idempotent. Conflicting returns remain unresolved. Show the rejection cases above, no automatic approval and unchanged ordinary jobs. Reuse a reviewed result only while its binding remains valid.
+
+## Slice 3 · Export and recover
+
+### 3A · Build one staged tree
+
+Use [exporter.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/exporter.py#L534-L665) to combine ordinary and skill plans from the same snapshot before writing. The staging path clears its output directory. Two independent writes there would erase the first result. Use a fresh destination outside the active Text tree. Keep unit filters for preview and staging. Preserve the full-apply guard.
+
+- Write `0_MasterDB/SkillEffects/Akari(Angel)Skill_113701.txt` using the stable unit ID and sanitized name. Check Windows filename collisions. Write multi-owner rules once in `0_MasterDB/SkillEffects/Shared.txt`.
+- Scope [orphan cleanup](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/exporter.py#L503-L531) and the effective map by manifest scope (`ordinary`, `skill_effects`, `shared_skill_effects`). Verify that reversing the planning order yields the same files. Never remove an ordinary file during skill work or a shared rule still in use. Block refreshes that would duplicate a merged rule.
+- Compare each staged input with competing literals, `r:` and `sr:` entries before and after changes. The [load simulator](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/simulator.py#L54-L142) registers patterns and skips scopes and ZIPs. It cannot prove substitutions. Exercise competing patterns on the same examples. Mark unresolved scopes, archives or precedence as unverified for affected rules. Preserve the staged result for audit.
+
+### 3B · Produce the full export for manual audit
+
+Run without unit filters. Reconcile every expected playable popup occurrence to exactly one outcome — dedicated rule, shared rule reference, held or missing. Count unique physical rules separately. Report excluded records and reasons. Show ordinary translation coverage alongside skill coverage. Held or missing translations make the export incomplete even if the command exits successfully. An approved omission of disputed metadata still counts as translated.
+
+Give the reviewer a private per-unit index with file paths, source IDs, rendered examples, metadata evidence, omitted fields, review state, check results and possible overlaps. AI may assist with the new output. Keep original translations active. For example, the reviewer can compare the new DaringTact output with `DaringTact.txt` without splitting the original.
+
+**Exit evidence.** Repeat staging with the same approved inputs and compare output hashes. Require complete coverage accounting, one physical copy per shared rule, no cross-scope cleanup, a conflict report and unchanged legacy file hashes. Rerun the offline checks on the exact staged bytes.
+
+### 3C · Pilot optional reversible operations on Mimi outputs
+
+After the dedicated export pilot, verify this workflow separately. It need not delay standalone files. Keep the wrappers unavailable until the recovery checks pass.
+
+Use thin `.bat` wrappers over Python. Preview both paths, counts, conflicts and hashes. Reuse the [export journal](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/exporter.py#L770-L845) and [undo guards](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/69dbbcf5aaaada0bc4cc6243683baebeef280aba/src/mimi/xuat/archiver.py#L967-L1078). Verify root containment, file ownership, expected hashes and backups before writing. Keep backups outside Text. Close the game during live file changes.
+
+| Operation | Required result |
 | --- | --- |
-| Mimi sends | Clause A raises attack by `{A0}`. Clause B raises defense by `{B0}`. |
-| AI groups A and B | Raise attack by `{A0}` and defense by `{B0}`. |
-| Mimi renders with sample captures | ► Raise attack by 120 and defense by 75. |
+| Merge | Save both original files, the inserted bytes and before/after hashes. Insert the skill block in the corresponding Mimi character file and remove the separate active copy in one journaled operation. Keep shared rules separate. |
+| Split | Require the recorded merge and unchanged paths. Restore both originals byte for byte. Record the split as a new reversible operation. |
+| Undo | Reverse the latest operation as a whole without requiring a glossary. Refuse a one-sided restore. Later manual edits stop the operation and produce a diff. |
 
-Reject stale jobs, missing or duplicate clauses, crossed condition boundaries, altered tokens, invented numbers and worker-supplied XUAT syntax. Check token use within each group so swapping values between groups fails even if the totals match. Send unclear groupings to review. Structural checks alone cannot prove that the English preserves meaning.
+**Exit evidence.** In a disposable tree, prove one active copy, deterministic repeat export and byte equality after split and undo, including BOM, CRLF and final newline. Interrupt between file replacements and recover before another operation. Reject changed backups, unsafe paths, legacy destinations and dirty files. Compare hashes of all original character files before and after.
 
-Use a distinct skill response format. The [ordinary response checker](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/ops/protocol.py#L162-L190) expects one English string per entry and can require the original newline count. The [dispatch manifest](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/ops/manifest.py#L90-L98) rejects the existing single-row skill flag. Reuse the job delivery and binding checks with an explicit skill job type. Bind responses to the source snapshot, ordered clauses, protected tokens and glossary. Leave ordinary jobs unchanged.
+## Release checks and manual retirement
 
-## Deployment requires offline validation and representative live checks
+1. **Collect representative live evidence.** Use an isolated setup. Observe at least one real example for each distinct combination of text assembly, numeric formatting and conditional layout. Check two levels where values change. Record game build, [plugin versions](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/plugins/README_PLUGINS_RUNTIME.md), configuration, compiler revision, rule hash and sample ID. Distinguish direct observations from rules covered by the same behavior. Recheck affected groups after changes or a mismatch.
+2. **Approve the full export manually.** Require complete accounting and resolve coverage gaps before declaring success. Every rule needs reviewed wording, offline validation and applicable live evidence before activation. A failed or missing check blocks the affected replacement. The confirmed examples establish expected behavior. Live checks test the new Mimi output in its target environment. Never infer runtime success from the four references alone.
+3. **Replace translations in owner-selected batches.** After full export and manual audit, preview the proposed mix of remaining old files and new output in isolation. Check for duplicate matches and lost coverage. The owner retires old files manually and keeps their restoration history. Leave automatic duplicate retirement disabled. Mimi never migrates or removes legacy lines. Roll back a failed batch using the owner’s backup for old files and Mimi’s journal for its own changes.
 
-Keep preview and test files outside the live translation tree. Allow a controlled pilot on an isolated game setup to collect evidence. Release a rule only when its wording is reviewed, its offline checks pass and its behavior has a passing live example. Show the reason for each hold. A missing check leaves the affected rule unverified.
+## Project references
 
-**Check every staged rule offline.** Read the exact file back through the [XUAT codec](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/codec.py#L394-L451). The existing optional .NET check compiles patterns only. Batch the decoded rules through .NET with a timeout. Match two distinct sets of values and compare captures and the entire replacement with expected English, including arrows and line breaks. Reject malformed numbers and nearby unrelated inputs.
-
-**Check the projected deployment.** Look for competing literals, `r:` and `sr:` rules before and after export or merge. The [load simulator](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/simulator.py#L54-L142) registers patterns and skips ZIPs and scoped entries. It does not run substitutions. Flag unresolved matches, unsupported scopes or archives and unavailable .NET checks as unverified. Preserve hand-authored rules. Overlap with an existing active rule can block activation while the separate full export remains available for audit.
-
-**Sample live behavior.** Verify at least one real popup for each distinct way the game assembles text, formats numbers and displays conditions. Check two levels where a dynamic value changes. Record the game build, [plugin versions](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/plugins/README_PLUGINS_RUNTIME.md), configuration and compiler version. Link each rule to a sample ID and label the evidence as observed directly or covered by that sample. A plain integer popup cannot establish coverage for grouped numbers or a conditional split. Hold new or affected patterns for another live check after a mismatch or relevant change. The confirmed reference files establish expected behavior. Live checks verify that the newly generated rules reproduce it in the target setup.
-
-## Dedicated files, merge and split
-
-**Keep a dedicated file as the default.** Proposed path under the XUAT Text root is `0_MasterDB/SkillEffects/Akari(Angel)Skill_113701.txt`. Use a stable unit ID and a sanitized variant name. Check filename collisions on Windows. Route rules with several owners to one shared skill file. Keep the private audit copy, job data, backups and manifests outside the loaded tree.
-
-**Separate file ownership.** The current [orphan check](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L503-L531) can retire any managed path under `0_MasterDB/` missing from a plan. Restrict cleanup to the current export’s owned paths. Limit unit filters to previews and staging. Keep shared rules while any owner needs them. Block a refresh that would duplicate or overwrite a merged deployment.
-
-### Proposed companion commands
-
-Use thin `.bat` wrappers over the same Python operations. Preview the affected paths, rule counts, collisions and hashes before applying. Keep the game closed during changes to the live tree.
-
-| Operation | Result |
-| --- | --- |
-| Merge | Select the corresponding Mimi-generated character file. Reject legacy destinations. Record the original bytes of both files, exact inserted bytes and before/after hashes. Insert the skill block and retire the dedicated copy from the loaded tree in one journaled operation. Leave shared rules in place. |
-| Split | Verify both paths against the merge record. Restore the original character file and dedicated file byte for byte, including BOM, spacing, newline style and final newline. Record split as a new reversible operation. |
-| Undo | Reverse the latest operation as a whole. Extend [Mimi’s existing undo checks](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/archiver.py#L967-L1078) to cover both paths. Refuse a one-sided restore. |
-
-Validate root containment, backups and destination hashes before writing. Stage both changes and journal each replacement. On interruption, require recovery before another operation. On later manual edits, preserve both paths and show a diff. Never infer permission to delete a line from its arrow or regex prefix.
-
-## Full export, manual audit and gradual retirement
-
-**The four reference files are confirmed examples.** The owner confirmed that KururuX, [DaringTact](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/DaringTact.txt#L4-L19), AlmondEye and GoldenShip match the current skill effect data. Use their 12 rules to compare complete inputs, number placement, annotations and layout. Investigate differences in generated output. Leave the originals intact.
-
-1. **Produce the full Mimi export separately.** Build ordinary translations and skill files from the same snapshot in a fresh workspace outside the active Text tree. The current [staging step](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L633-L655) clears its output directory. Combine both plans before writing so a second pass cannot erase the first. Reconcile expected units and popups against exported, shared, held and missing entries. Flag incomplete coverage even when the command exits successfully.
-2. **Audit the full export manually.** Give the reviewer a comparison by unit with file paths, rendered examples, metadata sources, omissions, uncovered entries and possible overlaps with active translations. AI may assist with the new output. The owner decides which translations are ready to replace. Keep the existing translations in use throughout the audit.
-3. **Retire old translations manually in stages.** After successful full export and manual review, the owner chooses each batch and retires the corresponding old translations by hand. Preview the proposed mix of remaining old files and new files in isolation. Check for duplicate matches and coverage gaps before activating each batch. Hold affected replacements until conflicts are resolved. Keep the [full-apply restriction](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L546-L568) intact. Never enable automatic duplicate retirement for this workflow.
-
-For example, Mimi can export new DaringTact effects for review while the existing `DaringTact.txt` remains active. The reviewer can inspect the new file without running split. Mimi never extracts, moves or deletes the original lines. Undo covers Mimi operations only. The owner keeps a separate backup or Git history for manual retirements.
-
-## Starting points
-
-The [handover](../Handovers/2026-12-20_M-OPS-01_Pending_Publish_And_M-SKILL-01_Next_Handover.md) and [owner wishlist](./2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md) set the constraints. Keep Python 3.12, the standard library, schema version 2, the default glossary profile and glossary-independent undo. Keep raw game text and workpacks private.
-
-The review used [Mimi at 4af4b525](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/4af4b5257686c7dbc168a7cbd7e2c23489efbfab), the native database and the [four character references at 4f1d8d28](https://github.com/ImaterialC/PriconneRe-TL/tree/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character).
+The [handover](../Handovers/2026-12-20_M-OPS-01_Pending_Publish_And_M-SKILL-01_Next_Handover.md) and [owner wishlist](./2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md) provide the original scope.
