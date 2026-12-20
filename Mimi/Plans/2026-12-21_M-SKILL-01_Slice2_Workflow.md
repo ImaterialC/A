@@ -18,20 +18,23 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 
 **Example.** [AlmondEye’s existing rule](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/AlmondEye.txt#L18) prints a fixed 100 TP. The [extracted example for skill 1411002](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/pilot_specs.py#L244-L258) has a fifth capture for TP. Preserve that capture. The reviewer should see the cast header, field radius, duration and both conditional sections together, with encoded line breaks in one physical XUAT rule.
 
-## Proposed dispatch
+## Dispatch and ownership
 
-Select units or the full roster. Keep each popup intact. Use one workpack per unit and let the operator group several workpacks into a ZIP or Agent job. Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. Size bundles by the context sent, since [ordinary assignment limits](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/capacity.py) count Japanese characters and entries.
+**Proposed controls.** Select unit IDs or all eligible units. Keep one workpack per unit with new work and each popup intact. Let the operator choose how many unit packs go into each delivery. Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. Size bundles by the context sent, since [ordinary assignment limits](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/capacity.py) count Japanese characters and entries.
 
-**Shared inputs.** The local Slice 1 inventory for MasterDB 10071810 has 2,452 ready popups and 1,345 distinct initial lookup strings. Of 171 repeated strings, 83 repeat within one unit and 88 span units. One spans 170 units. These counts describe the input, before checking meaning and captures.
+**Workload.** The local Slice 1 inventory for MasterDB 10071810 has 2,452 ready popups and 1,345 distinct initial lookup strings. Of 171 repeated strings, 83 repeat within one unit and 88 span units. One spans 170 units. Of 378 playable units, 358 have ready popups, ranging from 2 to 13 each before deduplication. These counts describe the input, before checking meaning and captures.
 
-Check ownership across the full inventory before filtering. Assign each compatible popup once per run, alongside the first selected owner or in a separate shared workpack. Retain all owners locally. Include complete selected context, compact repeated data and identify disputed fields. Repeats within one unit stay in that unit’s file. Cross-unit rules go to `Shared.txt` regardless of which worker translated them.
+**Include shared effects automatically.** Check ownership across the full inventory before filtering. Assign each compatible effect once per run to the first selected owner in a stable unit order, before dividing packs among workers. Other owners reference that assignment. A unit with only references needs no empty job. Retain all owners locally. Include full selected context, compact repeated data and identify disputed fields.
+
+**Route by ownership.** Repeats within one unit stay in that unit’s file. If two units share an effect, the first worker translates it and Mimi writes one rule to `Shared.txt`, even when the operator selects only one of the units. A missing or invalid shared answer leaves a visible gap for every affected unit.
+
+**Proposed batching.** Follow the existing [dispatch controls](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/wizard.py#L45-L53). Start Web AI with a small, adjustable number of units per ZIP. Keep the existing Agent default of one job folder unless the operator asks for a split. Preview unit counts, distinct translation items, shared references and packet sizes. Respect archive limits without dropping context or limiting the length of English translations.
 
 **Context gap.** [Inventory](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/inventory.py#L758-L798) reads the Japanese skill description but leaves it out of the popup and its hash. Include it in the workpack and its source fingerprint. Preserve context-only actions and dependencies. The [metadata reviewer](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/metadata.py#L21-L31) currently requires known pilot IDs. Generalize verified mappings by action type and field. Keep unsupported raw values as context without presenting guesses as confirmed durations, radii or ranges.
 
 ## Open questions
 
-- Should Mimi include cross-unit translations automatically with selected units or put them in a separate shared assignment?
-- How should the operator choose units and batch sizes for Web AI and Agent work?
+- How should Mimi divide the selected unit packs across ZIPs and Agent folders by default?
 - When part of a return needs correction, which results should Mimi keep and how should it show gaps at audit time?
 
 ## Basis
