@@ -1,44 +1,45 @@
-# Priority Roadmap Directive — Headless Batch Story Translation ("Leave-it-to-Mimi" Style) & Dynamic Glossary-Driven AI Prompts
+# Priority Roadmap Directive — Option A First (Misora `GLOSS-01` + Dynamic Glossary Prompts + Headless Core CLI) -> Then Option B ("Leave-it-to-Mimi" Batch Story Orchestrator)
 
-- **Date:** 2026-12-19 (WIB)
-- **Owner Directive:** `ImaterialC` (`Cornelia`)
+- **Date:** 2026-12-20 (WIB)
+- **Owner Directive:** `ImaterialC` (`Cornelia`) — **"Opsi A dulu tuntaskan itu baru opsi B"**
 - **Recorded By:** Misora Lead Project AI
-- **Target Ecosystem:** `ImaterialC/Misora-Editor` (headless `core/` + `GLOSS-01`) aligned with `ImaterialC/Leave-it-to-Mimi` (`main@ad7151e6`) architecture
-- **Status:** **TOP PRIORITY NEXT TRACK** (scheduled immediately after `MTL-UX-01` Issue #53 closeout & `GLOSS-01` PR #50 reconciliation; prioritized ahead of parked backlog `MECAB-02`, `PERF-01`/`T-12`, `PA-05c`, `PA-06`, `Q-18`)
+- **Target Ecosystem:** `ImaterialC/Misora-Editor` (Option A) -> `ImaterialC/Leave-it-to-Mimi`-style batch story orchestrator (Option B)
+- **Status:** **TOP PRIORITY ACTIVE SEQUENCE** (prioritized ahead of parked backlog `MECAB-02`, `PERF-01`/`T-12`, `PA-05c`, `PA-06`, `Q-18`)
 
 ---
 
-## 1. Priority #1 — Headless Batch Story Translation Pipeline ("Leave-it-to-Mimi" Workflow for `.unity3d`)
-
-### Objective
-Enable fully automated, batch-oriented story translation where the user **never needs to open the Misora GUI** during translation production—mirroring the proven **Leave-it-to-Mimi** pipeline architecture, adapted specifically for *Princess Connect! Re:Dive* story scripts and outputting ready-to-audit `.unity3d` bundles.
-
-### End-to-End Pipeline Stages
-1. **CDN / Source Ingest:** Fetch or ingest target JP story `.unity3d` bundles (read-only immutable source snapshots, SHA-256 verified).
-2. **Headless JP Script Extraction:** Extract story dialogue/speaker/metadata AST cleanly via Misora's headless core (`core/bundle_io.py`, `core/story_ast.py`, `core/csif_codec.py`) with zero Tk dependency, preserving voice cues, control commands, multi-segment breaks, NGUI tags, and `DEC-07` empty-arg sentinels.
-3. **Glossary v3 Placeholder Masking & Snapshot-Bound Workpacks:** Apply Canonical Glossary v3 (`GLOSS-01` / `v3-safe-external-1` conventions: deterministic surface matching, abstention on ambiguous referents, protected spans, immutable generation-bound workpacks) to replace fixed terms/names with safe placeholders prior to translation.
-4. **Translator Worker AI (Agent or Web AI):** Dispatch structured batch workpacks to Agent or Web AI translators using dynamically generated per-story/per-chunk prompts (see Priority #2).
-5. **Placeholder Putback & Strict Validation:** Rehydrate placeholders deterministically, enforce anti-drift / UID / speaker / segment-cardinality (`DEC-17`) / NGUI tag / line-length & overflow validation, and preserve human-approved / locked entries fail-closed.
-6. **Headless `.unity3d` Rebuild:** Repack validated translations directly into output `.unity3d` bundles using Misora's atomic verify-before-replace bundle writer (`packer="original"`, reopen & binary round-trip verification).
-7. **Final Human Audit:** Hand off rebuilt `.unity3d` bundles + concise diff/audit report for final human review (optionally openable in Misora GUI only for spot-checking or final polish).
+## 0. Immediate Pre-Step (Close Active PR #54)
+- Merge `ImaterialC/Misora-Editor` **PR #54** (`MTL-UX-01`, exact HEAD `b098eb51`, Hosted CI 3/3 SUCCESS, local 36-suite 378 PASS / 1 SKIP, Lead exact-head audit PASS `e7583e78`) into `main` upon explicit Project Lead `Merge GO` (closes Issue #53).
 
 ---
 
-## 2. Priority #2 — Dynamic Glossary-Driven AI Prompting
+## 1. Option A — Finish Inside `ImaterialC/Misora-Editor` First
 
-### Objective
-Upgrade AI translation prompts from static templates to **dynamic, context-aware prompts** generated automatically from the Canonical Glossary v3 dataset.
+### Phase A1 — Reconcile & Merge `GLOSS-01` (Draft PR #50 -> `main`)
+- Sync `feature/gloss-01` (`54e2ac4d`) with post-PR #54 `main`:
+  - Reconcile cleanly across `docs/project/DECISIONS.md` (`DEC-27` + `DEC-28`), `docs/specs/TECHNICAL_SPEC.md`, `ui/dialogs/options_modal.py` (preserve PR #54 unified MTL tab + PR #50 Glossary v3 section), `tests/test_pa05b_headless_contract.py` (37-suite CI pin), and regenerate N-4 `docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- Complete remaining acceptance checks on `feature/gloss-01` (real disposable UnityPy `.unity3d` save + armed XU003 blockade verification, Hosted CI 37-suite Ubuntu + Windows GREEN, final Lead exact-head audit) and merge PR #50 so `core/glossary_plugin/` (pure-Python, stdlib-only, zero Tk) is live on `main`.
 
-### Core Requirements
-- **Character-Aware Prompt Synthesis:** Because Canonical Glossary v3 already encodes character metadata (canonical names, speaker/voice profiles, speech style/tone, honorifics, relationships, guild affiliations, and term notes), automatically extract **only the characters and terms actually present** in the current story or batch chunk.
-- **Minimal, High-Signal Prompt Injection:** Inject a compact, deterministic character-and-glossary briefing into the AI prompt per chunk/story—avoiding full-glossary token bloat while giving the translator AI accurate persona/voice guidance for every active speaker and referenced character.
-- **Dual-Surface Reuse:** Share one pure-Python dynamic prompt builder across:
-  1. The new **Headless Batch Story Pipeline** (Priority #1), and
-  2. Interactive **Misora AI Prompt / `GLOSS-01`** copy/export workflows.
+### Phase A2 — Dynamic Glossary-Driven AI Prompting (`GLOSS-02` / Dynamic Prompt)
+- **Verified Gap Found in PR #50 Inspection (`core/glossary_plugin/context.py`, `misora.py`):**
+  - `core/glossary_plugin/prompt_builder.py` (`build_glossary_micro_prompt()`) already supports `character_voices` (`tone`, `tl_guidance`, `calls_yuuki`, `first_person_jp`, `speech_markers_jp`) and active unmasked terms, **but** `misora.py` currently calls `resolve_speaker_evidence(catalogue, speaker_label=box.speaker, is_narration=is_narr)` without verified entity IDs, so `voice_allowed` defaults to `False` and character voice metadata is never dynamically injected into ordinary story prompts.
+- **Required Upgrade:**
+  - Upgrade pure-Python speaker/character resolution in `core/glossary_plugin/` to safely identify active unambiguous characters appearing in the story/chunk (both speakers and referenced entities, staying fail-closed on ambiguous names/unit variants).
+  - Synthesize a compact, deterministic, dynamic character-and-glossary prompt briefing per story/chunk from Canonical Glossary v3 (`character_voices`, character notes/pronouns/honorifics, active guild/term hints) — eliminating static prompt drift and full-glossary token bloat.
+  - Reuse the exact same dynamic prompt builder across both interactive Misora GUI (`AI Prompt` / `Copy AI Prompt`) and headless batch CLI exports.
+
+### Phase A3 — Headless Story Batch Primitives & CLI Inside `ImaterialC/Misora-Editor`
+- Expose a zero-Tk, pure-Python CLI/API inside `ImaterialC/Misora-Editor` (`core/`) for single-bundle and directory-batch story processing:
+  1. Headless `.unity3d` JP script extraction (`core/bundle_io.py`, `core/story_ast.py`, `core/csif_codec.py`, preserving voice cues, control commands, multi-segment structure, NGUI tags, `DEC-07` sentinels).
+  2. Glossary v3 placeholder masking + dynamic character/glossary prompt workpack generation (snapshot-bound immutable workpacks with nonce/SHA-256 verification, zero GUI needed).
+  3. Response verification, placeholder putback, XU003/tag/segment-cardinality (`DEC-17`)/protected-span validation.
+  4. Atomic headless `.unity3d` rebuild + binary reopen round-trip verification (`packer="original"`).
+- Verify end-to-end on disposable copies of real story bundles (e.g. `D:\A\Misora\sample\7023000.unity3d`).
 
 ---
 
-## 3. Sequencing & Integration Gate
-1. **Immediate Active Gate:** Finish Chores verification, PR, and merge for `MTL-UX-01` (Issue #53).
-2. **Prerequisite Alignment:** Reconcile `GLOSS-01` (Draft PR #50, `feature/gloss-01@54e2ac4d`) so its Canonical Glossary v3 consumer foundation is available on `main` (or cleanly shared).
-3. **Next Design Gate:** Open dedicated tracking issue(s) and enter read-only `Plan` mode for **Dynamic Glossary Prompting + Headless Batch Story Pipeline** (explicitly deciding repo boundary: dedicated CLI module inside `ImaterialC/Misora-Editor` vs sibling orchestrator reusing `Misora-Editor` `core/` + `Leave-it-to-Mimi` pipeline primitives).
+## 2. Option B — Full "Leave-it-to-Mimi" Batch Story Orchestrator (Starts After Option A Completes)
+
+- Build/connect the end-to-end automated story batch orchestrator modeled directly after `ImaterialC/Leave-it-to-Mimi` (`main@ad7151e6`) where the user **never opens Misora GUI** during translation production:
+  - `CDN / Source Ingest` (read-only SHA-256 snapshots) -> `Headless Extract JP` (Option A CLI) -> `Glossary v3 Placeholder + Dynamic Prompt Workpack` -> `Translator Worker AI` (Agent or Web AI batch runner) -> `Putback & Strict Validation` -> `Headless .unity3d Rebuild` -> `Final Human Audit` (diff/audit report + optional Misora GUI spot-check).
+- Keep strict separation from `Leave-it-to-Mimi`'s MasterDB/XUAT pipeline until both contracts are explicitly aligned, reusing proven patterns (snapshot-bound workpacks, anti-drift import, protected approved/human translation guards, non-partial finish gating).
