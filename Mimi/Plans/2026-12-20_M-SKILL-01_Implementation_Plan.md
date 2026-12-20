@@ -18,7 +18,32 @@ For example, Akari (Angel) skills `1137001` and `1137003` each link to one actio
 
 **Proposed safeguard.** Compare whole inputs across units, even on a single-unit export. Register each shared rule once and list all owners, affected IDs and omitted values in a private audit record. If meanings or capture bindings differ, hold the rule for review. Dropping a number cannot resolve a translation conflict.
 
-## What the available data supports
+## First dependency — expand Kyouka’s native extraction
+
+**Expand Kyouka before building the Mimi compiler.** Kyouka will supply the missing links and numeric values from the native CDB. Mimi will read the expanded derived database. The older `master.db` helps identify columns during research only. It will not supply live values.
+
+### What the native file contains
+
+A read-only comparison used the cached `0003.cdb` for version `10071810` and both physical copies of each table. For each candidate, the entire column in primary-key order matched one physical column per copy, except for the 13 all-zero unit slots. The comparison establishes feasibility for this snapshot. It does not establish what each number means in combat.
+
+| Table | Proposed additions with unique matches | Count |
+| --- | --- | ---: |
+| `skill_data` | `action_6…20` and `depend_action_3…20` | 33 |
+| `skill_action` | `action_value_4…7` | 4 |
+| `unit_skill_data` | `main_skill_5…10`, `main_skill_evolution_2`, `sp_skill_3`, `sp_skill_revolution_1` | 9 |
+| `unit_skill_data_rf` | All five columns already present | 0 |
+
+Keep the 13 indistinguishable unit slots unmapped. If any become populated in a later snapshot, flag the change for mapping review. Extra ownership links do not make every unit playable.
+
+The source matched the 30,387,860-byte manifest, MD5 and recorded source and decoded SHA-256 values. SQLite `quick_check` returned `ok`. The existing Kyouka configuration authenticated the payload and skipped signature verification, so the inspector reported `partial`. The temporary inspection produced no persistent database or mapping changes.
+
+### Proposed handoff to Mimi
+
+- Extend [Kyouka’s master adapter specifications](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/9a9b0fa4bf1dfa36667e97c8932089c72fbb4373/src/cdb_anchor_map.py#L3177-L3195). Leave the standalone text export alone. Use distinguishing rows, including zeros where sparse slots agree on their nonzero rows. Preserve the [unique-match requirement](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/9a9b0fa4bf1dfa36667e97c8932089c72fbb4373/src/cdb_anchor_map.py#L1722-L1779).
+- Reuse the [adapter fingerprint](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/9a9b0fa4bf1dfa36667e97c8932089c72fbb4373/src/cdb_master_adapter.py#L157-L225) to invalidate stale output. Verify a fresh native build against both copies and independent rows. Preserve existing keys, values and row counts on the pinned fixture. An unresolved required mapping must leave the previous database intact.
+- Have Mimi check the actual columns and matching provenance before skill work. A stale five-slot database should produce an actionable rebuild message. Keep ordinary translation available. Recheck all 12 reference inputs from native links alone and check duration and radius by action type before enabling those annotations.
+
+## Evidence from the current extracts
 
 The native database has 8,192 skills and 24,925 actions. Its sidecar and Kyouka provenance both identify version `10071810`, correcting the handover’s version label. The adjacent reference database is older. Both were inspected read-only.
 
@@ -29,9 +54,9 @@ The native database has 8,192 skills and 24,925 actions. Its sidecar and Kyouka 
 
 All shared fields match across the four skill tables when comparing native skill names and descriptions with the reference’s `name_jp` and `description_jp`. This comparison cannot verify the extra slots or values. In the older snapshot, 1,058 skills have a sixth action.
 
-- **Popup completeness.** Using the older slot order as a hypothesis, 10 of 12 reference rules need visible text beyond slot five. DaringTact `1413003` has 19 linked slots in that snapshot. Never infer ownership or order from an action ID prefix.
-- **Duration.** DaringTact actions `141300103` and `141300202` share type 10 and the same first three values. Only the older database exposes `action_value_4` of 18 and 12, consistent with the reference durations in seconds.
-- **Area.** AlmondEye `1411002` shows a radius of 300 despite zero skill width. The older database puts 300 in value 7 for type 36 and value 5 for type 38. Treat these as leads for type-specific checks. A target distance, field radius and skill width have different meanings.
+- **Popup completeness.** With the matching native slot order, 10 of 12 reference rules appear to need visible text beyond slot five. DaringTact `1413003` has 19 linked slots in that snapshot. Never infer ownership or order from an action ID prefix.
+- **Duration.** DaringTact actions `141300103` and `141300202` share type 10 and the same first three values. The older named database and the matching native column show `action_value_4` of 18 and 12, consistent with the reference durations in seconds.
+- **Area.** AlmondEye `1411002` shows a radius of 300 despite zero skill width. The older database and matching native columns put 300 in value 7 for type 36 and value 5 for type 38. Treat these as leads for type-specific checks. A target distance, field radius and skill width have different meanings.
 - **Formatting.** The four files contain 12 anchored rules. All use `►`, eight include a total of 14 double breaks, and six show cast time. The examples guide style. Their treatment of fixed and variable numbers still needs checking against the game.
 
 ## Proposed workflow
@@ -43,11 +68,16 @@ All shared fields match across the four skill tables when comparing native skill
 5. **Validate before deployment.** Decode the serialized rule and exercise .NET matching and replacement with distinct values, repeated tokens, near misses and both relevant newline forms. Check existing literals, `r:` and `sr:` candidates as well as generated rules. Record offline evidence separately from live popup results. Neither live game behavior nor generated .NET replacements have been verified in this planning pass.
 6. **Export and recover.** Use a separate managed skill run and the existing [export journal](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L776). Ordinary and skill exports must preserve each other’s files. For an optional merged deployment, keep one active copy, record the exact inserted block and file hashes, and refuse to overwrite later edits. Verify split and undo restore the original bytes.
 
+## Proposed translation handoff
+
+For DaringTact `1413003`, the data shows 19 action slots and 13 nonempty descriptions. The community rule renders nine arrows and three double breaks. One action row cannot stand in for one English line.
+
+Give a translator the full popup with ordered clause IDs and protected tokens. Prefill approved wording. Let the translator group related clauses and mark condition boundaries, with every visible clause accounted for. Mimi checks the IDs and token bindings, adds verified annotations and renders the final rule. Reviewers can then see which source clauses contributed to each line. Keep worker responses free of raw regex and replacement syntax.
+
 ## Open questions
 
-- Should the first release support verified effects from the native extract while fuller data is pending, or require full data for the four reference units before release?
+- Should workers group clauses in a complete popup, or should Mimi assign groups from templates before translation?
 - What evidence should qualify a rule for deployment?
-- How much wording should come from reusable templates, and when should a translator step in?
 - Should split support existing hand-edited files as well as files merged by Mimi?
 
 ## Starting points
