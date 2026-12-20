@@ -1,6 +1,6 @@
 # M-SKILL-01 Slice 2 — Skill Effect workpacks and staging
 
-Mimi automatically compiles valid Skill Effect translations into private XUAT files. The owner reviews the staged files, with no separate approval step for individual popups.
+Each dispatch produces its own private set of Skill Effect files for audit. Mimi automatically compiles valid translations, so the owner can review the staged XUAT rules without approving each popup first.
 
 ## In scope
 
@@ -9,6 +9,18 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 - Import English and validate clause coverage, value tokens, conditions and tags without dialogue line or length limits. Mimi controls capture references and rule syntax.
 - Compile standard `r:"^...$"=` rules into separate unit files and one `Shared.txt`. For identical inputs with the same meaning, keep common wording and flag omitted conflicting metadata. Hold incompatible meanings or bindings.
 - Keep deployment, optional merge and undo for later. Use real workpacks without another synthetic pilot or manual live-trace prerequisite.
+
+## One dispatch, one audit folder
+
+Select units, choose ZIP or Agent delivery, preview the workload and dispatch. Collect returns as they arrive. Mimi stages valid rules immediately and reports any gaps. Retry only failed or missing items within that run.
+
+| Action | Result |
+| --- | --- |
+| Split a dispatch across multiple workers | All deliveries share one assignment list and one staging tree. Each compatible shared effect is translated once. |
+| Resume or correct a dispatch | Keep the same run ID and earlier valid answers. Refresh only that run’s draft. |
+| Start a new dispatch, even for the same units | Create a fresh run ID, assignments, results and staging tree. Never reuse answers, skip work because another run finished it, or overwrite another run’s files. |
+
+**Example.** Almond Eye and Daring Tact share an initial lookup for their base and evolved physical attack EX skills in the 10071810 inventory. In one dispatch, compatible answers yield one rule in `Shared.txt`. In separate dispatches, each run requests its own translation and stages its own copy. The wording may differ. Keep these audit folders separate until a later merge reconciles overlapping rules.
 
 ## Review after staging
 
@@ -20,7 +32,7 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 
 ## Dispatch and ownership
 
-**Select work.** Choose unit IDs or all eligible units. Make one workpack per unit with new work. Keep each popup intact. Group packs after resolving shared effects.
+**Select work.** Choose unit IDs or all eligible units. Make one workpack per unit that has an assigned translation. Keep each popup intact. Group packs after resolving shared effects.
 
 | Delivery | Adjustable default | Example with 20 unit packs |
 | --- | --- | --- |
@@ -29,7 +41,7 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 
 **Preview the assignment.** Show unit counts, distinct translation items, shared references and packet sizes. Let the operator override units per worker for this dispatch. Reuse the [existing override](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/wizard.py#L45-L53) and keep skill defaults separate from dialogue presets. Five units is a starting point. Actual model capacity depends on the supplied context. If an archive limit requires a smaller delivery, show the split before dispatch. Never truncate context to make a pack fit.
 
-**Keep jobs isolated.** Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. A single Agent folder can contain many unit packs. Let the Agent read and checkpoint them incrementally.
+**Keep jobs isolated.** Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. Use `<agent_jobs_dir>/<run_id>/wNN/` when configured, otherwise the run’s private `jobs/wNN/`. Supply only the assignment, instructions, helper and packs needed by that worker. Let the [Agent](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/agent_job.py#L22-L65) read and checkpoint one pack at a time. Keep the database, source paths, private manifest and staged outputs outside the worker folder.
 
 **Workload.** The local Slice 1 inventory for MasterDB 10071810 has 2,452 ready popups and 1,345 distinct initial lookup strings. Of 171 repeated strings, 83 repeat within one unit and 88 span units. One spans 170 units. Of 378 playable units, 358 have ready popups, ranging from 2 to 13 each before deduplication. These counts describe the input, before checking meaning and captures.
 
@@ -43,27 +55,17 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 
 **Translation contract.** Keep the master plan’s ordered groups. Send the complete popup with clause IDs, condition boundaries, allowed tokens and tags, relevant glossary entries and style guidance. Bind the assignment to its source context, glossary and format version. The worker writes English fragments and can join adjacent effects within a condition. Require every visible clause exactly once with its own tokens. Keep unknown condition boundaries visible for review. Block invented numbers, raw regex, replacement references and worker-supplied layout.
 
-**Rendering.** Reuse [capture allocation and serialization](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/compiler.py#L20-L98). Replace the pilot’s single `@` convention for production work with occurrence-specific tokens. For Almond Eye 1411002 the worker can place the field’s radius and duration tokens in natural English. Mimi supplies 300 and 12.5s from verified fields and binds the TP token to capture 5. Mimi inserts the optional cast header, effect arrows and blank lines between conditions. Keep the original lookup order independent of English grouping. Check decoded matches and replacements on the staged bytes. Leave wording, meaning and readability to the file audit.
+**Rendering.** Reuse [capture allocation and serialization](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/compiler.py#L20-L98). Replace the pilot’s single `@` convention for production work with occurrence-specific tokens. For Almond Eye 1411002 the worker can place the field’s radius and duration tokens in natural English. Mimi supplies 300 and 12.5s from verified fields and binds the TP token to capture 5. Mimi inserts the optional cast header, effect arrows and blank lines between conditions. Keep the original lookup order independent of English grouping. Read back staged rules and check decoded matches, captures and replacements with the [existing .NET runner](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/dotnet.py). Report unavailable verification explicitly. Leave wording, meaning and readability to the file audit.
 
 ## Import and correction
 
 The [ordinary response check](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/protocol.py#L280-L297) requires a complete pack. The [ZIP reader](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L58-L101) applies that check before returning any answers. Use one skill validator for both delivery modes and leave ordinary checks intact.
 
-**Check identity first.** Reject an unsafe archive or an unknown assignment. Reject a malformed or stale response at the level where its source can no longer be trusted. Never infer a missing ID from position.
+**Check identity first.** Reject an unsafe archive or a response bound to another run, even if the selected units match. Reject a malformed or stale response at the level where its source can no longer be trusted. Never infer a missing ID from position.
 
-**Recover by popup.** For a correctly identified return, stage each complete, valid popup. List failed or missing IDs, the reason and affected units. Build a correction workpack for just those IDs, with the original context and bindings. A shared failure needs one correction across its affected owners. Treat identical repeats as a no-op and flag conflicting returns for resolution. Refresh the same run’s draft from accepted results so earlier valid rules survive a correction.
+**Recover by popup.** For a correctly identified return, stage each complete, valid popup. List failed or missing IDs, the reason and affected units. Build a correction workpack for just those IDs within the original run. Preserve the original context and bindings. Keep pending workers separate from failed returns. A shared failure needs one correction across its affected owners. Treat identical repeats as a no-op and flag conflicting returns for resolution. Refresh the same run’s draft from accepted results so earlier valid rules survive a correction.
 
 **Example.** If one of 30 popups loses a token, stage 29 and mark the batch incomplete. A valid repair brings coverage to 30 without resending the other 29. Count translated popups separately from physical rules.
-
-## Reuse across separate dispatches
-
-Almond Eye and Daring Tact share an initial lookup for their base and evolved physical attack EX skills in the 10071810 inventory. The first unit might go to Web AI today and the second to an Agent tomorrow. One dispatch split across deliveries already assigns compatible shared work once. Independent dispatches need a policy for reusing the earlier draft.
-
-**Proposal.** Keep a private set of validated answers across runs. Reuse an answer only when the lookup, clause and capture bindings, global owner context, glossary and contract still match. Record the originating run, recheck before staging and keep the result marked as a draft. Exclude stale results and send changed work for translation. Build a fresh audit tree from the current results and preserve earlier audit files.
-
-## Open questions
-
-- Should separate dispatches build one cumulative audit tree from unchanged answers, or should each run remain self-contained?
 
 ## Basis
 
