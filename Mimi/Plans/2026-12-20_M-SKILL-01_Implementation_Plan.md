@@ -8,7 +8,8 @@ Give Mimi maintainers a way to turn dynamic Princess Connect! Re:Dive effects in
 - Translate effect wording and compile XUAT `r:` rules that preserve values supplied by the game. Derive cast time, duration and area or range from verified data. AI must never guess these numbers.
 - Follow the post-revamp examples in KururuX, DaringTact, AlmondEye and GoldenShip. Preserve arrow indicators and two line breaks between conditional sections.
 - Validate every rule offline against sample inputs and existing translations. Require representative in-game checks before deployment. Export dedicated files such as `Akari(Angel)Skill_113701.txt`.
-- Offer optional merge and split tools for deployment, undo and AI review. Preserve unrelated character lines.
+- Offer optional merge and split tools for Mimi-generated files. Split only reverses a merge recorded by Mimi. Preserve unrelated character lines.
+- Keep existing translations intact while Mimi produces a full export for manual audit. The owner retires old translations manually in stages after that audit.
 
 ## Shared wording when metadata conflicts
 
@@ -57,7 +58,7 @@ All shared fields match across the four skill tables when comparing native skill
 - **Popup completeness.** With the matching native slot order, 10 of 12 reference rules appear to need visible text beyond slot five. DaringTact `1413003` has 19 linked slots in that snapshot. Never infer ownership or order from an action ID prefix.
 - **Duration.** DaringTact actions `141300103` and `141300202` share type 10 and the same first three values. The older named database and the matching native column show `action_value_4` of 18 and 12, consistent with the reference durations in seconds.
 - **Area.** AlmondEye `1411002` shows a radius of 300 despite zero skill width. The older database and matching native columns put 300 in value 7 for type 36 and value 5 for type 38. Treat these as leads for type-specific checks. A target distance, field radius and skill width have different meanings.
-- **Formatting.** The four files contain 12 anchored rules. All use `►`, eight include a total of 14 double breaks, and six show cast time. The examples guide style. Their treatment of fixed and variable numbers still needs checking against the game.
+- **Formatting.** The four files contain 12 anchored rules. All use `►`, eight include a total of 14 double breaks, and six show cast time. Use these confirmed examples to check the new compiler’s handling of fixed and variable numbers.
 
 ## Proposed workflow
 
@@ -106,15 +107,15 @@ Keep preview and test files outside the live translation tree. Allow a controlle
 
 **Check every staged rule offline.** Read the exact file back through the [XUAT codec](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/codec.py#L394-L451). The existing optional .NET check compiles patterns only. Batch the decoded rules through .NET with a timeout. Match two distinct sets of values and compare captures and the entire replacement with expected English, including arrows and line breaks. Reject malformed numbers and nearby unrelated inputs.
 
-**Check the projected deployment.** Look for competing literals, `r:` and `sr:` rules before and after export or merge. The [load simulator](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/simulator.py#L54-L142) registers patterns and skips ZIPs and scoped entries. It does not run substitutions. Flag unresolved matches, unsupported scopes or archives and unavailable .NET checks as unverified. Preserve hand-authored rules.
+**Check the projected deployment.** Look for competing literals, `r:` and `sr:` rules before and after export or merge. The [load simulator](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/simulator.py#L54-L142) registers patterns and skips ZIPs and scoped entries. It does not run substitutions. Flag unresolved matches, unsupported scopes or archives and unavailable .NET checks as unverified. Preserve hand-authored rules. Overlap with an existing active rule can block activation while the separate full export remains available for audit.
 
-**Sample live behavior.** Verify at least one real popup for each distinct way the game assembles text, formats numbers and displays conditions. Check two levels where a dynamic value changes. Record the game build, [plugin versions](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/plugins/README_PLUGINS_RUNTIME.md), configuration and compiler version. Link each rule to a sample ID and label the evidence as observed directly or covered by that sample. A plain integer popup cannot establish coverage for grouped numbers or a conditional split. Hold new or affected patterns for another live check after a mismatch or relevant change. The four reference files provide offline examples only.
+**Sample live behavior.** Verify at least one real popup for each distinct way the game assembles text, formats numbers and displays conditions. Check two levels where a dynamic value changes. Record the game build, [plugin versions](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/plugins/README_PLUGINS_RUNTIME.md), configuration and compiler version. Link each rule to a sample ID and label the evidence as observed directly or covered by that sample. A plain integer popup cannot establish coverage for grouped numbers or a conditional split. Hold new or affected patterns for another live check after a mismatch or relevant change. The confirmed reference files establish expected behavior. Live checks verify that the newly generated rules reproduce it in the target setup.
 
 ## Dedicated files, merge and split
 
 **Keep a dedicated file as the default.** Proposed path under the XUAT Text root is `0_MasterDB/SkillEffects/Akari(Angel)Skill_113701.txt`. Use a stable unit ID and a sanitized variant name. Check filename collisions on Windows. Route rules with several owners to one shared skill file. Keep the private audit copy, job data, backups and manifests outside the loaded tree.
 
-**Separate file ownership.** The current [orphan check](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L503-L531) can retire any managed path under `0_MasterDB/` missing from a plan. Restrict cleanup to the current export’s paths and selected units in both export and deployment preview. Keep shared rules while any owner needs them. Block a refresh that would duplicate or overwrite a merged deployment.
+**Separate file ownership.** The current [orphan check](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L503-L531) can retire any managed path under `0_MasterDB/` missing from a plan. Restrict cleanup to the current export’s owned paths. Limit unit filters to previews and staging. Keep shared rules while any owner needs them. Block a refresh that would duplicate or overwrite a merged deployment.
 
 ### Proposed companion commands
 
@@ -122,19 +123,21 @@ Use thin `.bat` wrappers over the same Python operations. Preview the affected p
 
 | Operation | Result |
 | --- | --- |
-| Merge | Select an explicit character destination. Record the original bytes of both files, exact inserted bytes and before/after hashes. Insert the skill block and retire the dedicated copy from the loaded tree in one journaled operation. Leave shared rules in place. |
+| Merge | Select the corresponding Mimi-generated character file. Reject legacy destinations. Record the original bytes of both files, exact inserted bytes and before/after hashes. Insert the skill block and retire the dedicated copy from the loaded tree in one journaled operation. Leave shared rules in place. |
 | Split | Verify both paths against the merge record. Restore the original character file and dedicated file byte for byte, including BOM, spacing, newline style and final newline. Record split as a new reversible operation. |
 | Undo | Reverse the latest operation as a whole. Extend [Mimi’s existing undo checks](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/archiver.py#L967-L1078) to cover both paths. Refuse a one-sided restore. |
 
 Validate root containment, backups and destination hashes before writing. Stage both changes and journal each replacement. On interruption, require recovery before another operation. On later manual edits, preserve both paths and show a diff. Never infer permission to delete a line from its arrow or regex prefix.
 
-### Existing hand-edited files
+## Full export, manual audit and gradual retirement
 
-[DaringTact](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/DaringTact.txt#L4-L19) interleaves three effect rules on lines 7, 12 and 17 with ordinary entries. These lines have no Mimi merge record. The lean option is a read-only audit that copies candidates into a private review pack with their path, source hash, line number, match evidence and ambiguity. AI can flag stale patterns or wording. Moving selected lines would require a reviewed migration with its own backup and undo record.
+**The four reference files are confirmed examples.** The owner confirmed that KururuX, [DaringTact](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/DaringTact.txt#L4-L19), AlmondEye and GoldenShip match the current skill effect data. Use their 12 rules to compare complete inputs, number placement, annotations and layout. Investigate differences in generated output. Leave the originals intact.
 
-## Open questions
+1. **Produce the full Mimi export separately.** Build ordinary translations and skill files from the same snapshot in a fresh workspace outside the active Text tree. The current [staging step](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L633-L655) clears its output directory. Combine both plans before writing so a second pass cannot erase the first. Reconcile expected units and popups against exported, shared, held and missing entries. Flag incomplete coverage even when the command exits successfully.
+2. **Audit the full export manually.** Give the reviewer a comparison by unit with file paths, rendered examples, metadata sources, omissions, uncovered entries and possible overlaps with active translations. AI may assist with the new output. The owner decides which translations are ready to replace. Keep the existing translations in use throughout the audit.
+3. **Retire old translations manually in stages.** After successful full export and manual review, the owner chooses each batch and retires the corresponding old translations by hand. Preview the proposed mix of remaining old files and new files in isolation. Check for duplicate matches and coverage gaps before activating each batch. Hold affected replacements until conflicts are resolved. Keep the [full-apply restriction](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L546-L568) intact. Never enable automatic duplicate retirement for this workflow.
 
-- Should split move reviewed rules from existing hand-edited files, or should those files stay read-only?
+For example, Mimi can export new DaringTact effects for review while the existing `DaringTact.txt` remains active. The reviewer can inspect the new file without running split. Mimi never extracts, moves or deletes the original lines. Undo covers Mimi operations only. The owner keeps a separate backup or Git history for manual retirements.
 
 ## Starting points
 
