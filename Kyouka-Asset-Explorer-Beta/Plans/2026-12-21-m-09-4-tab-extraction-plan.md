@@ -1,6 +1,6 @@
 # Kyouka M-09.4 GUI tab extraction
 
-**Proposed for review — pair Spine and Failed, then extract Log separately.** Give each tab its own flat module. A user who starts a Spine download should see the same Log output, the same locked controls and the same refreshed Failed list at completion. Keep that coordination in the app.
+**The owner chose two PRs.** M-09.4 groups Spine and Failed in separate modules. M-09.5 extracts Log on its own. A user who starts a Spine download should see the same Log output, the same locked controls and the same refreshed Failed list at completion.
 
 ## In scope
 
@@ -8,7 +8,12 @@ Preserve the [notebook order](https://github.com/ImaterialC/Kyouka-Asset-Explore
 
 [Remote main](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/tree/e71abdf44bed680ef6e94bd4284c143d5a12dbc2) and the checked-out branch HEAD matched `e71abdf` (1.0.127). [Windows and Ubuntu validation](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/50670461080) passed there. [Draft PR 183](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/pull/183) concerns CDB. The local `codex/m-09-4-simple-leaf-tabs` tree already has uncommitted work on all three tabs. Treat that as a candidate, separate from the verified baseline. Preserve it and establish pre-move behavior from the clean commit.
 
-## Proposed boundary
+## Agreed review sequence
+
+1. **M-09.4 covers Spine and Failed.** Both views send user actions to the app. Keep the existing Log implementation in place for this review. The PR must build and pass its checks without the draft Log module or any test imports of it.
+2. **M-09.5 covers Log.** Review the shared activity display separately because every foreground job can exercise it. Repeat the Spine and Failed integration checks with the extracted Log in place.
+
+## Proposed ownership
 
 | Review | Flat module under `src/ui/` | What stays in `src/gui.py` |
 | --- | --- | --- |
@@ -18,7 +23,7 @@ Preserve the [notebook order](https://github.com/ImaterialC/Kyouka-Asset-Explore
 
 Use [Converter](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/e71abdf44bed680ef6e94bd4284c143d5a12dbc2/src/ui/local_converter_tab.py#L215-L236) as the model for passing values and [Quick Guide](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/e71abdf44bed680ef6e94bd4284c143d5a12dbc2/src/ui/quick_guide_dialog.py#L78-L89) for narrow callbacks. Give Tk variables an explicit master. Keep the app’s builder methods. Avoid an app reference, generic tab framework or extra request class for one ID.
 
-Spine and Failed both send user actions to the app. Neither view needs to consume worker events directly. Keep their commits independently reversible. Split Failed into its own PR if it starts changing retry policy or needs queue migration. A single PR for three widget builders is defensible if the aim is layout alone. It leaves the local behavior behind and makes later moves necessary. A shared Failed/Log controller would blur the distinction between persistent retry records and disposable session text.
+Keep Spine and Failed in independently reversible commits. Leave retry policy and queue storage unchanged. Failed displays persistent retry records, while Log displays disposable session text. Clearing one must leave the other intact apart from the existing log entry that confirms the failed list was cleared.
 
 ## Risks in the local draft
 
@@ -40,7 +45,3 @@ First capture black-box tests against the committed builders using real Tk, temp
 Run focused tab tests plus settings/presets, completion/tray, localization, preset capabilities, Converter, telemetry and download reliability. Extend the [flat AST and localization checks](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/e71abdf44bed680ef6e94bd4284c143d5a12dbc2/tests/test_preset_capabilities_and_ui.py#L623-L661) and [clean-process imports](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/e71abdf44bed680ef6e94bd4284c143d5a12dbc2/tests/test_completion_popup_and_tray.py#L190-L216) to cover each new module without loading `src.gui`, PIL or pystray.
 
 Follow [quality.yml](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/e71abdf44bed680ef6e94bd4284c143d5a12dbc2/.github/workflows/quality.yml) for Python 3.12 compile, import and full unittest discovery. Check Windows and Ubuntu at each PR head and merged main. Report Tk skips separately. Keep the checkpoint’s single combined native Windows visual pass after the batch merges. Recalculate one patch per PR from then-current main and update the GUI ledger at promotion.
-
-## Open question
-
-Should Spine and Failed share the first PR, or should each tab get its own review? Three PRs give independent rollback per tab at the cost of another promotion and CI cycle.
