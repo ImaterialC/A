@@ -26,9 +26,16 @@ XUAT runs standard regexes against the templated original. A trimmed dictionary 
 
 The [Slice 1A verification](../Reports/2026-12-21_M-SKILL-01_Slice1A_Verification.md) found identical initial and retry forms and reconstructed 12/12 in Python. Neither the four reference units nor Akari covers exactly two visible actions. **Proposed extra pilot** — unit `102101`, skill `1021002`, has two visible actions and a unique initial lookup. Record the actual header, whitespace, active labels, call order and winning lookup with client and plugin versions.
 
+## Verification order
+
+**Owner decision.** Run the isolated compiler pilot first. Live confirmation remains mandatory before broader implementation. This changes the timing in the [PR 17 audit](../Reviews/2026-12-21_M-SKILL-01_Slice1A_PR17_Lead_Audit.md#3-next-gate-mandatory-before-coding-slice-1b) and follows the [later handover](../Handovers/2026-12-21_M-SKILL-01_Slice1A_Merged_And_Slice1B_Next_Handover.md). The trace requirements still apply.
+
+1. **Verify offline.** Limit implementation to the private compiler pilot and its review and verification tools. Exercise all 12 references and the four Akari cases above. Record decoded .NET results, metadata omissions, collision decisions and stale-input checks. Resolve failures before taking the compiled rules into the client.
+2. **Trace the pilot in the PC client.** Include a skill with exactly two visible actions. Compare the observed tuples, label boundaries, whitespace, nested calls and winning lookup with the offline predictions. Record game and plugin versions and outcomes in `Mimi/Reports/` in A. Keep raw text private.
+3. **Decide whether to expand.** If the trace is missing, inconclusive or disagrees with the compiler, hold broader implementation and worker dispatch. Correct the affected assumptions and repeat the relevant checks. If both candidate strings are identical, use the call trace to establish order. Matching text alone cannot establish it.
+
+The [master plan, 1B and 1C](./2026-12-20_M-SKILL-01_Implementation_Plan.md) and [peer synthesis](../Reviews/2026-12-20_M-SKILL-01_Peer_Review_Synthesis.md) define the compiler and offline checks. Both the offline pilot and live trace remain unrun.
+
 ## Open questions
 
-1. **When is the live trace required?** The [PR 17 audit](../Reviews/2026-12-21_M-SKILL-01_Slice1A_PR17_Lead_Audit.md#3-next-gate-mandatory-before-coding-slice-1b) requires it before coding. The [later handover](../Handovers/2026-12-21_M-SKILL-01_Slice1A_Merged_And_Slice1B_Next_Handover.md) proposes an isolated pilot with compiled rules. Keep the audit gate unless the owner changes it.
-2. **How far should the first reviewed metadata table go?** Candidate proofs include DaringTact type 10 duration and AlmondEye types 36 and 38 radius. Keep targeting distance separate from radius and skill width.
-
-The [master plan, 1B and 1C](./2026-12-20_M-SKILL-01_Implementation_Plan.md) and [peer synthesis](../Reviews/2026-12-20_M-SKILL-01_Peer_Review_Synthesis.md) define the compiler and offline checks. Those checks remain unrun in this planning phase.
+**How far should the first reviewed metadata table go?** The proposed minimum covers cast time, DaringTact type 10 duration (value 4) and AlmondEye field radius (type 36 value 7 and type 38 value 5). Validate each mapping separately. Keep targeting distance separate from field radius and skill width. A wider pilot would also review the remaining mappings needed to explain every annotation in the 12 references. Record any gaps in either case.
