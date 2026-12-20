@@ -1,6 +1,6 @@
 # M-SKILL-01 Slice 2 — Skill Effect workpacks and staging
 
-Mimi should take a real batch of Skill Effect popups from translation assignment to XUAT files the owner can audit. A Web AI user and a local Agent should receive the same evidence for each translation.
+Mimi automatically compiles valid Skill Effect translations into private XUAT files. The owner reviews the staged files, with no separate approval step for individual popups.
 
 ## In scope
 
@@ -8,11 +8,29 @@ Mimi should take a real batch of Skill Effect popups from translation assignment
 - Include the Japanese skill description, cast time, ordered actions, parameters, durations, radii, ranges and targets from the extracted MasterDB. Keep each value tied to its source action.
 - Import English and validate clause coverage, value tokens, conditions and tags without dialogue line or length limits. Mimi controls capture references and rule syntax.
 - Compile standard `r:"^...$"=` rules into separate unit files and one `Shared.txt`. For identical inputs with the same meaning, keep common wording and flag omitted conflicting metadata. Hold incompatible meanings or bindings.
-- Stage files for audit. Keep deployment, optional merge and undo for later. Use real workpacks without another synthetic pilot or manual live-trace prerequisite.
+- Keep deployment, optional merge and undo for later. Use real workpacks without another synthetic pilot or manual live-trace prerequisite.
+
+## Review after staging
+
+**Stage valid rules automatically on import.** Check the returned English against the assigned source, then check the compiled rule. Keep invalid rules out of the files. Staging never grants approval or changes active translations.
+
+**Keep the audit separate from ordinary export.** The [ordinary exporter](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/xuat/exporter.py#L633-L654) clears its managed staging tree. Use a private skill run directory with `0_MasterDB/SkillEffects/<name>Skill_<unit_id>.txt` and `Shared.txt`. Beside the tree, list source owners, file and line, omitted annotations, holds and missing results. Show incomplete coverage even when every written rule is valid.
+
+**Example.** [AlmondEye’s existing rule](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/AlmondEye.txt#L18) prints a fixed 100 TP. The [extracted example for skill 1411002](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/pilot_specs.py#L244-L258) has a fifth capture for TP. Preserve that capture. The reviewer should see the cast header, field radius, duration and both conditional sections together, with encoded line breaks in one physical XUAT rule.
+
+## Proposed dispatch
+
+Select units or the full roster. Keep each popup intact. Use one workpack per unit and let the operator group several workpacks into a ZIP or Agent job. Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. Size bundles by the context sent, since [ordinary assignment limits](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/capacity.py) count Japanese characters and entries.
+
+**Shared inputs.** The local Slice 1 inventory for MasterDB 10071810 has 2,452 ready popups and 1,345 distinct initial lookup strings. Of 171 repeated strings, 83 repeat within one unit and 88 span units. One spans 170 units. These counts describe the input, before checking meaning and captures.
+
+Check ownership across the full inventory before filtering. Assign each compatible popup once per run, alongside the first selected owner or in a separate shared workpack. Retain all owners locally. Include complete selected context, compact repeated data and identify disputed fields. Repeats within one unit stay in that unit’s file. Cross-unit rules go to `Shared.txt` regardless of which worker translated them.
+
+**Context gap.** [Inventory](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/inventory.py#L758-L798) reads the Japanese skill description but leaves it out of the popup and its hash. Include it in the workpack and its source fingerprint. Preserve context-only actions and dependencies. The [metadata reviewer](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/metadata.py#L21-L31) currently requires known pilot IDs. Generalize verified mappings by action type and field. Keep unsupported raw values as context without presenting guesses as confirmed durations, radii or ranges.
 
 ## Open questions
 
-- Should validated translations go straight into a draft tree for file review, or should a reviewer approve them before Mimi writes any rules? The first option lets the owner inspect the actual output in one pass.
+- Should Mimi include cross-unit translations automatically with selected units or put them in a separate shared assignment?
 - How should the operator choose units and batch sizes for Web AI and Agent work?
 - When part of a return needs correction, which results should Mimi keep and how should it show gaps at audit time?
 
