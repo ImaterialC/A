@@ -20,7 +20,16 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 
 ## Dispatch and ownership
 
-**Proposed controls.** Select unit IDs or all eligible units. Keep one workpack per unit with new work and each popup intact. Let the operator choose how many unit packs go into each delivery. Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. Size bundles by the context sent, since [ordinary assignment limits](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/capacity.py) count Japanese characters and entries.
+**Select work.** Choose unit IDs or all eligible units. Make one workpack per unit with new work. Keep each popup intact. Group packs after resolving shared effects.
+
+| Delivery | Adjustable default | Example with 20 unit packs |
+| --- | --- | --- |
+| High-reasoning Web AI | Up to five unit packs per ZIP | Four ZIPs |
+| Local Agent | All selected packs in one isolated job | One job folder |
+
+**Preview the assignment.** Show unit counts, distinct translation items, shared references and packet sizes. Let the operator override units per worker for this dispatch. Reuse the [existing override](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/wizard.py#L45-L53) and keep skill defaults separate from dialogue presets. Five units is a starting point. Actual model capacity depends on the supplied context. If an archive limit requires a smaller delivery, show the split before dispatch. Never truncate context to make a pack fit.
+
+**Keep jobs isolated.** Reuse [Agent directory isolation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/manifest.py#L61-L88) and [ZIP packaging](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L26-L60). Keep skill assignments separate from the ordinary workspace pointer. A single Agent folder can contain many unit packs. Let the Agent read and checkpoint them incrementally.
 
 **Workload.** The local Slice 1 inventory for MasterDB 10071810 has 2,452 ready popups and 1,345 distinct initial lookup strings. Of 171 repeated strings, 83 repeat within one unit and 88 span units. One spans 170 units. Of 378 playable units, 358 have ready popups, ranging from 2 to 13 each before deduplication. These counts describe the input, before checking meaning and captures.
 
@@ -28,13 +37,20 @@ Mimi automatically compiles valid Skill Effect translations into private XUAT fi
 
 **Route by ownership.** Repeats within one unit stay in that unit’s file. If two units share an effect, the first worker translates it and Mimi writes one rule to `Shared.txt`, even when the operator selects only one of the units. A missing or invalid shared answer leaves a visible gap for every affected unit.
 
-**Proposed batching.** Follow the existing [dispatch controls](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/wizard.py#L45-L53). Start Web AI with a small, adjustable number of units per ZIP. Keep the existing Agent default of one job folder unless the operator asks for a split. Preview unit counts, distinct translation items, shared references and packet sizes. Respect archive limits without dropping context or limiting the length of English translations.
+## Worker context
 
-**Context gap.** [Inventory](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/inventory.py#L758-L798) reads the Japanese skill description but leaves it out of the popup and its hash. Include it in the workpack and its source fingerprint. Preserve context-only actions and dependencies. The [metadata reviewer](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/metadata.py#L21-L31) currently requires known pilot IDs. Generalize verified mappings by action type and field. Keep unsupported raw values as context without presenting guesses as confirmed durations, radii or ranges.
+**Source binding.** [Inventory](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/inventory.py#L758-L798) reads the Japanese skill description but leaves it out of the popup and its hash. Include it in the workpack and its source fingerprint. Preserve context-only actions and dependencies. The [metadata reviewer](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/skill/metadata.py#L21-L31) currently requires known pilot IDs. Generalize verified mappings by action type and field. Keep unsupported raw values as context without presenting guesses as confirmed durations, radii or ranges.
+
+## Proposed correction workflow
+
+The [ordinary response check](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/protocol.py#L280-L297) requires a complete pack. The [ZIP reader](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/769e0fff8c037bff474923d51a99e8777c376ca9/src/mimi/ops/zip_bundle.py#L58-L101) applies that check before returning any answers. Use one skill validator for both delivery modes and leave ordinary checks intact.
+
+**Check identity first.** Reject an unsafe archive or an unknown assignment. Reject a malformed or stale response at the level where its source can no longer be trusted. Never infer a missing ID from position.
+
+**Recover by popup.** For a correctly identified return, stage each complete, valid popup. List failed or missing IDs, the reason and affected units. Allow a corrected response for just those IDs. Treat identical repeats as a no-op and flag conflicting returns for resolution. Refresh the same run’s draft from accepted results so earlier valid rules survive a correction.
 
 ## Open questions
 
-- How should Mimi divide the selected unit packs across ZIPs and Agent folders by default?
 - When part of a return needs correction, which results should Mimi keep and how should it show gaps at audit time?
 
 ## Basis
