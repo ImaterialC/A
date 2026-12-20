@@ -2,6 +2,8 @@
 
 Give Mimi reviewers one whole-popup XUAT rule per compatible lookup, with evidence for each annotation and a reason for every hold. Prove what the serialized rule does in .NET before sending work to translators.
 
+**Approved by the owner** at [revision 2fa0ce87](https://github.com/ImaterialC/A/commit/2fa0ce87c7cf6615c1d0f0a16cda6c6d08619d86). Planning is complete. Implementation, testing and Chores remain pending.
+
 **Pilot boundary.** Review all 12 confirmed reference rules and Akari (Angel) `113701`. Prove the compiler offline before the live trace. Broader implementation and worker dispatch wait for live confirmation. The checks below are planned. No .NET or live-game result is claimed here.
 
 ## In scope
@@ -10,7 +12,7 @@ Give Mimi reviewers one whole-popup XUAT rule per compatible lookup, with eviden
 - Review every cast time, duration and radius or range annotation in the pilot. Expand to other action types incrementally. The collision check still covers the whole inventory.
 - Keep generated copies of source text, rule lines and detailed evidence under the private `data/skill_effects/` boundary. Leave the source corpus, MasterDB, `data/mimi.db`, ordinary extraction guard, worker jobs, export tree and deployment unchanged.
 
-## Proposed interface and files
+## Interface and files
 
 This revision addresses the [lead review of 0f7e356a](../Reviews/2026-12-21_M-SKILL-01_Slice1B_Plan_Review.md). Add one command to [skill/cli.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/fd42204a1cd050272c248fc359a1a9f073b50d4f/src/mimi/skill/cli.py). Compiling and checking the same snapshot in one run avoids a stale handoff between commands. Keep `inventory`, `preview` and the Python-only `verify-refs` unchanged.
 
@@ -56,7 +58,7 @@ Use the [four pinned character files at 4f1d8d28](https://github.com/ImaterialC/
 | `1137002` | Vary M.ATK and M.CRIT independently. Each local `{0}` changes only its own number. The fixed 24% stays intact. |
 | `1137013` | Four identical clauses retain four independent captures in order. |
 
-## Proposed compiler design
+## Compiler design
 
 ### Read one inventory snapshot
 
@@ -124,7 +126,7 @@ Use the restricted Mimi grammar only. Exclude arbitrary third-party rules from t
 1. Build one index over distinct initial and retry forms across the inventory. From each form’s literal spans remove every character the numeric grammar can emit (ASCII and fullwidth digits, permitted signs, decimal point and comma variants). Skip every numeric token and backreference. Preserve all other characters and their order. Different remaining strings prove disjointness because any common match would leave the same string. Derive the alphabet from the supported grammar and hold unsupported shapes that could compete.
 2. Query this index only for pilot keys. Deduplicate unordered pairs after exact-key resolution. Stop expanding a bucket if it would exceed the run budget and hold the affected keys. For equal remaining strings compare aligned literals and numeric slots. In a clearly delimited slot, different fixed values are disjoint. For fixed `24` versus a capture, try `24`. For two captures use legal values respecting repeat constraints. Where a fixed boundary or adjacent token is ambiguous, keep the pair unresolved.
 3. For each shortlisted pair, send up to two concrete probes per direction, including a forced fixed value where relevant. Check both patterns against the probes in the same .NET batch as the normal cases. Non-pilot competitors need only input patterns. A shared successful input proves overlap. Coalesce only if the accepted inputs, bindings and reviewed output are proven equivalent. Hold conflicting or unresolved overlaps. Sample misses alone never prove disjointness.
-4. Proposed pilot limits are 256 distinct shortlisted pairs per run, 250 ms per match and 60 seconds for the process. Record counts, limits and affected IDs. If a limit is exceeded, hold affected candidates and fail the complete pilot. Never skip excess pairs and report success. No general intersection solver, pairwise process launches or unrestricted Cartesian product is needed.
+4. Initial pilot limits are 256 distinct shortlisted pairs per run, 250 ms per match and 60 seconds for the process. Record counts, limits and affected IDs. If a limit is exceeded, hold affected candidates and fail the complete pilot. Never skip excess pairs and report success. No general intersection solver, pairwise process launches or unrestricted Cartesian product is needed.
 
 ### Verify offline
 
