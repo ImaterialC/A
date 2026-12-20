@@ -10,10 +10,43 @@ Give Mimi maintainers a way to turn dynamic Princess Connect! Re:Dive effects in
 - Validate the rules against representative inputs and existing translations. Export dedicated files such as `Akari(Angel)Skill_113701.txt`.
 - Offer optional merge and split tools for deployment, undo and AI review. Preserve unrelated character lines.
 
+## Shared wording when metadata conflicts
+
+**Keep the common translation.** When the same complete input has the same meaning but different annotations, omit only the conflicting fields. Keep every agreed, verified detail and flag the omission for review. A per-character filename cannot tell XUAT which unit is on screen.
+
+For example, Akari (Angel) skills `1137001` and `1137003` each link to one action in the native extract. Their action descriptions match, but cast times are 0 and 0.59 seconds. If the complete popup inputs also match, omit the cast header on the shared rule. This is a database example, pending live confirmation.
+
+**Proposed safeguard.** Compare whole inputs across units, even on a single-unit export. Register each shared rule once and list all owners, affected IDs and omitted values in a private audit record. If meanings or capture bindings differ, hold the rule for review. Dropping a number cannot resolve a translation conflict.
+
+## What the available data supports
+
+The native database has 8,192 skills and 24,925 actions. Its sidecar and Kyouka provenance both identify version `10071810`, correcting the handover’s version label. The adjacent reference database is older. Both were inspected read-only.
+
+| Source | Action slots | Value fields | SHA-256 |
+| --- | ---: | ---: | --- |
+| `master_cdb_derived.db` · 10071810 | 5 | 3 | `5cbca3615a9be857b37b37be6c427c3e1a19023ff98cb491c688d8e957c2536c` |
+| `master.db` · 10071800 | 20 | 7 | `63e814c87a842bfd940687f965fc962f0a018e867113c8a410978d039f3c288e` |
+
+All shared fields match across the four skill tables when comparing native skill names and descriptions with the reference’s `name_jp` and `description_jp`. This comparison cannot verify the extra slots or values. In the older snapshot, 1,058 skills have a sixth action.
+
+- **Popup completeness.** Using the older slot order as a hypothesis, 10 of 12 reference rules need visible text beyond slot five. DaringTact `1413003` has 19 linked slots in that snapshot. Never infer ownership or order from an action ID prefix.
+- **Duration.** DaringTact actions `141300103` and `141300202` share type 10 and the same first three values. Only the older database exposes `action_value_4` of 18 and 12, consistent with the reference durations in seconds.
+- **Area.** AlmondEye `1411002` shows a radius of 300 despite zero skill width. The older database puts 300 in value 7 for type 36 and value 5 for type 38. Treat these as leads for type-specific checks. A target distance, field radius and skill width have different meanings.
+- **Formatting.** The four files contain 12 anchored rules. All use `►`, eight include a total of 14 double breaks, and six show cast time. The examples guide style. Their treatment of fixed and variable numbers still needs checking against the game.
+
+## Proposed workflow
+
+1. **Read the complete effect.** Reuse Mimi’s [unit and RF relations](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/extract/relations.py#L342-L414). Keep the unit slot, RF level range, skill ID and each numbered action occurrence in order. Track dependencies separately. Treat `level_up_disp` as a separate display until verified. Keep a private record of the source hashes, slots, values and wording used.
+2. **Check the lookup text.** The [plugin ledger](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/docs/ledger/PLUGINS_AND_SKILL_HOOKS.md#L22-L50) shows concatenation without a separator, removal of U+3000, and a conditional retry without LF. Preserve CR. Confirm which clauses actually appear. Hold incomplete inputs rather than guessing the missing suffix.
+3. **Translate the wording.** Reuse reviewed phrases. Give workers unresolved clauses with protected value tokens and conditional context. Mimi owns numbers, captures, escaping, arrows and the two rendered line breaks between conditional blocks. Keep each XUAT rule on one physical line.
+4. **Compile the whole popup.** Extend the [single-row builder](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/patterns.py#L186-L268). Akari (Angel) `1137002` is a useful pilot. Two distinct actions each use `{0}`, so they need independent captures, followed by a fixed clause. Only repeated tokens within the same occurrence share a capture. Keep ordinary extraction and the existing opt-in switch unchanged.
+5. **Validate before deployment.** Decode the serialized rule and exercise .NET matching and replacement with distinct values, repeated tokens, near misses and both relevant newline forms. Check existing literals, `r:` and `sr:` candidates as well as generated rules. Record offline evidence separately from live popup results. Neither live game behavior nor generated .NET replacements have been verified in this planning pass.
+6. **Export and recover.** Use a separate managed skill run and the existing [export journal](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py#L776). Ordinary and skill exports must preserve each other’s files. For an optional merged deployment, keep one active copy, record the exact inserted block and file hashes, and refuse to overwrite later edits. Verify split and undo restore the original bytes.
+
 ## Open questions
 
-- If the same visible effect could require different durations or ranges, should Mimi export shared wording without the disputed detail, or hold the rule for review?
-- Which effects should the first release cover, and what evidence should qualify a rule for deployment?
+- Should the first release support verified effects from the native extract while fuller data is pending, or require full data for the four reference units before release?
+- What evidence should qualify a rule for deployment?
 - How much wording should come from reusable templates, and when should a translator step in?
 - Should split support existing hand-edited files as well as files merged by Mimi?
 
@@ -21,4 +54,4 @@ Give Mimi maintainers a way to turn dynamic Princess Connect! Re:Dive effects in
 
 The [handover](../Handovers/2026-12-20_M-OPS-01_Pending_Publish_And_M-SKILL-01_Next_Handover.md) and [owner wishlist](./2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md) set the constraints. Keep Python 3.12, the standard library, schema version 2, the default glossary profile and glossary-independent undo. Keep raw game text and workpacks private.
 
-Check [Mimi at 4af4b525](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/4af4b5257686c7dbc168a7cbd7e2c23489efbfab), the native database and the [four character references at 4f1d8d28](https://github.com/ImaterialC/PriconneRe-TL/tree/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character) before settling the design.
+The review used [Mimi at 4af4b525](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/4af4b5257686c7dbc168a7cbd7e2c23489efbfab), the native database and the [four character references at 4f1d8d28](https://github.com/ImaterialC/PriconneRe-TL/tree/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character).
