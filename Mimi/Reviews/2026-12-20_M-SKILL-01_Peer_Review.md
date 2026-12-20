@@ -1,194 +1,174 @@
-# Peer Review — M-SKILL-01 Skill-Effect Extraction
+# Peer Review — M-SKILL-01 Implementation Plan and Lead Review
 
 - **Date:** 2026-12-20
-- **Review mode:** Read-only review of pinned plans, repositories, tests and four reference files
-- **Verdict:** **READY TO BEGIN SLICE 0 ONLY, WITH GATES; NOT YET READY FOR END-TO-END IMPLEMENTATION**
-- **Changes made during review:** None to project repositories or code
+- **Reviewer:** Peer review against pinned trees (read-only)
+- **Verdict:** **SLICE 0 MAY START. DO NOT TREAT THE LEAD REVIEW'S "READY" AS COVERING SLICES 1–3.**
+- **Reviewed plan:** `Mimi/Plans/2026-12-20_M-SKILL-01_Implementation_Plan.md` (`ImaterialC/A@12663f65`)
+- **Reviewed lead review:** `Mimi/Reviews/2026-12-20_M-SKILL-01_Plan_Review.md` (`ImaterialC/A@e73f38e3`)
+- **Wishlist checked, not executed:** `Mimi/Plans/2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md` (`ImaterialC/A@4b118881`)
+- **Code pins:** Kyouka `266ad448` (v1.0.122), Mimi plan pin `4af4b525`, Mimi `main` now `69dbbcf` (PR #16), references `PriconneRe-TL@4f1d8d28`
+- **Not done:** no test run, no `0003.cdb` rebuild, no live client. The 46-column census was not re-executed. Findings below are from the pinned source and the twelve reference rules.
 
-## Executive assessment
+The implementation plan is aimed at the right artifact: one XUAT lookup string per skill popup, numbers from MasterDB, legacy files left in place. The lead review's slice order is the right direction. Its **READY** stamp is too wide, and one of its operational caveats is already stale.
 
-The M-SKILL-01 direction is sound. The implementation plan identifies the five-slot / three-value derived database as an upstream blocker, treats the complete runtime lookup text (not an isolated `skill_action` row) as the XUAT key, reserves numeric annotations for deterministic MasterDB lookups, and preserves legacy translations for manual staged retirement. I verified that the four pinned post-revamp character files each contain three anchored `r:` rules (12 total).
+---
 
-The Lead Review's four-slice dependency order is sensible, but its **READY** verdict is too broad. Slice 0 is a bounded adapter expansion, subject to an unresolved Kyouka/M-09 sequencing decision. Slice 1 needs a precise ordered-occurrence model and a verified CDB-to-UI lookup contract before coding. Slice 2 should extend the current worker pipeline with a skill job discriminator, not create a parallel job framework. Slice 3 should initially stop at dedicated files and combined staging; Merge/Split/Undo should be deferred until a pilot proves that dedicated files are insufficient.
+## What holds up
 
-The most important Mimi blind spot is concrete: the existing relation graph stores action ownership / associations as sets, not the ordered list of action occurrences required to compile a popup. The second is that plugin IL establishes normalization behavior, but the exact mapping from CDB rows to the actual UI lookup string and Harmony re-entry behavior remain unverified.
+- Current derived output really is 5 action slots and 3 `action_value` fields. Anchors for `action_1..5`, `depend_action_1..2`, and `action_value_1..3` are the only ones present (`cdb_anchor_map.py` skill extras around the `skill_data` / `skill_action` dicts). `skill_cast_time`, `skill_area_width`, `target_range`, `target_area`, and `target_count` are already mapped. Slice 0 is an anchor expansion, not a new CDB parser.
+- `ADAPTER_SCHEMA_VERSION` is `2` (`cdb_master_adapter.py`). `compute_adapter_contract_sha256()` hashes that version plus every anchor, including `value_column_anchors`. `_can_reuse_existing()` refuses a DB whose recorded contract does not match. Adding 46 anchors invalidates the old derived DB by itself. Do **not** bump `ADAPTER_SCHEMA_VERSION` only to force a rebuild.
+- Anchor resolution fails closed on zero or multiple winners (`cdb_anchor_map.py` value-column loop, `required_hits = max(spec.min_anchor_hits, len(anchor_map))`). A required-table failure is raised before `os.replace` of the derived DB (`cdb_master_adapter.py` `build_derived_master_db`). The previous healthy DB stays put. That part of the plan is already the code's behavior.
+- NULL and integer 0 do not hash the same. `_normalize_anchor_scalar(None)` is the string `None`, not `0`. Anchor authors must call `anchor_digest_value`. A census that coerces NULL to 0 will pick the wrong physical column.
+- Mimi `SCHEMA_VERSION = "2"` lives in `src/mimi/db/store.py`. Skill popups, audit JSON, and a later merge journal should stay out of that schema. The lead review is right about this.
+- The twelve reference rules are real: three anchored `r:"^...$"` lines in each of KururuX, DaringTact, AlmondEye, and GoldenShip. All twelve use `►`. Eight of the twelve contain fourteen `\n\n` sequences in total. Six carry `Cast time: 1.05s.` The plan's formatting census matches the files.
+- `build_skill_action_regex()` is explicitly single-row. `ops/manifest.py` rejects `include_skill_action_regex`. `check_answer()` demands one English string, a placeholder multiset, and the same `\n` count as the Japanese. A whole-popup job cannot be smuggled through the ordinary response checker. A distinct job type is justified. A second transport is not.
+- Wishlist `master_cdb_derived.db` is labeled TruthVersion `10071800` with SHA-256 `5cbca361…`. The implementation plan corrects that SHA to `10071810` and assigns `10071800` / `63e814c8…` to the older `master.db`. Keep the plan's correction. Do not "fix" it back to the wishlist label.
 
-This review is based on static inspection of pinned source and test files. I did not execute test suites, rebuild the CDB, or run the live game. Runtime and native-fixture acceptance below remains required.
+The line ranges the plan cites from Kyouka `9a9b0fa4` (`cdb_anchor_map.py` ~1722–1779 and `cdb_master_adapter.py` ~157–225) still land on the value-column resolver and the contract hash at `266ad448`. Pin execution to `266ad448` anyway. `ROADMAP.md` still describes `9a9b0fa4` as main and v1.0.122 as proposed; that release is already the checked-out commit.
 
-## Findings (ranked)
+---
 
-### F-01 — P1: Existing Mimi relations do not preserve ordered action occurrences
+## Findings
 
-**Evidence:** `src/mimi/extract/relations.py` defines `action_owners` and `action_skills` as `dict[int, set[int]]`. `_ingest_skill_actions()` walks `action_N` / `depend_action_N` columns and adds IDs to these sets. `extractor.py` emits `skill_ids` from a sorted set. This is suitable for owner lookup, not popup ordering; repeated links and slot provenance are lost.
+### F-01 — P1. Slice 0 is not inert for today's Mimi
 
-**Failure mode:** The same `action_id` can occur in multiple slots, and two distinct actions can both use `{0}`. A set cannot distinguish the two occurrences. Sorting by action ID is not a valid substitute for source order. Automatically merging `depend_action_N` with visible `action_N` entries is also unsafe without runtime evidence.
+Kyouka writes derived columns as primary key, then `sorted(logical_name)` (`cdb_master_adapter.py`, `_copy_resolved_tables_to_derived`). `action_1..5` sort in numeric order. `action_10` sorts **before** `action_2`. The same split hits `depend_action_*` and `main_skill_10` vs `main_skill_2`. Do not "fix" this by changing global `sorted()` in Slice 0. That reshuffles every table's `CREATE TABLE` and every derived-DB hash, which is a much larger contract change than 46 skill columns.
 
-**Required change:** Keep the relation graph for ownership, but build a separate ordered occurrence stream directly from each `skill_data` row. Preserve unit/owner, skill ID, slot kind, numeric slot ordinal, action ID, stable occurrence ID, RF parent/level-range provenance and source DB identity. Read explicit logical columns in numeric order (`action_2` before `action_10`). Keep `depend_action_N` as dependency edges, not display clauses, until proven visible. Preserve duplicate action IDs as separate occurrences.
+Mimi already consumes whatever columns match these regexes (`relations.py`):
 
-**Tests:** duplicate action ID in two slots; numeric ordering; reordered physical columns; dependency exclusion; RF min/max level provenance.
+```text
+_SKILL_COL_RE  = union_burst | *_skill_<digits|evolution|revolution>
+_ACTION_COL_RE = (depend_)?action_<digits>
+```
 
-### F-02 — P1: “Whole popup” must equal the exact runtime XUAT lookup input
+`_ingest_skill_actions()` unions every match into `action_owners` / `action_skills`, which are **sets**. `_ingest_unit_skill_table()` appends slot names in `PRAGMA table_info` order, which will be the lexicographic order above. There is no numeric ordinal and no separation of `depend_action_*`.
 
-**Evidence:** `PLUGINS_AND_SKILL_HOOKS.md` records that `PriconneTLFixup` concatenates later detail fragments without delimiters; the popup rebuild removes U+3000 but does not strip CR/LF; `PriconneSkillTLFixup` retries lookup after removing LF (`\n`) while preserving CR. The ledger explicitly leaves CDB-to-UI mapping unresolved: `skill_data.description`, `skill_action.description`, `level_up_disp`, tuple ordering, conditional rows and the skill-effect header boundary are not proven to map one-to-one to the actual label. Harmony re-entry has not been confirmed with a live trace.
+`skill_data.name` and `skill_data.description` are ordinary literal fields. They are not behind `include_skill_action_regex`. Newly mapped `main_skill_5..10` (and the other new unit slots) will attach previously unowned skill rows to playable units on the next extract. Those names and descriptions will move in the ordinary Skills export.
 
-**Failure mode:** Concatenating all non-empty `skill_action.description` values can include text never submitted by the UI, omit retained tuples, or create wrong boundaries. A synthetic string may match while the real lookup does not. CRLF handling can also be wrong if only LF is considered.
+`extractor.py` downgrades `skill_action_regex` to `literal` when the description has no `{n}` placeholder. Placeholder-free text from `action_6..20` or `depend_action_*` therefore enters the **normal** literal pipeline even while the regex flag stays off. Descriptions that do contain `{n}` stay gated. The leak is the fixed clauses, which are exactly the clauses the reference regexes treat as literals inside one popup, not as their own `jp=en` lines.
 
-**Required change:** Define explicit raw, assembled and lookup-key forms, with the transformations in runtime order. Keep CR behavior explicit. Continue to treat `level_up_disp` separately until verified. For every reference, trace source skill → ordered actions → UI fragments → assembled label → exact XUAT lookup. References are golden expected rules, not proof of CDB-to-UI completeness.
+`ref_master_db_path` defaults to empty (`default_config.json`). If a workspace still points it at older `master.db` (`10071800`), `_ingest_*` unions that snapshot into the same sets. The plan says the older DB is research-only. The code will not enforce that.
 
-**Tests:** all 12 reference keys; LF, CRLF and U+3000; one captured/live trace confirming the initial / LF-stripped requests and Harmony re-entry behavior. Any unproven popup should be HELD, not synthesized.
+**Slice 0 exit, operational:** rebuild the derived DB in Kyouka, but do not point the Mimi production workspace at it until Slice 1 has an explicit column policy. Record the old derived SHA `5cbca361…` as the last DB current Mimi is allowed to extract. Do not add a second resolver or a new fingerprint field.
 
-### F-03 — P1: Capture identity must be occurrence-scoped end to end
+### F-02 — P1. "Unique across the whole column" is not what the adapter checks
 
-The plan's key `(action_occurrence, local_token_index)` is correct. Current `build_skill_action_regex()` is explicitly a single-row builder: it maps `{0}` to one group within one template. In a popup, identical placeholder labels in two separate action occurrences must create distinct captures; only repetitions of the same source variable within one occurrence should backreference.
+The plan's census compared entire columns, in primary-key order, on both physical copies. The runtime matcher does not. It accepts the first unmapped physical column whose digest hits **every** configured anchor key, usually three rows. A column can be unique over the full table and still collide on a bad triple. The other direction is also true: three early-game zeros can match several sparse slots, and the resolver then either fails the **entire** required `skill_data` / `skill_action` build (good) or, if only one leftover column still matches, binds the wrong one (bad).
 
-**Required change:** Assign opaque immutable token IDs before dispatch, for example `(occurrence_id, placeholder_index)`. Preserve token-to-source-clause binding through AI translation and Mimi rendering. A group-wide token multiset check is insufficient: attack and defense values can still be swapped while the multiset remains intact.
+`min_anchor_hits` defaults to 2, but `required_hits` is also `len(anchor_map)`. Supply three digests and all three must hit. Supply one and the match can never succeed. Compute digests with `anchor_digest_value` so NULL stays `None`.
 
-**Tests:** Akari (Angel) `1137002` with unequal values for its two `{0}` occurrences; repeated token within one occurrence; duplicate action ID in multiple slots; static digits adjacent to captures; 10+ groups; missing, extra and swapped tokens; `${1}` adjacent to literal digits.
+Twin handling is weaker than the plan's wording. Divergent twin row counts or mapped-column digests fail the table. **A single matching twin is only a warning** (`expected 2 twin copies` in `resolve_cdb_anchor_map`). The build still passes. Slice 0 tests have to assert `twin_count == 2` and equal full-column payloads for these 46 logical names. Do not change the global "one twin is a warning" policy for every other table in this slice.
 
-### F-04 — P1: Mapping 46 columns is not the same as proving their numeric semantics
+One bad new anchor fails the whole official derived build, not just skill export, and leaves the previous DB in place. That is the correct fail-closed behavior and it means a brittle sparse anchor blocks every later Kyouka master refresh. Prefer stable early-game rows that still discriminate, then prove them by running `resolve_cdb_anchor_map` on the fixture. A spreadsheet of full-column uniqueness is not an acceptance test.
 
-Kyouka already anchors `action_type`, `class_id`, detail/value fields 1–3 and target fields such as `target_area`, `target_range`, `target_type`, `target_number` and `target_count`. New `action_value_4..7` mappings provide data, not a universal meaning.
+The 13 all-zero unit slots must stay unmapped. Add a regression where one of those slots becomes non-zero on a non-anchor row and the build still refuses to guess a name.
 
-**Failure mode:** `action_value_N` is positional; its meaning can vary by action type/subtype and `class_id` / detail. It may encode duration, distance, field radius, count or something else. `skill_area_width`, `target_range` and field radius are not interchangeable. AlmondEye's radius-300 example is a warning against simplistic fallbacks.
+### F-03 — P1. M-09 is not a Slice 0 blocker. The lead review's Mimi caveat is stale.
 
-**Required change:** Keep a deliberately small reviewed mapping table. Each enabled row must define action type and required subtype/class/detail conditions, field, unit, conversion, label, applicability and evidence. Distinguish skill-level cast time from action-level duration / area. Unknown combinations must omit the annotation with a reason; never coerce unknown, NULL and verified zero into one state.
+`ROADMAP.md` at `266ad448` still lists M-09 first: split `cdb_anchor_map.py` so specs are not mixed with the resolver, and do not add major GUI tabs before that. Slice 0 is not a GUI tab. The spec split has **not** landed; anchors are still in the monolith. No M-09 module exists to target. Landing a compact anchor addition on `266ad448` and rebasing M-09 onto it is the smaller churn. Starting the split and the 46 columns in parallel is the failure mode. Do not wait for a refactor that has not started, and do not edit `cdb_anchor_map.py` on two branches.
 
-**Tests:** positive and negative cases for each enabled mapping, sparse/zero/null values, at least one action type where the same value slot has a different meaning, and proof of seconds / range conversions against current native data and references.
+Separately, the lead review says Leave-it-to-Mimi `origin/main` is `4af4b525` and that local M-OPS-01 is unpublished. As of this review, `main` is `69dbbcf` (`M-OPS-01` PR #16). Among the skill-adjacent paths, that commit changes `src/mimi/ops/protocol.py` and `src/mimi/ops/manifest.py` only. Relations, patterns, codec, exporter, simulator, and archiver match the plan pin. Slice 0 can stay inside Kyouka. Any Mimi slice that touches `ops/` must branch from `69dbbcf`, not from `4af4b525`, or it will revert the agent job-dir work.
 
-### F-05 — P1: .NET validation must exercise actual match and replacement
+On `69dbbcf`, agent checkpoints still allow only the bound fields plus `en` or `hold`. `save` / `save-pack` reject any other shape. A skill group payload does not fit the ordinary agent path even after the newline check is bypassed. Slice 2 has to extend that checkpoint on purpose. It should not invent a side channel.
 
-**Evidence:** `codec.py::verify_dotnet_regex()` compiles a pattern through PowerShell; it does not perform a match/replacement. The current builder also uses Python `re` compilation and a Python synthetic fullmatch. Neither proves .NET behavior for a serialized XUAT rule.
+### F-04 — P1. The whole popup is the plugin's detail list, not every CDB text column
 
-**Failure mode:** A regex may compile yet capture the wrong values or render the wrong `$`, `${N}`, arrow, newline or literal digits. Python and .NET semantics are not interchangeable in every escaping / character / replacement case. Testing before codec serialization also misses XUAT-line escaping errors.
+`docs/ledger/PLUGINS_AND_SKILL_HOOKS.md` is more specific than the plan. Verified IL for `SkillTextStorePatch.Prefix`:
 
-**Required change:** Add a bounded offline harness using the .NET runtime / regex behavior compatible with the shipped XUAT version. Serialize the exact rule, read it back through the Mimi codec, then exercise the same match and replacement path XUAT uses. Compare the entire output string against expected fixtures. Python tests remain preflight only. Missing .NET runtime means **UNVERIFIED / HOLD**, never PASS.
+- Walk `_detailTextList`.
+- On exact `スキル効果`, set `counter = 1` and `groupFlag = 1`.
+- `counter <= 2`: keep that tuple as its own plate.
+- `counter > 2`: `String.Concat` onto the previous kept plate, **no delimiter**, and remove the tuple.
 
-**Minimum matrix:** 12 references; two distinct value sets; Akari 1137001/2/3; near misses; LF/CR/U+3000; ASCII/fullwidth/grouped numbers and malformed commas; literal `$`; `${1}` adjacent to digits; group 1/9/10+; arrow and conditional double breaks.
+`SkillPopupPatch` then strips U+3000 and does not strip CR/LF. `SkillTranslationPatch` tries the original string, then retries with LF removed and CR kept. It does **not** retry when the text contains U+203B or `[`. Neither plugin reads MasterDB. `level_up_disp` is not on this path. Harmony re-entry on the second translate call is still unverified.
 
-### F-06 — P1: Kyouka's adapter contract hash already changes when anchors change
+The twelve regexes start at effect clauses (`範囲内の敵に…`, `自分が物理攻撃力アップ状態…`). They do not start at the skill name. The `##UB##` / `##S1##` prose lines are a different surface. DaringTact's UB prose says the action pattern changes below 30 seconds; the UB **regex does not contain that branch**. GoldenShip's UB regex requires the 30-second, sub-30-second, and sub-10-second clause headers in **one** string. Those two files do not encode "conditionals" the same way. Concatenating every non-empty `skill_action.description` in slot order, or every `depend_action`, will not reproduce these keys.
 
-**Evidence:** `cdb_master_adapter.py` computes `adapter_contract_sha256` from `ADAPTER_SCHEMA_VERSION` and the full `MASTER_ADAPTER_ANCHOR_SPECS`, including `value_column_anchors`. `_can_reuse_existing()` checks it. Existing tests include `test_adapter_contract_fingerprint_invalidates_cache_on_spec_change_and_legacy_missing`, plus updater drift / rollback checks.
+**Slice 1's first exit, before any English writer:** for each of the 12 rules, show the ordered tuples that survive the counter/`スキル効果` rule, the LF-stripped lookup, and a full match of the **reference** pattern against that lookup. Map each `(\d+)` group to one action occurrence and one placeholder. If a reference cannot be produced, hold that skill. Do not retune the assembler until the regex matches and call that a pass. That test is circular.
 
-**Correction:** The Lead Review's “bump adapter fingerprint” wording implies a manual bump. Adding the 46 anchor mappings changes the computed contract hash automatically. Do not bump `ADAPTER_SCHEMA_VERSION` solely because anchor specs changed; bump it only if the adapter output/interpretation changes in a way not represented by the specs.
+`build_skill_action_regex()` keys captures by the placeholder **digits** (`idx_to_group[part]`). A second `{0}` in the same string becomes a backreference. Akari `1137002` (two actions, each with `{0}`) will be wrong if Slice 1 "extends" this function by concatenation. Key captures by `(occurrence_id, local_index)`. Only a repeated token inside one occurrence backreferences. A group-level multiset check is what `check_answer()` already does, and it allows attack and defense values to swap.
 
-**Required tests:** same source + same specs reuses; old five-slot/three-value contract no longer reuses after expansion; unresolved required mapping leaves the prior healthy DB and provenance intact.
+### F-05 — P1. The twelve rules are lookup fixtures, not a byte-identical English spec
 
-### F-07 — P1: Unique-match is fail-closed, but three anchor rows are not a future-proof identity
+| Choice in the files | What a naive compiler will get wrong |
+| --- | --- |
+| Capture is `(\d+)` | `SKILL_NUMBER_CAPTURE` also matches fullwidth digits, signs, grouped commas, and decimals (`patterns.py`). Wider is not equivalent. Keep the wide class only where a sample proves the client emits that form. |
+| Replacement uses `$1`, not `${1}` | Current builder emits `${n}`, which is the right **.NET** fix for `$10` vs `${1}0`. None of the 12 has a capture next to a digit, so both spellings can render the same. Prove that with `Regex.Replace` on the serialized line. Do not fail the golden file for using `$1`. |
+| Literals stay literals | Fullwidth `２回` / `９`, ASCII `30` / `100` / `99`, fullwidth `％` in AlmondEye and GoldenShip, ASCII `%` in DaringTact. Do not fold width or percent signs. A fixed number is not a capture. |
+| Cast time is English-only | It is never in the Japanese pattern. The six cast lines are all `1.05s`. No reference prints `Cast time: 0s`. Omit zero until a live sample says otherwise. |
+| Duration is not "value 4 in seconds" for every row | AlmondEye S1 says `12.5s` on the field and the two field debuffs. An integer seconds column cannot store 12.5 without a reviewed scale. DaringTact's 18 and 12 do not set that scale. |
+| Radius is not one field | Plan's own note: AlmondEye radius 300 with skill width 0, value 7 on type 36 and value 5 on type 38. GoldenShip S1 writes `within 300 range` on some bullets and `within range` on the sibling crit bullet. A deterministic annotator that always inserts 300 will **disagree** with the golden English. That disagreement is correct. Do not freeze the inconsistency into a test. |
+| Breaks are not "two newlines per arrow" | `\n\n` sits **before** a condition header. The header itself is not a `►` line (`If self has P.ATK Up:`). Bullets under that header are single-separated. The first section often has no leading double break. AI may mark the boundary. Mimi should insert the blank line before the header, not between the header and its first bullet, and only when the boundary was actually approved. |
 
-**Evidence:** Kyouka's value-column resolver requires all configured anchor keys to match and rejects zero or multiple winners. That is a good fail-closed design. The proposed anchors are currently based on one native CDB snapshot (10071810) plus its twin physical copies.
+Metadata table: one row per `(action_type, subtype/class/detail constraint) → field, scale, unit, label`, with a citation into a reference or a live sample. Unknown combination, NULL, and verified 0 are three different outcomes. Omit the phrase and record why. Do not attach one duration to a group whose members disagree.
 
-**Failure mode:** Snapshot drift can cause a safe miss, which is acceptable. But anchor rows that are sparse / all zero / unchanged across candidates may cease to discriminate columns in a later snapshot. Three rows do not guarantee long-term identity. The 13 indistinguishable all-zero unit slots must remain unmapped.
+`.NET` proof has to be match **and** replacement, not `verify_dotnet_regex()`. That helper only constructs `Regex` via PowerShell (`codec.py`). The builder then `re.fullmatch`es a synthetic sample in Python. Serialize with `format_xuat_regex_line`, parse with the codec, then `Regex.Replace` two unequal value sets. Missing runtime is `UNVERIFIED`, not pass. Include a near-miss, a literal `$`, `${1}` next to a digit, group 10, CR kept, LF stripped, U+3000 stripped. Do not build a general regex-intersection solver. The simulator already records identical pattern strings (`registered_regexes`, first seen wins) and does not apply them.
 
-**Required change:** Choose discriminating anchors for each new logical column, spanning nonzero values and meaningful sparse zero / NULL rows where they distinguish. Verify both physical copies and independent non-anchor rows. Add a later-snapshot negative fixture in which a formerly all-zero slot becomes populated; it must trigger review-required failure, never an inferred mapping.
+Load order matters for the pilot. The simulator sorts full paths descending, ordinal case-insensitive, and registers the first copy of a pattern (`simulator.py`). `Text/Character/...` sorts **before** `Text/0_MasterDB/SkillEffects/...`, so an identical legacy pattern wins and the new file is the blocked duplicate. Different patterns both stay registered; the simulator will not tell you which one the client tries first. An in-game pilot that leaves the legacy line loaded does not prove the new rule. The isolated pilot tree has to drop or not load that legacy line. Production retirement stays manual, after that evidence.
 
-**Tests:** all 46 logical→physical mappings on both twins, full anchor-hit sets, distinct physical columns, independent rows, drift / ambiguity failure and preservation of the previous DB on failure.
+### F-06 — P2. Export and merge are real, but the lead review sequences them backwards
 
-### F-08 — P1: Slice 0 conflicts with Kyouka's active M-09 decomposition priority
+`compute_managed_orphans()` prunes managed paths under `0_MasterDB/` that are absent from the plan (`exporter.py`). Staging does `shutil.rmtree` on `staging_dir/0_MasterDB` before writing. `--apply` rejects category/unit filters. Two separate stage passes, or a skill-only plan followed by an ordinary apply, will delete the other tree or retire its managed files.
 
-**Evidence:** Kyouka `ROADMAP.md` lists M-09 as first active work and explicitly includes splitting declarative anchor specs out of `src/cdb_anchor_map.py`. The Lead Review recommends landing Slice 0 before M-09 to avoid churn, but the roadmap makes the refactor an active priority.
+Ship one combined ordinary-plus-skill plan, or isolated stage roots plus an explicit compose step. Tag managed scope (`ordinary`, `skill_effects`, `shared_skill`). Orphan cleanup may delete only the scope being refreshed. Shared rules stay while any owner remains. A `--unit` preview may limit **output**; the shared-wording census still has to see every playable popup in the snapshot. Same normalized lookup and same capture binding and same meaning: one rule, omit only the annotation fields that disagree. Different binding or different English: hold. Do not drop a number to force a share.
 
-**Failure mode:** Slice 0 may land in the monolith and immediately be moved by M-09, or an active M-09 branch may already be editing the same code. This is a coordination decision, not a trivial housekeeping detail.
+`undo_run()` is LIFO over archive manifests, with destination hashes and single-file section restores (`archiver.py`). It is not a two-path merge transaction. The wishlist does ask for Merge/Split/Undo `.bat` files. That is owner scope, not a reason to build a second journal before a dedicated file has been piloted. Dedicated files, combined staging, and the audit pack are enough for the first export slice. If merge is approved later, snapshot both paths as bytes (BOM, CRLF, final newline) **before** any `write_text(..., newline="\n")`. The exporter's text writer normalizes newlines. A split that "restores" through that writer cannot be byte-identical. Refuse one-sided undo and refuse if either path drifted.
 
-**Required change:** Before coding, ask the Kyouka owner to select one path: (a) land the small additive adapter change first, then immediately carry it through M-09; or (b) if the split has started, complete the anchor-spec extraction first and add the 46 mappings in the new spec module. Do not run parallel edits against the same file. Pin the actual parent commit and M-09 branch/PR in the Slice 0 task.
+Filename `0_MasterDB/SkillEffects/<stem>Skill_<unitId>.txt` is fine. Collisions are Windows case-fold and reserved characters, not a new naming scheme. Parentheses in `Akari(Angel)` are legal. Keep private audit JSON out of the Text tree.
 
-**Reference mismatch:** The Implementation Plan links Kyouka source at `9a9b0fa4...`, while the reviewed / execution baseline is `266ad448...`. Update those links or label them as a later reference snapshot.
+---
 
-### F-09 — P2: Shared-pattern detection must be global, even for filtered exports
+## AI grouping vs Mimi rendering
 
-The plan correctly says a per-unit filename cannot disambiguate an XUAT rule. Make it explicit that `--unit` filtering may limit output, but not the collision census. A one-unit preview must still inspect all relevant playable-unit popups (or a snapshot-bound global index) to find another owner with the same normalized input but different capture bindings / meaning.
+The boundary in the plan is right. Make the protocol smaller than the lead review's slice 2 wording suggests.
 
-Emit identical shared rules once, with all owners recorded. Omit a conflicting annotation only when the complete normalized input, meaning and capture bindings agree and *only* that annotation differs. Hold semantic / binding conflicts. The simulator catches identical regex registrations and order effects, but does not prove overlap for different regex patterns; use a bounded test matrix of actual positives and nearby negatives rather than building a generic regex-intersection engine.
+Mimi, before the worker is called: ordered occurrence ids, clause ids, opaque token ids, DB snapshot, glossary digest. Raw Japanese stays in the private pack.
 
-### F-10 — P2: Exporter needs skill-scope ownership, not just `0_MasterDB/`
+Worker returns only: ordered groups, the source clause ids in each group, English with those token ids still in place, and an optional condition-boundary flag **between** groups. No regex, no `$` / `${}`, no arrows, no newline choreography, no cast time, no duration, no radius, no file path.
 
-Mimi's `compute_managed_orphans()` scans managed paths under `0_MasterDB/`; the staging implementation clears/recreates its staging root; and `--apply` deliberately rejects filtered category / unit exports. Separate ordinary and skill staging passes can erase each other's output or interpret the other scope's files as orphans.
+Reject: unknown, missing, or repeated clause id; token moved to a different source clause (not merely a different group total); a number that was not a token; XUAT syntax; a condition boundary that does not sit on a group edge; a stale snapshot or glossary digest.
 
-**Required change:** Build one combined ordinary+skill plan from the same snapshot before writing, or use isolated staging roots and a final composition step. Add an explicit managed-file owner/scope (`ordinary`, `skill_effects`, `shared_skill_effects`) and restrict orphan reconciliation to the scope being refreshed. Preserve the full-apply rule and all unmanaged/manual files.
+Mimi, after accept: `►` on effect lines, one `\n` inside a group, `\n\n` only before an approved condition header, annotations only from the reviewed table. Structural acceptance is not a meaning review. The 12 references and the Akari pilot are still human-reviewed.
 
-**Tests:** staging order independence; skill-only preview cannot prune ordinary files; ordinary refresh cannot prune skill files; shared rules remain while an owner still needs them; Windows case-fold collisions and root containment fail closed.
+Do not weaken `check_answer()` to make this fit. Ordinary jobs keep newline equality and the `en`/`hold` checkpoint.
 
-### F-11 — P2: Merge/Split/Undo should not block the first release
+---
 
-Current archive / undo machinery is centered on export-run manifests, managed-file hashes, backups and LIFO restore; it is not already a generic two-destination merge transaction. A second WAL/journal system for a feature whose dedicated files have not yet been piloted is avoidable scope.
+## Slice order
 
-**Recommendation:** First ship dedicated skill files, combined staging, explicit ownership and an audit report; leave legacy files untouched. Defer Merge/Split/Undo to a follow-up after the pilot demonstrates a real need. If approved later, reuse or generalize existing transaction/WAL primitives; require byte-for-byte restoration, both-path hash checks, crash recovery and refusal on manual drift.
+| Slice | Repo / parent | Do | Stop when |
+| --- | --- | --- | --- |
+| **0** | Kyouka `266ad448` | Add the 46 anchors. Leave the 13 slots unnamed. Do not bump `ADAPTER_SCHEMA_VERSION`. Do not change `sorted()` column order or the global one-twin warning. | Resolver accepts both twins; full mapped columns match the census on the fixture, including rows that were not anchors; NULL is not 0; contract hash changes; a failed required anchor leaves the previous DB byte-identical; `twin_count == 2`. Mimi workspace stays on derived SHA `5cbca361…`. |
+| **1a** | Mimi `69dbbcf` | Ordered occurrences from logical columns in numeric order. `depend_action_*` and `level_up_disp` stay out of the lookup until a trace puts them in. No `ref_master` union. Assemble the key with the verified plate rule. | Each of the 12 **reference patterns** full-matches the assembled, LF-stripped, U+3000-stripped key, and each capture maps to the right occurrence. Unproven skills are HELD. No English emitter yet. |
+| **1b** | Mimi `69dbbcf` | Whole-popup compiler and offline .NET replace. Small metadata table. | Serialized rules round-trip through the codec. Two unequal value sets. Akari `1137002` does not alias its two `{0}` captures. Unknown type/NULL/0 stay distinct. 12.5s and radius-300 are either mapped with a cited scale or omitted. No deploy. |
+| **2** | Mimi `69dbbcf` `ops/` | `job_type` on the existing pack/response/agent checkpoint. | Ordinary `en` jobs unchanged. Skill payload rejected unless clause and token binding holds, including swapped tokens. One reviewed smoke job. |
+| **3** | Mimi `69dbbcf` | Dedicated skill files, shared file, one combined stage plan, scoped orphans, audit pack. | No legacy writes. Ordinary and skill staging do not delete each other. Simulator shows identical-pattern clashes with `Character/*.txt`. Merge/Split/Undo is a later slice if the owner still wants it after the pilot. |
 
-## AI grouping and deterministic Mimi rendering
+Slice 1 in the lead review bundles assembly, metadata, the compiler, .NET, and the 12 rules into one exit. That is how a hand-fitted regex gets marked as proof of the CDB mapping. Split 1a from 1b. Everything else in the four-slice sketch can stay.
 
-The boundary is right: AI may translate and group clauses; Mimi owns source provenance, token identity, numbers, annotations, regex syntax, escaping, arrows, breaks and XUAT serialization. Keep the protocol narrower than a new worker subsystem:
+---
 
-- Reuse the existing immutable assignment/workpack/response plumbing with a `job_type` discriminator and a skill-specific schema. Do not weaken or change the ordinary response contract.
-- Bind each job to the DB snapshot, glossary digest/profile, popup/skill ID, ordered clause IDs and opaque occurrence-scoped token IDs.
-- Have the worker return data only: groups, source clause IDs per group, English text with protected token IDs intact, and a constrained condition-boundary marker. No regex, numeric annotations, arrows, line breaks or file paths from AI.
-- Validate every clause exactly once; reject stale/unknown/duplicate/missing IDs, altered or swapped tokens, inserted numbers, unsupported condition boundaries and worker-supplied XUAT syntax.
-- Check tokens per source clause, not just per group. Two tokens can remain present while being assigned to the wrong effect.
-- Mimi renders deterministically: `►` per effect group, normal line breaks, exactly two line breaks at approved conditional boundaries, and numeric annotations exclusively from the reviewed metadata table.
+## Over-engineering to refuse
 
-Structural checks cannot prove semantic translation. Manually review the 12 references and Akari pilot. Build the deterministic assembler/compiler first; add AI dispatch only after the representation and renderer are proven. Keep raw game text/workpacks out of public PR artifacts unless approved under the owner's data policy.
+- A manual fingerprint bump, a new adapter schema version, or a runtime full-table scan on every refresh. One fixture that compares full columns is enough.
+- Rewriting Kyouka column order, or starting M-09 inside Slice 0.
+- A parallel worker framework, a new DB schema, or a regex-overlap theorem prover.
+- Byte-matching the twelve English lines, including their `$1` spelling, mixed `%` / `％`, and the GoldenShip lines that drop `300`.
+- A merge WAL before dedicated files have been loaded in a tree where the legacy rule is absent.
+- Treating `action_value_4` as seconds and `target_range` / `skill_area_width` / value 5 / value 7 as interchangeable radius.
 
-## Revised slice order and exit criteria
+---
 
-### Slice 0 — Kyouka adapter expansion (only immediate coding candidate)
+## Recommendation
 
-Add the 46 logical mappings, preserve the 13 all-zero unmapped slots, and rely on automatic adapter-contract invalidation. Resolve M-09 sequencing first.
+**Approve Slice 0** on Kyouka `266ad448` with the test gates in the table. Tell anyone running Mimi not to switch derived DBs yet.
 
-**Exit:** all 46 map uniquely in both physical copies; independent non-anchor rows match; sparse/nonzero anchors discriminate; no physical-column reuse; newly populated formerly unmapped slots fail closed; identical specs reuse cache; old 5/3 contract rebuilds; any required mapping failure preserves the prior DB; output has 20 action slots / 7 value fields with existing table/row parity and honest provenance.
+**Change the lead verdict** from READY to **READY FOR SLICE 0 ONLY**. Slices 1a and 1b are the correctness core (plate assembly, occurrence identity, metadata scale, real .NET replace). Slice 2 rides the post-#16 protocol. Slice 3 stops at dedicated files. Merge stays on the wishlist until a pilot shows the extra files are not enough.
 
-### Slice 1 — Mimi deterministic source model, compiler and .NET verifier
+## Sources
 
-No AI dispatch yet. Implement ordered occurrences, exact popup assembly/normalization, reviewed type metadata and the whole-popup compiler. Confirm the runtime input mapping before declaring references complete.
-
-**Exit:** 12 reference popups traced end-to-end from native rows to exact lookup key; Akari 1137001/2/3 tests; occurrence-level token binding; all enabled metadata mappings have positive/negative tests; serialized XUAT lines pass .NET match/replace against two value sets and near misses; global collision census works even for filtered output; no rules deployed.
-
-### Slice 2 — Skill worker contract
-
-Extend current ops with a skill-specific job type and constrained group response; keep ordinary jobs and schema/profile defaults unchanged.
-
-**Exit:** prepare→worker→collect/reject tests; source/glossary/token/clause binding; stale, missing, duplicate, swapped-token and injected-number rejection; accepted output is only input to Mimi's renderer; one semantic-reviewed smoke job.
-
-### Slice 3 — Dedicated export and manual audit
-
-Ship managed dedicated files, explicit scope ownership, combined staging and coverage/audit reconciliation. Preserve all existing files and never auto-retire legacy rules.
-
-**Exit:** exported/shared/held/missing reconciliation; shared rule emitted once with all owners; staging order does not matter; no ordinary/skill orphan cross-pruning; no legacy mutation; simulator plus .NET checks cover staged examples. Merge/Split/Undo remains a separately approved follow-up.
-
-## Cross-cutting guardrails
-
-1. Record source CDB SHA / TruthVersion, derived DB SHA / contract hash, skill/owner/slot provenance, ordered occurrence IDs, relevant action values, compiler version, glossary digest and live sample ID. Keep raw source and worker packets private.
-2. More action links do not prove a unit is playable or an action is displayed. Preserve existing playability gating.
-3. Distinguish dynamic placeholders, fixed numbers in Japanese, metadata annotations and UI number formatting. A fixed number remains literal; dynamic values are captured; metadata must be sourced.
-4. The simulator's exact duplicate-regex reporting is not a general overlap analysis. Prefer an explicit sample/collision matrix over an over-engineered regex language solver.
-5. Missing value, NULL, verified zero and unsupported type are distinct states. Report them separately.
-
-## Final recommendation
-
-**Conditionally approve Slice 0.** It is a bounded upstream data-contract change supported by Kyouka's fail-closed unique matcher and automatic contract fingerprint. First settle the M-09 anchor-spec split sequence and correct the “manual fingerprint bump” wording.
-
-**Do not mark the full M-SKILL-01 implementation READY yet.** Make F-01, F-02, F-04 and F-05 explicit Slice 1 gates. Action occurrence order, exact popup reconstruction, metadata semantics and actual .NET replacement are the core correctness risks. Add the AI job only after the deterministic core passes; ship dedicated output before considering merge utilities.
-
-## Sources inspected
-
-### Planning artifacts
-
-- [Implementation Plan — ImaterialC/A@12663f655ef831b54d267d123358bc1ea669ed3a](https://github.com/ImaterialC/A/blob/12663f655ef831b54d267d123358bc1ea669ed3a/Mimi/Plans/2026-12-20_M-SKILL-01_Implementation_Plan.md)
-- [Lead Plan Review — ImaterialC/A@e73f38e388bc0a23bb284e64dd2c40e526fd31db](https://github.com/ImaterialC/A/blob/e73f38e388bc0a23bb284e64dd2c40e526fd31db/Mimi/Reviews/2026-12-20_M-SKILL-01_Plan_Review.md)
-- [Owner Wishlist — ImaterialC/A@4b118881dbd12c757237ee367a66d183694e1c76](https://github.com/ImaterialC/A/blob/4b118881dbd12c757237ee367a66d183694e1c76/Mimi/Plans/2026-12-20_M-OPS-01_Worker_Ecosystem_And_SkillEffect_Wishlist.md)
-
-### Mimi baseline — `4af4b5257686c7dbc168a7cbd7e2c23489efbfab`
-
-- [Repository tree](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/4af4b5257686c7dbc168a7cbd7e2c23489efbfab) · [relations.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/extract/relations.py) · [extractor.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/extract/extractor.py)
-- [patterns.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/patterns.py) · [codec.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/codec.py)
-- [protocol.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/ops/protocol.py) · [manifest.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/ops/manifest.py)
-- [exporter.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/exporter.py) · [simulator.py](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/src/mimi/xuat/simulator.py)
-- [Plugin/runtime ledger](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/docs/ledger/PLUGINS_AND_SKILL_HOOKS.md) · [extraction schema](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4af4b5257686c7dbc168a7cbd7e2c23489efbfab/config/extraction_schema.json)
-
-### Kyouka baseline — `266ad448a62965ab39aa3a31ab85f1730578c20d` (`v1.0.122`)
-
-- [Repository tree](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/tree/266ad448a62965ab39aa3a31ab85f1730578c20d) · [cdb_anchor_map.py](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/cdb_anchor_map.py)
-- [cdb_master_adapter.py](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/cdb_master_adapter.py) · [anchor tests](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/tests/test_cdb_anchor_map.py)
-- [adapter tests](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/tests/test_cdb_master_adapter.py) · [ROADMAP / M-09](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/ROADMAP.md)
-
-### Post-revamp references — `PriconneRe-TL@4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5`
-
-- [KururuX.txt](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/KururuX.txt) · [DaringTact.txt](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/DaringTact.txt)
-- [AlmondEye.txt](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/AlmondEye.txt) · [GoldenShip.txt](https://github.com/ImaterialC/PriconneRe-TL/blob/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character/GoldenShip.txt)
+- Plan `12663f655ef831b54d267d123358bc1ea669ed3a`, lead review `e73f38e388bc0a23bb284e64dd2c40e526fd31db`, wishlist `4b118881dbd12c757237ee367a66d183694e1c76`
+- Kyouka `266ad448a62965ab39aa3a31ab85f1730578c20d`: `src/cdb_anchor_map.py`, `src/cdb_master_adapter.py`, `ROADMAP.md`
+- Mimi `4af4b5257686c7dbc168a7cbd7e2c23489efbfab`: `src/mimi/extract/relations.py`, `src/mimi/extract/extractor.py`, `src/mimi/xuat/patterns.py`, `src/mimi/xuat/codec.py`, `src/mimi/xuat/exporter.py`, `src/mimi/xuat/simulator.py`, `src/mimi/xuat/archiver.py`, `src/mimi/ops/protocol.py`, `src/mimi/ops/manifest.py`, `src/mimi/db/store.py`, `docs/ledger/PLUGINS_AND_SKILL_HOOKS.md`, `config/extraction_schema.json`, `config/default_config.json`
+- Mimi `main` `69dbbcf5aaaada0bc4cc6243683baebeef280aba` diff of `ops/protocol.py` and `ops/manifest.py` (PR #16)
+- References at `4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5`: `Character/KururuX.txt`, `DaringTact.txt`, `AlmondEye.txt`, `GoldenShip.txt`
