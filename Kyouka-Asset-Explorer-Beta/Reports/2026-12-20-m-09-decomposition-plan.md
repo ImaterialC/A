@@ -8,7 +8,17 @@
 
 The [roadmap](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/ROADMAP.md) correctly puts GUI work first. Its exit condition needs a sharper definition. The [ten-tab shell](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/gui.py#L1919-L1933) already delegates Explorer, the Download right panel, Metadata footer, telemetry, tray and completion UI to [existing components](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/266ad448a62965ab39aa3a31ab85f1730578c20d/src/ui/__init__.py). Reuse them. A smaller file that still passes the app to every builder leaves the hard dependency intact.
 
-**Proposed exit before M-08.** Each tab has an identifiable owner for widgets and local interaction. The app owns work shared across tabs. CDB declarations can change without touching resolution or export. Dataminer has distinct owners for local job preparation, retry planning and worker execution. Keep the coordinating loop in place if moving it would spread cancellation and cleanup across modules. No new major tab, behavior fix, speculative framework or file length target belongs in these PRs.
+## Agreed exit condition before M-08
+
+**Clear responsibility boundaries.** The owner chose this criterion for completing M-09. The PR order below remains a proposal. Review the following evidence before clearing the gate.
+
+| Area | What a reviewer should be able to verify |
+|---|---|
+| GUI | Each tab has a named owner for widgets and local interaction. Exercise local actions with callbacks without constructing the application. No UI module imports `src.gui`. The app retains cross-tab state, job dispatch and lifecycle controls. |
+| CDB | Both registries live outside resolution and export. Compare ordered specifications and verify that the existing imports, resolution results and export behavior still hold. |
+| Dataminer | Local job preparation, retry planning and worker execution have distinct owners. Verify cancellation under load, failure retention, raw file safety and parent-only commits. The scheduler can stay in place when it keeps these operations coordinated. |
+
+At closeout, name the modules and tests that support each row. Explain any shared functions left in the original files. Mark an untested case explicitly and keep the gate open if a required behavior still lacks evidence. No file length or PR count determines completion. Keep new major tabs, behavior fixes and speculative frameworks outside these moves.
 
 ## First two PRs
 
@@ -92,4 +102,4 @@ Keep the [public imports](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Be
 - **Alternatives.** Quick Guide first gives the safest dialog rehearsal but exercises little shared state. Converter first tests the tab contract sooner but has less direct UI coverage. CDB first is mechanically attractive but bypasses the agreed GUI start. Download first entangles startup, filters, queue and consent in the first review.
 - **Per PR.** Establish the behavior on its parent. Separate characterization and mechanical movement into reviewable commits. Compare the same cases on the PR head, then run the full suite and compile/import checks. Report skips, including display and optional real-file cases. Keep fixture inputs unchanged. Stop and isolate any behavioral difference. Revert the affected slice independently if needed.
 - **Promotion.** Recalculate one patch increment from live main in `src/__init__.py`, README and LEDGER per merged PR. Update only the relevant owning contract. Require Windows and Ubuntu checks on each exact head and verify merged main. No versions are reserved here.
-- **Decision for review.** The roadmap gives no size threshold. Use the ownership criteria above and review residual coupling after each group. Twenty-six potential merges carry real release overhead. Combine adjacent moves only when they share one owner and the same failure cases. Requiring every callback and the entire scheduler to leave their original files would add risk with little evidence of benefit.
+- **Reassess after each group.** Twenty-six potential merges carry real release overhead. Combine adjacent moves only when they share one owner and the same failure cases. Drop a proposed move when the existing boundary already meets the agreed criteria. Keep the evidence for that decision in the review.
