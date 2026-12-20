@@ -4,8 +4,8 @@ Give Mimi reviewers one whole-popup XUAT rule per compatible lookup, with eviden
 
 ## In scope
 
-- **Compile from Slice 1A.** Use the ordered occurrences and both lookup forms from [Mimi at fd42204a](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/fd42204a1cd050272c248fc359a1a9f073b50d4f/src/mimi/skill). Anchor and escape the full popup. Bind captures by occurrence and local token, reuse only within that occurrence, and preserve fixed numbers and all required clauses.
-- **Review metadata.** Check cast time, effect duration and radius or range against the read-only 20-slot MasterDB (TruthVersion `10071810`, SHA-256 `19d7c6d4…`). Record the field, unit, transformation and evidence. Omit unsupported annotations with reasons. Include the values and mapping decisions in the content fingerprint so a balance change invalidates stale wording even when the text stays the same.
+- **Compile from Slice 1A.** Use the ordered occurrences and both lookup forms from [Mimi at fd42204a](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/fd42204a1cd050272c248fc359a1a9f073b50d4f/src/mimi/skill). Anchor and escape the full popup. Bind captures by occurrence and placeholder key, reuse only within that occurrence, and preserve fixed numbers and all required clauses.
+- **Review metadata.** Check cast time, effect duration and radius or range against the read-only 20-slot MasterDB (TruthVersion `10071810`, SHA-256 `19d7c6d4…`). Record the field, unit, transformation and evidence. Omit unsupported annotations with reasons. Slice 1A already hashes numeric inputs. Extend the fingerprint with the mapping revision and review decisions. Include sorted membership and member fingerprints for shared wording so a change outside a unit preview invalidates the group.
 - **Resolve shared wording before export.** Compare all owners even for a single-unit preview. Share one rule when meaning and bindings agree. Drop only disputed annotations, record the omissions and hold incompatible groups without interrupting ordinary exports.
 - **Verify the decoded rule.** Round-trip each physical line through Mimi’s codec once. Run UTF-8-safe, time-bounded .NET `Regex.Match` and `Match.Result` checks on two unequal dynamic value sets and near misses. Check full consumption, captures, layout and independently expected English. Missing .NET leaves the rule unverified and held.
 - **Prove the pilot.** Compare all 12 rules in [KururuX, DaringTact, AlmondEye and GoldenShip](https://github.com/ImaterialC/PriconneRe-TL/tree/4f1d8d28af8d4ba8d7d55f84dccb7e1e22cdf8f5/src/BepInEx/Translation/en/Text/Character) against database meaning and layout. Keep private results under `data/skill_effects/`. Leave the source corpus, MasterDB, `data/mimi.db`, worker dispatch and deployment unchanged.
@@ -18,11 +18,17 @@ Give Mimi reviewers one whole-popup XUAT rule per compatible lookup, with eviden
 | `1137002` | Vary M.ATK and M.CRIT independently. Each local `{0}` changes only its own number. The fixed 24% stays intact. |
 | `1137013` | Four identical clauses retain four independent captures in order. |
 
+## Plugin evidence and live trace
+
+The [binary verification](../Reports/2026-12-21_M-SKILL-01_Plugin_IL_Verification.md) confirms that the header counts as the first tuple. Consecutive detail labels also share a buffer until a title or the end of the list. A nonblank incoming argument skips the skill fixup prefix. When the hook supplies null, a nested LF-stripped call may precede the outer lookup. Treat initial and retry as candidate forms without assuming their order.
+
+XUAT runs standard regexes against the templated original. A trimmed dictionary hit does not prove a regex hit. Preserve the decoded input and check full consumption, including a trailing-LF near miss.
+
+The [Slice 1A verification](../Reports/2026-12-21_M-SKILL-01_Slice1A_Verification.md) found identical initial and retry forms and reconstructed 12/12 in Python. Neither the four reference units nor Akari covers exactly two visible actions. **Proposed extra pilot** — unit `102101`, skill `1021002`, has two visible actions and a unique initial lookup. Record the actual header, whitespace, active labels, call order and winning lookup with client and plugin versions.
+
 ## Open questions
 
 1. **When is the live trace required?** The [PR 17 audit](../Reviews/2026-12-21_M-SKILL-01_Slice1A_PR17_Lead_Audit.md#3-next-gate-mandatory-before-coding-slice-1b) requires it before coding. The [later handover](../Handovers/2026-12-21_M-SKILL-01_Slice1A_Merged_And_Slice1B_Next_Handover.md) proposes an isolated pilot with compiled rules. Keep the audit gate unless the owner changes it.
 2. **How far should the first reviewed metadata table go?** Candidate proofs include DaringTact type 10 duration and AlmondEye types 36 and 38 radius. Keep targeting distance separate from radius and skill width.
-
-The [Slice 1A verification](../Reports/2026-12-21_M-SKILL-01_Slice1A_Verification.md) found identical initial and retry forms on this snapshot and reconstructed 12/12 in Python. Only a live trace can settle how the client groups two visible actions, places the header, inserts LF or U+3000 and re-enters Harmony. Record game and plugin versions with the evidence.
 
 The [master plan, 1B and 1C](./2026-12-20_M-SKILL-01_Implementation_Plan.md) and [peer synthesis](../Reviews/2026-12-20_M-SKILL-01_Peer_Review_Synthesis.md) define the compiler and offline checks. Those checks remain unrun in this planning phase.
