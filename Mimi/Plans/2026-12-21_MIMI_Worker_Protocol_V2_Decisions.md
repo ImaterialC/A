@@ -207,23 +207,14 @@ The count limits alone allow as few as 15 ordinary windows and three skill windo
 
 ### Translation and safety review
 
-**Proposed blind review.** Show a bilingual reviewer the same Japanese and context with fresh v1 and v2 translations in randomized order. Hide the version labels until scoring is complete. Check the surrounding lines when judging voice and continuity.
+**Use a blind review of 133 entries plus exceptions.** Include all 33 skill effects and 100 ordinary entries, ten per character. Show a bilingual reviewer the same Japanese and context with fresh v1 and v2 translations in randomized order. Hide the version labels until scoring is complete. Check the surrounding lines when judging voice and continuity.
 
 The 677 ordinary entries cover 46 character and category combinations. Every combination has at least two entries. The 304 GuildHouse and 145 HomeScreen lines account for 449 of 470 multiline entries. All 14 equipment entries have sibling context, so even a small category matters.
 
-| Review option | Coverage | Tradeoff |
-| --- | --- | --- |
-| Targeted review | All 33 effects plus 100 ordinary entries, ten per character | Covers every character and category combination. Errors in unreviewed lines can still escape detection. |
-| Full review | All 33 effects plus all 677 ordinary entries | Adds 577 ordinary comparisons before accounting for targeted follow-up. Gives the strongest evidence on this job. |
+Select two entries from each combination before looking at the English. That covers 92 ordinary entries. Add two more for each of the four characters with four categories. Use a recorded seed and include both long and short lines. Add any shared entries, entries on either side of a window boundary, holds, retries or flagged items outside the base sample. Count each additional entry once and report the additions separately. Sampling can still miss errors in unreviewed lines. If a new error appears, review the affected category in full.
 
-For the targeted option, select two entries from each combination before looking at the English. That covers 92 ordinary entries. Add two more for each of the four characters with four categories. Use a recorded seed and include both long and short lines. Add any uncovered shared entries, window boundaries, holds, retries or flagged items to the review. Report these additions separately. If a new error appears, review the affected category in full.
-
-Both options need separate cases for ordinary placeholders, tags and speaker guidance, which are absent from the frozen ordinary packets. Run automated checks across all 710 entries in either case.
+Add separate cases for ordinary placeholders, tags and speaker guidance, which are absent from the frozen ordinary packets. Run automated checks across all 710 entries regardless of review selection.
 
 Score meaning, voice, terminology, naturalness, line breaks, slot alignment, variables, effect conditions and disputed metadata. Record disagreements and resolve them before rollout. Require zero critical mistakes and no increase in major or minor errors per reviewed entry within either content type. A correct slot number alone cannot establish that the English belongs with that Japanese line.
 
 **Safety gates apply at every performance target.** Require correct binding for every saved answer, no acceptance of stale or conflicting replies, no lost context, no unverified promotion and no automatic application of incomplete jobs. Exercise interrupted writes, lost confirmations, reopened holds, live source changes and deliberate audit failures independently of translation review.
-
-## Open questions
-
-- How broad should the blind translation review be before rollout?
