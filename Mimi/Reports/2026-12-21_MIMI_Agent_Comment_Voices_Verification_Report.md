@@ -1,25 +1,20 @@
 # Mimi Agent Comment Voices Verification
 
 ## Result
-Blocked before source commit. The disposable real-program smoke initialized a temporary workspace from the live MasterDB and v3 glossary, split units 101001 and 139301, dispatched Agent jobs, and invoked worker.py batch successfully. Review of identity verification found a production logic defect before interpreting the payload as passing.
+Passed and committed. Source commit: Leave-it-to-Mimi main at 8379ff1.
 
-## Reproduction
-In src/mimi/ops/manifest.py, _matches_comment ends with owners.get(raw, entry["id"]) == entry["id"]. This accepts any positive raw unit ID absent from the canonical owners map.
+## Fix and regression coverage
+Changed _matches_comment to require raw unit IDs to exist in the canonical owner map. Added tests for an unknown raw ID, canonical base and listed variants, exclusions, ambiguous ownership and homonym isolation. Worker Protocol tests cover mixed voiced and neutral packs in either order, long guidance and the wire-byte ceiling. The existing RT-05 test file is unchanged.
 
-Minimal inputs:
-- raw context unit_id: 999999
-- pack primary_unit_id: 101001
-- owners: {101001: "1108"}
-- entry id: "1108"
-- exclude_unit_ids: []
-
-Calling _matches_comment returns True. Therefore an unknown raw ID can inherit the current character voice. This violates the requirement to omit guidance when identity is uncertain. Smart Agent independently confirmed the reproduction. The minimal correction is to compare owners.get(raw) directly with entry["id"] and add a regression case.
+## Live smoke
+Using a Python TemporaryDirectory workspace built from the read-only MasterDB and v3 glossary, Mimi extracted, split units 101001 and 139301, dispatched Agent jobs and drained worker.py batch turns. Maho 101001 received the four canonical v3 fields and voice markers on HomeScreen and GuildHouse rows. GuP Maho 139301 had zero speaker hints and zero voice markers across its dispatched sections. Maximum captured turn output was 4,654 bytes, below 12,000 bytes.
 
 ## Checks
-- Ruff passed for src/mimi/ops and both scoped test files.
-- A prior targeted run with PYTHONUTF8=1 passed 33 tests. A full-suite result from the prior handoff was 363 passed, before this requested verification cycle.
-- The current requested regression additions and full-suite rerun were not completed because the source defect requires correction first.
-- No source, test, RT-05, or upstream glossary files were changed during this verification cycle.
+- Ruff passed: py -3.12 -m ruff check --no-cache src/mimi/ops tests/test_m_ops_01_dispatch_collect.py tests/test_worker_protocol_v2.py
+- Full suite passed: 367 passed using Python 3.12 with UTF-8 mode and cache provider disabled.
+- diff check passed before commit.
+- Disposable workspace was cleaned by Python tempfile. Upstream glossary and MasterDB were read-only.
 
-## Next action
-Fix the unknown-ID fallback in _matches_comment, add focused tests for unknown raw IDs alongside the requested identity and protocol coverage, then rerun the disposable smoke and full checks. Do not commit the Leave-it-to-Mimi source until those checks pass.
+## Commits
+- Leave-it-to-Mimi main: 8379ff1 feat(ops): surface canonical v3 character_voices for Agent comment turns
+- ImaterialC/A main: this report update
