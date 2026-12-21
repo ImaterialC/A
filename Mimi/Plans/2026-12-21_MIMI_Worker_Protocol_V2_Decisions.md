@@ -36,16 +36,29 @@ In the frozen order, Hiyori (89), Yui (87) and Akari (82) total 258. The 677 ord
 
 ### Ordinary entries per turn
 
-A window is the set of entries the agent sees and answers together. Start with one character per ordinary window and allow several categories when the voice and instructions agree. The 10 characters in the frozen assignment have 52 to 89 ordinary entries each.
+**Use the balanced window by default.** The agent sees and answers up to 60 ordinary entries at a time. Stop at 3,500 Japanese source characters or 12,000 UTF-8 bytes of worker output, whichever limit comes first. A smaller window may be needed for context, glossary coverage or expected reply size.
 
-| Proposed maximum | Minimum ordinary windows by count | Effect on this assignment |
-| ---: | ---: | --- |
-| 50 | 20 | Every character takes two windows. |
-| 60 | 15 | Five characters fit in one window each. |
-| 65 | 14 | Kyouka also fits in one window. |
-| 90 | 10 | Every character fits by count alone. |
+**Proposed byte accounting.** Measure the final rendered response, including the save confirmation, headers, escaping, glossary and context. If one entry cannot fit, provide a way to read its full context in bounded parts before accepting an answer. Never truncate required context or repeatedly return the same oversized window.
 
-**Recommendation for the pilot.** Try 60 entries, 3,500 Japanese characters and 12,000 UTF-8 bytes of complete output from the worker, whichever binds first. Allow smaller windows for context, reply length and glossary limits. The counts above exclude skill effects, retries and tool calls. They do not predict translation quality.
+Keeping each character separate gives a lower bound of 15 ordinary windows across the 677 entries. This estimate uses entry counts only. The byte limit, glossary, skill effects and retries can all raise the total.
+
+### Proposed character boundaries
+
+| Content | What the worker would show together |
+| --- | --- |
+| Ordinary entries with a known character | Several categories for one verified unit when speaker guidance agrees. Hiyori’s HomeScreen lines stay separate from Yui’s. |
+| Ordinary entries without a character | Compatible catalog or UI entries when verified as character independent. Keep packs with unknown ownership separate. |
+| Skill effects | Effects for several characters in a dedicated window. Label every effect with its owner context and skill slot. Preserve shared wording and omit disputed metadata. |
+
+None of the 50 frozen ordinary packets includes speaker guidance. Four of five skill effect packs already contain multiple primary character labels. Of 33 effects, 10 are shared. The [skill guide](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L91-L123) uses a common battle format. Ordinary skill names and descriptions remain ordinary entries.
+
+### Proposed skill allowances
+
+Try up to 12 skill effects per turn, with 2,500 Japanese popup characters and 12,000 bytes of complete worker output. Keep cast times, hidden actions, placeholders, action relationships and dispute flags where applicable. Measure rendered size because a short popup can have many actions.
+
+Consider 24 distinct skill groups per mixed job and 36 per job containing only skill effects. Match selected characters against the full owner list, count each shared group once and include only active [pending or stale groups](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L187-L197). The summary count also includes held work.
+
+A separate limit can delay paired effects. The [earlier scheduling plan](./2026-12-21_MIMI_LiveRun_4Fixes_Implementation_Plan.md#L21) favors pairing all eligible effects. If a limit applies, give overflow priority in the next eligible job and show the deferred count. Avoid filling spare capacity with unrelated effects.
 
 ## Safety findings to address
 
@@ -57,8 +70,8 @@ A window is the set of entries the agent sees and answers together. Start with o
 
 ## Open questions
 
-- What maximum number of ordinary entries should the agent handle per turn?
-- Which character and context boundaries should apply, and how should paired skill effects be budgeted?
+- When may a window include multiple characters?
+- How many skill effects should fit per turn and per job, and what happens to overflow?
 - Should stored pack changes also apply to ZIP and GitHub jobs?
 - How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
 - What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
