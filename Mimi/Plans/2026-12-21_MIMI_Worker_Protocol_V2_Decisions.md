@@ -74,9 +74,9 @@ Hiyori, Yui and Akari have 3, 4 and 7 matches. Overlap reduces those 14 matches 
 
 **Proposed scheduling details.** Show the deferred count and avoid [filling spare slots with unrelated effects](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L374-L393).
 
-### Proposed stored pack defaults
+### Stored pack defaults
 
-Use the existing `standard` preset for new Agent ordinary packs. Preserve each pack’s category. Raise the skill pack size for Agent jobs at the call site. The [current presets](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/capacity.py#L16-L20) and [shared skill default](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L26-L27) give these starting points.
+**Increase stored pack sizes for Agent only.** Keep GitHub and ZIP defaults unchanged. Use the existing `standard` preset for new Agent ordinary packs. Preserve each pack’s category. Raise the skill pack size for Agent jobs at the call site. The [current presets](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/capacity.py#L16-L20) and [shared skill default](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L26-L27) give these starting points.
 
 | Mode | Ordinary entries per stored pack | Skill effects per stored pack |
 | --- | ---: | ---: |
@@ -86,9 +86,56 @@ Use the existing `standard` preset for new Agent ordinary packs. Preserve each p
 
 The 50 ordinary packs in the sample span 46 character and category combinations. The largest combination has 44 entries. A 50-entry limit could eliminate all four extra splits by count. A limit of 60 would give no further count savings on this sample. Confirm actual splits with glossary limits and sibling rules.
 
-Keep the existing 4,500 Japanese character and 60 term budgets for standard ordinary packs and 3,500 Japanese characters for stored skill packs. The worker can split a stored pack across turns to meet the smaller display budgets. Rebalance very small skill tails before binding when compatible. For example, 25 skills could form 12, 7 and 6 instead of 12, 12 and 1. Retain a short final pack when rebalancing would violate a limit.
+Keep the existing 4,500 Japanese character and 60 term budgets for standard ordinary packs and 3,500 Japanese characters for stored skill packs. The worker can split a stored pack across turns to meet the smaller display budgets.
+
+**Proposed tail handling for Agent.** Rebalance very small skill tails before binding when compatible. For example, 25 skills could form 12, 7 and 6 instead of 12, 12 and 1. Retain a short final pack when rebalancing would violate a limit.
 
 Apply new defaults to fresh Agent preparation, including automatic and [manual preparation and repair](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/wizard.py#L482-L514). Preserve explicit configuration, command overrides and already issued jobs.
+
+## Proposed worker exchange
+
+From the job folder, run `py -3.12 worker.py batch` once. For Hiyori’s first proposed window the worker would show 48 entries across four sections. The 17 HomeScreen entries would share one field label. The agent reads the output directly, checks its translations against the rules, writes `_out.json` and runs `py -3.12 worker.py step _out.json`. A successful step confirms the save and returns the next window or a completion summary.
+
+### How the agent reads a window
+
+These sketches show the same two invented entries. Both keep the full IDs and pack bindings inside Mimi. The agent sees a window token and numbered slots. A section sets defaults that expire at the next section.
+
+**Option 1. Compact JSON Lines.** Each line is a separate JSON value. A string tag identifies a header or context record. A numeric first element identifies a translation slot. An optional object carries exceptions.
+
+```jsonl
+["batch","<token>","ordinary",2]
+["section","Hiyori","HomeScreen","description"]
+[1,"おはよう！\n元気？"]
+[2,"またね！"]
+```
+
+**Option 2. Neon’s numbered text.** Ordinary rows are shorter. Specify escaping for all strings, including the delimiters in glossary terms, annotations and action details.
+
+```text
+BATCH <token> | type=ordinary | items=2
+--- Hiyori HomeScreen (field=description) ---
+1: おはよう！\n元気？
+2: またね！
+```
+
+**Recommendation.** Use JSON Lines. The frozen job has 470 of 677 ordinary entries with actual line breaks and 157 with sibling context. Mimi’s [existing JSON codec](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L135-L154) handles quotes, backslashes and line breaks. Also escape Unicode line separators. Treat every supplied string as data. JSON Lines adds three ASCII bytes per plain row over numbered text, or 180 bytes for 60 plain rows. Measure actual tokens with full context before rollout.
+
+### What survives compaction
+
+- **Ordinary text.** Preserve speaker guidance, table and field, newline policy where available, ordered tags, placeholders, repair hints and shared wording. Freeze verified sibling identities. Use a slot reference only for an exact match visible in the same window. Keep context text for ambiguous or absent siblings.
+- **Linked entries.** The 677 ordinary entries cover 752 targets in the local snapshot. Of 57 entries with multiple occurrences, 18 span characters, including four for Hiyori. Keep one answer per representative. Mark shared wording in its verified section and check all linked constraints. Isolate conflicts for review.
+- **Glossary.** Share identical records only when scope remains explicit. Retain required and forbidden terms, notes, matched forms and enforcement rules for each section.
+- **Skill effects.** Keep owner and slot context, popup, name, description, prior hints and all action details. Preserve action order, dependencies, visibility, timing, area, radius, values and disputes. Reference popup text only when its exact action association is unambiguous. Keep the action text otherwise.
+
+### How the agent answers
+
+Either display can use the same compact reply. This illustrative reply translates both slots. A held slot would have a reason under `hold` in place of its translation.
+
+```json
+{"batch":"<token>","t":{"1":"Morning!\nHow are you?","2":"See you!"}}
+```
+
+Mimi must verify the token against the frozen assignment, slot order and pack bindings. Each slot must occur exactly once across translations and holds. Reject duplicate keys, unknown slots, omissions and overlap before any save. Restore full identities internally for validation and audit. Numbering prevents a missing line from shifting every later answer. A translation attached to the wrong valid number still needs a quality check.
 
 ## Safety findings to address
 
@@ -100,6 +147,7 @@ Apply new defaults to fresh Agent preparation, including automatic and [manual p
 
 ## Open questions
 
-- Should the new stored pack defaults apply only to Agent jobs or also change skill pack sizing in ZIP and GitHub?
+- Should the worker show compact JSON Lines or numbered text?
+- Should the default loop use a numbered JSON reply and one command to save and fetch the next window?
 - How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
 - What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
