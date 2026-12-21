@@ -50,15 +50,18 @@ These sizes include the UTF-8 JSONL newline. The median across 27 profiles falls
 
 ## When a turn is nearly full
 
-**Proposal.** Budget the full speaker record in the [existing window builder](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/8f27b3d763f929a5eaaafaabb0811fbb4c9b4e32/src/mimi/ops/protocol.py#L1085-L1176). Keep the existing unit and speaker boundaries. Allow other sections for the same unit to stay together without applying dialogue guidance to them. A change from a neutral section to a voiced comment alone should never force a split.
+**Keep the complete guidance.** Count its bytes in the [existing window builder](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/8f27b3d763f929a5eaaafaabb0811fbb4c9b4e32/src/mimi/ops/protocol.py#L1085-L1176). Move overflow to the next turn. Keep the existing unit and speaker boundaries. Allow other sections for the same unit to stay together without applying dialogue guidance to them. A change from a neutral section to a voiced comment alone should never force a split.
 
-For example, a hypothetical 11,800-byte turn would reach 12,127 bytes with Maho’s 327-byte record. The current builder can split the first pack at an entry boundary or move a later pack to the next turn. Recompute the speaker record from the admitted entries on each turn and on resume.
+For example, a hypothetical 11,800-byte turn would reach 12,127 bytes with Maho’s 327-byte record. Split the first pack at an entry boundary or move a later pack intact to the next turn, following the existing rules. Recompute the speaker record from the admitted entries on every turn and on resume. If all dialogue moves to the next turn, its guidance moves with it.
 
-If one entry fits alone but cannot fit with the record, omit the entire hint for that entry. Keep the existing oversized handling when the entry alone exceeds the limit.
+**Single-entry exception.** Preserve the worker’s existing behavior if one indivisible entry plus its guidance exceeds 12,000 bytes. Send it alone with the full guidance and report `oversized` in the JSON view. The longest raw descriptions measured 189 bytes for HomeScreen and 126 bytes for GuildHouse. Those figures exclude glossary terms and other packet context.
 
-## Open questions
+## What success looks like
 
-- If the full speaker record pushes a turn over 12,000 bytes, should Mimi move the overflow to the next turn or keep the original grouping by dropping the whole hint?
+- A verified seasonal Maho unit gets the same four fields as her base unit. GuP Maho and its skin get none. Unmapped or conflicting owners and mixed linked occurrences never inherit a voice.
+- A turn with several eligible comments gets one full `speaker` record. Skills alone, navi and unrelated sections get none. The worker applies voice guidance only to eligible dialogue.
+- Trial and final renders agree on byte counts. A resumed turn includes the guidance exactly when eligible dialogue remains. No entry is lost or repeated when overflow moves to another turn.
+- Existing RT-05 snapshot and drift checks, glossary v2 behavior and previously frozen jobs stay intact. No second glossary is created.
 
 ## References
 
