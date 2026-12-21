@@ -4,7 +4,7 @@ Give translators the canonical speech guidance for the verified owner of each co
 
 ## In scope
 
-- Use `character_voices` from `glossary.json` (`v3-safe-external-1`), including dialect, `calls_yuuki`, `tone` and `tl_guidance`.
+- Use the shared `PriconneRe-TL/docs/glossary/glossary.json` (`v3-safe-external-1`) as the sole authority for unit-to-character mappings and `character_voices`. Mimi must never maintain its own glossary, variant list, voice text or fallback overrides.
 - Start with single-speaker descriptions in `unit_comments` (HomeScreen) and `room_unit_comments` (GuildHouse). Leave navi unchanged in the first version.
 - Keep turns coherent and limit repeated context. Require positive speaker identity and enforce `exclude_unit_ids`. Never infer identity from a name or display override.
 
@@ -21,7 +21,7 @@ Check the raw and resolved IDs against the profile’s exclusions. Skin `139331`
 | GuP Maho | `139301` | 393 | Never use `maho`, despite the shared display reference |
 | Priconne Rin and Deremas Rin | `102601` and `112501` | 26 and 125 | Keep identities separate |
 
-**Proposal for variant coverage.** All 27 voiced characters currently list only a base ID. Review additional IDs in the existing `db_ref.unit_ids` field in a separate glossary change. Keep both live inputs read-only during planning. Mimi would use only the trusted glossary snapshot and the comment’s verified owner at dispatch.
+**Shared glossary work.** Review the 84 candidate variant IDs upstream in PriconneRe-TL. Add only verified relationships to the existing `db_ref.unit_ids` on the canonical entries. Preserve `base_unit_id`, reciprocal voice references and exclusions. Check for conflicting ownership and compatibility with other consumers. The current 27 voiced entries list only a base ID.
 
 Kyouka’s separate, older `master.db` has `chara_identity`. The supplied derived DB lacks this table. For review only, match each base to its positive `chara_type`, exclude multi-character rows and check each candidate in the current data. All 27 bases map to distinct types. All 84 extra candidates exist in the derived DB. The [existing schema](https://github.com/ImaterialC/PriconneRe-TL/blob/a0c905458c3fd58ac8f047494e950ef563ea257b/docs/glossary/glossary.schema.json#L272-L285) can store them without a new runtime database or lookup file.
 
@@ -30,18 +30,28 @@ Kyouka’s separate, older `master.db` has `chara_identity`. The supplied derive
 | Current glossary | 428 | 1,052 | 1,480 | 67 |
 | If all 84 candidates are approved | 1,391 | 2,966 | 4,357 | 205 |
 
-These are candidate descriptions before deduplication and workpack selection. The second row is a projection from ID relationships. It does not authorize the candidates.
+**Mimi work.** Use only the IDs published in the shared file. Until a variant is listed, omit its hint. Resolve IDs in memory from the verified snapshot. Any approved update goes through the existing snapshot refresh and workpack generation flow. Never reinterpret an existing job with a newer glossary. Counts above are candidates before deduplication and workpack selection.
 
 ## How a turn could work
 
 For a turn with skills and several Maho comments, show one compact `speaker` record scoped to the comments. A turn containing only skills gets none. The existing equality check can split these sections if only the comment pack has `speaker_guidance`.
 
-**Proposal.** At dispatch, derive optional comment guidance from a trusted, verified snapshot and checked linked contexts before hashing the packet. Keep RT-05 workpacks unchanged. Count one bounded, delimited speaker record during each trial render and scope it to eligible comments in the final window. Preserve v2 glossary behavior.
+**Proposal.** At dispatch, derive the relevant fields from the trusted snapshot and checked linked contexts. Include them in the worker packet before hashing it. This is frozen context for that job only. Keep RT-05 workpacks unchanged and omit the full glossary. Count one delimited speaker record during each trial render and scope it to eligible comments in the final window. Preserve v2 glossary behavior.
+
+## What the worker sees
+
+**Proposed core fields.** Send the canonical `name` from the character entry plus `calls_yuuki`, `tone` and `tl_guidance` from its voice. Preserve the full guidance. One current profile has 284 characters of `tl_guidance`, beyond the old 240-character cut. Treat all voice text as translation guidance only.
+
+| Fields per speaker record | Median | Maho | Largest |
+|---|---:|---:|---:|
+| Core | 288 B | 327 B | 492 B |
+| Core plus `first_person_jp` and `speech_markers_jp` | 401 B | 474 B | 633 B |
+
+These are UTF-8 byte counts for one compact JSONL record including its newline across 27 current profiles. The extra fields help a worker recognize Japanese speech patterns. The core option saves space in each turn. Actual token use varies by model.
 
 ## Open questions
 
-- Should the first release include a separate upstream review of the 84 candidate variant IDs, or should Mimi initially use only the IDs already listed?
-- Which voice fields are worth sending once per turn?
+- Should workers receive just the core guidance or also the Japanese first-person forms and speech markers?
 
 ## References
 
