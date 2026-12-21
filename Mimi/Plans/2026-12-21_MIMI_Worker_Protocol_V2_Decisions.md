@@ -218,3 +218,65 @@ Add separate cases for ordinary placeholders, tags and speaker guidance, which a
 Score meaning, voice, terminology, naturalness, line breaks, slot alignment, variables, effect conditions and disputed metadata. Record disagreements and resolve them before rollout. Require zero critical mistakes and no increase in major or minor errors per reviewed entry within either content type. A correct slot number alone cannot establish that the English belongs with that Japanese line.
 
 **Safety gates apply at every performance target.** Require correct binding for every saved answer, no acceptance of stale or conflicting replies, no lost context, no unverified promotion and no automatic application of incomplete jobs. Exercise interrupted writes, lost confirmations, reopened holds, live source changes and deliberate audit failures independently of translation review.
+
+## Proposed implementation order
+
+Build the worker against the existing small packs first. That lets us measure the cost of the wire change alone and prove that a crash cannot misassign an answer. Enlarge stored packs and automatic jobs only after that path works. Keep all three changes in the same release.
+
+Each step below describes future work and the evidence needed to accept it. Keep v2 opt-in for new Agent jobs until the release checks pass. The verification work belongs in an authorized testing phase. Unrun checks remain unverified.
+
+### 1. Establish a reproducible baseline
+
+Start from an isolated checkout of `4c94e4b`. Keep the pending production edits separate, especially changes to newlines, skill filtering, packet fields and validation. Use read-only originals and disposable copies of the job, workspace, skill state and translation tree. Redirect all output, including reports and exports, to the copies.
+
+**Verify** that the frozen replay accounts for 55 packs, 677 ordinary representatives, 752 ordinary targets in the matching snapshot, 33 skill groups and 710 saved answers. Record identities, model settings, usage capture and the blind sample seed. For fresh trials restore equivalent eligible input states. The already verified skill groups would otherwise disappear from both runs.
+
+### 2. Freeze the v2 contract and context
+
+Extend [manifest preparation and freeze](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L387-L469) for Agent jobs. Bind the worker protocol, limits, verified ownership, sibling references and skill content to the assignment. Keep the worker protocol independent of glossary versions. Ship a self-contained helper since Mimi copies `protocol.py` into each job. Preserve the old path when the version is absent. Reject unsupported versions.
+
+**Verify** that an isolated job runs without the source checkout. Compare frozen v1 publication, prompts and responses with their originals. Change a rule, packet, assignment or helper and require rejection before import. Check same-name characters, multi-owner groups, ambiguous siblings and conflicting linked guidance.
+
+### 3. Render deterministic windows without saving
+
+Build `batch` from verified pending entries in assignment order. Extend a compatible window while the final JSON Lines output fits. Reserve room for the largest confirmation, including replay counts. Render complete sections with scoped context. For an oversized singleton, bind numbered detail pages to the same token and require all pages to be served before submission.
+
+**Verify** by replaying the 17-line HomeScreen pack and then all six Hiyori packs. Account for each slot exactly once and compare the expanded context with its source. Record why each window ends. Exercise both sides of every count, character and byte limit, including escaping, multiline text, large glossaries and skill actions. Repeated reads must preserve the mapping. No read may create a translation checkpoint.
+
+### 4. Make submission and crash recovery one change
+
+Add `step` to [the standalone command parser](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L925-L946). Validate the complete draft and self-audit before recording intent. Under one worker lock, write the durable receipt, save and verify checkpoints, finalize the receipt and return the next window. Coordinate observation, legacy saves and reopening with the same state in `protocol.py` and `agent_job.py`. An unfinished write must block collection.
+
+**Verify** the [recovery cases](#proposed-safeguards-for-retries-and-collection) with interruptions before the first write, mid-window, after the last write and after finalization. Race a second submission, observation and reopening. Require exact replay or a clear refusal. A changed draft after a partial write must never replace a saved answer.
+
+Reject duplicate JSON keys, noncanonical slots such as `01`, missing or extra slots, overlapping holds, unsafe files and cross-job tokens with zero new checkpoints. Exercise slot 47’s retry and hold, placeholder loss, altered tags, forbidden terms, translation collapse across slices and skill verification failures. Compare reconstructed per-pack replies with v1 using identical answers.
+
+### 5. Guard collection and connect every handoff
+
+Pass the expected run ID from the v2 handoff through `cli.py` to `auto_collect_apply`. Under the operations lock, check the active run and all workers before importing. Require complete deliveries for automatic v2 collection. Keep the run protected through export so another dispatch cannot take its place. Extend [collector preflight](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/collector.py#L136-L201) to compare live skill eligibility and content hashes with the frozen binding for both complete and recovered work. Retain ordinary target checks, global skill collision checks and authoritative .NET verification.
+
+Gate [export as well as collection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L473-L541). Reconcile existing receipts on restart. If one store committed before another failed, preserve the evidence and block export until reconciled. Keep [deliberate partial recovery](./2026-12-21_MIMI_Unified_Click_And_Apply_Implementation_Plan.md) separate. Retire a partially imported dispatch before preparing its remainder against fresh bindings.
+
+**Verify** a ready worker alongside an unfinished peer, an outstanding hold, a changed active run, changed linked text, the same skill ID with new content, a missing verifier and a failed import. None may trigger automatic export or report success. A clean run must produce matching receipts, expected output and a usable Undo ID in the isolated tree.
+
+Check ordinary, mixed and skill-only prompts across publication, clipboard, dashboard, wizard and launcher. Run from a Windows job path containing spaces. Confirm autonomous translation, relative commands, one final application for the whole run and counts only. Recheck legacy commands and old prompt bytes.
+
+### 6. Increase Agent pack sizes
+
+Update the Agent defaults in `config.py` and `config/default_config.json`. Use the existing standard split in `capacity.py`. Pass the skill limit from Agent callers to `build_skill_workpacks`. Check glossary coverage before binding, rebalance compatible tails and validate cross-mode reuse in manual preparation and repair.
+
+**Verify** the [mode matrix](#stored-pack-defaults) for fresh, reused and explicitly configured packs. Exercise 49/50/51 ordinary entries, 11/12/13 and 25 skills, more than 40 skill terms, sibling bundles and Japanese text limits. Compare representative and linked target sets before and after regrouping. Pack IDs may change on regeneration. Issued jobs must stay intact.
+
+### 7. Select automatic jobs by eligible work
+
+Apply the ordinary budget to prepared representatives in `splitter.py` after exclusions and deduplication, respecting sibling bundles in both glossary paths. In `auto_flow.py`, replace both the [early limit and later pack quota](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L256-L410). Select distinct eligible effects before chunking. Preserve explicit filters and pack ceilings. Use `agent_capacity` to fit the selected work into the intended assignment.
+
+**Verify** 249/250/251 and 299/300/301 ordinary entries, a character too large for one job, shared targets, 24/25 mixed effects and 36/37 skill-only effects. Check deferred work across restarts and changed eligibility. If an indivisible bundle exceeds a hard limit, report it for repair. No eligible item may vanish, repeat or wait indefinitely. Compare actual jobs with the three-job projection and explain differences. Separate storage, scheduling and worker savings.
+
+### 8. Qualify the release and rehearse rollback
+
+Reconcile any separately landed production edits on the intended release revision. Repeat affected checks there, including newline handling, skill eligibility and binding. Run the [rollout comparison](#rollout-criteria) and record the revision, trial totals, review results, exceptions and every failed or unverified check. Keep raw translations and private job data out of public reports.
+
+**Enable v2 by default** for new Agent jobs only when all safety and quality checks pass and each measured reduction reaches 40%. Report the gap to 50% for each metric. Missing usage data, incomplete work or unresolved review findings block rollout.
+
+**Rehearse rollback** by switching new dispatches back to v1 commands, pack sizes and scheduling together. Keep the v2 reader and recovery logic for issued jobs. Resume only verified work, preserve holds and receipts, and stop automatic application on any integrity failure. Confirm that a new v1 job and an existing v2 job each resume with their own frozen rules in separate trial workspaces. Use the existing Undo flow to reverse an applied export. Switching defaults alone leaves exported files in place.
