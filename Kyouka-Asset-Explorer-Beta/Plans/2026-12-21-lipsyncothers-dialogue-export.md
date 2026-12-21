@@ -1,6 +1,6 @@
 # Kyouka LipSyncOthers dialogue export
 
-Engineering proposal for review · 21 December 2026
+Approved five-stage implementation plan · 21 December 2026
 
 Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. One preset finds numeric `love` bundles. The same extractor handles compatible objects in any selected bundle, including those users select through custom filters or Local Converter.
 
@@ -41,9 +41,9 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 - **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed.
 - **Retention and retry.** Use [the cleanup veto](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/raw_cleanup.py#L68-L76) for participating bundles, including successful conversion, so one-shot cleanup cannot delete the source. Keep raw success separate from output failure. Preserve filter, literal mode, content profile and outstanding converter in retry state. Current [local completion](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/dataminer.py#L2991-L3008) can mark an error-free job resolved. A disabled converter or unrelated success must leave an earlier LipSync failure pending.
 
-## Proposed implementation stages
+## Approved implementation stages
 
-Start with a read-only sample check. Build the reader and writer together behind an internal entry point, then connect them to the conversion pipeline. Expose the checked option only when raw retention and retry are safe. These are review stages within one proposed feature PR. They do not reserve separate patch numbers.
+Start with a read-only sample check. Build the reader and writer together behind an internal entry point, then connect them to the conversion pipeline. Expose the checked option only when raw retention and retry are safe. Review the five stages within one feature PR. They do not reserve separate patch numbers.
 
 ### 1. Confirm the record contract
 
