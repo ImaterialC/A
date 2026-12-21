@@ -5,9 +5,9 @@ After a CDN update, open one story list in Misora or from the command line. See 
 ## In scope
 
 - Open the same workflow from Misora’s **Tools** menu or a standalone CLI with a Windows `.bat` launcher for automation.
-- On open, find local story bundles using the CDN manifest and files on disk. Compare them with translations in the game. Show **Installed** with **Global (Crunchyroll)**, **Manual** or **Misora** as the source, **Translated · Not installed**, and **Untranslated / queued**. Enable **Install** when the required files are available and verified.
+- On open, find local story bundles using the CDN manifest and files on disk. Compare them with translations in the game. Show **Installed** with **Global (Crunchyroll)**, **Manual** or **Misora** as the source, **Translated · Not installed**, and **Untranslated / queued**. Offer **Verify & Install** when the required files are available.
 - Send selected stories through **Web via GitHub MCP**, **ZIP**, or **Local Agent**. Borrow only these three choices from [Mimi](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/fd42204a1cd050272c248fc359a1a9f073b50d4f). Keep one worker format and avoid separate protocols and ledgers.
-- Return through **Local Agent** or **Tools** to verify the worker’s response, resolve review findings, install the translation and refresh the list.
+- Run **Verify & Install** once through **Local Agent**, the CLI or **Tools**. Clean results install automatically. Only exceptions need attention.
 
 ## What the story list means
 
@@ -25,7 +25,7 @@ After a CDN update, open one story list in Misora or from the command line. See 
 | Installed bundle with a `(Misora)` entry | Installed · Misora | Skip |
 | Other installed bundle | Installed · Manual | Skip |
 | Indexed ID without an installed bundle | Translated · Not installed, with Manual or Misora label | Show missing files or offer installation when ready |
-| A worker result waiting locally | Verify result | Check it before offering installation |
+| All worker responses available locally | Ready to verify | Offer **Verify & Install** |
 | Work already sent to a worker | Queued | Avoid duplicate dispatch |
 | Other local CDN story | Untranslated | Available for selection |
 
@@ -44,7 +44,7 @@ Proposed format, with a real manual entry followed by an illustrative Misora res
 
 A plain entry means Manual. The suffix identifies an automated translation even after its workpack is removed. Editing the bundle later leaves the label unchanged until someone edits the line. No separate database, JSON index or hash history is needed.
 
-Add a marked line once when Misora records a completed translation. Scans leave the index untouched. If the update fails, report the missing label and preserve any installed file. Installation never requires sending the story back to the worker.
+After a successful automated install, add the marked line once. Scans leave the index untouched. If the update fails, report the missing label and preserve any installed file. Installation never requires sending the story back to the worker.
 
 ### Local evidence
 
@@ -54,13 +54,30 @@ On 2026-12-21 the local checkout at `a0c9054` contained 2,371 top-level files ma
 
 [Misora at 55c5174](https://github.com/ImaterialC/Misora-Editor/tree/55c5174db5169f1f5e5d0846c23a511071d5bba8/core/story_batch) provides extraction, workpack export, verification and rebuild. Reuse GLOSS-02 and these operations for every route. Under [DEC-27 and DEC-29](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/docs/project/DECISIONS.md#L34-L36), the editor’s interactive glossary session stays in memory. Batch workpacks stay local and rebuilds recheck live inputs before writing a separate output. The original CDN bundle stays untouched.
 
-## Proposed return flow
+## One worker format, three ways to send it
 
-Run [Option A verification](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/core/story_batch/verify.py#L670-L696) on the returned parts. Show how many dialogue lines changed out of those checked. A technical pass alone cannot establish translation quality. If dialogue was requested and none changed, ask for review. Respect Option A’s review flags and allow genuine metadata-only work. Hard errors block installation.
+[Option A’s exporter](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/core/story_batch/workpack.py#L613-L716) already places the selected text, formatting instructions and relevant GLOSS-02 terms in each `part_NNN.prompt.md`. The worker returns `responses/part_NNN.response.txt` under the matching bundle folder. Keep the original workpack, complete glossary snapshot and Unity bundles local.
 
-For a clean result with changes, offer **Install** directly. On a successful install, record the Misora marker once. A verified result that has yet to be installed stays visible in the local workpack. This proposal combines acceptance and installation in one action.
+**Proposed handoff.** Borrow the [three choices in Mimi’s wizard](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/fd42204a1cd050272c248fc359a1a9f073b50d4f/src/mimi/ops/wizard.py#L399). Transfer the same prompt files and a short instruction for returning the output. No worker writes into the game.
+
+| Choice | Operator action | Where the answer goes |
+| --- | --- | --- |
+| Web via GitHub MCP | Publish the selected prompts to a private GitHub location and copy the worker instructions | Worker commits answers beside the prompts. Misora retrieves the expected responses on request. No PR or merge needed. |
+| ZIP | Send the generated ZIP and select the returned ZIP | Misora reads the expected response files into the local workpack. |
+| Local Agent | Copy the instructions with the local workpack path | The agent writes responses directly in that folder. |
+
+## Verify & Install
+
+**One action per selection.** For example, select story `7023000` and run **Verify & Install**. Misora checks that the story is still eligible, verifies every returned part and rebuilds the bundle. On success it writes `RedirectedResources/storydata_7023000.unity3d`, adds `- storydata_7023000 (Misora)` to the index once and refreshes the row to **Installed · Misora**. Running the action again skips it.
+
+Use [Option A’s rebuild operation](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/core/story_batch/rebuild.py#L339-L461) with the explicit destination filename for each story and overwrite disabled. It rechecks the inputs internally. Keep the result for each story separate so a problem with one story leaves other successful installs intact.
+
+**Only exceptions need review.** Missing answers or hard errors block that story. Keep Option A’s explicit review of flagged results. A [technical pass](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/core/story_batch/verify.py#L670-L696) alone cannot establish translation quality. A proposed preflight check holds a story for review if dialogue was requested and none changed. Genuine metadata-only work remains eligible.
+
+## Proposed entry points
+
+Add **Tools → Story Translation…** beside the [existing batch command](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/ui/mixins/chrome.py#L372-L379). The existing [Batch Translate Story](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/misora.py#L13430-L13435) requires an open document. The new list opens independently. One shared Python workflow supplies scan, dispatch and **Verify & Install** to the dialog and CLI. The Windows launcher simply forwards CLI arguments.
 
 ## Open questions
 
-- Should **Install** also confirm completion, or should users be able to mark a result complete and add it to the index before installing it?
-- Which files may leave the machine for Web and ZIP, and where should the Web worker return its result?
+- Which private repository should host Web prompts and responses? A dedicated Misora branch in the existing private `ImaterialC/Mimi` repository avoids extra setup. A separate private repository keeps worker access independent.
