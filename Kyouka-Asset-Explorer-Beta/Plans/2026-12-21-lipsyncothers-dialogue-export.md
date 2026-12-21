@@ -2,7 +2,7 @@
 
 Engineering proposal for review · 21 December 2026
 
-Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output, conversion defaults and inclusion of all records are agreed. Line breaks and family coverage remain open.
+Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output, conversion defaults, inclusion of every record and exact preservation of stored text are agreed. Discovery scope remains open.
 
 ## Evidence and scope
 
@@ -18,9 +18,9 @@ Reviewed against main `dad75a98` (1.0.130). The active worktree was at `e71abdf4
 
 For 1413, retain `a/lipsyncothers/assetbundle/lipsyncothers_lipsync_love_1413.unity3d`. The proposed filenames for this object are `lipsync_love_1413.lipsync.txt` and `lipsync_love_1413.lipsync.json`. For example, TXT could contain `A\nB` while JSON maps that span to record index 0 and voice ID 141300101.
 
-**Proposed text rules.** UTF-8 without BOM. Copy each string in serialized order and write a physical LF after each record, including the last. Keep duplicates, empty strings, spaces, punctuation, non-Japanese text and literal backslash-n pairs. Preserve an existing literal suffix. Never add the extra literal `\n` seen in the capture. Two groups in 1413 appear reversed in capture order. Sorting by voice ID or matching playback order would change the original sequence.
+**Decision — preserve the stored text.** Copy each `lines` value unchanged. Preserve literal `\n` pairs, physical CR and LF characters, existing suffixes, empty strings, spacing, punctuation and non-Japanese text. Never append the extra literal escape observed in the 1413 captures. Two groups in 1413 appear reversed in capture order, so retain serialized order throughout.
 
-**Breaks inside a string.** Preserve actual CR and LF bytes if present. In the paired design, map each record by UTF-8 byte offset and length excluding its separator. This keeps true newlines distinct from literal escapes and handles empty strings. Do not promise one physical line per record across unverified families. If a strict one-line format is essential, choose reversible escaping for both backslashes and control characters and document the resulting change to key matching.
+**Proposed TXT layout.** Encode as UTF-8 without BOM. Write bytes directly to avoid Windows newline translation. Write one physical LF after every record, including the last. In JSON, give each record a zero-based UTF-8 byte offset and byte length excluding that separator. This lets readers reconstruct a string with embedded or trailing line breaks and distinguish an empty record. Splitting TXT on newlines alone cannot recover all record boundaries.
 
 **Record map.** Include a schema version, relative source path, raw SHA-256, serialized file, Path ID as a decimal string, script, object name, resolved TXT name and TXT SHA-256. Add manifest and version only when known. Each row carries the original index, byte span, `voice_id`, `is_enable`, `time` and `face` when available. Preserve observed types and distinguish missing from false or zero. Validate field shapes before fixing the schema. Do not infer units or use voice IDs as unique keys.
 
@@ -41,13 +41,12 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 
 ## Acceptance evidence for a later implementation
 
-- Preview exactly one 1413 target with the narrow filter. Verify the raw SHA-256 before and after. Reconstruct all 11 original strings from output in index order and check the voice map against the report. Confirm the generic exporter still returns its original 11 rows.
+- Preview exactly one 1413 target with the narrow filter. Verify the raw SHA-256 before and after. Reconstruct all 11 original strings from output in index order and check the voice map against the report. For each record, require byte equality with the stored string encoded as UTF-8. Compare the observed extra escape only in a separate capture check. Confirm the generic exporter still returns its original 11 rows.
 - With three records where the middle one is disabled and repeats the first, verify three TXT entries and three JSON rows in order, with flags `[true, false, true]`. Exercise empty and malformed records, genuine CR/LF versus literal escapes, stripped trees, limits, mixed bundles and cancellation. Verify no partial output or raw deletion on failure.
 - Check both master and individual settings, saved and older presets, profile and File Filter skips, prefix, flatten, long and colliding Windows names, concurrent claims, overwrite conflicts, interrupted writes and retry with the converter disabled. Cover CLI and GUI preset selection. Existing examples include `test_monobehaviour_extractors.py`, `test_pipelined_dataminer.py`, `test_unity_text_export.py` and preset tests.
 
 ## Open choices
 
-1. How should TXT handle literal `\n` pairs, physical line breaks and the extra trailing `\n` seen in the 1413 capture?
-2. Should the first discovery preset cover love only, and which samples would justify expanding it?
+Should the first preset cover numeric `love` bundles only, include other families after sample validation, or leave discovery to custom filters? In every case, the preview lists candidates. Conversion depends on the verified script and record structure of each selected object.
 
 This is a planning document. No implementation, new asset acquisition or test execution took place.
