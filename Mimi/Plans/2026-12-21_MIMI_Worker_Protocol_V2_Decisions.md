@@ -54,13 +54,13 @@ Keeping each character separate gives a lower bound of 15 ordinary windows acros
 
 A missing speaker profile does not establish that a line is generic. None of the 50 frozen ordinary packets includes speaker guidance. Four of five skill effect packs already contain multiple primary character labels. Of 33 effects, 10 are shared. The [skill guide](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L91-L123) uses a common battle format. Ordinary skill names and descriptions remain ordinary entries.
 
-### Proposed skill allowances
+### Skill effect limits
 
-**Per turn.** Try up to 12 skill effects, 2,500 Japanese popup characters and 12,000 bytes of complete worker output. Keep cast times, hidden actions, placeholders, action relationships and dispute flags where applicable. Measure rendered size because a short popup can have many actions.
+**Per turn.** Limit each window to 12 skill effects, 2,500 Japanese popup characters and 12,000 bytes of complete worker output. Keep cast times, hidden actions, placeholders, action relationships and dispute flags where applicable. Measure rendered size because a short popup can have many actions.
 
-**Per job.** Consider up to 24 paired groups in a mixed job and 36 groups in a job containing only skill effects. Count each distinct group once, even when multiple characters own it. Use the full owner list. Only active [pending or stale groups](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L187-L197) qualify. The summary count also includes held work.
+**Per job.** Include up to 24 paired groups in a mixed job and 36 groups in a job containing only skill effects. Count each distinct group once, even when multiple characters own it. Use the full owner list. Only active [pending or stale groups](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L187-L197) qualify. The summary count also includes held work.
 
-The 33 frozen skill groups match the content hashes in the local skill inventory. All 33 are now verified. This historical example assigns each group to the first job with a matching owner, assuming each job completes successfully.
+At review time all 33 frozen groups matched the local content hashes and had verified status. This historical example assigns each group to the first job with a matching owner, assuming each job completes successfully.
 
 | Ordinary entries | Characters | Distinct effects owned | New effects after earlier jobs |
 | ---: | ---: | ---: | ---: |
@@ -70,11 +70,29 @@ The 33 frozen skill groups match the content hashes in the local skill inventory
 
 Hiyori, Yui and Akari have 3, 4 and 7 matches. Overlap reduces those 14 matches to 12 groups. The counts do not establish whether all 12 will fit in one response.
 
-**Overflow.** The [earlier scheduling plan](./2026-12-21_MIMI_LiveRun_4Fixes_Implementation_Plan.md#L21) favors pairing all eligible effects. A limit keeps job size predictable but may require a continuation. Report the deferred count and prioritize those groups in the next eligible job. Recheck status and filters before dispatch. Avoid [filling spare slots with unrelated effects](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L374-L393).
+**Overflow.** Prioritize deferred effects in the next eligible job. For example, with 29 distinct paired effects, take 24 and prioritize the remaining five next time. Recheck eligibility and filters before dispatch. This qualifies the [earlier goal of pairing all effects](./2026-12-21_MIMI_LiveRun_4Fixes_Implementation_Plan.md#L21).
+
+**Proposed scheduling details.** Show the deferred count and avoid [filling spare slots with unrelated effects](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L374-L393).
+
+### Proposed stored pack defaults
+
+Use the existing `standard` preset for new Agent ordinary packs. Preserve each pack’s category. Raise the skill pack size for Agent jobs at the call site. The [current presets](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/capacity.py#L16-L20) and [shared skill default](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L26-L27) give these starting points.
+
+| Mode | Ordinary entries per stored pack | Skill effects per stored pack |
+| --- | ---: | ---: |
+| Agent | 25 → 50 | 8 → 12 |
+| GitHub | 50 | 8 |
+| ZIP | 80 | 8 |
+
+The 50 ordinary packs in the sample span 46 character and category combinations. The largest combination has 44 entries. A 50-entry limit could eliminate all four extra splits by count. A limit of 60 would give no further count savings on this sample. Confirm actual splits with glossary limits and sibling rules.
+
+Keep the existing 4,500 Japanese character and 60 term budgets for standard ordinary packs and 3,500 Japanese characters for stored skill packs. The worker can split a stored pack across turns to meet the smaller display budgets. Rebalance very small skill tails before binding when compatible. For example, 25 skills could form 12, 7 and 6 instead of 12, 12 and 1. Retain a short final pack when rebalancing would violate a limit.
+
+Apply new defaults to fresh Agent preparation, including automatic and [manual preparation and repair](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/wizard.py#L482-L514). Preserve explicit configuration, command overrides and already issued jobs.
 
 ## Safety findings to address
 
-- **Grouping.** The [ordinary packet](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L216-L242) lacks a unit ID. Freeze verified unit metadata for grouping. Missing speaker guidance alone cannot establish that two lines share a voice.
+- **Grouping.** The [ordinary packet](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L216-L242) lacks a unit ID. Freeze verified ownership for all linked occurrences. [Some global rows have character links](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/extract/relations.py#L148-L173). Use cross-character grouping only for confirmed neutral fields without conflicting links or guidance, or for dedicated skill effects.
 - **Glossary coverage.** The [skill glossary matcher](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L70-L108) stops at 40 terms. Check all matches before enlarging a skill pack. A smaller window must retain all required terms, including those for [isolated v3 entries](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/workpack/v3_batching.py#L522-L532).
 - **Reuse.** [Manual selection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L277-L336) uses the latest shared generation. Check that reused packs fit the destination mode’s limits.
 - **Retries.** The [worker](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L832-L846) validates the request before saving individual files. A crash can leave a saved prefix. A retry must recognize the original assignment and slot mapping, verify existing answers and reject stale replies after a hold reopens.
@@ -82,7 +100,6 @@ Hiyori, Yui and Akari have 3, 4 and 7 matches. Overlap reduces those 14 matches 
 
 ## Open questions
 
-- How many skill effects should fit per turn and per job, and what happens to overflow?
-- Should stored pack changes also apply to ZIP and GitHub jobs?
+- Should the new stored pack defaults apply only to Agent jobs or also change skill pack sizing in ZIP and GitHub?
 - How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
 - What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
