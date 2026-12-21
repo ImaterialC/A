@@ -2,7 +2,7 @@
 
 Engineering proposal for review · 21 December 2026
 
-Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output and conversion defaults are agreed. Record format and family coverage remain open.
+Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output, conversion defaults and inclusion of all records are agreed. Line breaks and family coverage remain open.
 
 ## Evidence and scope
 
@@ -14,13 +14,15 @@ Reviewed against main `dad75a98` (1.0.130). The active worktree was at `e71abdf4
 
 **Decision — plain TXT with a required JSON companion.** Dialogue stays free of inline IDs. JSON carries the record details and links the text to the raw source. A successful export must produce a consistent pair.
 
+**Decision — all records in both files.** Keep every entry in source order, including repeated dialogue and records with `is_enable = false`. Carry each original index and enable flag in JSON. Never use the flag as an export filter. All 11 records in the 1413 sample were enabled, so a separate case must verify disabled records. The flag alone cannot establish playback behavior.
+
 For 1413, retain `a/lipsyncothers/assetbundle/lipsyncothers_lipsync_love_1413.unity3d`. The proposed filenames for this object are `lipsync_love_1413.lipsync.txt` and `lipsync_love_1413.lipsync.json`. For example, TXT could contain `A\nB` while JSON maps that span to record index 0 and voice ID 141300101.
 
 **Proposed text rules.** UTF-8 without BOM. Copy each string in serialized order and write a physical LF after each record, including the last. Keep duplicates, empty strings, spaces, punctuation, non-Japanese text and literal backslash-n pairs. Preserve an existing literal suffix. Never add the extra literal `\n` seen in the capture. Two groups in 1413 appear reversed in capture order. Sorting by voice ID or matching playback order would change the original sequence.
 
 **Breaks inside a string.** Preserve actual CR and LF bytes if present. In the paired design, map each record by UTF-8 byte offset and length excluding its separator. This keeps true newlines distinct from literal escapes and handles empty strings. Do not promise one physical line per record across unverified families. If a strict one-line format is essential, choose reversible escaping for both backslashes and control characters and document the resulting change to key matching.
 
-**Record map.** Include a schema version, relative source path, raw SHA-256, serialized file, Path ID as a decimal string, script, object name, resolved TXT name and TXT SHA-256. Add manifest and version only when known. Each row carries the original index, byte span, `voice_id`, `is_enable`, `time` and `face` when available. Preserve observed types and distinguish missing from false or zero. Validate field shapes before fixing the schema. Do not infer units or use voice IDs as unique keys. Include disabled records by default and retain their flags. A reader can filter later without losing evidence.
+**Record map.** Include a schema version, relative source path, raw SHA-256, serialized file, Path ID as a decimal string, script, object name, resolved TXT name and TXT SHA-256. Add manifest and version only when known. Each row carries the original index, byte span, `voice_id`, `is_enable`, `time` and `face` when available. Preserve observed types and distinguish missing from false or zero. Validate field shapes before fixing the schema. Do not infer units or use voice IDs as unique keys.
 
 ## Discovery and sample checks
 
@@ -33,20 +35,19 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 - **Decision — dedicated LipSyncOthers checkbox.** Keep it independent of TextAssets. Wire it through settings, `should_extract_unity`, CLI, GUI, saved presets and Local Converter. Propose the same All, Text only and Text + Story profiles used for ConstText.
 - **Decision — LipSyncOthers starts checked.** Master conversion stays off by default. Raw-only downloads produce no derivatives. Enabling conversion includes eligible LipSyncOthers objects even when TextAssets is off. Honor an explicit saved opt-out. For older presets without the new field, the proposed fallback is checked, so existing conversion jobs may produce additional pairs.
 - **Recognition.** Extend [the structured MonoBehaviour dispatcher](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L1616-L1641). Check the exact namespace and script, require a readable game-specific TypeTree and validate `recordList[i].lines` as strings. Use bounded record, string and total byte limits with cancellation checks. Unrelated scripts skip. A selected matching script that cannot be read, exceeds limits or contains invalid records must surface a conversion error without a partial transcript. A valid empty list can report zero records.
-- **Files.** The [pending output loop](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L2074-L2169) currently writes JSON. Add a typed text payload and atomic writer. Apply File Filter to the logical TXT basename before prefixing. If paired, explain that the companion follows this selection. Extend both `_split_compound_ext` and [`_split_derivative_name`](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/derivative_layout.py#L186-L194). Include raw path, serialized file, Path ID and output kind in each claim. Retain the actual resolved names after collision handling.
+- **Files.** The [pending output loop](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L2074-L2169) currently writes JSON. Add a typed text payload and atomic writer. Apply File Filter to the logical TXT basename before prefixing. The required JSON companion follows this selection. Extend both `_split_compound_ext` and [`_split_derivative_name`](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/derivative_layout.py#L186-L194). Include raw path, serialized file, Path ID and output kind in each claim. Retain the actual resolved names after collision handling.
 - **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed.
 - **Retention and retry.** Use [the cleanup veto](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/raw_cleanup.py#L68-L76) for participating bundles, including successful conversion, so one-shot cleanup cannot delete the source. Keep raw success separate from output failure. Preserve filter, literal mode, content profile and outstanding converter in retry state. Current [local completion](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/dataminer.py#L2991-L3008) can mark an error-free job resolved. A disabled converter or unrelated success must leave an earlier LipSync failure pending.
 
 ## Acceptance evidence for a later implementation
 
 - Preview exactly one 1413 target with the narrow filter. Verify the raw SHA-256 before and after. Reconstruct all 11 original strings from output in index order and check the voice map against the report. Confirm the generic exporter still returns its original 11 rows.
-- Exercise empty, disabled, repeated and malformed records, genuine CR/LF versus literal escapes, stripped trees, limits, mixed bundles and cancellation. Verify no partial output or raw deletion on failure.
+- With three records where the middle one is disabled and repeats the first, verify three TXT entries and three JSON rows in order, with flags `[true, false, true]`. Exercise empty and malformed records, genuine CR/LF versus literal escapes, stripped trees, limits, mixed bundles and cancellation. Verify no partial output or raw deletion on failure.
 - Check both master and individual settings, saved and older presets, profile and File Filter skips, prefix, flatten, long and colliding Windows names, concurrent claims, overwrite conflicts, interrupted writes and retry with the converter disabled. Cover CLI and GUI preset selection. Existing examples include `test_monobehaviour_extractors.py`, `test_pipelined_dataminer.py`, `test_unity_text_export.py` and preset tests.
 
 ## Open choices
 
-1. Should TXT include records marked `is_enable = false`? All 11 records in the 1413 sample were enabled. The flag alone cannot establish playback behavior.
-2. How should duplicates and line breaks appear?
-3. Should the first discovery preset cover love only, and which samples would justify expanding it?
+1. How should TXT handle literal `\n` pairs, physical line breaks and the extra trailing `\n` seen in the 1413 capture?
+2. Should the first discovery preset cover love only, and which samples would justify expanding it?
 
 This is a planning document. No implementation, new asset acquisition or test execution took place.
