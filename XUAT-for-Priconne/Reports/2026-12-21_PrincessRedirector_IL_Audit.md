@@ -64,3 +64,12 @@ Literal review found use of AssetsTools.NET, `classdata.tpk`, the temp-file APIs
 ## Design implications for replacement
 
 Treat this binary as a legacy cache-path interceptor plus story text/UI patches. Do not carry forward “storydata-only” as a code-enforced filter: static IL shows no such predicate. Establish actual bundle coverage by tracing manager callers and live path arguments, then state the desired asset-family policy explicitly. For broader bundle redirection, the sibling ResourceRedirector’s sync/async bundle-loading hooks provide path-normalized contexts and callback controls. Preserve or deliberately replace the separate parser argument remaps, escaped-quote sanitation, and skip-font-size behavior; none is supplied by a bundle-loading callback alone.
+
+
+## Complete target assembly inventory
+
+The target has two declared types: `PrincessRedirector.Plugin` (TypeDef `02000004`) with private static field `__instance` (Field `04000003`), and `PrincessRedirector.Hooks.MyHooks` (TypeDef `02000006`) with private static field `_translationPlugin` (Field `04000006`). The remaining methods in those types are the methods described above; there are no other declared plugin types, config-bound fields, Harmony manual patch calls beyond `PatchAll()`, or ResourceRedirector registrations/callbacks.
+
+All IL `ldstr` literals, grouped by use (with escape spelling retained where relevant): `Setting up hooks...`, `PrincessRedirector`, `Hook load failed`, `Unable to apply hooks, please rebuild`, `Hooks setup successfully`, `[`, `yyyy-MM-ddTHH:mm:ss`, `] `, `classdata.tpk`, `Error: `, ` is not a valid bundle file`, `Finished Redirecting: `, `191511`, `118011`, `191811`, `118111`, backslash + quote (`"\\\\\\""` as C# escaped source spelling), and quote (`"\"\"` as C# escaped source spelling). No other user string literals were found in target IL.
+
+Full direct assembly references from metadata: `System.Runtime 6.0.0.0`; `BepInEx.Core 6.0.0.0`; `BepInEx.Unity.IL2CPP 6.0.0.0`; `0Harmony 2.10.1.0`; `XUnity.AutoTranslator.Plugin.Core 5.2.0.0`; `Assembly-CSharp 0.0.0.0`; `AssetsTools.NET 2.0.0.0`; `Il2Cppmscorlib 4.0.0.0`; `UnityEngine.CoreModule 0.0.0.0`; `System.Diagnostics.StackTrace 6.0.0.0`; `System.Windows.Forms 6.0.2.0`; and `System.Collections 6.0.0.0`.
