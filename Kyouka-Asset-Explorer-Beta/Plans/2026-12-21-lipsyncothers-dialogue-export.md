@@ -2,7 +2,7 @@
 
 Engineering proposal for review · 21 December 2026
 
-Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The file contract, activation method and family coverage below are proposals.
+Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output is agreed. The record format, activation method and family coverage remain proposals.
 
 ## Evidence and scope
 
@@ -12,13 +12,9 @@ Reviewed against main `dad75a98` (1.0.130). The active worktree was at `e71abdf4
 
 ## What the user would get
 
-For 1413, keep `a/lipsyncothers/assetbundle/lipsyncothers_lipsync_love_1413.unity3d` intact. Create one `lipsync_love_1413.lipsync.txt` per matching object using the selected derivative layout. The proposed companion is `lipsync_love_1413.lipsync.json`.
+**Decision — plain TXT with a required JSON companion.** Dialogue stays free of inline IDs. JSON carries the record details and links the text to the raw source. A successful export must produce a consistent pair.
 
-| Choice | Example for one invented record | Trade-off |
-| --- | --- | --- |
-| **Plain TXT and JSON map** | TXT contains `A\nB`. JSON maps row 1 to index 0 and voice ID 141300101. | Clean text with auditable voice links. Requires coordinated file updates. |
-| Plain TXT alone | `A\nB` | Smallest writer. A reader must reopen the bundle to verify flags and voice links. |
-| Tab-separated TXT | `0<TAB>141300101<TAB>1<TAB>A\nB` | One file carries context. Tabs and actual line breaks require quoting, and consumers must parse columns. |
+For 1413, retain `a/lipsyncothers/assetbundle/lipsyncothers_lipsync_love_1413.unity3d`. The proposed filenames for this object are `lipsync_love_1413.lipsync.txt` and `lipsync_love_1413.lipsync.json`. For example, TXT could contain `A\nB` while JSON maps that span to record index 0 and voice ID 141300101.
 
 **Proposed text rules.** UTF-8 without BOM. Copy each string in serialized order and write a physical LF after each record, including the last. Keep duplicates, empty strings, spaces, punctuation, non-Japanese text and literal backslash-n pairs. Preserve an existing literal suffix. Never add the extra literal `\n` seen in the capture. Two groups in 1413 appear reversed in capture order. Sorting by voice ID or matching playback order would change the original sequence.
 
@@ -37,7 +33,7 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 - **Activation.** Prefer a separate default-off LipSyncOthers switch for normal conversion, with the same All, Text only and Text + Story profiles used for ConstText. Wire it through settings, `should_extract_unity`, CLI, GUI, saved presets and Local Converter. Selecting a discovery preset must leave conversion under user control. Reusing `convert_text` costs less but would create new files for existing jobs because that flag defaults on when conversion is enabled. An explicit local-only export is a smaller alternative if automatic conversion is unnecessary.
 - **Recognition.** Extend [the structured MonoBehaviour dispatcher](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L1616-L1641). Check the exact namespace and script, require a readable game-specific TypeTree and validate `recordList[i].lines` as strings. Use bounded record, string and total byte limits with cancellation checks. Unrelated scripts skip. A selected matching script that cannot be read, exceeds limits or contains invalid records must surface a conversion error without a partial transcript. A valid empty list can report zero records.
 - **Files.** The [pending output loop](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L2074-L2169) currently writes JSON. Add a typed text payload and atomic writer. Apply File Filter to the logical TXT basename before prefixing. If paired, explain that the companion follows this selection. Extend both `_split_compound_ext` and [`_split_derivative_name`](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/derivative_layout.py#L186-L194). Include raw path, serialized file, Path ID and output kind in each claim. Retain the actual resolved names after collision handling.
-- **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed. A single-file design avoids this coordination.
+- **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed.
 - **Retention and retry.** Use [the cleanup veto](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/raw_cleanup.py#L68-L76) for participating bundles, including successful conversion, so one-shot cleanup cannot delete the source. Keep raw success separate from output failure. Preserve filter, literal mode, content profile and outstanding converter in retry state. Current [local completion](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/dataminer.py#L2991-L3008) can mark an error-free job resolved. A disabled converter or unrelated success must leave an earlier LipSync failure pending.
 
 ## Acceptance evidence for a later implementation
@@ -48,8 +44,8 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 
 ## Open choices
 
-1. Which output contract fits the downstream reader best?
-2. Should users enable ordinary conversion or run a separate local export?
-3. Should the first discovery preset cover love only, and should disabled records be included in the text?
+1. Should users have a dedicated LipSyncOthers switch, reuse TextAssets conversion, or run a separate local export?
+2. How should disabled records, duplicates and line breaks appear?
+3. Should the first discovery preset cover love only, and which samples would justify expanding it?
 
 This is a planning document. No implementation, new asset acquisition or test execution took place.
