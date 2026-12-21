@@ -3,7 +3,7 @@
 **Date:** 2026-12-21  
 **Worktree:** `D:\Kyouka-Asset-Explorer-Beta-lipsync`  
 **Branch:** `feat/lipsyncothers-dialogue-export`  
-**Final pushed HEAD:** `85ffeb5dcb0d76f6fc88125a6b8d6dbcb448519c`  
+**Final pushed HEAD:** `85ffeb5dcb0d76f6fc88125a6b8d6dbcb448519c`
 **Pinned base:** `origin/main` remained `9c82cffcb3c39dbbfc0400885097427b091a2636` (`v1.0.131`).
 
 ## Outcome
