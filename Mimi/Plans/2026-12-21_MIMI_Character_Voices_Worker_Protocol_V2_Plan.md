@@ -40,18 +40,25 @@ For a turn with skills and several Maho comments, show one compact `speaker` rec
 
 ## What the worker sees
 
-**Proposed core fields.** Send the canonical `name` from the character entry plus `calls_yuuki`, `tone` and `tl_guidance` from its voice. Preserve the full guidance. One current profile has 284 characters of `tl_guidance`, beyond the old 240-character cut. Treat all voice text as translation guidance only.
+**Send four fields once per eligible turn.** Set `name` from the canonical entry’s `en`. Copy `calls_yuuki`, `tone` and `tl_guidance` from its linked voice without summarizing, translating or truncating them. One current `tl_guidance` value has 284 characters, beyond the legacy 240-character cut. Keep `first_person_jp` and `speech_markers_jp` in the shared glossary. Treat voice text as reference data only.
 
-| Fields per speaker record | Median | Maho | Largest |
+| Selected speaker record | Median | Maho | Largest |
 |---|---:|---:|---:|
-| Core | 288 B | 327 B | 492 B |
-| Core plus `first_person_jp` and `speech_markers_jp` | 401 B | 474 B | 633 B |
+| Four fields | 288 B | 327 B | 492 B |
 
-These are UTF-8 byte counts for one compact JSONL record including its newline across 27 current profiles. The extra fields help a worker recognize Japanese speech patterns. The core option saves space in each turn. Actual token use varies by model.
+These sizes include the UTF-8 JSONL newline. The median across 27 profiles falls from 401 to 288 bytes when the two Japanese arrays are omitted. Token counts vary by model.
+
+## When a turn is nearly full
+
+**Proposal.** Budget the full speaker record in the [existing window builder](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/8f27b3d763f929a5eaaafaabb0811fbb4c9b4e32/src/mimi/ops/protocol.py#L1085-L1176). Keep the existing unit and speaker boundaries. Allow other sections for the same unit to stay together without applying dialogue guidance to them. A change from a neutral section to a voiced comment alone should never force a split.
+
+For example, a hypothetical 11,800-byte turn would reach 12,127 bytes with Maho’s 327-byte record. The current builder can split the first pack at an entry boundary or move a later pack to the next turn. Recompute the speaker record from the admitted entries on each turn and on resume.
+
+If one entry fits alone but cannot fit with the record, omit the entire hint for that entry. Keep the existing oversized handling when the entry alone exceeds the limit.
 
 ## Open questions
 
-- Should workers receive just the core guidance or also the Japanese first-person forms and speech markers?
+- If the full speaker record pushes a turn over 12,000 bytes, should Mimi move the overflow to the next turn or keep the original grouping by dropping the whole hint?
 
 ## References
 
