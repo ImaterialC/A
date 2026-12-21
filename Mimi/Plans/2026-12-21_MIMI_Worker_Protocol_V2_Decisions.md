@@ -42,23 +42,35 @@ In the frozen order, Hiyori (89), Yui (87) and Akari (82) total 258. The 677 ord
 
 Keeping each character separate gives a lower bound of 15 ordinary windows across the 677 entries. This estimate uses entry counts only. The byte limit, glossary, skill effects and retries can all raise the total.
 
-### Proposed character boundaries
+### Content-aware grouping
 
-| Content | What the worker would show together |
+**Keep character-specific ordinary text together by character.** Allow compatible generic text and compatible skill effects to span characters. Keep skill effects in their own windows.
+
+| Content | What the worker shows together |
 | --- | --- |
-| Ordinary entries with a known character | Several categories for one verified unit when speaker guidance agrees. Hiyori’s HomeScreen lines stay separate from Yui’s. |
+| Dialogue, profiles, ordinary skill names and descriptions, and character equipment | Several categories for one verified unit when speaker guidance agrees. Hiyori’s HomeScreen lines stay separate from Yui’s. |
 | Ordinary entries without a character | Compatible catalog or UI entries when verified as character independent. Keep packs with unknown ownership separate. |
 | Skill effects | Effects for several characters in a dedicated window. Label every effect with its owner context and skill slot. Preserve shared wording and omit disputed metadata. |
 
-None of the 50 frozen ordinary packets includes speaker guidance. Four of five skill effect packs already contain multiple primary character labels. Of 33 effects, 10 are shared. The [skill guide](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L91-L123) uses a common battle format. Ordinary skill names and descriptions remain ordinary entries.
+A missing speaker profile does not establish that a line is generic. None of the 50 frozen ordinary packets includes speaker guidance. Four of five skill effect packs already contain multiple primary character labels. Of 33 effects, 10 are shared. The [skill guide](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L91-L123) uses a common battle format. Ordinary skill names and descriptions remain ordinary entries.
 
 ### Proposed skill allowances
 
-Try up to 12 skill effects per turn, with 2,500 Japanese popup characters and 12,000 bytes of complete worker output. Keep cast times, hidden actions, placeholders, action relationships and dispute flags where applicable. Measure rendered size because a short popup can have many actions.
+**Per turn.** Try up to 12 skill effects, 2,500 Japanese popup characters and 12,000 bytes of complete worker output. Keep cast times, hidden actions, placeholders, action relationships and dispute flags where applicable. Measure rendered size because a short popup can have many actions.
 
-Consider 24 distinct skill groups per mixed job and 36 per job containing only skill effects. Match selected characters against the full owner list, count each shared group once and include only active [pending or stale groups](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L187-L197). The summary count also includes held work.
+**Per job.** Consider up to 24 paired groups in a mixed job and 36 groups in a job containing only skill effects. Count each distinct group once, even when multiple characters own it. Use the full owner list. Only active [pending or stale groups](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L187-L197) qualify. The summary count also includes held work.
 
-A separate limit can delay paired effects. The [earlier scheduling plan](./2026-12-21_MIMI_LiveRun_4Fixes_Implementation_Plan.md#L21) favors pairing all eligible effects. If a limit applies, give overflow priority in the next eligible job and show the deferred count. Avoid filling spare capacity with unrelated effects.
+The 33 frozen skill groups match the content hashes in the local skill inventory. All 33 are now verified. This historical example assigns each group to the first job with a matching owner, assuming each job completes successfully.
+
+| Ordinary entries | Characters | Distinct effects owned | New effects after earlier jobs |
+| ---: | ---: | ---: | ---: |
+| 258 | 3 | 12 | 12 |
+| 258 | 4 | 16 | 12 |
+| 161 | 3 | 11 | 9 |
+
+Hiyori, Yui and Akari have 3, 4 and 7 matches. Overlap reduces those 14 matches to 12 groups. The counts do not establish whether all 12 will fit in one response.
+
+**Overflow.** The [earlier scheduling plan](./2026-12-21_MIMI_LiveRun_4Fixes_Implementation_Plan.md#L21) favors pairing all eligible effects. A limit keeps job size predictable but may require a continuation. Report the deferred count and prioritize those groups in the next eligible job. Recheck status and filters before dispatch. Avoid [filling spare slots with unrelated effects](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L374-L393).
 
 ## Safety findings to address
 
@@ -70,7 +82,6 @@ A separate limit can delay paired effects. The [earlier scheduling plan](./2026-
 
 ## Open questions
 
-- When may a window include multiple characters?
 - How many skill effects should fit per turn and per job, and what happens to overflow?
 - Should stored pack changes also apply to ZIP and GitHub jobs?
 - How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
