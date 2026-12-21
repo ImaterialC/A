@@ -33,4 +33,4 @@ A read-only copy of the existing 34-table derived DB and both sidecars was place
 - `py -3.12 -m compileall -q src tests`: passed.
 - `git diff --check`: passed.
 - Ruff on the three requested files reports 8 existing findings; comparison with `origin/main` found **0 added findings**.
-- Full suite and hosted Windows/Ubuntu CI were not run here; Lead owns hosted CI and PR handling.
+- Full suite was not run. At final check, GitHub showed no PR for this branch and no Actions runs or commit statuses for the exact head; Lead owns PR handling and hosted Windows/Ubuntu CI.
