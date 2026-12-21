@@ -2,7 +2,7 @@
 
 Engineering proposal for review · 21 December 2026
 
-Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output and dedicated conversion checkbox are agreed. The checkbox default, record format and family coverage remain open.
+Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output and conversion defaults are agreed. Record format and family coverage remain open.
 
 ## Evidence and scope
 
@@ -31,7 +31,7 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 ## How the conversion fits
 
 - **Decision — dedicated LipSyncOthers checkbox.** Keep it independent of TextAssets. Wire it through settings, `should_extract_unity`, CLI, GUI, saved presets and Local Converter. Propose the same All, Text only and Text + Story profiles used for ConstText.
-- **Default under review.** The master conversion switch currently starts off. The proposed LipSyncOthers checkbox starts checked so that enabling conversion includes eligible dialogue without an extra step. A raw-only download still produces no derivatives. Preserve explicit saved choices. If an older preset lacks this field, applying the checked default would add paired files to eligible conversion jobs. Leaving the checkbox unchecked would require opt-in.
+- **Decision — LipSyncOthers starts checked.** Master conversion stays off by default. Raw-only downloads produce no derivatives. Enabling conversion includes eligible LipSyncOthers objects even when TextAssets is off. Honor an explicit saved opt-out. For older presets without the new field, the proposed fallback is checked, so existing conversion jobs may produce additional pairs.
 - **Recognition.** Extend [the structured MonoBehaviour dispatcher](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L1616-L1641). Check the exact namespace and script, require a readable game-specific TypeTree and validate `recordList[i].lines` as strings. Use bounded record, string and total byte limits with cancellation checks. Unrelated scripts skip. A selected matching script that cannot be read, exceeds limits or contains invalid records must surface a conversion error without a partial transcript. A valid empty list can report zero records.
 - **Files.** The [pending output loop](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L2074-L2169) currently writes JSON. Add a typed text payload and atomic writer. Apply File Filter to the logical TXT basename before prefixing. If paired, explain that the companion follows this selection. Extend both `_split_compound_ext` and [`_split_derivative_name`](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/derivative_layout.py#L186-L194). Include raw path, serialized file, Path ID and output kind in each claim. Retain the actual resolved names after collision handling.
 - **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed.
@@ -45,8 +45,8 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 
 ## Open choices
 
-1. Should LipSyncOthers start checked while master conversion stays off by default?
-2. How should disabled records, duplicates and line breaks appear?
+1. Should TXT include records marked `is_enable = false`? All 11 records in the 1413 sample were enabled. The flag alone cannot establish playback behavior.
+2. How should duplicates and line breaks appear?
 3. Should the first discovery preset cover love only, and which samples would justify expanding it?
 
 This is a planning document. No implementation, new asset acquisition or test execution took place.
