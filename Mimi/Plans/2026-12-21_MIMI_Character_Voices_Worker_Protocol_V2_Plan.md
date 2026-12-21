@@ -1,23 +1,36 @@
 # Mimi character voices in Worker Protocol v2
 
-Give translators the canonical speech guidance for the character speaking each comment. A worker translating Maho should see her glossary guidance once in a turn, even when several lines use it.
+Give translators the canonical speech guidance for the character speaking each comment. A worker translating Maho’s lines should have her Kansai-ben guidance without spending tokens on unrelated voices.
 
 ## In scope
 
-- Use `character_voices` from `v3-safe-external-1`. Preserve the glossary’s own wording for dialect, `calls_yuuki`, `tone` and `tl_guidance` where present.
-- Cover `unit_comments.description` and `room_unit_comments.description`. Respect `exclude_unit_ids` across variants.
-- Keep related sections together within existing turn limits. Preserve snapshot checks and keep both live inputs read-only.
+- Use `character_voices` from `glossary.json` (`v3-safe-external-1`), including dialect, `calls_yuuki`, `tone` and `tl_guidance`.
+- Start with single-speaker descriptions in `unit_comments` (HomeScreen) and `room_unit_comments` (GuildHouse). Leave navi unchanged in the first version.
+- Keep turns coherent, limit repeated context and respect `exclude_unit_ids` for each variant.
 
-## Proposed first version
+## Which variants qualify?
 
-Start with comments whose owner Mimi can resolve. Check both the raw and resolved unit IDs before selecting a voice. For example, skin `139331` resolves to excluded unit `139301`. Checking only the raw ID would miss six comments in the current derived database.
+**Proposal.** Use the resolved owner’s Japanese base name only when it matches one active character’s canonical `jp` exactly. Follow that character’s `voice_id` to the verified glossary. Skip missing or conflicting identities. A display override, alias, target character or name in the dialogue cannot establish the speaker.
 
-Use the existing turn renderer to count and emit one compact speaker record when eligible dialogue appears. Keep the guidance scoped to those descriptions. A profile on comment packs alone can split a character’s turn because the current window builder compares speaker guidance across packs.
+Check `exclude_unit_ids` against both the raw ID and resolved owner. Maho’s exclusion of `139301` also covers skin `139331`. Together they account for 34 descriptions. Every linked occurrence of a deduplicated line must qualify for the same speaker.
+
+| Proposed lookup | Candidate descriptions | Maho |
+|---|---:|---:|
+| Unique canonical base name | 4,357 | 205 |
+| Explicit `db_ref` IDs only | 1,480 | 67 |
+
+These counts come from 14,032 live unit and room descriptions before deduplication or workpack selection. An exact name match can include future variants that share a name but differ in voice. Those depend on exclusions being kept current.
+
+## How a turn could work
+
+For a turn with skills and several Maho comments, show one compact `speaker` record scoped to the comments. A turn containing only skills gets none. The existing equality check can split these sections if only the comment pack has `speaker_guidance`.
+
+**Proposal.** At dispatch, use the checked glossary snapshot and linked contexts to add optional comment guidance before the worker packet is hashed. Keep RT-05 workpacks unchanged. Have the renderer count the record in each trial window and emit it only for eligible dialogue in the final window. Leave the existing v2 glossary behavior intact.
 
 ## Open questions
 
-- Should global navi packs get guidance in the first version? They can mix speakers. Covering them safely requires a way to link each eligible line to its own speaker.
-- Where can Mimi attach the guidance to the verified snapshot while preserving the existing turn boundaries and byte budget?
+- Should variants inherit guidance from a unique canonical base name, or must the glossary list each owner ID explicitly?
+- Which voice fields are worth sending once per turn?
 
 ## References
 
