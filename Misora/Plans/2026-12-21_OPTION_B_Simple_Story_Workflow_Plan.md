@@ -19,28 +19,33 @@ After a CDN update, open one story list in Misora or from the command line. See 
 
 On this PC the game’s `BepInEx\Translation` points to `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation`. Scan its `en\RedirectedResources` folder once. **Installed** means the file is present in that game-facing folder. Playback in the client remains unverified.
 
-### Proposed detection rules
+### One marker in `!!Index.md`
 
-**Global takes priority.** Match the exact relative path in the `##CR ignore` section of PriconneRe-TL’s `.gitignore`. Preserve leading zeros. Git tracking alone cannot distinguish the two sources. Recheck the match before installation so a new Global file wins over an older workpack.
+**Use the existing `RedirectedResources/!!Index.md` as the only record of Misora installations.** Keep its story headings, notes and hand-written entries. No separate database, JSON index or file fingerprints are needed for these labels. Option A still performs its normal verification.
 
-| Example | What the list shows | Action |
+Proposed example using the existing list format. The first line is an existing manual entry. The second illustrates a future installation.
+
+```markdown
+- storydata_1419001
+- storydata_7023000 (Misora)
+```
+
+After a successful install, append `(Misora)` to the matching entry or add one marked line if absent. Preserve leading zeros. A rescan only reads the file. Repeated runs must never duplicate entries. If the marker cannot be saved, report the installed file and the missing label so the operator can correct it without reinstalling.
+
+### Proposed scan order
+
+| Evidence | Display | Default action |
 | --- | --- | --- |
-| `0000011` has a file and an exact Global marker | Installed · Global | Skip |
-| `1419001` has a file and a Manual index entry, with no Global marker | Installed · Manual | Skip by default |
-| `7023000` after a hypothetical Misora install, with matching file contents | Installed · Misora | Skip |
-| The installed `7023000` file later changes | Installed · Changed since Misora install | Keep it and flag the change |
-| A recorded Misora output is missing | Not installed | Check for a valid local result before queuing |
-| A Global marker exists but the file is missing | Global · File missing | Skip and show the discrepancy |
+| Exact path under `##CR ignore` in `.gitignore` | Global, with file presence shown separately | Always skip |
+| Other installed bundle with `(Misora)` beside its ID | Installed · Misora | Skip |
+| Other installed bundle without the marker | Installed · Manual | Skip |
+| Entry in `!!Index.md` without its bundle | Listed · File missing | Show the discrepancy and check for a verified result |
 
-**Keep one small index of current installations.** Each entry needs only the seven-digit story ID as text and the SHA-256 fingerprint of the installed bundle. Option A already returns [`output_bundle_sha256`](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/core/story_batch/rebuild.py#L294-L325) after reopening the rebuilt file. Record that value only after a successful install and a match at the destination. Keep previous workpacks, timestamps, prompts and job history out of this decision.
-
-On each scan, compare the installed file with its recorded fingerprint. A mismatch shows a change, without guessing who made it. If the index cannot be read or saved, report that problem and protect existing files. Use **Manual** for known manual entries and **Unknown** when origin is unclear. Neither case permits automatic replacement.
-
-**Proposed location.** Keep `docs/misora/story-installs.json` in PriconneRe-TL, outside the game folder. A normal commit containing the index and its matching bundles would carry the labels to another checkout. A local index also works for repeat runs on one PC, but loses that portability. Neither option needs automatic Git operations.
+Check Global first, including when a worker returns an older result. For other files, Manual is the default label. The marker records how a story was installed. Editing the bundle later leaves that label unchanged until someone edits the line. This tradeoff keeps the list easy to maintain by hand.
 
 ### Local evidence
 
-On 2026-12-21 the local checkout at `a0c9054` contained 2,371 top-level files matching `storydata_<seven digits>.unity3d`. Of those, 2,367 matched Global markers. The remaining four (`1419001`–`1419004`) appear in `!!Index.md`. Eight other entries in that index (`5222000`–`5222007`) had no corresponding installed file. An index entry alone cannot establish installation or readiness.
+On 2026-12-21 the local checkout at `a0c9054` contained 2,371 top-level files matching `storydata_<seven digits>.unity3d`. Of those, 2,367 matched Global markers. The remaining four (`1419001`–`1419004`) appear in `!!Index.md`. Eight entries for event 104 (`5222000`–`5222007`) appear in both the index and CDN manifest `10071810`. The local CDN story folder and `RedirectedResources` contained none of those eight bundles. The `Event/5222-104` directory was empty. The meaning of these hand-written entries is still open.
 
 ## What Option A already provides
 
@@ -48,7 +53,7 @@ On 2026-12-21 the local checkout at `a0c9054` contained 2,371 top-level files ma
 
 ## Open questions
 
-- Should the Misora index travel with PriconneRe-TL or stay local to one PC?
+- What does a hand-written entry with no installed bundle mean for the queue, as in event 104?
 - How should Misora flag a change to an individual CDN source?
 - What confirms **Ready to install** after a worker returns a translation?
 - Which files may leave the machine for Web and ZIP, and where should the Web worker return its result?
