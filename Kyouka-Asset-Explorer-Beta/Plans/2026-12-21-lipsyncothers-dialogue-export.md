@@ -41,7 +41,45 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 - **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed.
 - **Retention and retry.** Use [the cleanup veto](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/raw_cleanup.py#L68-L76) for participating bundles, including successful conversion, so one-shot cleanup cannot delete the source. Keep raw success separate from output failure. Preserve filter, literal mode, content profile and outstanding converter in retry state. Current [local completion](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/dataminer.py#L2991-L3008) can mark an error-free job resolved. A disabled converter or unrelated success must leave an earlier LipSync failure pending.
 
-## Acceptance evidence for a later implementation
+## Proposed implementation stages
+
+Start with a read-only sample check. Build the reader and writer together behind an internal entry point, then connect them to the conversion pipeline. Expose the checked option only when raw retention and retry are safe. These are review stages within one proposed feature PR. They do not reserve separate patch numbers.
+
+### 1. Confirm the record contract
+
+**Inputs and scope.** Use the 1413 report and the cached samples described above. No source edits or new downloads are needed for this step. Trace one record from the TypeTree to its proposed TXT span and JSON metadata. Check actual types before choosing how to serialize `voice_id`, `time` and `face`. Keep source indices as the join key within an object.
+
+**Exit.** Document the available sample identities, observed fields and exceptions. Record unavailable controls as unverified. If two variants disagree, support the proven shape first and report the incompatible shape explicitly. Do not add a filename rule to the parser.
+
+### 2. Build the paired export from one object
+
+**Depends on 1.** In `src/monobehaviour_extractors.py`, separate recognition and bounded record validation from rendering. Carry one logical pair through the pending output loop. In `src/derivative_layout.py`, resolve both claims before generating the final map. Reuse the existing bundle context passed by [AssetBundle](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/asset_bundle.py#L823-L841). Compute the raw digest once per participating bundle. Keep the writer internal until stage 3.
+
+**Exit.** In `tests/test_monobehaviour_extractors.py` and layout coverage, reconstruct each source string from its JSON span, including empty, disabled, repeated, multibyte and multiline values. Show that a filename alone cannot trigger extraction. Simulate name collisions, cancellation and a failed second file install. Preserve an existing good pair or report a detectable conflict. No partial pair counts as success.
+
+### 3. Protect the raw bundle and failed work
+
+**Depends on 2.** Connect the dispatcher in `src/asset_bundle.py` and propagate a bounded LipSyncOthers outcome through `src/dataminer.py`. Apply `src/raw_cleanup.py`'s existing veto as soon as a participating object is identified, before a skip or error can let another successful output justify deletion. A disabled, filtered or cancelled operation supplies no evidence that an older failure was fixed.
+
+[Failure identity](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/dataminer.py#L282-L299) already includes the filter, literal mode and content profile. It does not identify the failed converter. Propose an optional converter discriminator for new LipSyncOthers failures, with the old identity for existing records. Carry it through queue merge, retry grouping and resolution for CDN and local runs. Resolve only the corresponding failure after all selected LipSyncOthers objects succeed or their existing pairs verify. Preserve the public result shape for existing callers and avoid parsing log strings.
+
+**Exit.** In `tests/test_pipelined_dataminer.py` and `tests/test_download_reliability.py`, fail the JSON write in a mixed bundle after raw success. Run another converter successfully with LipSyncOthers disabled. The raw SHA-256 and pending failure must survive both runs, including with one-shot cleanup enabled. Retry under the original scope and verify that only the repaired failure clears. Check legacy queue entries, cancellation and resource release.
+
+### 4. Expose conversion and discovery together
+
+**Depends on 3.** Add `convert_lipsyncothers` to `src/config.py`, `src/preset_store.py` and `src/preset_capabilities.py`. Wire Settings and preset round trips in `src/gui.py`, the quick control in `src/ui/download_right_panel.py` and the request in `src/ui/local_converter_tab.py`. Include it in Unity conversion eligibility and explicitly disable it in specialized jobs such as the Spine helper. Keep the master switch independent.
+
+In `src/cli.py`, add the preset, interactive prompt and status. Propose `--lipsyncothers` and `--no-lipsyncothers` as per-run overrides. Omission follows settings. Neither flag enables master conversion. Check `src/preset_resolver.py`, the localized labels and `src/ui/quick_guide_dialog.py` against the new preset. Default its content profile to All so the existing Japanese-text inventory filter cannot hide a compatible object. Users can still narrow the profile.
+
+**Exit.** Verify raw-only, checked, explicit opt-out, TextAssets off, older presets, save/reload and local conversion. Check non-Unity presets and Spine-only jobs for unintended activation. Exercise the preset and custom filters in GUI and CLI. Focus on the existing config migration, preset store, resolver, capability, GUI settings, Local Converter, Quick Guide and CLI tests.
+
+### 5. Verify the complete workflow and prepare review
+
+**Depends on 4.** On an isolated copy of the verified raw 1413 bundle, run the end-to-end checks below. Compare the generic export through `src/unity_text_export.py` with its baseline. Keep that exporter, the Story parser and the inventory schema unchanged. Record unavailable real samples separately from synthetic coverage. Run focused regressions, then the full suite and compile/import checks when authorized for the implementation.
+
+**Exit.** Report the exact tested revision, preview counts, raw digest comparison, record and output counts, retry outcome and any unverified cases. Update the owning Unity pipeline ledger and usage guidance in the implementation PR. Recheck main and PR 186 before promotion, coordinate the next patch across the three version files and verify CI at the actual PR head.
+
+## End-to-end acceptance evidence
 
 - On manifest 10071810, expect the preset to preview 356 numeric `love` candidates and exclude other families. A compatible object selected outside that pattern must produce the same record content and retain its own provenance. An unrelated script inside a matching filename must produce no LipSyncOthers output. Use synthetic fixtures if needed and label real-file coverage separately.
 - Preview exactly one 1413 target with the narrow filter. Verify the raw SHA-256 before and after. Reconstruct all 11 original strings from output in index order and check the voice map against the report. For each record, require byte equality with the stored string encoded as UTF-8. Compare the observed extra escape only in a separate capture check. Confirm the generic exporter still returns its original 11 rows.
