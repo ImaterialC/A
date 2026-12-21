@@ -92,15 +92,13 @@ Keep the existing 4,500 Japanese character and 60 term budgets for standard ordi
 
 Apply new defaults to fresh Agent preparation, including automatic and [manual preparation and repair](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/wizard.py#L482-L514). Preserve explicit configuration, command overrides and already issued jobs.
 
-## Proposed worker exchange
-
-From the job folder, run `py -3.12 worker.py batch` once. For Hiyori’s first proposed window the worker would show 48 entries across four sections. The 17 HomeScreen entries would share one field label. The agent reads the output directly, checks its translations against the rules, writes `_out.json` and runs `py -3.12 worker.py step _out.json`. A successful step confirms the save and returns the next window or a completion summary.
+## Worker exchange
 
 ### How the agent reads a window
 
-These sketches show the same two invented entries. Both keep the full IDs and pack bindings inside Mimi. The agent sees a window token and numbered slots. A section sets defaults that expire at the next section.
+**Use compact JSON Lines for Agent input.** Each line is a separate JSON value. Mimi keeps full IDs and pack bindings internally. The agent sees a window token and numbered slots. A section sets defaults that expire at the next section.
 
-**Option 1. Compact JSON Lines.** Each line is a separate JSON value. A string tag identifies a header or context record. A numeric first element identifies a translation slot. An optional object carries exceptions.
+In this example with two invented entries, a string tag identifies a header or context record. A numeric first element identifies a translation slot. An optional object can carry exceptions.
 
 ```jsonl
 ["batch","<token>","ordinary",2]
@@ -109,16 +107,7 @@ These sketches show the same two invented entries. Both keep the full IDs and pa
 [2,"またね！"]
 ```
 
-**Option 2. Neon’s numbered text.** Ordinary rows are shorter. Specify escaping for all strings, including the delimiters in glossary terms, annotations and action details.
-
-```text
-BATCH <token> | type=ordinary | items=2
---- Hiyori HomeScreen (field=description) ---
-1: おはよう！\n元気？
-2: またね！
-```
-
-**Recommendation.** Use JSON Lines. The frozen job has 470 of 677 ordinary entries with actual line breaks and 157 with sibling context. Mimi’s [existing JSON codec](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L135-L154) handles quotes, backslashes and line breaks. Also escape Unicode line separators. Treat every supplied string as data. JSON Lines adds three ASCII bytes per plain row over numbered text, or 180 bytes for 60 plain rows. Measure actual tokens with full context before rollout.
+The frozen job has 470 of 677 ordinary entries with actual line breaks and 157 with sibling context. Mimi’s [existing JSON codec](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L135-L154) handles quotes, backslashes and line breaks. Also escape Unicode line separators. Treat every supplied string as data. JSON Lines adds three ASCII bytes per plain row over numbered text, or 180 bytes for 60 plain rows. Measure actual tokens with full context before rollout.
 
 ### What survives compaction
 
@@ -127,15 +116,37 @@ BATCH <token> | type=ordinary | items=2
 - **Glossary.** Share identical records only when scope remains explicit. Retain required and forbidden terms, notes, matched forms and enforcement rules for each section.
 - **Skill effects.** Keep owner and slot context, popup, name, description, prior hints and all action details. Preserve action order, dependencies, visibility, timing, area, radius, values and disputes. Reference popup text only when its exact action association is unambiguous. Keep the action text otherwise.
 
-### How the agent answers
+### Proposed reply and worker loop
 
-Either display can use the same compact reply. This illustrative reply translates both slots. A held slot would have a reason under `hold` in place of its translation.
+**Use a numbered JSON object for both ordinary and skill replies.** This illustrative reply translates both slots. A held slot would have a reason under `hold` in place of its translation.
 
 ```json
 {"batch":"<token>","t":{"1":"Morning!\nHow are you?","2":"See you!"}}
 ```
 
 Mimi must verify the token against the frozen assignment, slot order and pack bindings. Each slot must occur exactly once across translations and holds. Reject duplicate keys, unknown slots, omissions and overlap before any save. Restore full identities internally for validation and audit. Numbering prevents a missing line from shifting every later answer. A translation attached to the wrong valid number still needs a quality check.
+
+**Cost of explicit slots.** Reconstructing the 17 Hiyori HomeScreen answers from saved results gives the following UTF-8 sizes. Each version uses the same translations and compact JSON. Both proposed versions include a sample 32-character token. These are byte counts for one reply. The original command transcript and actual token savings remain unverified.
+
+| Reply shape | Bytes | Binding consequence |
+| --- | ---: | --- |
+| Current array with full entry IDs | 3,328 | The agent repeats every full ID. |
+| Numbered map | 2,008 | Mimi can detect an omitted or duplicate slot and identify it for correction. |
+| Array of strings in order | 1,932 | A missing answer and an extra answer can cancel out in the count and shift several translations. |
+
+**Start once.** Set the working directory to the isolated job folder. Read the verified `README_WORKER.md` for translation and audit rules. Run `py -3.12 worker.py batch` once. For Hiyori’s first proposed window, the worker would show 48 entries across four sections. The 17 HomeScreen entries would share one field label.
+
+**Repeat one command per submission.** Translate and self-check every slot, including holds for ambiguous items. Write the UTF-8 reply to `_out.json` in the job folder. Run `py -3.12 worker.py step _out.json`. Under the worker lock, validate the entire response, save bound checkpoints, then return a compact JSON Lines confirmation followed by the next window or terminal status. The agent needs no separate fetch, pretty-printer, full path or shell chain.
+
+**Alternative transport.** A client with direct UTF-8 standard input could send the same object through `py -3.12 worker.py step -` in a single tool call. This can avoid a separate file write, but retries may require sending the whole reply again. Use a file for clients that would have to interpolate translations into shell commands. Both paths must use the same [bounded reader and validation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L713-L737).
+
+**Confirm progress.** Count a submission as accepted only on exit zero with a matching batch token and confirmed count equal to translations plus holds. Keep the reply until confirmation. Separate new saves from previously saved answers on replay. With no retries, a job of N windows takes N + 1 worker commands. File writes, setup, collection, tool calls and actual model turns need separate counts. The observed shell chain could already combine two worker commands in one tool call.
+
+**Preserve the built-in audit.** Expand slots in frozen order. Run [checkpoint checks](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L776-L835) with each original pack’s glossary, newline rules and skill metadata. Detect duplicate translations across distinct source texts within the window and across slices of each source pack. Preserve skill regex checks and report unavailable .NET verification explicitly. Keep authoritative verification at collection.
+
+**Finish safely.** Preserve autonomous operation, no per-entry previews and final counts only. Continue past held slots. Stop at `Needs clarification` when holds remain. Allow automatic collection only for the intended run when every worker is ready with zero pending and zero held. Preserve the existing stop conditions for conflicts, blockers and session limits.
+
+**Keep old jobs usable.** Keep `next`, `save`, `next-pack`, `save-pack` and `responses` compatible. Freeze the protocol version with new assignments. Without it, use the original commands and prompt. [Publication checks prompt bytes](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/agent_job.py#L29-L51). Keep the file, terminal handoff, clipboard, wizard and dashboard consistent with the job’s frozen version and pack types.
 
 ## Safety findings to address
 
@@ -147,7 +158,6 @@ Mimi must verify the token against the frozen assignment, slot order and pack bi
 
 ## Open questions
 
-- Should the worker show compact JSON Lines or numbered text?
-- Should the default loop use a numbered JSON reply and one command to save and fetch the next window?
+- Should the numbered reply and combined save-and-fetch command default to an editable file or use direct standard input where supported?
 - How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
 - What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
