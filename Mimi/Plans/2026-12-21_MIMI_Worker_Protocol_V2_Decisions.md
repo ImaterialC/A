@@ -116,7 +116,7 @@ The frozen job has 470 of 677 ordinary entries with actual line breaks and 157 w
 - **Glossary.** Share identical records only when scope remains explicit. Retain required and forbidden terms, notes, matched forms and enforcement rules for each section.
 - **Skill effects.** Keep owner and slot context, popup, name, description, prior hints and all action details. Preserve action order, dependencies, visibility, timing, area, radius, values and disputes. Reference popup text only when its exact action association is unambiguous. Keep the action text otherwise.
 
-### Proposed reply and worker loop
+### Reply and worker loop
 
 **Use a numbered JSON object for both ordinary and skill replies.** This illustrative reply translates both slots. A held slot would have a reason under `hold` in place of its translation.
 
@@ -138,7 +138,7 @@ Mimi must verify the token against the frozen assignment, slot order and pack bi
 
 **Repeat one command per submission.** Translate and self-check every slot, including holds for ambiguous items. Write the UTF-8 reply to `_out.json` in the job folder. Run `py -3.12 worker.py step _out.json`. Under the worker lock, validate the entire response, save bound checkpoints, then return a compact JSON Lines confirmation followed by the next window or terminal status. The agent needs no separate fetch, pretty-printer, full path or shell chain.
 
-**Alternative transport.** A client with direct UTF-8 standard input could send the same object through `py -3.12 worker.py step -` in a single tool call. This can avoid a separate file write, but retries may require sending the whole reply again. Use a file for clients that would have to interpolate translations into shell commands. Both paths must use the same [bounded reader and validation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L713-L737).
+**Keep the reply editable.** Use the [bounded file reader](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L713-L737) and protect job inputs, worker state and results. Put one numbered answer per line within the single JSON object to make corrections easy. The `_out.json` file is a draft the agent may edit until accepted. Keep the existing stdin behavior of legacy commands.
 
 **Confirm progress.** Count a submission as accepted only on exit zero with a matching batch token and confirmed count equal to translations plus holds. Keep the reply until confirmation. Separate new saves from previously saved answers on replay. With no retries, a job of N windows takes N + 1 worker commands. File writes, setup, collection, tool calls and actual model turns need separate counts. The observed shell chain could already combine two worker commands in one tool call.
 
@@ -148,16 +148,34 @@ Mimi must verify the token against the frozen assignment, slot order and pack bi
 
 **Keep old jobs usable.** Keep `next`, `save`, `next-pack`, `save-pack` and `responses` compatible. Freeze the protocol version with new assignments. Without it, use the original commands and prompt. [Publication checks prompt bytes](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/agent_job.py#L29-L51). Keep the file, terminal handoff, clipboard, wizard and dashboard consistent with the job’s frozen version and pack types.
 
+### Proposed recovery rules
+
+**Reject invalid replies before saving anything.** Suppose slot 47 of 60 loses a required placeholder. Return a nonzero exit, identify slot 47 and the missing placeholder, and keep the same token and mapping. The agent edits just that answer in `_out.json` and retries `step` once. Recheck all 60. The other 59 answers stay in the file and need no regeneration. Saving the 59 immediately would complicate whole-window checks and slot numbering.
+
+**If a single translation still fails,** the proposed fallback lets the agent explicitly move that slot from `t` to `hold` with a short, specific reason. Recheck the whole reply once. Count the hold separately, continue with later windows and block automatic application until the hold is resolved. The alternative is to stop at the failed window and retain the draft for review. Never turn invalid text into a saved translation or silently create a hold.
+
+**Stop on broader failures.** Never use holds to bypass invalid membership, a stale token, conflicting checkpoints, changed inputs, repeated translation collapse or a broken verifier. Return compact diagnostics without echoing the full window. A malformed draft can be fixed without advancing. A binding conflict requires a fresh state check.
+
+**Bind the displayed window.** Store a protected record under the worker lock. Bind the token to the run, worker, assignment, rules, protocol, revision, ordered pack digests, bindings and exact slot identities. Verify the full values against [the frozen inputs](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py). A short token is only a lookup key. Repeated `batch` calls must return the same pending window until valid progress changes it. A [reopened hold](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/agent_job.py#L144-L162) invalidates earlier tokens, even if the same IDs appear again.
+
+**Recover interrupted writes.** The [worker writes checkpoints individually](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L832-L846). Before the first write, durably record the validated mapping, previous state and digest of the canonical reply outside `results`. Mark completion only after verifying every expected checkpoint. Keep the last completed receipt through the next fetch. Protect that state against input substitution and concurrent writes.
+
+| What happened | Response to retry |
+| --- | --- |
+| Process stopped after 20 of 60 writes | Recheck the original reply and all bindings. Verify the 20 saved records against it, then write the missing 40. Never renumber the remaining entries. |
+| All 60 saved, confirmation lost | For the same last token and identical answers, report 60 confirmed, 60 already saved. Show the current next window or terminal status. |
+| Changed draft after a write, stale reply, or unexpected records | Reject the conflict without overwriting results. Preserve evidence for recovery. Never trust the counts cache as a receipt. |
+
+**Keep incomplete writes invisible to collection.** [Observation scans twice](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/agent_job.py#L63-L90), so a crash can leave the same incomplete set visible on both scans. Coordinate observation, reopening, legacy writes and collection with the worker lock and the durable record. Reject an unfinished save even after the lock is released. Avoid taking the same lock twice when reopening. Preserve explicit operator recovery for verified, completed windows.
+
 ## Safety findings to address
 
 - **Grouping.** The [ordinary packet](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L216-L242) lacks a unit ID. Freeze verified ownership for all linked occurrences. [Some global rows have character links](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/extract/relations.py#L148-L173). Use cross-character grouping only for confirmed neutral fields without conflicting links or guidance, or for dedicated skill effects.
 - **Glossary coverage.** The [skill glossary matcher](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L70-L108) stops at 40 terms. Check all matches before enlarging a skill pack. A smaller window must retain all required terms, including those for [isolated v3 entries](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/workpack/v3_batching.py#L522-L532).
 - **Reuse.** [Manual selection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L277-L336) uses the latest shared generation. Check that reused packs fit the destination mode’s limits.
-- **Retries.** The [worker](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L832-L846) validates the request before saving individual files. A crash can leave a saved prefix. A retry must recognize the original assignment and slot mapping, verify existing answers and reject stale replies after a hold reopens.
 - **Collection.** [Automatic collection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L473-L502) can close a partially recovered job. Distinguish normal completion of the intended run from deliberate recovery.
 
 ## Open questions
 
-- Should the numbered reply and combined save-and-fetch command default to an editable file or use direct standard input where supported?
-- How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
+- If one translation still fails after a targeted retry, should the agent explicitly hold that slot and continue, or stop with the window unsaved?
 - What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
