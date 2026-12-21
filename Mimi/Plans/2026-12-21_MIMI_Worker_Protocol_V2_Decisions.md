@@ -26,20 +26,39 @@ The frozen 710-entry assignment contains 677 ordinary entries and 33 skill effec
 
 The [default scheduler](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L256-L357) is a separate case from the observed 55-pack assignment. The two proposed Hiyori turns could also fit the original six packs by entry and character count. Measure storage savings and turn savings separately.
 
-### Proposed job budget
+### Automatic Agent jobs
 
-Aim for 250 ordinary entries and allow up to 300 to finish a character already started. Hiyori (89), Yui (87) and Akari (82) total 258. Keep paired skill effects on a separate bounded allowance and count shared effects once. Preserve explicit pack limits. Measure the number of job starts as well as turns within each job.
+**Target 250 ordinary entries per job, with a hard ceiling of 300.** Finish a character already started when it fits. Once the job reaches 250, start the next character in a new job. Paired skill effects have a separate allowance.
+
+In the frozen order, Hiyori (89), Yui (87) and Akari (82) total 258. The 677 ordinary entries would form three jobs of 258, 258 and 161 if eligibility and ordering stayed fixed. This is a count projection. Measure job launches, worker exchanges and actual agent turns separately.
+
+**Proposed scheduling details.** Count representative entries shown to the agent after deduplication. Exclude linked copies filled in by Mimi. Replace both the early row limit and the later pack quota for automatic Agent selection. Preserve explicit pack limits. If a whole character would push the job over 300, start it in the next job. Split a character larger than 300 at a safe boundary and resume it first. Count each shared skill group once.
+
+### Ordinary entries per turn
+
+A window is the set of entries the agent sees and answers together. Start with one character per ordinary window and allow several categories when the voice and instructions agree. The 10 characters in the frozen assignment have 52 to 89 ordinary entries each.
+
+| Proposed maximum | Minimum ordinary windows by count | Effect on this assignment |
+| ---: | ---: | --- |
+| 50 | 20 | Every character takes two windows. |
+| 60 | 15 | Five characters fit in one window each. |
+| 65 | 14 | Kyouka also fits in one window. |
+| 90 | 10 | Every character fits by count alone. |
+
+**Recommendation for the pilot.** Try 60 entries, 3,500 Japanese characters and 12,000 UTF-8 bytes of complete output from the worker, whichever binds first. Allow smaller windows for context, reply length and glossary limits. The counts above exclude skill effects, retries and tool calls. They do not predict translation quality.
 
 ## Safety findings to address
 
 - **Grouping.** The [ordinary packet](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L216-L242) lacks a unit ID. Freeze verified unit metadata for grouping. Missing speaker guidance alone cannot establish that two lines share a voice.
+- **Glossary coverage.** The [skill glossary matcher](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/skill/workflow.py#L70-L108) stops at 40 terms. Check all matches before enlarging a skill pack. A smaller window must retain all required terms, including those for [isolated v3 entries](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/workpack/v3_batching.py#L522-L532).
+- **Reuse.** [Manual selection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L277-L336) uses the latest shared generation. Check that reused packs fit the destination mode’s limits.
 - **Retries.** The [worker](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py#L832-L846) validates the request before saving individual files. A crash can leave a saved prefix. A retry must recognize the original assignment and slot mapping, verify existing answers and reject stale replies after a hold reopens.
 - **Collection.** [Automatic collection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L473-L502) can close a partially recovered job. Distinguish normal completion of the intended run from deliberate recovery.
 
 ## Open questions
 
-- How should automatic job selection balance finishing a character against keeping jobs short?
-- Which context boundaries and size limits keep ordinary dialogue and skill effects reliable?
+- What maximum number of ordinary entries should the agent handle per turn?
+- Which character and context boundaries should apply, and how should paired skill effects be budgeted?
 - Should stored pack changes also apply to ZIP and GitHub jobs?
 - How should the worker handle an invalid answer, a stale reply or a retry after an interrupted save?
 - What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
