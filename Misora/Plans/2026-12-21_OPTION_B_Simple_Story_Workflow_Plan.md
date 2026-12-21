@@ -19,6 +19,8 @@ After a CDN update, open one story list in Misora or from the command line. See 
 
 ### Proposed scan order
 
+Read the selected `storydata2_assetmanifest` and match `a/storydata_<ID>.unity3d` to `D:\CDN\a\storydata\assetbundle\<ID>.unity3d` and `RedirectedResources/storydata_<ID>.unity3d`. Start with seven-digit IDs. Include installed and indexed IDs even when absent from the manifest. Preserve leading zeros and leave movies and other asset types out of this list. Open Unity bundles only for selected work.
+
 | What Misora finds | What the user sees | Default action |
 | --- | --- | --- |
 | An exact Global path under `##CR ignore` in `.gitignore` | Global, with installation status | Always skip |
@@ -48,6 +50,8 @@ After a successful automated install, add the marked line once. Scans leave the 
 
 ### Local evidence
 
+The local `10071810` manifest lists 9,541 seven-digit story IDs. Of these, 9,533 had a local CDN source and 7,163 had a local source without an installed file. These are candidates before checking completed and queued work. The [sample story](../sample/7023000.unity3d) matches the local CDN file byte for byte.
+
 On 2026-12-21 the local checkout at `a0c9054` contained 2,371 top-level files matching `storydata_<seven digits>.unity3d`. Of those, 2,367 matched Global markers. The remaining four (`1419001`–`1419004`) appear in `!!Index.md`. Eight entries for event 104 (`5222000`–`5222007`) appear in both the index and CDN manifest `10071810`. The local CDN story folder and `RedirectedResources` contained none of those eight bundles. The `Event/5222-104` directory was empty. These eight belong under **Translated · Not installed · Manual**. Show which files are missing and skip dispatch.
 
 ## What Option A already provides
@@ -62,9 +66,24 @@ On 2026-12-21 the local checkout at `a0c9054` contained 2,371 top-level files ma
 
 | Choice | Operator action | Where the answer goes |
 | --- | --- | --- |
-| Web via GitHub MCP | Publish the selected prompts to a private GitHub location and copy the worker instructions | Worker commits answers beside the prompts. Misora retrieves the expected responses on request. No PR or merge needed. |
+| Web via GitHub MCP | Publish selected prompts under `ImaterialC/Mimi` → `Misora/` and copy the worker instructions | The worker commits responses in the same story folder. **Verify & Install** fetches those answers. |
 | ZIP | Send the generated ZIP and select the returned ZIP | Misora reads the expected response files into the local workpack. |
 | Local Agent | Copy the instructions with the local workpack path | The agent writes responses directly in that folder. |
+
+### Web via GitHub MCP
+
+**Use the private [ImaterialC/Mimi](https://github.com/ImaterialC/Mimi) repository, under `Misora/` only.** This folder holds the Web exchange. Misora uses its own Option A files independently of the Mimi application.
+
+For example, the first part of story `7023000` would use these paths on `main`.
+
+```text
+Misora/7023000/part_001.prompt.md
+Misora/7023000/responses/part_001.response.txt
+```
+
+One folder per story keeps the instructions short. Each extra part uses Option A’s existing numbering. Reopening an outstanding assignment reuses its prompt. Avoid replacing pending work. Copy only expected response files into the matching local workpack. Use direct commits if permitted, without per-worker branches, PRs or a separate task ledger.
+
+The private repository’s `main` at `cc12f96` had no tracked `Misora/` folder. Direct write access for the local publisher and the Web worker remains unverified. Check both with a small sample before sending real work. A failed transfer leaves the local package available for ZIP or Local Agent.
 
 ## Verify & Install
 
@@ -78,6 +97,8 @@ Use [Option A’s rebuild operation](https://github.com/ImaterialC/Misora-Editor
 
 Add **Tools → Story Translation…** beside the [existing batch command](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/ui/mixins/chrome.py#L372-L379). The existing [Batch Translate Story](https://github.com/ImaterialC/Misora-Editor/blob/55c5174db5169f1f5e5d0846c23a511071d5bba8/misora.py#L13430-L13435) requires an open document. The new list opens independently. One shared Python workflow supplies scan, dispatch and **Verify & Install** to the dialog and CLI. The Windows launcher simply forwards CLI arguments.
 
-## Open questions
+## How to check the workflow
 
-- Which private repository should host Web prompts and responses? A dedicated Misora branch in the existing private `ImaterialC/Mimi` repository avoids extra setup. A separate private repository keeps worker access independent.
+For a first walkthrough, use a copy of `7023000` and a temporary translation folder. Follow a clean result through **Verify & Install** and reopen the list from the other entry point. Expect one installed bundle, one marked entry and no repeat dispatch. Each route should accept the same answer for the same exported prompt.
+
+Check that a Global story stays untouched, an indexed Manual story with no bundle stays out of the queue and an incomplete answer produces no installation or index entry. A scan alone must leave all inputs unchanged.
