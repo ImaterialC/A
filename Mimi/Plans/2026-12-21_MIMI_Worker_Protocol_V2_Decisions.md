@@ -148,13 +148,15 @@ Mimi must verify the token against the frozen assignment, slot order and pack bi
 
 **Keep old jobs usable.** Keep `next`, `save`, `next-pack`, `save-pack` and `responses` compatible. Freeze the protocol version with new assignments. Without it, use the original commands and prompt. [Publication checks prompt bytes](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/agent_job.py#L29-L51). Keep the file, terminal handoff, clipboard, wizard and dashboard consistent with the job’s frozen version and pack types.
 
-### Proposed recovery rules
+### Recovery rules
 
 **Reject invalid replies before saving anything.** Suppose slot 47 of 60 loses a required placeholder. Return a nonzero exit, identify slot 47 and the missing placeholder, and keep the same token and mapping. The agent edits just that answer in `_out.json` and retries `step` once. Recheck all 60. The other 59 answers stay in the file and need no regeneration. Saving the 59 immediately would complicate whole-window checks and slot numbering.
 
-**If a single translation still fails,** the proposed fallback lets the agent explicitly move that slot from `t` to `hold` with a short, specific reason. Recheck the whole reply once. Count the hold separately, continue with later windows and block automatic application until the hold is resolved. The alternative is to stop at the failed window and retain the draft for review. Never turn invalid text into a saved translation or silently create a hold.
+**Hold one unresolved translation and continue.** After one targeted retry, the agent moves the failing slot from `t` to `hold` with a short, specific reason. Recheck the entire reply before saving. In the example, confirm 60 slots, count 59 translations and one hold, then return the next window. Stop if revalidation still fails. Never silently create a hold. Block automatic application until the hold is resolved.
 
 **Stop on broader failures.** Never use holds to bypass invalid membership, a stale token, conflicting checkpoints, changed inputs, repeated translation collapse or a broken verifier. Return compact diagnostics without echoing the full window. A malformed draft can be fixed without advancing. A binding conflict requires a fresh state check.
+
+### Proposed safeguards for retries and collection
 
 **Bind the displayed window.** Store a protected record under the worker lock. Bind the token to the run, worker, assignment, rules, protocol, revision, ordered pack digests, bindings and exact slot identities. Verify the full values against [the frozen inputs](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/protocol.py). A short token is only a lookup key. Repeated `batch` calls must return the same pending window until valid progress changes it. A [reopened hold](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/agent_job.py#L144-L162) invalidates earlier tokens, even if the same IDs appear again.
 
@@ -175,7 +177,41 @@ Mimi must verify the token against the frozen assignment, slot order and pack bi
 - **Reuse.** [Manual selection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L277-L336) uses the latest shared generation. Check that reused packs fit the destination mode’s limits.
 - **Collection.** [Automatic collection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L473-L502) can close a partially recovered job. Distinguish normal completion of the intended run from deliberate recovery.
 
+## Proposed rollout criteria
+
+### What the frozen job establishes
+
+The assignment contains 710 saved English translations and zero holds. Reconstructing replies at the original 55 pack boundaries isolates the effect of changing the reply format. The numbered versions assume one 32-character token per pack. All versions use the same English.
+
+| Reply format | Total UTF-8 bytes | Reduction from compact v1 |
+| --- | ---: | ---: |
+| v1 arrays with two-space indentation | 135,428 | Larger by 10.5% |
+| v1 compact arrays | 122,593 | Baseline |
+| v2 numbered maps, one answer per line | 70,705 | 42.3% |
+| v2 compact numbered maps | 69,885 | 43.0% |
+
+Neon’s 135,428-byte figure matches the indented reconstruction. Only the last draft survives in the job folder. The table measures reconstructed bytes, so the exact formatting of all 55 submissions remains unknown. Keeping one answer per line costs 820 bytes across the sample and makes a targeted edit easier.
+
+The count limits alone allow as few as 15 ordinary windows and three skill windows in the projected three jobs. Actual context and byte limits may require more. Neon’s 19-window projection used a different display and scheduling policy. Neither projection establishes a model turn count.
+
+### How to decide whether to release
+
+**Proposed minimum.** Require at least 40% fewer input tokens, 40% fewer output tokens and 40% fewer agent turns on the same 710 entries. Measure each independently. Aim for 50% on all three. A stricter alternative requires 50% on each before rollout. A miss calls for investigation and a repeat comparison with the same safeguards.
+
+1. **Isolate wire costs.** Replay the same frozen sources, glossary, context and accepted answers with one named tokenizer and version. Compare compact v1 against v2 at identical pack boundaries, then enable windowing. Include headers, confirmations, escaping and any extra detail pages. Report pretty-printed v1 separately so whitespace cannot inflate the primary savings.
+2. **Measure the full job.** Run matched v1 and v2 trials in isolated copies with the same model, settings, tools, eligible entries and starting state. Include every job launch, rule read, tool result, draft, retry, hold resolution and final handoff. Compare normal operation for each version over all 710 entries. Keep the historical 55-pack replay separate from a comparison of automatic scheduling defaults.
+3. **Count model usage directly.** Sum reported input and output tokens across requests, show cached input separately, and count one model turn per model response, including tool requests. Report worker commands, tool calls and translation windows separately. Compare matched trial totals using `1 − v2 / v1`. An unavailable usage log leaves that metric unverified. Cumulative prefix bytes cannot establish billed tokens.
+4. **Require equivalent work.** Reconcile every representative, linked target and skill group. Compare retries, holds, truncation and completion. Exclude no failed attempts. A held or skipped answer cannot count as a translation. Verify resolution before crediting savings for a completed job.
+
+### Translation and safety review
+
+**Proposed review.** Compare fresh v1 and v2 translations blind with the same Japanese and context. Review all 33 skill effects and 100 ordinary items, ten per character across available categories. Include window boundaries, shared wording, long lines and sibling context. Add any holds, retries or flagged items outside the sample. The sample contains no ordinary placeholders or tags, so also use separate cases with those constraints and speaker guidance.
+
+Score meaning, voice, terminology, naturalness, line breaks, slot alignment, variables, effect conditions and disputed metadata. Record disagreements and resolve them before rollout. Require zero critical mistakes and no increase in major or minor errors per reviewed entry within either content type. Expand review if a category shows a pattern of regressions. A sample alone cannot prove quality for every entry.
+
+**Safety gates apply at every performance target.** Require correct binding for every saved answer, no acceptance of stale or conflicting replies, no lost context, no unverified promotion and no automatic application of incomplete jobs. Exercise interrupted writes, lost confirmations, reopened holds, live source changes and deliberate audit failures independently of translation review.
+
 ## Open questions
 
-- If one translation still fails after a targeted retry, should the agent explicitly hold that slot and continue, or stop with the window unsaved?
-- What measured reductions in input tokens, output tokens and agent turns would justify rollout, and what translation review would establish quality?
+- What minimum reduction should each of input tokens, output tokens and actual agent turns meet before rollout?
+- How broad should the blind translation review be before rollout?
