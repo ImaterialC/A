@@ -177,7 +177,7 @@ Mimi must verify the token against the frozen assignment, slot order and pack bi
 - **Reuse.** [Manual selection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/manifest.py#L277-L336) uses the latest shared generation. Check that reused packs fit the destination mode’s limits.
 - **Collection.** [Automatic collection](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/4c94e4be6dedd84dc7d1cbe3fa22119130181c57/src/mimi/ops/auto_flow.py#L473-L502) can close a partially recovered job. Distinguish normal completion of the intended run from deliberate recovery.
 
-## Proposed rollout criteria
+## Rollout criteria
 
 ### What the frozen job establishes
 
@@ -196,7 +196,9 @@ The count limits alone allow as few as 15 ordinary windows and three skill windo
 
 ### How to decide whether to release
 
-**Proposed minimum.** Require at least 40% fewer input tokens, 40% fewer output tokens and 40% fewer agent turns on the same 710 entries. Measure each independently. Aim for 50% on all three. A stricter alternative requires 50% on each before rollout. A miss calls for investigation and a repeat comparison with the same safeguards.
+**Require a 40% reduction in each metric and target 50%.** Compare total input tokens, total output tokens and actual agent turns independently over the same 710 entries. All three must pass. For example, reductions of 55%, 39% and 60% miss the output requirement. Investigate any miss before repeating the comparison with the same safeguards.
+
+**Proposed measurement method.** Use full-job model usage for the release decision. Use the wire comparison to explain where the savings come from.
 
 1. **Isolate wire costs.** Replay the same frozen sources, glossary, context and accepted answers with one named tokenizer and version. Compare compact v1 against v2 at identical pack boundaries, then enable windowing. Include headers, confirmations, escaping and any extra detail pages. Report pretty-printed v1 separately so whitespace cannot inflate the primary savings.
 2. **Measure the full job.** Run matched v1 and v2 trials in isolated copies with the same model, settings, tools, eligible entries and starting state. Include every job launch, rule read, tool result, draft, retry, hold resolution and final handoff. Compare normal operation for each version over all 710 entries. Keep the historical 55-pack replay separate from a comparison of automatic scheduling defaults.
@@ -205,13 +207,23 @@ The count limits alone allow as few as 15 ordinary windows and three skill windo
 
 ### Translation and safety review
 
-**Proposed review.** Compare fresh v1 and v2 translations blind with the same Japanese and context. Review all 33 skill effects and 100 ordinary items, ten per character across available categories. Include window boundaries, shared wording, long lines and sibling context. Add any holds, retries or flagged items outside the sample. The sample contains no ordinary placeholders or tags, so also use separate cases with those constraints and speaker guidance.
+**Proposed blind review.** Show a bilingual reviewer the same Japanese and context with fresh v1 and v2 translations in randomized order. Hide the version labels until scoring is complete. Check the surrounding lines when judging voice and continuity.
 
-Score meaning, voice, terminology, naturalness, line breaks, slot alignment, variables, effect conditions and disputed metadata. Record disagreements and resolve them before rollout. Require zero critical mistakes and no increase in major or minor errors per reviewed entry within either content type. Expand review if a category shows a pattern of regressions. A sample alone cannot prove quality for every entry.
+The 677 ordinary entries cover 46 character and category combinations. Every combination has at least two entries. The 304 GuildHouse and 145 HomeScreen lines account for 449 of 470 multiline entries. All 14 equipment entries have sibling context, so even a small category matters.
+
+| Review option | Coverage | Tradeoff |
+| --- | --- | --- |
+| Targeted review | All 33 effects plus 100 ordinary entries, ten per character | Covers every character and category combination. Errors in unreviewed lines can still escape detection. |
+| Full review | All 33 effects plus all 677 ordinary entries | Adds 577 ordinary comparisons before accounting for targeted follow-up. Gives the strongest evidence on this job. |
+
+For the targeted option, select two entries from each combination before looking at the English. That covers 92 ordinary entries. Add two more for each of the four characters with four categories. Use a recorded seed and include both long and short lines. Add any uncovered shared entries, window boundaries, holds, retries or flagged items to the review. Report these additions separately. If a new error appears, review the affected category in full.
+
+Both options need separate cases for ordinary placeholders, tags and speaker guidance, which are absent from the frozen ordinary packets. Run automated checks across all 710 entries in either case.
+
+Score meaning, voice, terminology, naturalness, line breaks, slot alignment, variables, effect conditions and disputed metadata. Record disagreements and resolve them before rollout. Require zero critical mistakes and no increase in major or minor errors per reviewed entry within either content type. A correct slot number alone cannot establish that the English belongs with that Japanese line.
 
 **Safety gates apply at every performance target.** Require correct binding for every saved answer, no acceptance of stale or conflicting replies, no lost context, no unverified promotion and no automatic application of incomplete jobs. Exercise interrupted writes, lost confirmations, reopened holds, live source changes and deliberate audit failures independently of translation review.
 
 ## Open questions
 
-- What minimum reduction should each of input tokens, output tokens and actual agent turns meet before rollout?
 - How broad should the blind translation review be before rollout?
