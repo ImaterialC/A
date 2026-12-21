@@ -2,7 +2,7 @@
 
 Engineering proposal for review · 21 December 2026
 
-Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output is agreed. The record format, activation method and family coverage remain proposals.
+Let users preview selected bond dialogue bundles, retain the raw Unity files and produce plain UTF-8 dialogue they can search or compare. The paired output and dedicated conversion checkbox are agreed. The checkbox default, record format and family coverage remain open.
 
 ## Evidence and scope
 
@@ -30,7 +30,8 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 
 ## How the conversion fits
 
-- **Activation.** Prefer a separate default-off LipSyncOthers switch for normal conversion, with the same All, Text only and Text + Story profiles used for ConstText. Wire it through settings, `should_extract_unity`, CLI, GUI, saved presets and Local Converter. Selecting a discovery preset must leave conversion under user control. Reusing `convert_text` costs less but would create new files for existing jobs because that flag defaults on when conversion is enabled. An explicit local-only export is a smaller alternative if automatic conversion is unnecessary.
+- **Decision — dedicated LipSyncOthers checkbox.** Keep it independent of TextAssets. Wire it through settings, `should_extract_unity`, CLI, GUI, saved presets and Local Converter. Propose the same All, Text only and Text + Story profiles used for ConstText.
+- **Default under review.** The master conversion switch currently starts off. The proposed LipSyncOthers checkbox starts checked so that enabling conversion includes eligible dialogue without an extra step. A raw-only download still produces no derivatives. Preserve explicit saved choices. If an older preset lacks this field, applying the checked default would add paired files to eligible conversion jobs. Leaving the checkbox unchecked would require opt-in.
 - **Recognition.** Extend [the structured MonoBehaviour dispatcher](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L1616-L1641). Check the exact namespace and script, require a readable game-specific TypeTree and validate `recordList[i].lines` as strings. Use bounded record, string and total byte limits with cancellation checks. Unrelated scripts skip. A selected matching script that cannot be read, exceeds limits or contains invalid records must surface a conversion error without a partial transcript. A valid empty list can report zero records.
 - **Files.** The [pending output loop](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/monobehaviour_extractors.py#L2074-L2169) currently writes JSON. Add a typed text payload and atomic writer. Apply File Filter to the logical TXT basename before prefixing. If paired, explain that the companion follows this selection. Extend both `_split_compound_ext` and [`_split_derivative_name`](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/dad75a98b11ceef01cb6f0d6555fed012b85bfec/src/derivative_layout.py#L186-L194). Include raw path, serialized file, Path ID and output kind in each claim. Retain the actual resolved names after collision handling.
 - **Pair consistency.** Reserve both paths before writing. With overwrite off, skip a verified complete pair and report a conflict for an orphan or mismatched pair. Stage both files, promote the map last and restore prior files on failure. Two renames cannot be atomic together. Check the TXT digest to detect interruption. Count success only after both outputs are installed.
@@ -40,11 +41,11 @@ The local 10071810 manifest lists **356 numeric love bundles totaling 1,551,386 
 
 - Preview exactly one 1413 target with the narrow filter. Verify the raw SHA-256 before and after. Reconstruct all 11 original strings from output in index order and check the voice map against the report. Confirm the generic exporter still returns its original 11 rows.
 - Exercise empty, disabled, repeated and malformed records, genuine CR/LF versus literal escapes, stripped trees, limits, mixed bundles and cancellation. Verify no partial output or raw deletion on failure.
-- Check default-off behavior, profile and File Filter skips, prefix, flatten, long and colliding Windows names, concurrent claims, overwrite conflicts, interrupted writes and retry with the converter disabled. Cover CLI and GUI preset selection. Existing examples include `test_monobehaviour_extractors.py`, `test_pipelined_dataminer.py`, `test_unity_text_export.py` and preset tests.
+- Check both master and individual settings, saved and older presets, profile and File Filter skips, prefix, flatten, long and colliding Windows names, concurrent claims, overwrite conflicts, interrupted writes and retry with the converter disabled. Cover CLI and GUI preset selection. Existing examples include `test_monobehaviour_extractors.py`, `test_pipelined_dataminer.py`, `test_unity_text_export.py` and preset tests.
 
 ## Open choices
 
-1. Should users have a dedicated LipSyncOthers switch, reuse TextAssets conversion, or run a separate local export?
+1. Should LipSyncOthers start checked while master conversion stays off by default?
 2. How should disabled records, duplicates and line breaks appear?
 3. Should the first discovery preset cover love only, and which samples would justify expanding it?
 
