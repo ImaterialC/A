@@ -36,15 +36,29 @@ Ekspor lokal Kururu Natal episode 1 (`1419001`) memakai snapshot glossary dengan
 
 [Glossary revisi d05f67ec](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L7517) memuat 57 profil termasuk `kururu`. Mimi dan Iroha sudah memiliki data tokoh, tetapi masih belum memiliki profil suara tersendiri. Memperbarui format paket saja belum cukup jika berkas glossary yang dibaca tetap versi lama.
 
-**Aturan yang tetap berlaku tanpa profil lengkap.** Pada revisi yang sama, [Mimi](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L2162-L2176) memiliki `self_ref_style=mixed` dan [Iroha](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L1265-L1279) memiliki `self_ref_style=third_person_name`. Keduanya juga memiliki petunjuk sapaan yang terikat konteks. Pemilihan aturan tokoh dan sapaan harus tetap berjalan ketika `voice_id` kosong. Agent mengikuti aturan eksplisit glossary v3 dan tidak menambahkan persona dari luar glossary.
+**Keputusan pemilik.** Glossary v3 adalah satu-satunya acuan aturan karakter. Gunakan semua aturan yang berlaku dan lanjutkan otomatis. Ketiadaan profil atau kolom opsional saja tidak menyebabkan `hold` atau menghalangi pemasangan. Agent menerjemahkan dialog sumber tanpa mengarang sifat, gaya bicara atau sapaan. Kesalahan membaca glossary dan pelanggaran aturan wajib tetap harus ditangani.
+
+**Contoh penerapan.** Pada revisi yang sama, [Mimi](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L2162-L2176) memiliki `self_ref_style=mixed` dan [Iroha](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L1265-L1279) memiliki `self_ref_style=third_person_name`. Keduanya juga memiliki petunjuk sapaan yang terikat konteks. Tetap pilih aturan tokoh dan sapaan yang sesuai meski `voice_id` kosong.
 
 **Usulan.** Ikat setiap run ke hash glossary yang dibaca. Tampilkan ringkasan lokal cakupan persona saat membuat proyek. Kirim setiap profil aktif sekali per episode tanpa pemotongan `tone` atau `tl_guidance`. Ambil `1p` dari `first_person_jp` dan `self_ref_style` dari entri tokoh. Hormati pengecualian suara dan jangan menebak identitas yang disamarkan. Saat melanjutkan, gunakan snapshot yang sama agar gaya tetap konsisten.
 
+## Usulan alur saat pemeriksaan gagal
+
+Ikuti [perilaku Agent Mimi](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/62b33dc5135a29876789a653679554215f7bcf72/src/mimi/ops/agent_job.py#L308-L325). Jika terjemahan gagal diperiksa, kembalikan hanya nomor slot dan penyebabnya. Agent cukup memperbaiki slot itu sekali. Bila tetap buntu, tandai `hold` beserta alasan singkat, simpan bagian yang valid dan lanjutkan episode berikutnya. Perubahan sumber atau kerusakan paket menghentikan proses.
+
+Pasang otomatis hanya ketika tidak ada slot tertunda atau ditahan dan pemeriksaan lokal lulus. Saat melanjutkan, tampilkan konteks episode utuh dan minta jawaban hanya untuk slot yang masih perlu dikerjakan.
+
+## Nama pembicara di dalam game
+
+**Usulan.** Agent membaca label JP asli dan hanya menerjemahkan cerita. Saat memasang hasil, Misora dapat mengisi nama Inggris dari glossary untuk label yang cocok secara pasti. Biarkan label anonim, ambigu, atau tanpa padanan tetap utuh dengan `new_speaker=None`. Untuk gabungan, syaratkan semua nama cocok. Jaga urutan, tanda tanya, placeholder dan jenis kotak.
+
+Pada sampel baca-saja 10 pasang bundle CDN dan `Legacy_Global`, masing-masing memiliki 318 label tidak kosong. Di CDN, 317 label mengandung aksara Jepang. Di versi terpasang, 317 mengandung huruf Latin dan tidak ada yang mengandung aksara Jepang. Ini bukti praktik pada sampel. Tampilan di game belum diuji. [StoryDocument](https://github.com/ImaterialC/Misora-Editor/blob/15bfa9f9d6daf3f3e483614e428ed67b67b279af/core/story_ast.py#L671-L682) dapat mengubah jenis kotak saat nama berubah dari kosong ke terisi atau sebaliknya.
+
 ## Pertanyaan terbuka
 
-1. Bila aturan tokoh dan sapaan tersedia tanpa profil lengkap, apakah ketiadaan profil itu sendiri perlu menahan pemasangan otomatis?
-2. Jika satu episode berstatus `hold`, apakah Agent melanjutkan episode lain? Tentukan kapan hasil boleh dipasang dan batas tindakan hapus terhadap hasil yang sudah terpasang.
-3. Apakah nama pembicara dalam bundle tetap JP atau dilokalkan? Apakah pembungkusan baris otomatis sudah cukup andal untuk diaktifkan saat pemasangan?
+1. Apakah nama pembicara yang cocok pasti dengan glossary ditulis dalam bahasa Inggris saat pemasangan atau semua label tetap JP?
+2. Apakah pembungkusan baris otomatis sudah cukup andal untuk diaktifkan saat pemasangan?
+3. Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
 
 ## Acuan
 
