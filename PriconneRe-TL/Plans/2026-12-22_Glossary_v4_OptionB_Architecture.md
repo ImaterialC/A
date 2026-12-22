@@ -11,9 +11,20 @@ Give a translator just the names, terms and voice guidance needed for the curren
 - Derive seasonal ownership from `master_cdb_derived.db`, including Anna `113201` and Nephi Nela `138201`. Remove manually maintained seasonal lists.
 - Define what a new reader can learn from the data and what evidence a translation task needs before using it. Leave each future application's workflow and implementation to its own design.
 
+## Post-translation fixer
+
+**Automatic correction + flag** is the agreed policy. Apply corrections that the source and glossary prove. Flag uncertain cases with the line ID and reason, leave the uncertain text intact and continue with independent lines. The fixer never requests an automatic AI retry.
+
+**Proposed implementation.** Run a local check before accepting each result. Reuse the original source matches and approved glossary spellings.
+
+- **Restore and verify.** Check protected tokens against the original substitution ledger and restore valid names and suffixes using the [existing restoration logic](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/tools/glossary/glossary_placeholder.py#L506). Restrict duplicate suffix cleanup to the confirmed occurrence and preserve distinct layered honorifics. A missing required token, damaged tag or changed key holds the affected output. Do not guess where a lost token belongs.
+- **Correct only a proven spelling error.** For an unprotected name, require a specific source match, a unique corresponding span in the translation, an approved correction and no competing interpretation. For example, a standalone name field キャル rendered as Karyl can become Kyaru. Change only that span in the translated value. Skip protected syntax and regex rules. Keep a short before/after record, check the result again, and verify during testing that rerunning the fixer leaves the result unchanged.
+- **Leave uncertain wording intact.** Flag ambiguous names, deliberate misnamings or suspected errors in meaning and tone for review when detected. Do not insert a missing name just because a speaker used a pronoun. A mechanical pass cannot guarantee the meaning or voice of every translation.
+
+At `4138fa24`, six case-folded strings in `avoid` correspond to more than one approved English form. For example, “Big Brother” has five possible replacements. Yuki and Yuuki are each valid names and each appears in the other's `avoid` list. Treat `avoid` as a diagnostic, never as a global replacement table.
+
 ## Open questions
 
-- Should the post-translation check also correct proven spelling mistakes in unprotected text, or only restore protected terms and flag other issues?
 - For unresolved speakers, should the worker translate in a neutral voice and flag the line, or hold that line for review before translation?
 - How much evidence is sufficient to infer ownership for a previously unseen variant? The proposed rule and its limits appear below.
 
@@ -47,16 +58,6 @@ These are token counts for an in-memory illustration from upstream `4138fa24` us
 For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 character rows in `entries`, omit `db_ref` and `voice_id`, and nest each voice without its owner ID, renaming its slug to `key`. The selected excerpt uses `speaker` (English name), `pronoun`, `self_ref_style`, `calls_yuuki`, `tone` and `tl_guidance`. Add `first_person_jp` and `speech_markers_jp` when needed. Spelling alone uses `jp` and `en`.
 
 **Prevent misattribution.** Resolve the speaker from evidence independent of the dialogue's vocabulary. Apply exceptions first. For example, a line that merely mentions Anna gets no Anna persona. Maho (GuP) never inherits regular Maho's voice. Keep competing profiles out of the worker prompt and show unresolved candidates to the reviewer. Check required names, placeholders, tags and line IDs after translation. Keep judgment about nuance and tone separate from these mechanical checks.
-
-### Proposed correction after translation
-
-Use one local check on the returned lines before accepting them. Reuse the source matches and approved spellings already selected for the task. Keep the correction rules with the glossary. No second model call, separate dictionary or rewrite of the entire batch is needed for these checks.
-
-- **Restore and verify.** Check protected tokens against the original substitution ledger and restore valid names and suffixes using the [existing restoration logic](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/tools/glossary/glossary_placeholder.py#L506). Restrict duplicate suffix cleanup to the confirmed occurrence and preserve distinct layered honorifics. A missing required token, damaged tag or changed key holds the affected output. Do not guess where a lost token belongs.
-- **Correct only a proven spelling error.** For an unprotected name, require a specific source match, a unique corresponding span in the translation, an approved correction and no competing interpretation. For example, a standalone name field キャル rendered as Karyl can become Kyaru. Change only that span in the translated value. Skip protected syntax and regex rules. Keep a short before/after record, check the result again, and verify during testing that rerunning the fixer leaves the result unchanged.
-- **Leave uncertain wording intact.** Flag ambiguous names, deliberate misnamings or suspected errors in meaning and tone for review when detected. Keep processing independent lines. Do not insert a missing name just because a speaker used a pronoun. A mechanical pass cannot guarantee the meaning or voice of every translation.
-
-At `4138fa24`, six case-folded strings in `avoid` correspond to more than one approved English form. For example, “Big Brother” has five possible replacements. Yuki and Yuuki are each valid names and each appears in the other's `avoid` list. Treat `avoid` as a diagnostic, never as a global replacement table.
 
 ### Files and responsibility
 
@@ -146,6 +147,7 @@ The two requested units each have six direct unit comments and respectively 24 a
 
 - **Editorial integrity.** Validate local JSON schemas and the complete reference graph. Check unique IDs and voice ownership, valid targets, no cycles or contradictory exceptions, retired IDs, protected contexts and competing matches. Compare by logical ID across file moves. Account for all 437 entries, 163 voices, 136 explicit self-reference styles and ten suffix slots at the pinned base. Reconcile [rename #128](https://github.com/ImaterialC/PriconneRe-TL/commit/663d98c58725bacb91c3bbbbdd2aeaf4d60bfe79) against the actual migration base before freezing counts.
 - **Translation behavior.** Carry forward the relevant [reference contract](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/docs/glossary/CONTRACT.md) and conformance cases. Verify names, guardrails, honorifics, exclusions, placeholder restoration, XUnity syntax and ambiguity handling. Review intentional differences explicitly.
+- **Fixer behavior.** In one batch, correct a confirmed Karyl spelling, preserve a valid Yuki, flag an ambiguous address and isolate a broken required token. Check that independent lines finish without any AI retry and a repeat pass makes no further edits.
 - **No seasonal backfills.** Introduce an unseen unit with a known suffix and matching evidence in a synthetic DB. It should resolve with byte-identical glossary files. Repeat with missing credit, a conflicting claimant and a terminal exception. Confirm that uncertain cases withhold guidance. Recheck the real DB examples on refresh.
 - **Context growth.** Compare the actual output for one location and one identified speaker before and after adding unrelated voices and lore. The relevant content should stay unchanged. A new competing match must still be detected.
 - **Upstream readiness.** Account for the [trusted validation workflow](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/.github/workflows/glossary-validation.yml), history checks, composer, placeholder tools and proofreader references that assume one file. Validate full base and candidate trees with trusted code. Check the local proofreader overlay separately so an unsupported manifest cannot silently produce zero checks.
