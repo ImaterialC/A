@@ -1,5 +1,7 @@
 # Canonical Glossary v4 | Native multi-file architecture
 
+**Approved by the project owner as the final Option B architecture.** Approval covers the design only. Implementation requires a separate request.
+
 Give a translator just the names, terms and voice guidance needed for the current task. Keep each editorial decision in one place and derive seasonal unit membership from the game database whenever it changes.
 
 **Owner decision.** [Option B](2026-12-22_Glossary_v4_OptionB_Charter.md) stands. Mimi and Misora are experimental and will restart from scratch. This supersedes the downstream migration assumptions in the original charter. Their existing formats, sessions, code paths and release schedules impose no requirements on v4. The restart applies to those applications. PriconneRe-TL still owns the published translations, IDs and their history.
@@ -17,7 +19,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 
 **Automatic correction + flag** is the agreed policy. Apply corrections that the source and glossary prove. Flag uncertain cases with the line ID and reason, leave the uncertain text intact and continue with independent lines. The fixer never requests an automatic AI retry.
 
-**Proposed implementation.** Run a local check before accepting each result. Reuse the original source matches and approved glossary spellings.
+**Fixer behavior.** Run a local check before accepting each result. Reuse the original source matches and approved glossary spellings.
 
 - **Restore and verify.** Check protected tokens against the original substitution ledger and restore valid names and suffixes using the [existing restoration logic](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/tools/glossary/glossary_placeholder.py#L506). Restrict duplicate suffix cleanup to the confirmed occurrence and preserve distinct layered honorifics. A missing required token, damaged tag or changed key holds the affected output. Do not guess where a lost token belongs.
 - **Correct only a proven spelling error.** For an unprotected name, require a specific source match, a unique corresponding span in the translation, an approved correction and no competing interpretation. For example, a standalone name field キャル rendered as Karyl can become Kyaru. Change only that span in the translated value. Skip protected syntax and regex rules. Keep a short before/after record, check the result again, and verify during testing that rerunning the fixer leaves the result unchanged.
@@ -25,7 +27,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 
 At `4138fa24`, six case-folded strings in `avoid` correspond to more than one approved English form. For example, “Big Brother” has five possible replacements. Yuki and Yuuki are each valid names and each appears in the other's `avoid` list. Treat `avoid` as a diagnostic, never as a global replacement table.
 
-## Proposed design
+## Approved design
 
 ### What a worker receives
 
@@ -54,7 +56,7 @@ For a group, keep the group ID until the source identifies a member. Akino & Sar
 
 **Where to report a gap.** A generic NPC can speak without a profile. When a known individual unit with dialogue lacks a reliable link, report the broken link once per unit in the upstream audit. If its owner is known but lacks expected guidance, report that once per character. Keep the known identity. When the source gives no attribution, preserve the register of the original. Flag an individual translation only when the uncertainty affects it. Never infer the speaker from a name in the text or a neighboring dump line.
 
-### Proposed worker context
+### Worker context
 
 Have the calling program prepare a compact glossary excerpt before the translation request. The worker receives it with the source lines. This avoids a separate model turn to search files and lets the program apply the same ownership and exclusion rules each time. Keep one copy of each approved speaker profile per assignment and mark which lines it applies to. Include required terminology, source context and applicable cautions even when they increase the token count.
 
@@ -76,9 +78,9 @@ For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 c
 
 Use a small `manifest.json` with `schema_version: 4` and a map of domains to relative paths. For example, a location lookup follows `files.locations` to `locations.json`. The manifest describes the layout. It contains no record copies, DB snapshot or manually maintained counts. A checkout at one Git revision supplies a coherent set of files. Record the actual inputs used when reproducing a result.
 
-| Proposed file | Content when migrating the pinned base |
+| File | Content when migrating the pinned base |
 |---|---|
-| `characters.json` | 175 existing canonical records including five groups, plus two distinct crossover characters. Preserve 163 voices and add two. The 15 alias records point to their owners. A single character file is the working choice. |
+| `characters.json` | 175 existing canonical records including five groups, plus two distinct crossover characters. Preserve 163 voices and add two. The 15 alias records point to their owners. |
 | `nicknames.json` | 99 titles, addresses, nicknames and related forms. Keep 82 direct links and 17 independent entries. |
 | `guilds.json`, `locations.json`, `terms.json` | 26 guilds, four location terms and 56 other terms. Preserve IDs across the shared term range. |
 | `variants.json` | 62 unit suffixes and the contexts in which they apply. |
@@ -175,16 +177,16 @@ The two requested units each have six direct unit comments and respectively 24 a
 
 All **128 individual characters with a reference unit** have a matching voice record and an existing DB reference. The other five reference units are groups. Anna and Nephi Nela already have their own guidance. Their seasonal IDs lack explicit links in v3. Fix the lookup once for all qualifying seasons.
 
-The figures below use v3 links before the two additions and count distinct IDs that join directly to `unit_data`. They exclude indirect IDs and story scripts. The explicit column uses only `db_ref.base_unit_id` and `db_ref.unit_ids` for characters with voices. The proposal includes those matches. It counts candidate owners. Each line still needs source evidence.
+The figures below use v3 links before the two additions and count distinct IDs that join directly to `unit_data`. They exclude indirect IDs and story scripts. The explicit column uses only `db_ref.base_unit_id` and `db_ref.unit_ids` for characters with voices. The v4 estimate includes those matches. It counts candidate owners. Each line still needs source evidence.
 
-| Source | Direct IDs / all IDs | Explicit individual links | Proposed individual matches | Other direct IDs |
+| Source | Direct IDs / all IDs | Explicit individual links | Candidate individual matches | Other direct IDs |
 |---|---:|---:|---:|---|
 | `unit_comments` | 356 / 784 | 131 | 127 reference + 222 variants = 349 | 5 groups, 2 collaborations |
 | `room_unit_comments` | 361 / 408 | 129 | 125 reference + 222 variants = 347 | 11 member units, Karin `190801`, 2 collaborations |
 
 **A separate gap.** Rin Shibuya `112501` and Maho Nishizumi `139301` each have six unit comments and 22 room comments. V3 distinguishes their display names but has no separate character or voice records for them. Use those original Japanese lines and relevant story scripts to establish each character’s English speech style. Leave unsupported traits out. Neither may inherit the regular character’s voice while guidance is pending.
 
-## Proposed upstream checks
+## Upstream acceptance checks
 
 - **Editorial integrity.** Validate local JSON schemas and the complete reference graph. Check unique IDs and voice ownership, valid targets, no cycles or contradictory exceptions, retired IDs, protected contexts and competing matches. Compare by logical ID across file moves. Account for all 437 entries, 163 voices, 136 explicit self-reference styles and ten suffix slots at the pinned base. Reconcile [rename #128](https://github.com/ImaterialC/PriconneRe-TL/commit/663d98c58725bacb91c3bbbbdd2aeaf4d60bfe79) against the actual migration base before freezing counts.
 - **Collaboration coverage.** At the pinned base expect 439 entries and 165 nested voices after the two additions. Review the two new profiles against their dialogue. Check the two exact references and all six regular variants. With only a bare name, neither the worker nor the fixer may select a persona.
@@ -195,4 +197,4 @@ The figures below use v3 links before the two additions and count distinct IDs t
 - **Context growth.** Compare the actual output for one location and one identified speaker before and after adding unrelated voices and lore. The relevant content should stay unchanged. A new competing match must still be detected.
 - **Upstream readiness.** Account for the [trusted validation workflow](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/.github/workflows/glossary-validation.yml), history checks, composer, placeholder tools and proofreader references that assume one file. Validate full base and candidate trees with trusted code. Check the local proofreader overlay separately so an unsupported manifest cannot silently produce zero checks.
 
-This is a design for review. The counts come from read-only analysis. No source migration, application restart, test run or release has been performed.
+The counts come from read-only analysis. No source migration, application restart, test run or release has been performed.
