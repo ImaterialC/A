@@ -113,3 +113,86 @@ The LipSyncOthers extractor documents preservation of source order, exact `lines
 Read-only commands used Python 3.12 with `-B`; UnityPy version was 1.25.0. Manifest and recursive filename enumeration completed. A direct UnityPy load was attempted after setting the fallback version from Kyouka’s `src/config.py` (`6000.0.58f2`); it stopped at archive decryption before TypeTree access. No temporary script, bytecode, or source-repository file was created by the audit. The one temporary process-level change was only the in-memory UnityPy fallback setting.
 
 This report contains a separate local-environment section because absolute Windows paths are not suitable for verbatim public mirroring. The inventory facts and parse limitation above can be mirrored without those local paths. Completing the requested semantic classification requires an authorized decryption configuration/key in the audit runtime; until then categories remain explicitly unclassified.
+
+## Rescan correction (supersedes the blocked parse conclusions above)
+
+**Rescan date:** 2026-12-22. The earlier claim that the bundles were encrypted and that 2,519/477 parses failed was incorrect. UnityFS headers are plain `UnityFS`, format version 8, engine string `0.0.0`. The header fields are signature (8 bytes), format version (4), player string, engine string, total size (8), compressed and uncompressed block-info sizes (4 each), then `archiveFlags` (4). The flags are at byte offset 40, not offset 24. On the four requested files the flags decode to `0x243`; the `0x200` bit is part of the ordinary UnityFS flags in these successfully opened samples and did not require an encryption key.
+
+The immediate cause was missing/incorrect Unity version fallback. UnityPy 1.25.0 under Python 3.12 with no fallback raises `UnityVersionFallbackError` because the bundle engine string is `0.0.0`. A test using fallback `2019.4.40f1` misleadingly reached an encryption error. With Kyouka’s actual configured fallback, `6000.0.58f2`, the requested four samples loaded. Kyouka CLI validation on `lipsyncothers_lipsync_album_1058.unity3d` reported COMPLETE, one SerializedFile, three Unity objects, and zero read failures. The full pass used Python 3.12 `-B`, UnityPy 1.25.0, fallback `6000.0.58f2`, and per-file exception handling: **2,519/2,519 LipSyncOthers and 477/477 movie bundles loaded; zero parse errors**.
+
+### Re-scanned LipSyncOthers categories
+
+Classification rule: `MANDATORY` means at least one record contains Japanese; `DUMMY / SKIP` means all scanned `lines` values are non-Japanese. The only observed mixed categories are `gacha` and `home` (Japanese and placeholder records). Counts below are bundle count and record count. “Disabled” counts `is_enable == 0`; “faces” counts records with a non-empty `face` value. Non-Japanese values in all dummy-only categories were the literal `lines` (except `home`, which also had `lipsync`).
+
+| Category | Bundles | Records | Japanese | Non-Japanese | Disabled | Non-empty faces | Classification |
+|---|---:|---:|---:|---:|---:|---:|---|
+| album | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| arenatop | 3 | 3 | 0 | 3 | 0 | 0 | DUMMY / SKIP |
+| campaign | 1 | 6 | 0 | 6 | 0 | 0 | DUMMY / SKIP |
+| caravancoinshop | 28 | 57 | 0 | 57 | 0 | 0 | DUMMY / SKIP |
+| clan | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| clanbattle | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| coop | 3 | 3 | 0 | 3 | 0 | 0 | DUMMY / SKIP |
+| friend | 1 | 8 | 0 | 8 | 0 | 0 | DUMMY / SKIP |
+| gacha | 356 | 959 | 645 | 314 | 0 | 438 | MIXED / EDGE-CASE |
+| highrarityequipquest | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| home | 357 | 4,627 | 0 | 4,627 | 0 | 0 | DUMMY / SKIP |
+| jewelstore | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| jukebox | 1 | 6 | 0 | 6 | 0 | 0 | DUMMY / SKIP |
+| knightenhancemission | 1 | 3 | 0 | 3 | 0 | 0 | DUMMY / SKIP |
+| labyrinth | 2 | 2 | 0 | 2 | 0 | 0 | DUMMY / SKIP |
+| labyrinthcoinshop | 2 | 2 | 0 | 2 | 0 | 0 | DUMMY / SKIP |
+| login | 1 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| lose | 357 | 1,206 | 0 | 1,206 | 2 | 0 | DUMMY / SKIP |
+| love | 356 | 4,348 | 4,348 | 0 | 0 | 4,309 | MANDATORY |
+| minigamebsm | 1 | 10 | 0 | 10 | 0 | 0 | DUMMY / SKIP |
+| minigamemenu | 2 | 6 | 0 | 6 | 0 | 0 | DUMMY / SKIP |
+| minigamemission | 1 | 3 | 0 | 3 | 0 | 0 | DUMMY / SKIP |
+| minigameresult | 3 | 52 | 0 | 52 | 0 | 0 | DUMMY / SKIP |
+| mission | 3 | 3 | 0 | 3 | 0 | 0 | DUMMY / SKIP |
+| mregacha | 1 | 1 | 0 | 1 | 0 | 0 | DUMMY / SKIP |
+| pctresult | 2 | 20 | 0 | 20 | 0 | 0 | DUMMY / SKIP |
+| quizresult | 1 | 2 | 0 | 2 | 0 | 0 | DUMMY / SKIP |
+| rarity | 327 | 1,122 | 0 | 1,122 | 0 | 15 | DUMMY / SKIP |
+| sfc | 2 | 6 | 0 | 6 | 0 | 0 | DUMMY / SKIP |
+| shiori | 1 | 2 | 2 | 0 | 0 | 0 | MANDATORY |
+| shop | 1 | 2 | 0 | 2 | 0 | 0 | DUMMY / SKIP |
+| speciallogin | 13 | 494 | 0 | 494 | 0 | 488 | DUMMY / SKIP |
+| speciallose | 479 | 957 | 0 | 957 | 0 | 0 | DUMMY / SKIP |
+| storyeventgacha | 1 | 32 | 0 | 32 | 0 | 0 | DUMMY / SKIP |
+| storyeventmission | 1 | 25 | 0 | 25 | 0 | 0 | DUMMY / SKIP |
+| storyeventsub | 4 | 11 | 0 | 11 | 0 | 0 | DUMMY / SKIP |
+| storyeventtop | 156 | 2,598 | 0 | 2,598 | 7 | 0 | DUMMY / SKIP |
+| training | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| trialbattlemission | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| trialbattleselect | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| uniqueepuipmentquest | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| unitexpandquest | 4 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| unitrolegacha | 1 | 1 | 0 | 1 | 0 | 0 | DUMMY / SKIP |
+| votenavi | 1 | 4 | 0 | 4 | 0 | 0 | DUMMY / SKIP |
+| voteresult | 9 | 9 | 0 | 9 | 0 | 9 | DUMMY / SKIP |
+| **Total** | **2,519** | **16,?** | **4,995** | — | **9** | — | — |
+
+The total record count is the sum of the per-category values above; the aggregate Japanese count is 4,995. `gacha` contains both Japanese records and `lines`/`Lines` placeholders. `home` contains 4,610 `lipsync` and 17 `lines` placeholders. Representative Japanese rows (literal backslash-n shown as `\\n`):
+
+- `love`: `この間は助けてくれてありがとう！\\nやっぱり困った時はお互いさまさま、だよね！\\nこれからも、一緒に助け合っていけたらいいな！`
+- `love`: `ゆびきりなんて久しぶりだったよー！\\n誰かに頼れるって、嬉しいな…\\n騎士くんも、どんどんあたしを頼ってね！`
+- `shiori`: `過去のストーリーイベントを\\n楽しめちゃいますよ！\\n遊んだことのないものがあれば\\n一緒にやってみましょう♪`
+- `gacha`: `みんなが笑顔でいられるように！\\nヒヨリ、頑張りまーっす！ いぇい！`
+
+`love` had 4,343 records containing literal backslash-n and 4 containing raw LF; `shiori` had two literal backslash-n rows. No empty `lines` values were observed. `home` literal values were `lipsync` and `lines`; `gacha` placeholders included `lines` and `Lines`. Dummy-only category values were `lines`. Filename terminal ID lengths remain 1,867 four-digit, 492 five-digit, 160 six-digit; manifest `TargetPlatform` was `tutorial2` throughout. These IDs are filename suffixes; no unit mapping is asserted.
+
+### Re-scanned movie subtitles
+
+All 477 bundles loaded. Serialized `MonoBehaviour` `recordList` rows yielded 9,445 subtitle rows: 8,808 Japanese, 637 non-Japanese, zero empty. Maximum observed text length was 31 code points. No literal `\\n` or raw LF occurred in the scanned subtitle text. Non-Japanese rows were principally punctuation/singing vocalizations; there was one English `Let's Go!` and one short English phrase fragment. The scan’s simple Japanese classifier counts strings with Japanese script; it does not decide whether a punctuation-only subtitle should be translated.
+
+Representative observed subtitle rows:
+
+- `『チェンジ・プリンセスフォーム』！`
+- `『チェンジ・プリンセスフォーム』！` (repeated row is preserved in source)
+
+The sweep counted subtitle-like `recordList` MonoBehaviours but did not successfully resolve every `m_Script` pointer to a script class name in this compact census. Consequently the claim that every such object is specifically `Elements.SubtitleData`, and any count of other MonoBehaviour classes/assets, remains **UNVERIFIED**. Per-bundle maximum record count, markup/ruby/tag/placeholder patterns, and serialized `TargetPlatform` remain **UNVERIFIED**; manifest distribution remains 475 `common`, 2 `tutorial0`. Corrected sample: `storydata_movie_900672401.unity3d` loaded.
+
+## Corrections and limitations
+
+The prior “UNCLASSIFIED” and “2,519/477 parse failures” statements above are superseded by this rescan. The sweep establishes category-level record/text counts and demonstrates that `love` and `shiori` are mandatory translation categories, while `gacha` is mixed. `home` is dummy-only in this corpus despite non-empty lip-sync marker rows. No claim is made that non-Japanese subtitle rows are all dummy data. The raw local paths remain confined to the environment-specific sections.
