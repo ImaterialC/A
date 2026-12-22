@@ -10,6 +10,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 - Put optional voice guidance on the character it belongs to. Give aliases and forms of address one clear target when the target is known.
 - **Owner decision on collaborations.** Give distinct crossover characters their own canonical IDs and voice guidance based on their original dialogue. Include Rin Shibuya (Deremas) and Maho Nishizumi (GuP) in v4. Apply the same policy to future collaborations. A new costume for the same person reuses that person's record.
 - Derive seasonal ownership from `master_cdb_derived.db`, including Anna `113201` and Nephi Nela `138201`. Remove manually maintained seasonal lists.
+- **Owner decision on new costumes.** When the DB identifies a single character reliably, use that character’s voice for their dialogue even if the costume name has no approved translation. Flag only the new costume name.
 - Define what a new reader can learn from the data and what evidence a translation task needs before using it. Leave each future application's workflow and implementation to its own design.
 
 ## Post-translation fixer
@@ -24,10 +25,6 @@ Give a translator just the names, terms and voice guidance needed for the curren
 
 At `4138fa24`, six case-folded strings in `avoid` correspond to more than one approved English form. For example, “Big Brother” has five possible replacements. Yuki and Yuuki are each valid names and each appears in the other's `avoid` list. Treat `avoid` as a diagnostic, never as a global replacement table.
 
-## Open questions
-
-- If the base name, kana and actor credit all identify one character but the variant suffix is new, should the reader wait for suffix approval before applying the character's voice, or use the voice immediately and flag only the untranslated suffix?
-
 ## Proposed design
 
 ### What a worker receives
@@ -36,7 +33,7 @@ At `4138fa24`, six case-folded strings in `avoid` correspond to more than one ap
 |---|---|---|
 | Check a location | Matching place names, approved spelling and relevant cautions | Character biographies, voices and unit data |
 | Translate an identified line by Anna | Anna's name, relevant speech guidance, applicable terms and forms of address | Other characters' voice profiles |
-| Translate a unit name | Approved base and variant spellings, or an exact display exception | Speaker guidance |
+| Translate a unit name | Approved display, or the approved base and an unresolved costume label for review | Speaker guidance |
 | Translate a generic NPC line | Source wording, register and applicable terms | Invented lore or a warning just because there is no profile |
 | Translate a line with conflicting attribution | Safe terms and any reliable source cues | Competing or guessed personas |
 
@@ -57,7 +54,7 @@ For a group, keep the group ID until the source identifies a member. Akino & Sar
 
 **Where to report a gap.** A generic NPC can speak without a profile. When a known individual unit with dialogue lacks a reliable link, report the broken link once per unit in the upstream audit. If its owner is known but lacks expected guidance, report that once per character. Keep the known identity. When the source gives no attribution, preserve the register of the original. Flag an individual translation only when the uncertainty affects it. Never infer the speaker from a name in the text or a neighboring dump line.
 
-### Preferred approach for worker context (provisional)
+### Proposed worker context
 
 Have the calling program prepare a compact glossary excerpt before the translation request. The worker receives it with the source lines. This avoids a separate model turn to search files and lets the program apply the same ownership and exclusion rules each time. Keep one copy of each approved speaker profile per assignment and mark which lines it applies to. Include required terminology, source context and applicable cautions even when they increase the token count.
 
@@ -109,12 +106,20 @@ Keep short names context-dependent. A bare リン or マホ can yield the common
 
 1. Read the declared v4 domains needed for the task. Reject unsupported versions, duplicate keys, invalid paths and missing required inputs. Distinguish unavailable data from a valid lookup with no match.
 2. Keep the matched entry ID, canonical character ID and unit ID distinct. Follow only declared links. Return the approved spelling even when the speaker is unknown, if that spelling is unambiguous.
-3. For a unit, return the ownership decision, evidence and reason for uncertainty. A text-only lookup does not require the DB. Only use voice guidance when the task independently identifies the speaker and the evidence agrees.
+3. For a unit, report the owner and display name separately. Give the reason for any unresolved part. A text-only lookup does not require the DB. Only use voice guidance when the task independently identifies the speaker and the evidence agrees.
 4. Send only relevant fields to the worker. Measure what reaches the model separately from bytes read on disk. No shared runtime, application profiles, legacy reader or serialized packet format is prescribed.
 
 ### Seasonal unit resolution
 
-**Example.** For Anna `113201`, read the Japanese base and suffix from the DB. Match the base to Anna's reviewed reference unit `100901`, check the suffix and supporting evidence, then resolve character `1055`. A name lookup returns Anna (Summer). An identified line by that unit can also use Anna's nested voice. Adding the next qualifying season requires no character edit.
+**Example.** For Anna `113201`, read the Japanese base and suffix from the DB. Match the base, kana and actor credit to Anna's reviewed reference unit `100901` to resolve character `1055`. A name lookup returns Anna (Summer). An identified line by that unit can also use Anna's nested voice. Adding the next qualifying season requires no character edit.
+
+| Evidence for a new costume | Dialogue attributed to the unit | Display name |
+|---|---|---|
+| Unique match, approved suffix | Use the character’s guidance | Compose the approved name |
+| Unique match, new suffix | Use the same guidance without a warning on each line | Preserve the original suffix and flag it once for translation. Do not publish a guessed name. |
+| Missing or conflicting identity evidence | Withhold the persona and report the unit once | Return only independently established wording |
+
+The fixer must leave an unknown costume label intact. Add its approved translation once to `variants.json` for the applicable context. On refresh the reader can compose the full display without any change to character records or unit links.
 
 Read a consistent, read-only DB snapshot. Rebuild the mapping when the DB, relevant glossary data or resolution rules change. Start with an in-memory result. If cached later, bind it to all three inputs and reject stale results. A DB refresh must work without writing to the glossary.
 
@@ -128,9 +133,9 @@ ORDER BY d.unit_id;
 Use `unit_data.unit_name` for the unit. Treat `unit_profile.voice` as a supporting actor credit. The inspected tables have no common person ID. The left join keeps units with missing profiles visible.
 
 1. **Check the reference units.** Each reviewed link must point to an active character or group and a unique existing unit with the expected Japanese base. Some reference units already have suffixes, such as `125801`. A changed base or missing reference needs review.
-2. **Resolve display separately.** Prefer the exact exceptional recipe, then the normalized base plus an optional recognized suffix. Use the composer's whitespace and ampersand normalization, exact Japanese names or declared aliases, and one final balanced pair of parentheses. Preserve the full base. Do not infer from partial names.
-3. **Resolve ownership.** An exact exception wins, including a null owner. Next use an exact reviewed link. For remaining units, find all eligible reference characters with the exact base, including those without voices. Compare the kana and actor credit of each reference with the unit. Require exactly one match on both fields and a known variant under the proposed policy. Evaluate uniqueness after comparing evidence. A namesake with missing evidence cannot be ruled out. Exclude groups, NPCs, member subcards and denied pairs from automatic inference. Never use another inferred season as a reference.
-4. **Report uncertainty.** Missing evidence, placeholder credit, no matching actor, unknown suffixes or multiple surviving candidates withhold inference. Report the reason. A new suffix needs a translation once. A new namesake may need an exception. Numeric prefixes, audio IDs, credits alone and English spellings cannot prove identity.
+2. **Resolve display separately.** Prefer the exact exceptional recipe, then compose the normalized base with the approved suffix if available. Use the composer's whitespace and ampersand normalization, exact Japanese names or declared aliases, and one final balanced pair of parentheses. Preserve the full base. Do not infer from partial names.
+3. **Resolve ownership.** An exact exception wins, including a null owner. Next use an exact reviewed link. For remaining units, find all eligible reference characters with the exact base, including those without voices. Compare the kana and actor credit of each reference with the unit. For automatic variant mapping, require a well-formed, nonempty suffix and exactly one match on both fields. The suffix need not be in the glossary. Bare duplicate names and malformed labels do not qualify. Evaluate uniqueness after comparing evidence. A namesake with missing evidence cannot be ruled out. Exclude groups, NPCs, member subcards and denied pairs from automatic inference. Never use another inferred season as a reference.
+4. **Report uncertainty.** Withhold ownership if evidence is missing, the actor credit is a placeholder, or the comparison leaves zero or multiple candidates. Report the reason. A new namesake may need an exception. Numeric prefixes, audio IDs, credits alone and English spellings cannot prove identity.
 5. **Review changes on refresh.** Compare new, lost, ambiguous and changed assignments with the previous run. Investigate collisions and unexplained regressions. A future namesake could share all observed traits. Recomputation removes stale lists while leaving uncertainty visible.
 
 ### Evidence from the pinned inputs
@@ -153,6 +158,8 @@ The DB has 362 profile rows, 361 IDs shared with unit data, 104 unit-only rows a
 | Total | 465 |
 
 **Trial with the two new identities.** An in-memory comparison using the two crossover units as references moved just those two rows from exceptions to reviewed links (12 exceptions and 135 links). The 224 variant candidates remained the same, including four regular Maho and two regular Rin variants. Maho and Maho (GuP) share both マホ and まほ but have different actor credits. Rejecting duplicate names before that comparison would lose valid matches.
+
+**Costume check.** Across all 465 DB rows, requiring a known suffix and allowing a new suffix produced the same 224 candidate mappings. Every qualifying suffix was already known. The new-label behavior therefore needs a separate fixture during implementation.
 
 | Input | Required outcome |
 |---|---|
@@ -184,8 +191,8 @@ The figures below use v3 links before the two additions and count distinct IDs t
 - **Attribution.** Check that Anna addressing Sigurd gets Anna's guidance, the two group comments can resolve to different members, a generic NPC proceeds without a warning, and repeated lines from a unit with a broken link yield one upstream finding. A missing profile must never erase a known identity.
 - **Translation behavior.** Carry forward the relevant [reference contract](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/docs/glossary/CONTRACT.md) and conformance cases. Verify names, guardrails, honorifics, exclusions, placeholder restoration, XUnity syntax and ambiguity handling. Review intentional differences explicitly.
 - **Fixer behavior.** In one batch, correct a confirmed Karyl spelling, preserve a valid Yuki, flag an ambiguous address and isolate a broken required token. Check that independent lines finish without any AI retry and a repeat pass makes no further edits.
-- **No seasonal backfills.** Introduce an unseen unit with a known suffix and matching evidence in a synthetic DB. It should resolve with byte-identical glossary files. Repeat with missing credit, a conflicting claimant and a terminal exception. Confirm that uncertain cases withhold guidance. Recheck the real DB examples on refresh.
+- **No seasonal backfills.** Introduce an unseen unit with a known suffix and matching evidence in a synthetic DB. It should resolve with byte-identical glossary files. Repeat with a new, well-formed suffix across several lines. Expect the same voice, one suffix finding, no invented display and no dialogue hold. Approve just the suffix and verify that the full name resolves without editing the owner. Repeat with missing credit, a conflicting claimant and a terminal exception. Confirm that uncertain cases withhold guidance. Recheck the real DB examples on refresh.
 - **Context growth.** Compare the actual output for one location and one identified speaker before and after adding unrelated voices and lore. The relevant content should stay unchanged. A new competing match must still be detected.
 - **Upstream readiness.** Account for the [trusted validation workflow](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/.github/workflows/glossary-validation.yml), history checks, composer, placeholder tools and proofreader references that assume one file. Validate full base and candidate trees with trusted code. Check the local proofreader overlay separately so an unsupported manifest cannot silently produce zero checks.
 
-This is a design for review. The counts come from the earlier read-only analysis. No source migration, application restart, test run or release has been performed.
+This is a design for review. The counts come from read-only analysis. No source migration, application restart, test run or release has been performed.
