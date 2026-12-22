@@ -13,7 +13,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 
 ## Open questions
 
-- When a worker needs Anna's voice, can it rely on a targeted lookup, or must it be able to open just her record directly without running a tool? This changes the character file layout.
+- Should the post-translation check also correct proven spelling mistakes in unprotected text, or only restore protected terms and flag other issues?
 - For unresolved speakers, should the worker translate in a neutral voice and flag the line, or hold that line for review before translation?
 - How much evidence is sufficient to infer ownership for a previously unseen variant? The proposed rule and its limits appear below.
 
@@ -30,7 +30,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 
 A program may read more data than the worker receives. For unrestricted text, consider every eligible match and exclusion before selecting what to show. Narrowing too early can hide a competing name. A mention alone does not identify a speaker. A display name alone cannot establish ownership or authorize self-reference.
 
-### Proposal for efficient, reliable worker context
+### Preferred approach for worker context (provisional)
 
 Have the calling program prepare a compact glossary excerpt before the translation request. The worker receives it with the source lines. This avoids a separate model turn to search files and lets the program apply the same ownership and exclusion rules each time. Keep one copy of each approved speaker profile per assignment and mark which lines it applies to. Include required terminology, source context and applicable cautions even when they increase the token count.
 
@@ -48,20 +48,30 @@ For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 c
 
 **Prevent misattribution.** Resolve the speaker from evidence independent of the dialogue's vocabulary. Apply exceptions first. For example, a line that merely mentions Anna gets no Anna persona. Maho (GuP) never inherits regular Maho's voice. Keep competing profiles out of the worker prompt and show unresolved candidates to the reviewer. Check required names, placeholders, tags and line IDs after translation. Keep judgment about nuance and tone separate from these mechanical checks.
 
+### Proposed correction after translation
+
+Use one local check on the returned lines before accepting them. Reuse the source matches and approved spellings already selected for the task. Keep the correction rules with the glossary. No second model call, separate dictionary or rewrite of the entire batch is needed for these checks.
+
+- **Restore and verify.** Check protected tokens against the original substitution ledger and restore valid names and suffixes using the [existing restoration logic](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/tools/glossary/glossary_placeholder.py#L506). Restrict duplicate suffix cleanup to the confirmed occurrence and preserve distinct layered honorifics. A missing required token, damaged tag or changed key holds the affected output. Do not guess where a lost token belongs.
+- **Correct only a proven spelling error.** For an unprotected name, require a specific source match, a unique corresponding span in the translation, an approved correction and no competing interpretation. For example, a standalone name field キャル rendered as Karyl can become Kyaru. Change only that span in the translated value. Skip protected syntax and regex rules. Keep a short before/after record, check the result again, and verify during testing that rerunning the fixer leaves the result unchanged.
+- **Leave uncertain wording intact.** Flag ambiguous names, deliberate misnamings or suspected errors in meaning and tone for review when detected. Keep processing independent lines. Do not insert a missing name just because a speaker used a pronoun. A mechanical pass cannot guarantee the meaning or voice of every translation.
+
+At `4138fa24`, six case-folded strings in `avoid` correspond to more than one approved English form. For example, “Big Brother” has five possible replacements. Yuki and Yuuki are each valid names and each appears in the other's `avoid` list. Treat `avoid` as a diagnostic, never as a global replacement table.
+
 ### Files and responsibility
 
 Use a small `manifest.json` with `schema_version: 4` and a map of domains to relative paths. For example, a location lookup follows `files.locations` to `locations.json`. The manifest describes the layout. It contains no record copies, DB snapshot or manually maintained counts. A checkout at one Git revision supplies a coherent set of files. Record the actual inputs used when reproducing a result.
 
 | Proposed file | Authoritative content at the pinned base |
 |---|---|
-| `characters.json` | 175 canonical records including five groups, with 163 nested voices. Another 15 alias records point to their owners. Character layout remains open. |
+| `characters.json` | 175 canonical records including five groups, with 163 nested voices. Another 15 alias records point to their owners. A single character file is the working choice. |
 | `nicknames.json` | 99 titles, addresses, nicknames and related forms. Keep 82 direct links and 17 independent entries. |
 | `guilds.json`, `locations.json`, `terms.json` | 26 guilds, four location terms and 56 other terms. Preserve IDs across the shared term range. |
 | `variants.json` | 62 unit suffixes and the contexts in which they apply. |
 | `units.json` | 133 reviewed links between characters and reference units, plus 14 exceptional units. No list of inferred seasons. |
 | `honorifics.json`, `rules.json` | Ten suffix slots and related exclusions in the first file. Editorial policy, ID ranges, placeholder rules and protected contexts in the second. |
 
-**Character lookup proposal.** Start with one character file if workers can use a lookup. An upstream reader can scan it or build a temporary map by ID and Japanese label. Return the requested fields and flag multiple candidates. This avoids a stored reverse index. If workers need direct access without tools, consider one file per stable character ID. A fixed split every 20 IDs would still put unrelated voices in each direct read.
+**Character lookup.** The program can scan the character file or build a temporary map by ID and Japanese label. It selects relevant fields automatically. The worker needs no file search or extra lookup step.
 
 **Identity.** The owning character ID is the only join for its voice. Nest the voice fields under `voice`, preserve the existing stable key as metadata, and remove both `voice_id` and the reciprocal `character_voices` table. Keep gender, pronouns and optional `self_ref_style` with the character even if there is no voice. An alias keeps its own spelling, matching policy and target ID. Group membership never grants a member's voice.
 
