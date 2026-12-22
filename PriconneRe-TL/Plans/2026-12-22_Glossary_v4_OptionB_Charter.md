@@ -1,5 +1,7 @@
 # Canonical Glossary v4 (Option B — Native Multi-File) — Owner Decision & Rollout Charter
 
+> **Owner update.** Mimi and Misora will restart from scratch. The downstream migration steps and compatibility assumptions below are historical. Option B remains approved. See the [current Glossary v4 design](2026-12-22_Glossary_v4_OptionB_Architecture.md) for scope.
+
 - **Date:** 2026-12-22
 - **Decision Authority:** Project Owner (explicit approval of Option B over Option A)
 - **Coordinator:** Lead Web AI (Tier 1)
