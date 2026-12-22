@@ -1,21 +1,46 @@
 # Perombakan Story CLI v2 Misora
 
-Pemilik membuka `story.bat`, memilih cerita, lalu memberi Agent satu tugas untuk seluruh proyek. Agent menerjemahkan satu episode utuh per giliran sampai selesai. Misora mengurus antrean, pemeriksaan, kompilasi, dan pemasangan otomatis ketika hasil bersih.
+Pemilik membuka `story.bat`, memilih **Buat Proyek Baru**, lalu memberi Agent satu tugas untuk semua konten baru yang memenuhi syarat. Agent menerjemahkan satu episode utuh per giliran sampai selesai. Misora mengurus antrean, pemeriksaan, kompilasi, dan pemasangan otomatis ketika hasil bersih.
 
 ## Ruang lingkup
 
 - **Temukan cerita saat CLI dibuka.** Pakai konfigurasi lokal yang diabaikan Git dan deteksi jalur otomatis. Cocokkan ID CDN dengan berkas di `RedirectedResources/` secara rekursif, termasuk `Legacy_Global/`, `Manual/**` dan `Auto/Misora/`, tanpa bergantung pada `!!Index.md` atau `.gitignore`. Kelompokkan per arc dengan `ID[:4]`. Bedakan berkas terpasang, antrean aktif, hasil siap dipasang, dan kandidat yang belum diterjemahkan.
+- **Ambil semua konten baru secara default.** Satu proyek dapat mencakup beberapa arc. Pemilik tidak perlu memilih ID satu per satu. Menu **Lanjutan** dan argumen CLI memungkinkan pemilihan ID tertentu, termasuk cerita lama yang belum diterjemahkan. Keduanya tetap memeriksa sumber, antrean dan hasil terpasang.
 - **Sediakan empat tindakan.** Buat proyek, lanjutkan dari checkpoint, hapus antrean atau terjemahan, dan pasang hasil. Saat membuat atau melanjutkan, pilih Agent sebagai jalur utama, Web AI lewat MCP GitHub dan checkout lokal, atau ZIP pulang pergi. Ketiganya memakai paket yang sama tanpa jalur lokal.
 - **Pertahankan konteks cerita.** Ambil data dari `bundle_io` dan `story_ast`. Berikan ikhtisar arc berurutan yang hanya bisa dibaca. Setiap paket memuat `meta` Box 0 (judul, subjudul, ringkasan) dan `boxes` berupa `[idx, speaker_jp, text_jp]`. Pertahankan nama asli. Singkirkan masking `[[G_...]]`, Sparse CSIF dan metadata teknis dari masukan penerjemah.
-- **Sertakan persona yang relevan.** Pilih `character_voices` lengkap, `cast` aktif, istilah, panggilan dan guild yang cocok dari glossary v3. Pisahkan label gabungan dan tangani akhiran `？` hanya saat mencari identitas. Telusuri kasus Kururu Natal episode 1 sampai ke keluaran prompt. Pastikan persona benar-benar sampai ke Agent tanpa mengirim seluruh kamus.
+- **Sertakan persona yang relevan.** Pilih `character_voices` lengkap, `cast` aktif, istilah, panggilan dan guild yang cocok dari glossary v3. Pisahkan label gabungan dan tangani akhiran `？` hanya saat mencari identitas. Pastikan persona benar-benar sampai ke Agent tanpa mengirim seluruh kamus.
 - **Otomatiskan pekerjaan.** Isolasi setiap run dengan `PROMPT.txt` berisi `MODE: TRANSLATION ONLY`, `worker.py` mandiri berbasis pustaka standar, `ASSIGNMENT.json`, `packets/` dan `results/`. `batch` mengeluarkan JSONL ringkas. `step _out.json` membaca `batch`, `meta`, `t` dan `hold` opsional, memeriksa berkas asing, memperbaiki spasi dan tanda baca yang aman, lalu mengaudit hasil. Simpan checkpoint secara atomik dan langsung berikan episode berikutnya.
 - **Periksa ulang sebelum pemasangan.** Verifikasi identitas sumber dan hasil, kelengkapan slot, placeholder, tag NGUI dan ruby, larangan glossary tingkat error, sisa JP, isian palsu, catatan penerjemah, teks tak berubah dan banyak baris berbeda yang runtuh menjadi satu terjemahan. Nilai kesesuaian persona secara terpisah dari kelulusan pemeriksaan otomatis.
 - **Lindungi hasil dan sumber.** Pada akhir tugas Agent yang bersih, jalankan `story.bat apply --run <run_id>`. Pertahankan segmen dan perintah permainan saat mengisi `StoryDocument`. Bangun ulang di salinan sementara, buka kembali untuk memeriksa DEF-01, lalu pasang secara atomik hanya ke `Auto/Misora/storydata_<ID>.unity3d` tanpa menimpa berkas. Sediakan `undo` per run. Lindungi semua hasil manual dan global.
 - **Pensiunkan dialog Story Translation.** Hapus `ui/dialogs/story_workflow.py` dan sambungan khususnya di `chrome.py` serta `misora.py`. Jaga kontrak editor, Copy/Paste GLOSS-01/02 dan `core/story_batch/` kecuali ada bukti bagian tertentu tak terpakai. GUI baru menunggu bukti kualitas CLI di dalam game.
 
+## Penemuan dan pemilihan cerita
+
+**Keputusan pemilik.** Buat proyek mengambil semua konten baru. Lanjutan mengganti pilihan otomatis dengan daftar ID eksplisit untuk proyek tersebut. Contoh sintaks yang diusulkan adalah `story.bat new --ids 7023000,7023001`. Pertahankan nol di depan ID tujuh digit. Laporkan ID yang dilewati beserta alasannya. Pilihan manual tidak menghabiskan daftar baru lainnya.
+
+**Usulan untuk pemindaian pertama.** Bandingkan dua manifest CDN terbaru yang valid. Jika hanya ada satu, jadikan itu acuan awal dan tampilkan kandidat lama di Lanjutan. Simpan ID baru yang belum diambil meski CLI ditutup atau sumber masih diunduh. Pada pemindaian berikutnya, bandingkan dengan catatan lokal terakhir yang valid. Pemeriksaan tanpa membuat proyek tidak boleh menghilangkan kandidat.
+
+| Kondisi ID | Tindakan yang diusulkan |
+| --- | --- |
+| Baru, sumber siap, belum terpasang dan bebas dari proyek lain | Masukkan sekali saat membuat proyek otomatis. Urutkan per arc lalu per episode. |
+| Baru, sumber belum tersedia | Tampilkan sebagai menunggu sumber. Ambil setelah berkas tersedia. |
+| Sudah terpasang, sedang dikerjakan atau siap dipasang | Tampilkan status yang ada. Jangan buat tugas kedua. |
+| Lama dan belum diterjemahkan | Tetap dapat dipilih lewat Lanjutan. Jika daftar baru kosong, jangan mengirim backlog ke Agent. |
+| ID sama, isi sumber berubah | Tandai perubahan untuk ditinjau. Cegah pemasangan dari sumber lama. |
+
+Pada 22 Desember 2026, manifest lokal `10071800` dan `10071810` masing-masing memuat 9.541 ID cerita tujuh digit, tanpa penambahan, penghapusan atau perubahan hash konten. Selisih awalnya nol. [Laporan Option B](../Reports/2026-12-22_OPTION_B_CLI_Subfolder_Verification_Report.md) mencatat 7.163 cerita belum diterjemahkan pada pemindaian terdahulu. Kedua angka mengukur hal yang berbeda.
+
+## Mengapa profil Kururu hilang
+
+Ekspor lokal Kururu Natal episode 1 (`1419001`) memakai snapshot glossary dengan SHA-256 berawalan `50644de52909`, sama dengan berkas lokal pada `3c2ead54`. Kururu ada di daftar tokoh sebagai entitas `1009`, tetapi tidak memiliki profil di antara 27 entri suara. Manifest ekspor mencatat `included_voices=0`, `omitted_voices=0`, `truncated=false`. [Pembuat prompt lama](https://github.com/ImaterialC/Misora-Editor/blob/15bfa9f9d6daf3f3e483614e428ed67b67b279af/core/glossary_plugin/prompt_builder.py#L272-L317) melewati entitas tanpa profil. Anggaran token tidak menyebabkan hilangnya profil pada ekspor ini.
+
+[Glossary revisi d05f67ec](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L7517) memuat 57 profil termasuk `kururu`. Mimi dan Iroha sudah memiliki data tokoh, tetapi masih belum memiliki profil suara tersendiri. Memperbarui format paket saja belum cukup jika berkas glossary yang dibaca tetap versi lama.
+
+**Usulan.** Ikat setiap run ke hash glossary yang dibaca. Tampilkan ringkasan lokal cakupan persona saat membuat proyek. Kirim setiap profil aktif sekali per episode tanpa pemotongan `tone` atau `tl_guidance`. Ambil `1p` dari `first_person_jp` dan `self_ref_style` dari entri tokoh. Hormati pengecualian suara dan jangan menebak identitas yang disamarkan. Saat melanjutkan, gunakan snapshot yang sama agar gaya tetap konsisten.
+
 ## Pertanyaan terbuka
 
-1. Pada pemindaian pertama, berapa banyak cerita yang masuk satu proyek secara default? [Verifikasi Option B](../Reports/2026-12-22_OPTION_B_CLI_Subfolder_Verification_Report.md) pernah mencatat 7.163 episode belum diterjemahkan. Usul awalnya tampilkan semua kandidat, pilih satu arc per proyek, lalu tandai ID yang baru muncul sejak pemindaian sebelumnya.
+1. Bagaimana menangani pembicara yang dikenali tetapi belum memiliki `character_voices`? Usulnya lanjutkan dengan bukti yang tersedia, tampilkan peringatan lokal dan gunakan `hold` hanya untuk ambiguitas yang memengaruhi terjemahan.
 2. Jika satu episode berstatus `hold`, apakah Agent melanjutkan episode lain? Tentukan kapan hasil boleh dipasang dan batas tindakan hapus terhadap hasil yang sudah terpasang.
 3. Apakah nama pembicara dalam bundle tetap JP atau dilokalkan? Apakah pembungkusan baris otomatis sudah cukup andal untuk diaktifkan saat pemasangan?
 
