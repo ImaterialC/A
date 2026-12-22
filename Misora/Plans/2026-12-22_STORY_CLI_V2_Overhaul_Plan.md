@@ -1,6 +1,6 @@
 # Perombakan Story CLI v2 Misora
 
-Pemilik membuka `story.bat`, memilih **Buat Proyek Baru**, lalu memberi Agent satu tugas untuk semua konten baru yang memenuhi syarat. Agent menerjemahkan satu episode utuh per giliran sampai selesai. Misora mengurus antrean, pemeriksaan, kompilasi, dan pemasangan otomatis ketika hasil bersih.
+Pemilik membuka `story.bat`, memilih **Buat Proyek Baru**, lalu memberi Agent satu tugas untuk semua konten baru yang memenuhi syarat. Agent menerjemahkan satu episode utuh per giliran sampai selesai. Misora mengurus antrean, pemeriksaan, kompilasi, dan pemasangan otomatis untuk setiap episode yang lolos.
 
 ## Ruang lingkup
 
@@ -12,7 +12,7 @@ Pemilik membuka `story.bat`, memilih **Buat Proyek Baru**, lalu memberi Agent sa
 - **Sertakan persona yang relevan.** Pilih `character_voices` lengkap, `cast` aktif, istilah, panggilan dan guild yang cocok dari glossary v3. Pisahkan label gabungan dan tangani akhiran `？` hanya saat mencari identitas. Pastikan persona benar-benar sampai ke Agent tanpa mengirim seluruh kamus.
 - **Otomatiskan pekerjaan.** Isolasi setiap run dengan `PROMPT.txt` berisi `MODE: TRANSLATION ONLY`, `worker.py` mandiri berbasis pustaka standar, `ASSIGNMENT.json`, `packets/` dan `results/`. `batch` mengeluarkan JSONL ringkas. `step _out.json` membaca `batch`, `meta`, `t` dan `hold` opsional, memeriksa berkas asing, memperbaiki spasi dan tanda baca yang aman, lalu mengaudit hasil. Simpan checkpoint secara atomik dan langsung berikan episode berikutnya.
 - **Periksa ulang sebelum pemasangan.** Verifikasi identitas sumber dan hasil, kelengkapan slot, placeholder, tag NGUI dan ruby, larangan glossary tingkat error, sisa JP, isian palsu, catatan penerjemah, teks tak berubah dan banyak baris berbeda yang runtuh menjadi satu terjemahan. Nilai kesesuaian persona secara terpisah dari kelulusan pemeriksaan otomatis.
-- **Lindungi hasil dan sumber.** Pada akhir tugas Agent yang bersih, jalankan `story.bat apply --run <run_id>`. Pertahankan segmen dan perintah permainan saat mengisi `StoryDocument`. Bangun ulang di salinan sementara, buka kembali untuk memeriksa DEF-01, lalu pasang secara atomik hanya ke `Auto/Misora/storydata_<ID>.unity3d` tanpa menimpa berkas. Sediakan `undo` per run. Lindungi semua hasil manual dan global.
+- **Lindungi hasil dan sumber.** Pada akhir tugas Agent dengan setidaknya satu episode siap dipasang, jalankan `story.bat apply --run <run_id>`. Pertahankan segmen dan perintah permainan saat mengisi `StoryDocument`. Bangun ulang di salinan sementara, buka kembali untuk memeriksa DEF-01, lalu pasang secara atomik hanya ke `Auto/Misora/storydata_<ID>.unity3d` tanpa menimpa berkas. Sediakan `undo` per run. Lindungi semua hasil manual dan global.
 - **Pensiunkan dialog Story Translation.** Hapus `ui/dialogs/story_workflow.py` dan sambungan khususnya di `chrome.py` serta `misora.py`. Jaga kontrak editor, Copy/Paste GLOSS-01/02 dan `core/story_batch/` kecuali ada bukti bagian tertentu tak terpakai. GUI baru menunggu bukti kualitas CLI di dalam game.
 
 ## Penemuan dan pemilihan cerita
@@ -43,11 +43,15 @@ Ekspor lokal Kururu Natal episode 1 (`1419001`) memakai snapshot glossary dengan
 
 **Usulan.** Ikat setiap run ke hash glossary yang dibaca. Tampilkan ringkasan lokal cakupan persona saat membuat proyek. Kirim setiap profil aktif sekali per episode tanpa pemotongan `tone` atau `tl_guidance`. Ambil `1p` dari `first_person_jp` dan `self_ref_style` dari entri tokoh. Hormati pengecualian suara dan jangan menebak identitas yang disamarkan. Saat melanjutkan, gunakan snapshot yang sama agar gaya tetap konsisten.
 
-## Usulan alur saat pemeriksaan gagal
+## Pemeriksaan dan pemasangan per episode
 
-Ikuti [perilaku Agent Mimi](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/62b33dc5135a29876789a653679554215f7bcf72/src/mimi/ops/agent_job.py#L308-L325). Jika terjemahan gagal diperiksa, kembalikan hanya nomor slot dan penyebabnya. Agent cukup memperbaiki slot itu sekali. Bila tetap buntu, tandai `hold` beserta alasan singkat, simpan bagian yang valid dan lanjutkan episode berikutnya. Perubahan sumber atau kerusakan paket menghentikan proses.
+Untuk perbaikan slot, ikuti [perilaku Agent Mimi](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/62b33dc5135a29876789a653679554215f7bcf72/src/mimi/ops/agent_job.py#L308-L325). Jika terjemahan gagal diperiksa, kembalikan hanya nomor slot dan penyebabnya. Agent cukup memperbaiki slot itu sekali. Bila tetap buntu, tandai `hold` beserta alasan singkat, simpan bagian yang valid dan lanjutkan episode berikutnya. Blokir episode yang sumber atau paketnya berubah. Jika identitas seluruh run tidak dapat diverifikasi, hentikan pemasangan.
 
-Pasang otomatis hanya ketika tidak ada slot tertunda atau ditahan dan pemeriksaan lokal lulus. Saat melanjutkan, tampilkan konteks episode utuh dan minta jawaban hanya untuk slot yang masih perlu dikerjakan.
+**Keputusan pemilik.** Pasang otomatis setiap episode yang lengkap dan lolos pemeriksaan lokal walau episode lain masih berstatus `hold`. Dari 20 episode dengan satu yang tertahan, pasang 19 dan simpan satu di antrean. Satu slot tertahan menahan seluruh episode itu. Aturan ini berbeda dari syarat nol `hold` per tugas di Mimi.
+
+**Usulan teknis.** Terapkan pemeriksaan yang sama pada pemasangan manual. Saat melanjutkan, tampilkan konteks episode tertunda secara utuh dan minta jawaban hanya untuk slot yang masih perlu dikerjakan. Lewati hasil yang sudah dipasang. Setelah perbaikan berhasil, pasang hanya episode ke-20.
+
+Catat ID, lokasi dan hash setiap berkas yang berhasil dipasang dalam riwayat run yang sama. Simpan riwayat ini terpisah dari antrean agar `undo` tetap tersedia setelah antrean dihapus. Batasi `undo` pada berkas milik run di `Auto/Misora/` yang isinya masih cocok. Lewati dan laporkan berkas yang sudah berubah.
 
 ## Nama pembicara di dalam game
 
@@ -69,7 +73,7 @@ Gunakan format jeda dokumen saat menulis bundle. Verifikasi posisi jeda setelah 
 
 ## Pertanyaan terbuka
 
-Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
+Apakah tindakan hapus hanya membersihkan antrean dan hasil kerja lokal, atau juga menawarkan pembatalan pemasangan secara eksplisit?
 
 ## Acuan
 
