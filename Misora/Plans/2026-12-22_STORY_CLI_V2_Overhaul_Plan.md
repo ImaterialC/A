@@ -57,17 +57,14 @@ Pasang otomatis hanya ketika tidak ada slot tertunda atau ditahan dan pemeriksaa
 
 Gunakan `new_speaker=None` saat label harus dipertahankan. [StoryDocument](https://github.com/ImaterialC/Misora-Editor/blob/15bfa9f9d6daf3f3e483614e428ed67b67b279af/core/story_ast.py#L671-L682) dapat mengubah jenis kotak saat nama berubah dari kosong ke terisi atau sebaliknya.
 
-## Perbedaan petunjuk dalam glossary
+## Glossary yang sudah diperbaiki
 
-Pada revisi `d05f67ec`, [entri sapaan 2011](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L3017-L3032) memetakan `ヒーローさん` ke `Hero-san`, sementara [panduan suara Kururu](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L7517-L7532) menyebut `Hero`. [Kontrak v3](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/CONTRACT.md#L117) memperlakukan prosa panduan suara sebagai petunjuk.
-
-**Usulan.** Dahulukan padanan terstruktur yang berlaku tepat untuk sapaan tersebut. Gunakan profil untuk gaya bicara lainnya. Sampaikan prioritas itu sekali dalam instruksi Agent agar hasil konsisten tanpa menambah giliran atau mengubah glossary.
+Pada [revisi 103de8b6](https://github.com/ImaterialC/PriconneRe-TL/blob/103de8b6d2dd39f76483dec65b083520f492a711/docs/glossary/glossary.json#L7661-L7679), lokal dan GitHub master sudah sama. Entri 2011, `calls_yuuki` dan panduan Kururu konsisten menggunakan `Hero-san`. Dari 163 profil, ketiganya tersedia untuk Kururu, Mimi dan Iroha. Gunakan ketiga profil yang relevan pada pemeriksaan paket baru 1419001. Tidak perlu pengecualian khusus Kururu atau aturan prioritas tambahan.
 
 ## Pertanyaan terbuka
 
-1. Bila padanan sapaan dan prosa profil berbeda, apakah padanan terstruktur yang cocok tepat selalu didahulukan?
-2. Apakah pembungkusan baris otomatis sudah cukup andal untuk diaktifkan saat pemasangan?
-3. Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
+1. Apakah pembungkusan baris otomatis diaktifkan saat pemasangan setelah ukuran font dan lebar aman terverifikasi?
+2. Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
 
 ## Acuan
 
