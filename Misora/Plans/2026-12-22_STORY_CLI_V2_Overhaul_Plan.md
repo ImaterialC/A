@@ -36,11 +36,13 @@ Ekspor lokal Kururu Natal episode 1 (`1419001`) memakai snapshot glossary dengan
 
 [Glossary revisi d05f67ec](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L7517) memuat 57 profil termasuk `kururu`. Mimi dan Iroha sudah memiliki data tokoh, tetapi masih belum memiliki profil suara tersendiri. Memperbarui format paket saja belum cukup jika berkas glossary yang dibaca tetap versi lama.
 
+**Aturan yang tetap berlaku tanpa profil lengkap.** Pada revisi yang sama, [Mimi](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L2162-L2176) memiliki `self_ref_style=mixed` dan [Iroha](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L1265-L1279) memiliki `self_ref_style=third_person_name`. Keduanya juga memiliki petunjuk sapaan yang terikat konteks. Pemilihan aturan tokoh dan sapaan harus tetap berjalan ketika `voice_id` kosong. Agent mengikuti aturan eksplisit glossary v3 dan tidak menambahkan persona dari luar glossary.
+
 **Usulan.** Ikat setiap run ke hash glossary yang dibaca. Tampilkan ringkasan lokal cakupan persona saat membuat proyek. Kirim setiap profil aktif sekali per episode tanpa pemotongan `tone` atau `tl_guidance`. Ambil `1p` dari `first_person_jp` dan `self_ref_style` dari entri tokoh. Hormati pengecualian suara dan jangan menebak identitas yang disamarkan. Saat melanjutkan, gunakan snapshot yang sama agar gaya tetap konsisten.
 
 ## Pertanyaan terbuka
 
-1. Bagaimana menangani pembicara yang dikenali tetapi belum memiliki `character_voices`? Usulnya lanjutkan dengan bukti yang tersedia, tampilkan peringatan lokal dan gunakan `hold` hanya untuk ambiguitas yang memengaruhi terjemahan.
+1. Bila aturan tokoh dan sapaan tersedia tanpa profil lengkap, apakah ketiadaan profil itu sendiri perlu menahan pemasangan otomatis?
 2. Jika satu episode berstatus `hold`, apakah Agent melanjutkan episode lain? Tentukan kapan hasil boleh dipasang dan batas tindakan hapus terhadap hasil yang sudah terpasang.
 3. Apakah nama pembicara dalam bundle tetap JP atau dilokalkan? Apakah pembungkusan baris otomatis sudah cukup andal untuk diaktifkan saat pemasangan?
 
