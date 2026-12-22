@@ -1,210 +1,148 @@
-# Native Canonical Glossary v4 Integration Plan (`ImaterialC/Leave-it-to-Mimi`) — Rev 2
+# Native Canonical Glossary v4 Integration Plan (`ImaterialC/Leave-it-to-Mimi`) — Rev 3
 
-- **Date:** 2026-12-23 (Rev 2 — Forged for Agent Worker Token Efficiency & Translation Quality)
-- **Target Repository:** `ImaterialC/Leave-it-to-Mimi` (`main` @ `62b33dc5135a29876789a653679554215f7bcf72`)
+- **Date:** 2026-12-23 (Rev 3 — Locked Owner Decisions Q1–Q4 & Lead Review `96d860a7` Incorporated)
+- **Target Repository:** `ImaterialC/Leave-it-to-Mimi` (`main` @ `62b33dc5135a29876789a653679554215f7bcf72` + Phase 0 Reset commit)
 - **Upstream Glossary Baseline:** `ImaterialC/PriconneRe-TL` `master` @ `b3b12dedc33a9ba6d0c340cfe92c627c94198b7f` (v4 tree finalized at `52cec857e57f5665a72448cc8c3e17b201db7960`, unchanged in `b3b12ded`)
 - **Local Read-Only DB Baseline:** `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` (verified SHA-256 `5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`)
-- **Handoff References (`ImaterialC/A`):**
-  - `Mimi/Comms/2026-12-23_Glossary_v4_Integration_Handoff.md` (`5e76a997`)
-  - `PriconneRe-TL/Reports/2026-12-22_Glossary_v4_Master.md` (`6f7a19d6`)
-  - `Mimi/Comms/2026-12-23_MIMI_Glossary_v4_Handoff_Ack.md` (`298d5cb8`)
-- **Mode:** `/plan` Architecture & Implementation Design (zero source-project mutations; awaiting owner approval)
+- **References (`ImaterialC/A`):**
+  - Handoff: `Mimi/Comms/2026-12-23_Glossary_v4_Integration_Handoff.md` (`5e76a997`)
+  - Delivery Report: `PriconneRe-TL/Reports/2026-12-22_Glossary_v4_Master.md` (`6f7a19d6`)
+  - Ack: `Mimi/Comms/2026-12-23_MIMI_Glossary_v4_Handoff_Ack.md` (`298d5cb8`)
+  - Lead Plan Review (Rev 2): `Mimi/Reviews/2026-12-23_MIMI_Native_Glossary_v4_Plan_Review.md` (`96d860a7`)
+- **Status:** Final Pre-Execution Plan (zero source-project mutations; ready for Phase 1 after Phase 0 Reset commit)
 
 ---
 
-## 1. Executive Summary & Verified Baseline Audit
+## 1. Executive Summary & Verified Ground Truth
 
-### 1.1 Owner Clean-Slate Mandate
-Mimi will integrate **Canonical Glossary v4 (Option B — native multi-file `manifest.json` + 9 required domains)** cleanly from day one with **zero v3 monolith (`glossary.json`) shims and zero v2 runtime fallbacks**. Existing v2/v3 modules (`glossary_sync.py` loader, `glossary_v3*.py`, `v3_batching.py`) will be retired completely, and any legacy v2/v3 `data/mimi.db` snapshot will fail closed cleanly with instructions to run `mimi reset --scope db` + `mimi auto-sync`.
+Mimi will integrate **Canonical Glossary v4 (Option B — native multi-file `manifest.json` + 9 required domains)** cleanly with **zero v3 monolith shims and zero v2 runtime fallbacks**, optimizing simultaneously for **Agent Worker token efficiency** (~40–70% savings via multi-unit packing + Agent-only `[[1]]` wire aliasing + guarded zero-retry mechanical normalization) and **high Fan-TL translation quality** (full per-turn `["speakers", ...]` for compaction safety, `card` + `scene` + `time` register cues, multi-member group windows, and strict local `Assignment.finish()` + `fix_name()` enforcement).
 
-### 1.2 Live Local Verification (Read-Only Pre-Flight)
-All upstream contract checks were executed locally against `C:\[Gacha]\PriconneRe-TL` (`52cec857`, glossary tree byte-identical to `origin/master` `b3b12ded`) and `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db`:
+### Verified Local Pre-Flight Facts
+- `master_cdb_derived.db` SHA-256 = `5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562` (exact match).
+- Upstream local checks on `PriconneRe-TL@52cec857` (glossary tree identical to `b3b12ded`): `tools/glossary` (`88` passed, `1` skipped), `.github/scripts` (`22` passed), `validate_glossary.py --require-schema --require-supported-data-checks --db ...` (`PASSED`: `442` entries, `167` voices, `10` honorific slots), `units.resolve(db)` (`465` units, `470` `comment_sources`, `10` `comment_members`, `0` unresolved/unknown).
+- `config/extraction_schema.json:173-206` **already extracts** `unit_comments.{id,unit_id,target_unit_id,use_type,voice_id}` and `room_unit_comments.{unit_id,trigger,voice_id,time,face_id}` into `entries.context_json` -> **zero extraction schema edit and zero `SCHEMA_VERSION = "2"` bump needed**.
+- `103001` verified as **Ninon (`1095`, `ニノン`, `ショーグン -> Shogun`)**; `106601` = Inori (`1058`).
+- `C:\[Gacha]\PriconneRe-TL` retains `133` pre-existing unstaged deletions under `0_MasterDB/` -> clean git worktree mandatory for Phase 4 pilot.
 
-| Check | Result | Notes |
+---
+
+## 2. Locked Owner Decisions (Q1–Q4) & Critical Evaluation of Technical Guardrails
+
+### 2.1 Locked Decisions
+1. **Q1 (`global_masterdb.py` — 100% Global `20230330` Coverage Preserved):**
+   - Preserve 100% of approved Global categories (`skill` names, equipment/items/furniture, monsters, UI/in-game glossary, character intros, HomeScreen/GuildHouse comments; keeping character names, `skill_data.description`, `skill_effects`, and JP-revamped rows excluded as today).
+   - Do **not** discard Global rows to AI over Crunchyroll spellings; keep `import-global` explicitly isolated from the post-Global v4 AI pipeline (retaining logged spelling normalization strictly inside `global_masterdb.py` backed by v4 domains, with **zero** prose replacement in `Assignment`, `fix_name`, or worker pipelines).
+2. **Q2 (Phase 0 Hard Delete / Reset Commit):**
+   - Owner commits/pushes the local Hard Delete / Reset work (`ImaterialC/A@c6d6969b`) to `Leave-it-to-Mimi` `main` before Phase 1 kickoff; Phase 1 starts with a clean `main` pre-check.
+3. **Q3 (Wire Token Encoding — Option 1 Locked, Agent-Scoped):**
+   - `packs/<workpack_id>.workpack.json`, **ZIP**, and **GitHub** transports remain on **canonical `[[G_F_1001:san]]`** so pack files stay self-contained and all 3 transports feed one unified canonical `[[G_...]]` contract into `collector.py` / `importer.py` / `Assignment.finish()`.
+   - **Agent Worker Protocol v2.1** (`worker.py batch`/`step`) deterministically maps each window's 1–6 unique `[[G_...]]` tokens (first-appearance order) to `[[1]]..[[K]]` (fallback to verbatim `[[G_...]]` if raw JP literally contains `[[<digit>]]`), emits `["tok", {"[[1]]": "Ouji-han (M)"}]`, persists `"aliases"` inside `.worker.counts.json["pending_batch"]` (and hashes `[slots, aliases]` into the 8-hex batch token for deterministic crash/retry recovery), and expands `[[1]] -> [[G_...]]` before saving checkpoints.
+   - Eliminates the `G` prefix from model view (preventing `G-<Name>` corruption), cuts placeholder tokens by **~60–70%**, and explicitly measures literal-name leakage rate (`<= 2%` target) in the Phase 4 live-AI pilot.
+4. **Q4 (Speaker Profiles Across Turns — Full Per-Turn Emission Locked):**
+   - **Drop `spk_ref` delta.** Always emit full `["speakers", {eid: profile}]` for active speakers in each turn so mid-session Agent context compaction can never cause silent voice amnesia. Multi-unit cohesive packing (`<= 4` speakers/window) already delivers the ~40–55% turn reduction.
+
+### 2.2 Critical Refinement of the Deterministic Mechanical Auto-Fixer (`worker.py step`)
+Runs inside `worker.py step` **before** failing audit, strictly on **non-protected text segments** (splitting around `PROTECTED_SPAN_RE` and `[[...]]` tokens so Unity/NGUI tags, `{0}`, `%s`, `%3D`, and skill `{1}`/`►` are never touched), logging a compact `"norm": K` counter in `["ok", ...]`:
+
+| Rule | Exact Safe Scope | Critical Edge-Case Guardrail (Pushback Against Naive Implementation) |
 | :--- | :--- | :--- |
-| `master_cdb_derived.db` SHA-256 | **MATCH** (`5164c01f...562`) | Exact match to reference replay DB |
-| `unittest discover -s tools/glossary` | **88 passed, 1 skipped** | Matches `6f7a19d6` delivery report |
-| `unittest discover -s .github/scripts` | **22 passed** | Matches `6f7a19d6` delivery report |
-| `validate_glossary.py --require-schema --require-supported-data-checks --db ...` | **PASSED** (`442` entries, `167` voices, `10` honorific slots) | `jsonschema` installed in dev Python 3.12; `tiktoken` not installed |
-| `units.resolve(db)` live snapshot | `465` units, `470` `comment_sources`, `10` `comment_members` | `0` `unknown_suffixes`, `0` `unresolved_sources`, `0` `unresolved_dialogue`, `0` `unresolved_targets`, `0` `missing_guidance` |
-| `master_cdb_derived.db` comment & register audit | `unit_comments`: `4,659` (`3,935` `use_type=1`, `724` `use_type=2` birthday; `88` `target_unit_id > 0`; `2,509` alternate IDs) · `room_unit_comments`: `9,373` (`2,896` `trigger=1` idle/soliloquy, `3,711` `trigger=2` tap, `2,766` `trigger=3` furniture; `405×3` time-of-day; `1,041` alternate/guest/furniture IDs) · `0` shared JP collisions across distinct speakers | Exposes high-value register metadata missing from upstream `worker.py` and confirms `comment_sources` coverage |
-| Live voice & masking benchmark | `167` voices avg `281 B` (max `421 B`); `Maho_101001_room`: `28×` `[[G_M_2012]]` (`1` uniq token, `+224` chars); `Inori_103001_home`: `24×` `[[G_M_2008]]` (`2` uniq tokens, `+184` chars); `LittleLyrical_180801_home`: `20×` (`6` uniq tokens, `3` speakers); `Anna_113201`: `0` tokens across `36` lines | Proves real windows have **0–6 unique tokens** repeated heavily, making compact window-local aliasing + multi-unit packing huge token wins |
-| `D:\Leave-it-to-Mimi` working tree | **DIRTY (uncommitted Hard Delete / Reset work from `ImaterialC/A@c6d6969b`)** | Modified: `src/mimi/cli.py`, `src/mimi/ops/auto_flow.py`; untracked: `src/mimi/ops/reset.py`, `tests/test_reset.py` |
-| `C:\[Gacha]\PriconneRe-TL` working tree | **DIRTY (`133` pre-existing unstaged deletions under `0_MasterDB/`)** | Clean checkout/worktree mandatory for pilot exports |
+| **Ellipsis** | `…` / `……` -> `...` | Collapse consecutive `…` to single `...` (never `......`). Safe on ordinary & skill text. |
+| **Full-width spaces & ASCII punct** | `\u3000` -> ` `, `！？，：；（）` -> `!?,:;()`, collapse horizontal multi-spaces | Preserves `\n` line breaks and outer strip; never mutates inside protected tags. |
+| **Japanese long dashes** | Ordinary text ONLY: 2+ consecutive `─` (`U+2500`), `—` (`U+2014`), `―` (`U+2015`) -> single em-dash `—` (verified rendered 353× in `PriconneRe-TL` Event English) | **NEVER** convert katakana prolonged sound mark `ー` (`U+30FC`), which would mask real Japanese kana leaks! Excluded from `skill_effects`. |
+| **Alias bracket whitespace** | Agent Protocol v2.1 ONLY: horizontal-space-only `[[ 1 ]]` -> `[[1]]` (`[ \t]+`, zero `\n`) | Allowed **only** when the trimmed integer is an active alias expected in that exact slot. **NEVER** repair canonical `[[G_...]]` syntax (preserves `CONTRACT.md §4`), never guess unknown IDs, never repair `[1]`, `[[1`, or `[[1:san]]`. |
+| **Trailing character flair (`♪`, `☆`, `♡`, `★`)** | **`context == "dialogue"` ONLY** (never `ui`, `unit_name`, `profile`, `skill_effects`) | **Conservative guardrails:** (1) exclude `★` if adjacent to any digit in JP (`★6`/`★3` rarity); (2) trigger **only** when the exact trailing JP symbol appears **0 times** anywhere in English (prevents duplicating moved flair); (3) **never** append outside a closing Unity/NGUI tag (`</color>`, `[-]`) or non-trivial quote wrapper (insert cleanly before a plain trailing `"` or skip); (4) replace a redundant trailing `.` before appending (`"Nice to meet you."` -> `"Nice to meet you♪"` while keeping `!`/`?`). Because flair is stylistic (not a hard `step` error), skipping ambiguous endings has zero retry cost and zero corruption risk. |
+
+### 2.3 Native Stdlib Port (`src/mimi/glossary/`) + Upstream Differential Parity
+- Direct runtime import of `PriconneRe-TL/tools/glossary/` is rejected (violates stdlib-only `python -P` isolation, `CONTRACT.md §6` safe-external bounds/fixed regexes, and fails on Mimi's `newline_strip.rhs_fields` via `worker.py:121,132`).
+- Port natively into 100% stdlib `src/mimi/glossary/` tagged with `PINNED_UPSTREAM_REV = "b3b12dedc33a9ba6d0c340cfe92c627c94198b7f"`, separate non-newline structural protected spans from newline policy (`"exact"|"strip_rhs"|"adaptive"`) in `Assignment.finish()`, fix `protocol.py`'s outdated `XU003_RE`, and enforce `tests/test_glossary_v4_parity.py` against `PriconneRe-TL@b3b12ded/tools/glossary/`.
+- Recommend upstream moves Python-hardcoded DB exceptions (`111031`, `116331`, `105702`, `132803/132804`, `190901/192101/192501`, `120402/120602`, Uzuki `1060`) into declarative `units.json`/`rules.json` fields in a future rev.
 
 ---
 
-## 2. Forged Self-Critique: Agent Worker Token Efficiency & Translation Quality
-
-Rev 2 critically audits both Rev 1 and upstream `tools/glossary/worker.py` + Mimi's `ops/protocol.py` across **5 architectural levers**:
-
-### Lever 1 — Window-Local Compact Wire Aliasing (`[[1]]` -> Local Canonical `[[G_...]]`)
-- **Critique of Rev 1:** Putting verbatim `[[G_F_1001:san]]` / `[[G_M_2012]]` directly on the LLM wire costs `~7–9` tokens per occurrence in BOTH input and output (e.g., `28×` `[[G_M_2012]]` in Maho's GuildHouse pack = `~196` output tokens vs `~56–84` tokens), breaks natural reading cadence, and risks digit/slot typos that trigger expensive **5k–20k token** `worker.py step` retry turns.
-- **Forged Solution:**
-  - Because real MasterDB windows contain only **0–6 unique tokens** (often repeated 15–30 times), `worker.py` transparently aliases each unique `[[G_...]]` token in the active window to **`[[1]]`, `[[2]]`, ...** (`~2–3` tokens/occurrence, zero collision with Unity `<...>`, NGUI `[b]`/`[FF0000]`, skill `{1}`/`$1`, `%s`, or `=`; automatic fallback to verbatim `[[G_...]]` if raw JP literally contains `[[<digit>]]`).
-  - The window header emits the exact readable English + gender/number meaning once:
-    ```json
-    ["tok",{"[[1]]":"Ouji-han (M)","[[2]]":"Kyaru-san (F)"}]
-    ```
-  - `worker.py step` validates `[[1]]` syntax/membership/structured counts and **deterministically expands `[[1]] -> [[G_M_2012]]`** when saving checkpoints, so local `Assignment.finish()` receives **100% canonical `[[G_...]]` strings** with zero custom dialect inside `src/mimi/glossary/`.
-  - **Result:** **~60–70% fewer placeholder tokens** on input & output, near-zero typo retry turns, better LLM `a`/`an`/possessive/pronoun accuracy, and 100% `CONTRACT.md` parity.
-
-### Lever 2 — Eliminating Multi-Turn Conversation Resend Bloat (The #1 Token Cost)
-- **Critique of Current `protocol.py`:** In an Agent session, every turn re-sends the entire prior conversation. Current `protocol.py:1146` forces a turn boundary whenever `next_unit != win_unit` — even between `Anna (100901)` and `Anna (Summer) (113201)` (same speaker `1055`!) or small 12–24 line packs — AND re-emits the full `281 B` `["speaker", ...]` JSON on every single turn.
-- **Forged Solution:**
-  1. **Multi-Unit Cohesive Window Packing:** Pack same-owner seasonal variants together and pack small adjacent unit packs into one window up to `60 entries / 3,500 JP chars / 12 KB`, **capped at `<= 4` distinct speakers per window** (preserving persona sharpness while cutting turn count by **~40–55%**).
-  2. **Session-Scoped Speaker Delta (`speakers` vs `spk_ref`):** Track `sent_speakers` (`{eid: profile_sha}`) in `.worker.counts.json`. Inside an uninterrupted `worker.py step` chain, emit full `["speakers", {eid: profile}]` only once per speaker and compact 5-token `["spk_ref", {eid: "Anna"}]` on subsequent turns. On any standalone `worker.py batch` call (new session / resume / compaction), **always emit full `["speakers", ...]`** so voice guidance is never lost.
-  3. **Zero False Retry Loops:** Keep `worker.py step` strict on objective defects (syntax, tags, placeholders, `[[1]]` membership, structured counts, `enforce="error"` avoid hits, JP/TL-note/dummy/collapse leaks, `.NET` skill regex) while deferring subjective/waivered dialogue drops to local `Assignment.finish()`.
-
-### Lever 3 — High-Impact, Near-Zero-Token Translation Quality Cues (`card` + `scene`)
-- **Critique of Upstream `worker.py`:** `Assignment.payload()` omits the card's costume/variant (`Anna (Summer)`, `Maho (Dream Park)`) and drops `unit_comments.use_type` and `room_unit_comments.trigger`/`time` — causing models to guess seasonal themes or mistranslate Guildhouse soliloquies (`trigger=1`, 3rd-person internal thoughts) as direct 2nd-person dialogue.
-- **Forged Solution (~4 tokens per 20-line section):**
-  - Hoist `"card": "<snapshot.units[uid].display>"` once in the `["section", ...]` header.
-  - Sort dialogue rows by `(use_type/trigger, time, id)` and hoist `"scene"` once per section:
-    - `unit_comments`: `"home"` (`use_type=1`) | `"birthday"` (`use_type=2`)
-    - `room_unit_comments`: `"guildhouse_idle"` (`trigger=1`, internal monologue/soliloquy) | `"guildhouse_tap"` (`trigger=2`, direct address to Yuuki) | `"guildhouse_furniture"` (`trigger=3`, reacting to furniture), plus `"time": "morning"|"afternoon"|"night"` when `time in (1, 2, 3)`.
-  - Preserve Fan-TL honorifics & romaji vocative kinship (`Onii-chan`, `Onee-chan`, `Kishi-kun`, `Aruji-sama`, `Ouji-han`, `Shogun`) explicitly in a tightened ~320-token `PROMPT.txt`.
-  - Keep `unc` (`unconfirmed`) non-blocking on the worker wire (translate naturally by context; local `Assignment.finish()` routes unconfirmed mentions to `flags` for human review without wasting worker holds).
-
-### Lever 4 — Native 100% Stdlib Port (`src/mimi/glossary/`) vs. Direct Import
-- **Why Direct Import of `PriconneRe-TL/tools/glossary/` Is Rejected:**
-  1. Violates Mimi's Hard Invariant #1 (100% stdlib, `python -P` isolation; treats `PriconneRe-TL` strictly as read-only data).
-  2. Violates `CONTRACT.md §6` safe-external rules (upstream compiles candidate regexes, lacks resource bounds, relies on optional `jsonschema`).
-  3. Upstream `worker.py:121,132` hard-holds on any `=\r\n` and includes `\n` in `PROTECTED_SPAN_RE`, which falsely hard-holds Mimi's `newline_strip.rhs_fields` (`room_unit_comments.description`, `unit_data.comment`) and `adaptive_newlines`.
-- **Criticism of Upstream `tools/glossary/`:** `units.py` and `worker.py` hardcode game-data exceptions in Python (`111031`, `116331`, `105702`, `132803/132804`, `190901/192101/192501`, `120402/120602`, Uzuki `1060`).
-- **Forged Mitigation:** Port natively to 100% stdlib `src/mimi/glossary/` tagged with `PINNED_UPSTREAM_REV = "b3b12ded..."`, separate structural protected spans from newline policy in `Assignment.finish()`, fix `protocol.py`'s outdated `XU003_RE`, and enforce a dev-time **differential parity test (`tests/test_glossary_v4_parity.py`)** comparing Mimi 1:1 against `PriconneRe-TL@b3b12ded/tools/glossary/`. Recommend upstream moves those data exceptions into `units.json`/`rules.json` in a future revision.
-
-### Lever 5 — `global_masterdb.py` Prose Swap Tension & Speaker-Safe Dedup
-- **Speaker-safe deduplication:** Partition `dialogue` dedup by `(key_collapsed_sha, resolved_speaker_entity_id)`; force `speaker=None, unit=None` if any future patch creates a multi-speaker shared JP key in `Z_Shared.txt`.
-- **`global_masterdb.py` prose swap:** `apply_best_effort_glossary_swap` mutates 2023 Crunchyroll prose (`Karyl -> Kyaru`), conflicting with `CONTRACT.md` Rev 3 (*"Never apply blanket replacements to prose"*). Owner to choose **Option A (Recommended — Strict v4: skip Global rows with `enforce="error"` avoid hits so AI translates them cleanly)** vs. **Option B (Default OFF, explicit opt-in strictly inside `import-global` with logged review)**.
-
----
-
-## 3. Target Architecture & End-to-End Pipework
+## 3. End-to-End Pipework & Component Architecture
 
 ```mermaid
 flowchart TB
-    subgraph RO["Read-Only External Inputs (Never Mutated)"]
-        V4TREE[("PriconneRe-TL/docs/glossary/<br/>manifest.json + 9 domain JSONs<br/>(pinned @ b3b12ded)")]
+    subgraph RO["Read-Only External Inputs"]
+        V4TREE[("PriconneRe-TL/docs/glossary/<br/>manifest.json + 9 domains (@ b3b12ded)")]
         KDB[("master_cdb_derived.db<br/>SHA-256 5164c01f...562")]
     end
 
-    subgraph STAGE["1. Staged Pinning & Validation (mimi/glossary/staged.py)"]
-        COPY["Stage copy of manifest + 9 domains<br/>(reject symlinks, traversal, co-located glossary.json)"]
-        VAL["Native v4 Catalog + Safe-External Validator<br/>(in-memory rule_view only; zero second glossary on disk)"]
-        RESOLVE["units.resolve(db, staged_dir)<br/>(read-only SQLite; seasonal + comment_sources + comment_members)"]
-        ACT["Atomic active.json pointer switch<br/>data/glossary_v4/revisions/<tree_sha256>/<br/>(retain LKG on any failure)"]
+    subgraph STAGE["1. Staged Pinning & Resolution (src/mimi/glossary/)"]
+        VAL["catalog.py + validator.py<br/>Strict JSON, 9 domains, §6 bounds, in-memory rule_view"]
+        STG["staged.py -> revisions/<tree_sha256>/ + atomic active.json<br/>(retains LKG on any validation/DB error)"]
+        RES["units.py -> RO units.resolve(db)<br/>seasonal + comment_sources + comment_members + diffs"]
     end
 
-    subgraph SYNC["2. Sync, Snapshot & Materialize (mimi auto-sync)"]
-        EXT["extract/extractor.py + relations.py<br/>51 tables / 87 fields; units.file_stem from resolved snapshot<br/>record glossary_sha256 + db_sha256 in snapshots"]
-        MAT["workpack/materialize.py (v4)<br/>Materialize unambiguous unit names;<br/>defer unknown_suffixes & display_issue to review"]
-        GIMP["extract/global_masterdb.py<br/>v4 avoid audit (Owner Q1 policy)"]
-        SSYNC["skill/state.py (unchanged .NET popup assembly)"]
+    subgraph SYNC["2. Sync, Materialize & Isolated Global Import"]
+        EXT["extractor.py + relations.py<br/>file_stem from units.resolve(); raw context_json preserved"]
+        MAT["materialize.py (v4) + ownership.py<br/>Unambiguous displays; unknown_suffixes -> review"]
+        GIMP["global_masterdb.py (Q1)<br/>100% Global 20230330 preserved; logged swap isolated from AI"]
     end
 
-    subgraph PACK["3. Local Assignment & Dispatch (mimi auto-start)"]
-        SPL["workpack/splitter.py<br/>Character-cohesive packs; speaker-safe dedup; scene ordering"]
-        ASSN["mimi/glossary/assignment.py<br/>1 Assignment(snapshot) per workpack<br/>unit_comments: unit + comment_target<br/>room_unit_comments: unit; structured: ui/profile/unit_name"]
-        PRIV["LOCAL PRIVATE STATE (never sent to worker):<br/>assignments/<wp_id>.assignment.json<br/>(original JP, ledger, gaps, unconfirmed, digests)"]
-        PROJ["WORKER PAYLOAD ONLY (Protocol v2.1 JSONL):<br/>speakers/spk_ref delta, [[1]] tok map, terms, card+scene, masked text"]
+    subgraph PACK["3. Local Assignment & Multi-Transport Dispatch"]
+        SPL["splitter.py + binding.py + runner/pipeline.py + env_builder.py<br/>Speaker-safe dedup; scene ordering; tree+DB SHA pinning"]
+        ASSN["assignment.py -> 1 Assignment(snapshot) per workpack<br/>unit_comments: raw unit + target; room_unit_comments: raw unit"]
+        PRIV["LOCAL PRIVATE STATE (never sent to worker):<br/>dispatch/<run>/assignments/<wp>.assignment.json"]
+        AGT["Agent Protocol v2.1 (ops/protocol.py + agent_job.py)<br/>Multi-unit <=4 spk, FULL speakers/turn (Q4), card+scene+time,<br/>[[1]] alias (persisted in pending_batch) + guarded normalizer<br/>-> deterministic expand to canonical [[G_...]]"]
+        ZGH["ZIP / GitHub Transports<br/>Canonical [[G_...]] directly"]
     end
 
-    subgraph WORK["4. Worker Protocol v2.1 Loop (Isolated Job Dir)"]
-        WBAT["worker.py batch<br/>Compact JSONL (<=12KB; multi-unit <=4 spk; [[1]] aliases)"]
-        LLM["AI Worker<br/>Translates masked lines preserving [[1]] verbatim"]
-        WSTEP["worker.py step<br/>Check [[1]]/tags/placeholders/TL_NOTE/.NET;<br/>expand [[1]] -> canonical [[G_...]] into checkpoints"]
+    subgraph COL["4. Local Finish, Review Routing, Export & Undo"]
+        FIN["collector.py + importer.py + validator.py + warning_review.py<br/>Local Assignment.finish(); standalone literal fix_name() (0 AI retries)<br/>hold (unchanged) / flags (DRAFT ack-gated) / pass (REVIEWED)"]
+        EXP["xuat/exporter.py + archiver.py<br/>Immutable LHS keys, XU003 barrier -> 0_MasterDB/<br/>2-hash write-ahead apply + 100% glossary-independent undo"]
     end
 
-    subgraph COL["5. Local Finish, Review Routing & Apply (mimi auto-collect-apply)"]
-        FIN["Assignment.finish(line_id, orig_key, escaped_val)<br/>Verify key/binding/digests; restore [[G_...]];<br/>localized suffix dedup; guardrails + avoid"]
-        FIX["Assignment.fix_name()<br/>Standalone literal name fields ONLY;<br/>log before; singular flag -> review; 0 AI retries"]
-        ROUTE{"Finish Outcome"}
-        HOLD["hold -> keep record unchanged;<br/>route to FLAGGED / hold report"]
-        FLAG["flags -> store restored candidate as DRAFT;<br/>block export until warning_review ack"]
-        PASS["clean -> XUAT codec + XU003 scan -> REVIEWED"]
-        EXP["xuat/exporter.py + archiver.py<br/>Immutable LHS keys -> 0_MasterDB/<br/>2-hash write-ahead apply + glossary-independent undo"]
-    end
-
-    V4TREE --> COPY --> VAL --> RESOLVE --> ACT
-    KDB --> RESOLVE & EXT & SSYNC
-    ACT --> EXT & MAT & GIMP & ASSN
-    RESOLVE --> EXT & MAT & ASSN
+    V4TREE --> VAL --> STG --> RES --> EXT & MAT & ASSN
+    KDB --> RES & EXT
     EXT --> SPL --> ASSN
-    ASSN --> PRIV
-    ASSN --> PROJ --> WBAT --> LLM --> WSTEP
-    WSTEP -- "Collected canonical [[G_...]] checkpoints" --> FIN
-    PRIV --> FIN
-    FIN --> ROUTE
-    ROUTE -- "hold" --> HOLD
-    ROUTE -- "flags" --> FLAG
-    ROUTE -- "clean" --> PASS --> EXP
-    FIX --> ROUTE
+    ASSN --> PRIV --> FIN
+    ASSN --> AGT --> FIN
+    ASSN --> ZGH --> FIN
+    FIN --> EXP
 ```
 
----
-
-## 4. Detailed Subsystem Design
-
-### 4.1 Native Stdlib Package (`src/mimi/glossary/`) & Config Cutover
-- **`catalog.py`**: Strict JSON (`_unique`, no `NaN`/`Infinity`, no symlinks/traversal, `§6` resource bounds: max `4 MiB`/file, `10,000` entries, `65,536` chars/input, `512` ledger items/line), `manifest.json` v4 verification (`schema_version == 4`, exact 9 domains, rejects co-located `glossary.json`), `domains(*names)`, `unit_links()`, `compute_tree_sha256()`, transient in-memory `rule_view()`.
-- **`validator.py`**: Pure-stdlib semantic + `§6` safe-external checks (fixed placeholder declarations, exact single `TL_NOTE_LEAK` rule bound to local code, `validate_candidate_conflicts`, `validate_display_conflicts`, ID ranges, acyclic `replaced_by`, embedded voice ownership).
-- **`staged.py`**: Content-addressed `data/glossary_v4/revisions/<tree_sha256>/` + atomic `os.replace()` on `data/glossary_v4/active.json` after full tree + `units.resolve(db)` validation; retains LKG on any failure.
-- **`units.py`**: Read-only `units.resolve(db, root)` (`mode=ro`, `PRAGMA query_only=ON`, `PRAGMA trusted_schema=OFF`), caching `data/glossary_v4/resolved_units_<gsha12>_<dsha12>.json`, emitting `reports/glossary_v4/units_resolve_report.{json,md}` (`unknown_suffixes`, `unresolved_sources`, `unresolved_dialogue`, `unresolved_targets`, `missing_guidance`, `changes()`).
-- **`placeholder.py` & `assignment.py`**: Safe-external canonical `[[G_...]]` engine (`absent self_ref_style -> soft_flag` per `CONTRACT.md §4`), `to_local_state()` / `from_local_state()`, newline-policy-aware `finish()`, and standalone literal `fix_name()`.
-- **Config (`src/mimi/config.py`, `config/default_config.json`)**: Sole profile `GLOSSARY_PROFILE_V4 = "v4-safe-external-1"` (`contract_revision=3`, `schema_version=4`), `glossary_dir` (env `MIMI_GLOSSARY_DIR`), `glossary_v4` (`cache_dir`, `pinned_revision`, `pinned_tree_sha256`, `require_clean_staged_validation`).
-
-### 4.2 Field Attribution, Protocol v2.1 Wire Format & Review Routing
-- **Attribution (`EXPLICIT_FIELD_CONTEXTS`, 100% of 87 fields):**
-  - `unit_comments.description`: `unit=ctx["unit_id"]`, `comment_target=ctx["target_unit_id"] or None`, `context="dialogue"`.
-  - `room_unit_comments.description`: `unit=ctx["unit_id"]`, `comment_target=None`, `context="dialogue"`.
-  - `*_navi_comment.description`: `unit=None, speaker=None`, `context="dialogue"` (never infer from `character_id`).
-  - Literal name fields (`unit_data`/`unit_profile`/`unit_background.unit_name`, enemy names, `*_navi_comment.character_name`, `caravan_buddy.name`): `context="unit_name"`, `unit=None, speaker=None`.
-  - Profile (13 fields) -> `"profile"`; UI (59 fields) -> `"ui"`; whole-popup `skill_effects` (`r:"^...$"=`) -> unmasked v4 term/avoid guidance only.
-  - `confirmed_mentions`: empty `()` unless explicit per-line `(entry_id, source_sha256)`-bound human confirmation exists.
-- **Protocol v2.1 Example Wire Output:**
-  ```json
-  ["batch","a1b2c3d4","ordinary",42,{"saved":0,"held":0,"rem":42}]
-  ["speakers",{"1108":{"en":"Maho","pronoun":"she","calls_yuuki":"Ouji-han (王子はん)","tone":"...","tl_guidance":"..."}}]
-  ["tok",{"[[1]]":"Ouji-han (M)"}]
-  ["section","guildhouse_maho_101001_p01",{"table":"room_unit_comments","field":"description","ctx":"dialogue","card":"Maho","scene":"guildhouse_tap","spk":1108,"strip_nl":true}]
-  [1,"[[1]]、お疲れさんどす♪"]
-  [2,"あのリンちゃんって子は…",{"unc":["Rin"]}]
-  ```
-- **Review & Export Routing:**
-  - `gaps` -> `reports/glossary_v4/assignment_gaps_<run_id>.json` (line continues without invented persona).
-  - `hold` -> prior record left unchanged, logged to `reports/glossary_v4/review_queue_<run_id>.json`, **BLOCKED** from export.
-  - `flags` -> restored candidate saved as `DRAFT` (`validation_json.v4_flags`, `needs_review=True`), **BLOCKED** from export until drift-detecting `warning_review` acknowledgement.
-  - `fix_name` (standalone literal name fields only) -> logs `before` into `translation_history` + `reports/glossary_v4/fix_name_log.jsonl`; singular `flag` routes to review; **0 automatic AI retries**.
-  - `0_MasterDB/` export verifies `source_sha256` binding, immutable LHS keys, final `XU003_LEAK_RE` + `TL_NOTE_LEAK` scan, and preserves **100% glossary-independent `mimi undo`**.
+### Protocol v2.1 Wire Example (Agent Transport)
+```json
+["batch","a1b2c3d4","ordinary",42,{"saved":0,"held":0,"rem":42}]
+["speakers",{"1108":{"en":"Maho","pronoun":"she","calls_yuuki":"Ouji-han (王子はん)","tone":"...","tl_guidance":"..."}}]
+["tok",{"[[1]]":"Ouji-han (M)"}]
+["section","guildhouse_maho_101001_p01",{"table":"room_unit_comments","field":"description","ctx":"dialogue","card":"Maho","scene":"guildhouse_tap","spk":1108,"strip_nl":true}]
+[1,"[[1]]、お疲れさんどす♪"]
+[2,"あのリンちゃんって子は…",{"unc":["Rin"]}]
+```
+- **Context attribution (`EXPLICIT_FIELD_CONTEXTS`, 100% of 87 fields):** `unit_comments.description` (`unit=raw unit_id`, `comment_target=raw target_unit_id or None`, `"dialogue"`), `room_unit_comments.description` (`unit=raw unit_id`, `"dialogue"`), `*_navi_comment.description` (`unit=None, speaker=None`, `"dialogue"`), literal name fields (`"unit_name"`), profile (`"profile"`), UI (`"ui"`), `skill_effects` (`r:"^...$"=` unmasked v4 term/avoid guidance only), `confirmed_mentions` strictly `(entry_id, source_sha256)`-keyed.
+- **Review routing:** `gaps` -> `reports/glossary_v4/assignment_gaps_<run_id>.json`; `hold` -> prior record unchanged + `review_queue_<run_id>.json` (blocked); `flags` -> `DRAFT` with `validation_json.v4_flags` blocked until drift-detecting `warning_review` ack; standalone literal `fix_name` -> logs `before` into `translation_history` + `fix_name_log.jsonl`, singular `flag` -> review, `0` automatic AI retries.
 
 ---
 
-## 5. Phased Implementation Roadmap
+## 4. Phased Implementation Roadmap (Zero Mid-Migration Build Breakage)
 
-| Phase | Scope & Deliverables | Key Files | Exit Gate |
-| :--- | :--- | :--- | :--- |
-| **Phase 0: Baseline Hygiene** | Commit/isolate verified local Hard Delete / Reset work (`c6d6969b`). Lock Owner Decisions Q1–Q3. | `cli.py`, `ops/auto_flow.py`, `ops/reset.py`, `tests/test_reset.py` | Clean `git status` on `main` |
-| **Phase 1: Native v4 Core & Staged Pinning** | Build `src/mimi/glossary/{catalog,validator,staged,units,placeholder,assignment,contexts}.py`; config cutover to `v4-safe-external-1`; offline `conformance_vectors.json` + ported `test_v4.py` + live parity tests vs. `PriconneRe-TL@b3b12ded`. | `src/mimi/glossary/*`, `src/mimi/config.py`, `config/default_config.json`, `tests/test_glossary_v4*.py` | Conformance + `test_v4.py` port + live DB parity 100% green |
-| **Phase 2: Extraction, Materialization & v2/v3 Removal** | Rewire `relations.py`, `extractor.py`, `materialize.py`, `xuat/ownership.py`, `global_masterdb.py`, `ops/reset.py`; **delete** all 7 legacy v2/v3 modules; fail-closed check on legacy v2/v3 `mimi.db`. | `src/mimi/extract/*`, `src/mimi/workpack/materialize.py`, `src/mimi/xuat/ownership.py`, `src/mimi/ops/reset.py` | Live 51-table `auto-sync` smoke (`0` warnings, `units_resolve_report` generated) |
-| **Phase 3: Worker Protocol v2.1, `Assignment` & Review Routing** | Rewire `splitter.py`, `binding.py`, `ops/manifest.py`, `ops/protocol.py` (v2.1 `[[1]]` alias + multi-unit `<=4` spk + `spk_ref` delta + `card`/`scene` + fixed `XU003_LEAK_RE`), `ops/agent_job.py`, `ops/collector.py`, `workpack/{importer,validator,warning_review}.py`, `skill/workflow.py`, `audit/auditor.py`. | `src/mimi/workpack/*`, `src/mimi/ops/*`, `src/mimi/skill/workflow.py`, `src/mimi/audit/auditor.py` | Full `pytest` green + token/turn benchmark (`>= 35%` turn reduction, `>= 50%` placeholder savings) |
-| **Phase 4: Bounded Real-Job Pilot & Acceptance Gate** | Clean `PriconneRe-TL@b3b12ded` worktree pilot (6 targeted units + 1 guest source), live AI translation review, `validate_xunity.py`, glossary-independent `mimi undo` rollback verification. | Isolated pilot config & clean worktree | Signed-off Pilot Acceptance Report in `ImaterialC/A` |
-
----
-
-## 6. Bounded Real-Job Pilot & Acceptance Test Plan
-
-Bulk rollout remains **HOLD** until all checks pass:
-1. **Upstream Local Checks:** `unittest discover -s tools/glossary`, `unittest discover -s .github/scripts`, `validate_glossary.py --require-schema --require-supported-data-checks --db D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db`.
-2. **Mimi Conformance, Parity & 12-Case Regression Matrix:** `conformance_vectors.json` (honest profile reporting per `§10`), ported `test_v4.py`, live DB parity vs. `PriconneRe-TL@b3b12ded`, plus explicit tests for: unknown costume suffix, group member target (`180801`/`180831`/`180901` + invalid `999999`), ambiguous bare `Rin` + Uzuki `1060` + `confirmed_mentions`, ordinary `雪` (snow), unknown NPC, repeated/unsolicited line ID, broken placeholder (`[[1]]` & `[[G_...]]`), changed XUnity key, `newline_strip.rhs_fields` + `Assignment.finish()`, standalone `fix_name` (`before` + singular `flag`), staged validation failure retaining LKG, clean-slate v2/v3 DB rejection, session `spk_ref` delta + fresh-resume full re-emission, and glossary-independent `mimi undo`.
-3. **Bounded Live-AI Pilot on Clean Worktree (`D:\Mimi-Pilot\PriconneRe-TL-clean`):**
-   - Cohort (~150–250 lines): **Anna (`100901` + `113201`)**, **Little Lyrical (`180801`) / Akino & Saren (`180901`)**, **Maho (`101001`) + Maho (GuP) (`139301`)**, **Inori (`103001`)**, **Uzuki (`112401`) / Rin (`102601`)**, **Nebbia (`190901`) / Nakayoshi X Mk-II (`192101`)**.
-   - Execute `auto-sync` -> `auto-start --mode agent` -> live AI translation via `worker.py batch`/`step` -> `auto-collect-apply` -> human quality review of actual translated English -> `validate_xunity.py` (`0` new findings) -> `mimi undo --latest` (with glossary cache temporarily moved aside) -> verify clean `git status`.
+| Phase | Scope & Deliverables | Build / Test Continuity Guarantee |
+| :--- | :--- | :--- |
+| **Phase 0: Baseline Hygiene** | Owner commits/pushes verified Hard Delete / Reset (`c6d6969b`) to `Leave-it-to-Mimi` `main`. Pre-check clean `git status` at Phase 1 kickoff. | Clean `main` baseline |
+| **Phase 1: Native v4 Core (`src/mimi/glossary/`)** | Add `src/mimi/glossary/{__init__,contexts,catalog,validator,staged,units,placeholder,assignment}.py` + synthetic `conformance_vectors.json` + ported `test_v4.py` + `test_glossary_v4_parity.py`. | Strictly additive; existing `pytest` + new v4 suites 100% green |
+| **Phase 2: Extraction, Materialization, Global & Reset Wiring** | Add `GlossaryV4Config` / `v4-safe-external-1` in `config.py`, `src/mimi/db/readonly_snapshot.py`, v4 paths in `relations.py`, `extractor.py`, `materialize.py`, `ownership.py`, `global_masterdb.py` (Q1 100% Global preserved), and `reset.py` (cache cleanup). **Keep legacy v2/v3 modules intact until Phase 3 completes.** | Zero broken imports; existing `pytest` + live 51-table `auto-sync` smoke 100% green |
+| **Phase 3: Protocol v2.1, Full Caller Cutover & Legacy Deletion** | Rewire `splitter.py`, `binding.py`, `ops/{manifest,protocol,agent_job,collector,auto_flow}.py`, `workpack/{importer,validator,warning_review,env_builder}.py`, `runner/pipeline.py`, `skill/workflow.py`, `audit/auditor.py`, `xuat/exporter.py`, `cli.py`, `config/default_config.json`. Cut over to sole profile `v4-safe-external-1` (fail-closed on legacy v2/v3 DBs) and **delete all 7 legacy v2/v3 modules (`glossary_sync.py`, `glossary_v3*.py`, `v3_batching.py`) + obsolete v2/v3-only tests** in the final Phase 3 commit. | Full `pytest` 100% green + token/turn benchmark (`>= 35%` turn reduction, `>= 50%` placeholder savings) |
+| **Phase 4: Bounded Clean-Worktree Pilot & Acceptance Gate** | Isolated live-AI pilot on clean `PriconneRe-TL@b3b12ded` worktree, literal-name leakage audit, human translation quality review, `validate_xunity.py`, and glossary-independent `mimi undo` rollback verification. | Signed-off Pilot Acceptance Report in `ImaterialC/A` before bulk rollout |
 
 ---
 
-## 7. Open Owner Decisions Before Phase 1 Implementation
+## 5. Acceptance Test & Bounded Live-AI Pilot Plan
 
-1. **Q1 (`global_masterdb.py` prose swap):** Choose **Option A (Recommended — Strict v4: skip Global rows with `enforce="error"` avoid hits)** vs. **Option B (Default OFF, explicit opt-in strictly inside `import-global`)**.
-2. **Q2 (Phase 0 Reset commit):** Confirm committing verified local Hard Delete / Reset work (`c6d6969b`) on `Leave-it-to-Mimi` `main` before Phase 1.
-3. **Q3 (Wire Token Encoding):** Confirm **Option 1 (Recommended — Window-local compact wire alias `[[1]]` expanded deterministically by `worker.py` to canonical `[[G_...]]` before local `Assignment.finish()`)** vs. **Option 2 (Verbatim `[[G_F_1001:san]]` on worker wire)**.
+1. **Upstream Local Contract Checks:** `unittest discover -s tools/glossary`, `unittest discover -s .github/scripts`, `validate_glossary.py --require-schema --require-supported-data-checks --db D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db`.
+2. **Mimi Conformance, Parity & Regression Matrix:** `conformance_vectors.json` (honest profile reporting per `§10`), ported `test_v4.py`, live DB parity vs. `PriconneRe-TL@b3b12ded`, plus explicit coverage for:
+   - Unknown costume suffix (preserves voice, flags suffix once, `Unit_<uid>` stem)
+   - Group member targets (`180801`/`180831` `120402`/`120602`, `180901` `121701`/`121801`, invalid `999999` gap)
+   - Ambiguous bare `Rin` vs. `リン（デレマス）` vs. Uzuki `1060` cue vs. per-line `confirmed_mentions=[1130]`
+   - Ordinary `雪` (snow), unknown NPC, repeated/unsolicited line ID, broken placeholder (`[[1]]` & `[[G_...]]`), changed XUnity key
+   - `newline_strip.rhs_fields` + `Assignment.finish()`, standalone literal `fix_name` (`before` log + singular `flag`), staged failure retaining LKG, clean-slate rejection of legacy v2/v3 `mimi.db`
+   - `pending_batch` `aliases` crash-recovery round-trip, full per-turn `["speakers", ...]` emission, ZIP/GitHub canonical `[[G_...]]` transport, mechanical auto-fixer guardrails (ellipsis, `──`->`—` vs. katakana `ー` untouched, dialogue-only flair skipping tags/already-present flair/UI `★6`, `[[ 1 ]]` vs. canonical `[[G_...]]` never repaired), Global `20230330` preservation, and glossary-independent `mimi undo`.
+3. **Bounded Live-AI Pilot (`D:\Mimi-Pilot\PriconneRe-TL-clean`, ~150–250 lines):**
+   - **Anna (`100901` + `113201`)** — seasonal derivation, same-owner multi-unit packing, `card: "Anna (Summer)"`, `comment_sources` (`*31`/`*61`/`*02`).
+   - **Little Lyrical (`180801`) / Akino & Saren (`180901`)** — multi-member `comment_target` switching in one window.
+   - **Maho (`101001`) + Maho (GuP) (`139301`)** — Kyoto-ben/`Ouji-han` (`[[1]]` savings + literal-name leakage audit `<= 2%`) vs. GuP crossover isolation.
+   - **Ninon (`103001` -> `1095`)** — speaker-gated `ショーグン` -> `Shogun`.
+   - **Uzuki (`112401`) / Rin (`102601`)** — `Rin` disambiguation + `unconfirmed` review queue routing.
+   - **Nebbia (`190901`) / Nakayoshi X Mk-II (`192101`)** — dialogue-only `comment_sources`.
+   - Execute `auto-sync` -> `auto-start --mode agent` -> live AI translation via `worker.py batch`/`step` -> `auto-collect-apply` -> human quality review of real translated English -> `validate_xunity.py` (`0` new findings) -> `mimi undo --latest` with glossary cache temporarily moved aside (`git status` 100% clean).
