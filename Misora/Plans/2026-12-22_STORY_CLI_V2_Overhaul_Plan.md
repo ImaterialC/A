@@ -5,6 +5,7 @@ Pemilik membuka `story.bat`, memilih **Buat Proyek Baru**, lalu memberi Agent sa
 ## Ruang lingkup
 
 - **Temukan cerita saat CLI dibuka.** Pakai konfigurasi lokal yang diabaikan Git dan deteksi jalur otomatis. Cocokkan ID CDN dengan berkas di `RedirectedResources/` secara rekursif, termasuk `Legacy_Global/`, `Manual/**` dan `Auto/Misora/`, tanpa bergantung pada `!!Index.md` atau `.gitignore`. Kelompokkan per arc dengan `ID[:4]`. Bedakan berkas terpasang, antrean aktif, hasil siap dipasang, dan kandidat yang belum diterjemahkan.
+- **Jaga keaslian cerita resmi.** Gunakan `Legacy_Global/` hanya untuk mengenali ID yang sudah terpasang dan mencegah konflik. Jangan ambil isi cerita resmi sebagai contoh, acuan nama, sumber gaya bahasa atau tolok ukur QA. Kecualikan ID tersebut dari antrean otomatis dan pilihan manual. `apply`, hapus dan `undo` tidak boleh mengubah berkas resmi. Seluruh terjemahan penggemar mengikuti glossary v3. Berkas `Manual/**` yang sudah ada tetap dilindungi.
 - **Ambil semua konten baru secara default.** Satu proyek dapat mencakup beberapa arc. Pemilik tidak perlu memilih ID satu per satu. Menu **Lanjutan** dan argumen CLI memungkinkan pemilihan ID tertentu, termasuk cerita lama yang belum diterjemahkan. Keduanya tetap memeriksa sumber, antrean dan hasil terpasang.
 - **Sediakan empat tindakan.** Buat proyek, lanjutkan dari checkpoint, hapus antrean atau terjemahan, dan pasang hasil. Saat membuat atau melanjutkan, pilih Agent sebagai jalur utama, Web AI lewat MCP GitHub dan checkout lokal, atau ZIP pulang pergi. Ketiganya memakai paket yang sama tanpa jalur lokal.
 - **Pertahankan konteks cerita.** Ambil data dari `bundle_io` dan `story_ast`. Berikan ikhtisar arc berurutan yang hanya bisa dibaca. Setiap paket memuat `meta` Box 0 (judul, subjudul, ringkasan) dan `boxes` berupa `[idx, speaker_jp, text_jp]`. Pertahankan nama asli. Singkirkan masking `[[G_...]]`, Sparse CSIF dan metadata teknis dari masukan penerjemah.
@@ -50,13 +51,21 @@ Pasang otomatis hanya ketika tidak ada slot tertunda atau ditahan dan pemeriksaa
 
 ## Nama pembicara di dalam game
 
-**Usulan.** Agent membaca label JP asli dan hanya menerjemahkan cerita. Saat memasang hasil, Misora dapat mengisi nama Inggris dari glossary untuk label yang cocok secara pasti. Biarkan label anonim, ambigu, atau tanpa padanan tetap utuh dengan `new_speaker=None`. Untuk gabungan, syaratkan semua nama cocok. Jaga urutan, tanda tanya, placeholder dan jenis kotak.
+**Keputusan pemilik.** Nama, sapaan, istilah dan gaya bicara terjemahan penggemar mengikuti glossary v3. Label JP asli tetap terlihat di paket Agent.
 
-Pada sampel baca-saja 10 pasang bundle CDN dan `Legacy_Global`, masing-masing memiliki 318 label tidak kosong. Di CDN, 317 label mengandung aksara Jepang. Di versi terpasang, 317 mengandung huruf Latin dan tidak ada yang mengandung aksara Jepang. Ini bukti praktik pada sampel. Tampilan di game belum diuji. [StoryDocument](https://github.com/ImaterialC/Misora-Editor/blob/15bfa9f9d6daf3f3e483614e428ed67b67b279af/core/story_ast.py#L671-L682) dapat mengubah jenis kotak saat nama berubah dari kosong ke terisi atau sebaliknya.
+**Usulan teknis.** Saat memasang hasil, Misora dapat mengisi nama Inggris dari entri yang cocok secara pasti dan berlaku dalam konteks itu. Pertahankan anonimitas dan jangan mengganti julukan dengan identitas asli. Untuk label gabungan, syaratkan semua nama cocok sebelum melakukan penggantian otomatis. Jaga urutan, tanda tanya, placeholder dan jenis kotak.
+
+Gunakan `new_speaker=None` saat label harus dipertahankan. [StoryDocument](https://github.com/ImaterialC/Misora-Editor/blob/15bfa9f9d6daf3f3e483614e428ed67b67b279af/core/story_ast.py#L671-L682) dapat mengubah jenis kotak saat nama berubah dari kosong ke terisi atau sebaliknya.
+
+## Perbedaan petunjuk dalam glossary
+
+Pada revisi `d05f67ec`, [entri sapaan 2011](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L3017-L3032) memetakan `ヒーローさん` ke `Hero-san`, sementara [panduan suara Kururu](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/glossary.json#L7517-L7532) menyebut `Hero`. [Kontrak v3](https://github.com/ImaterialC/PriconneRe-TL/blob/d05f67ecd1753370a01544fe066c60825f6d16ce/docs/glossary/CONTRACT.md#L117) memperlakukan prosa panduan suara sebagai petunjuk.
+
+**Usulan.** Dahulukan padanan terstruktur yang berlaku tepat untuk sapaan tersebut. Gunakan profil untuk gaya bicara lainnya. Sampaikan prioritas itu sekali dalam instruksi Agent agar hasil konsisten tanpa menambah giliran atau mengubah glossary.
 
 ## Pertanyaan terbuka
 
-1. Apakah nama pembicara yang cocok pasti dengan glossary ditulis dalam bahasa Inggris saat pemasangan atau semua label tetap JP?
+1. Bila padanan sapaan dan prosa profil berbeda, apakah padanan terstruktur yang cocok tepat selalu didahulukan?
 2. Apakah pembungkusan baris otomatis sudah cukup andal untuk diaktifkan saat pemasangan?
 3. Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
 
