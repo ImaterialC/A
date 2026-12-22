@@ -25,7 +25,7 @@ At `4138fa24`, six case-folded strings in `avoid` correspond to more than one ap
 
 ## Open questions
 
-- For unresolved speakers, should the worker translate in a neutral voice and flag the line, or hold that line for review before translation?
+- Should v4 include separate character records and script-based voice guidance for Rin (Deremas) and Maho (GuP) at launch, or keep their current display exceptions for the first release?
 - How much evidence is sufficient to infer ownership for a previously unseen variant? The proposed rule and its limits appear below.
 
 ## Proposed design
@@ -37,9 +37,25 @@ At `4138fa24`, six case-folded strings in `avoid` correspond to more than one ap
 | Check a location | Matching place names, approved spelling and relevant cautions | Character biographies, voices and unit data |
 | Translate an identified line by Anna | Anna's name, relevant speech guidance, applicable terms and forms of address | Other characters' voice profiles |
 | Translate a unit name | Approved base and variant spellings, or an exact display exception | Speaker guidance |
-| Translate an ambiguous line | Safe terminology and a flag for review | A guessed persona |
+| Translate a generic NPC line | Source wording, register and applicable terms | Invented lore or a warning just because there is no profile |
+| Translate a line with conflicting attribution | Safe terms and any reliable source cues | Competing or guessed personas |
 
 A program may read more data than the worker receives. For unrestricted text, consider every eligible match and exclusion before selecting what to show. Narrowing too early can hide a competing name. A mention alone does not identify a speaker. A display name alone cannot establish ownership or authorize self-reference.
+
+### Who says the line?
+
+A speaker is the person saying a particular line. Use the same canonical character ID everywhere. If a source identifies a single speaking unit, resolve its owner once and reuse that ID. There is no second speaker registry or extra field for the editor to maintain. The [v3 placeholder check](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/tools/glossary/glossary_placeholder.py#L591-L601) already compares the optional `speaker_id` with the person a mention refers to, or with group members, when checking self-reference.
+
+| In DB comment `1132001`, Anna calls out “シグルドよ！” | Meaning |
+|---|---|
+| Source unit `113201` | Anna (Summer), the card associated with this line |
+| Speaker `1055` | Anna, whose speech guidance applies |
+| Matched nickname `2098` → character `1026` | Sigurd refers to Yuuki. The nickname's `speaker_hint` helps interpret the address but cannot establish who spoke. |
+| Glossary voice key `anna` | Editorial guidance for Anna. The DB stores the actor credit in `unit_profile.voice` and a numeric value in `unit_comments.voice_id`. Neither identifies a person on its own. |
+
+For a group, keep the group ID until the source identifies a member. Akino & Saren share unit `180901`. Comments `1809001` and `1809004` point to different member units via `target_unit_id` (`121701` Akino and `121801` Saren). Check that relationship for the source format before using it. Anna's comment has target `0`.
+
+**Where to report a gap.** A generic NPC can speak without a profile. When a known individual unit with dialogue lacks a reliable link, report the broken link once per unit in the upstream audit. If its owner is known but lacks expected guidance, report that once per character. Keep the known identity. When the source gives no attribution, preserve the register of the original. Flag an individual translation only when the uncertainty affects it. Never infer the speaker from a name in the text or a neighboring dump line.
 
 ### Preferred approach for worker context (provisional)
 
@@ -55,7 +71,7 @@ Have the calling program prepare a compact glossary excerpt before the translati
 
 These are token counts for an in-memory illustration from upstream `4138fa24` using `tiktoken 0.14.0` with `o200k_base`. They exclude instructions, source text, line assignments, tool messages, extra rules and output. They do not measure translation quality. Storage layout alone has no effect when the model receives identical text.
 
-For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 character rows in `entries`, omit `db_ref` and `voice_id`, and nest each voice without its owner ID, renaming its slug to `key`. The selected excerpt uses `speaker` (English name), `pronoun`, `self_ref_style`, `calls_yuuki`, `tone` and `tl_guidance`. Add `first_person_jp` and `speech_markers_jp` when needed. Spelling alone uses `jp` and `en`.
+For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 character rows in `entries`, omit `db_ref` and `voice_id`, and nest each voice without its owner ID, renaming its slug to `key`. The selected excerpt uses `speaker` (an English display label used only in this measurement), `pronoun`, `self_ref_style`, `calls_yuuki`, `tone` and `tl_guidance`. Add `first_person_jp` and `speech_markers_jp` when needed. Spelling alone uses `jp` and `en`.
 
 **Prevent misattribution.** Resolve the speaker from evidence independent of the dialogue's vocabulary. Apply exceptions first. For example, a line that merely mentions Anna gets no Anna persona. Maho (GuP) never inherits regular Maho's voice. Keep competing profiles out of the worker prompt and show unresolved candidates to the reviewer. Check required names, placeholders, tags and line IDs after translation. Keep judgment about nuance and tone separate from these mechanical checks.
 
@@ -78,7 +94,7 @@ Use a small `manifest.json` with `schema_version: 4` and a map of domains to rel
 
 **Meaning.** Stechpalm `2018` refers to Anna `1055`. Sigurd `2098` is an address to Yuuki `1026`. Treating both as Anna's names would introduce a false match. Keep both Grandpa Popo IDs `2058/2077` with their distinct exclusions. Equal spelling across unrelated contexts does not establish identity. Check repeated text for editorial inconsistencies without turning free prose into a second reference language.
 
-**Exceptions.** Store each exceptional unit once. An explicit decision may supply a display name while denying the usual voice. For example, Maho (GuP) is a different person.
+**Exceptions.** Store each exceptional unit once. Maho (GuP) is a different person from regular Maho. This example preserves the current display decision until she has her own character record.
 
 ```json
 {"unit_id":139301,"display":{"base_entry_id":1108,"variant_entry_id":5016},"owner":null,"deny_voice_for":[1108],"reason":"GuP Maho is a distinct person"}
@@ -143,9 +159,23 @@ The DB has 362 profile rows, 361 IDs shared with unit data, 104 unit-only rows a
 
 The two requested units each have six direct unit comments and respectively 24 and 22 direct room comments. Another six comments each use `113231` and `138231`. These are separate IDs. Count them separately and require a proven relationship before using any corresponding guidance.
 
+### What v3 actually covers
+
+All **128 individual characters with a reference unit** have a matching voice record and an existing DB reference. The other five reference units are groups. Anna and Nephi Nela already have their own guidance. Their seasonal IDs lack explicit links in v3. Fix the lookup once for all qualifying seasons.
+
+The figures below count distinct IDs that join directly to `unit_data`. They exclude indirect IDs and story scripts. The explicit column uses only `db_ref.base_unit_id` and `db_ref.unit_ids` for characters with voices. The proposal includes those matches. It counts candidate owners. Each line still needs source evidence.
+
+| Source | Direct IDs / all IDs | Explicit individual links | Proposed individual matches | Other direct IDs |
+|---|---:|---:|---:|---|
+| `unit_comments` | 356 / 784 | 131 | 127 reference + 222 variants = 349 | 5 groups, 2 collaborations |
+| `room_unit_comments` | 361 / 408 | 129 | 125 reference + 222 variants = 347 | 11 member units, Karin `190801`, 2 collaborations |
+
+**A separate gap.** Rin Shibuya `112501` and Maho Nishizumi `139301` each have six unit comments and 22 room comments. V3 distinguishes their display names but has no separate character or voice records for them. The proposal is to give each a canonical ID, bind the exact unit to it, and write guidance from the original scripts. Limit matching to the confirmed context. Neither may inherit the regular character's voice, even while the guidance is pending.
+
 ## Proposed upstream checks
 
 - **Editorial integrity.** Validate local JSON schemas and the complete reference graph. Check unique IDs and voice ownership, valid targets, no cycles or contradictory exceptions, retired IDs, protected contexts and competing matches. Compare by logical ID across file moves. Account for all 437 entries, 163 voices, 136 explicit self-reference styles and ten suffix slots at the pinned base. Reconcile [rename #128](https://github.com/ImaterialC/PriconneRe-TL/commit/663d98c58725bacb91c3bbbbdd2aeaf4d60bfe79) against the actual migration base before freezing counts.
+- **Attribution.** Check that Anna addressing Sigurd gets Anna's guidance, the two group comments can resolve to different members, a generic NPC proceeds without a warning, and repeated lines from a unit with a broken link yield one upstream finding. A missing profile must never erase a known identity.
 - **Translation behavior.** Carry forward the relevant [reference contract](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/docs/glossary/CONTRACT.md) and conformance cases. Verify names, guardrails, honorifics, exclusions, placeholder restoration, XUnity syntax and ambiguity handling. Review intentional differences explicitly.
 - **Fixer behavior.** In one batch, correct a confirmed Karyl spelling, preserve a valid Yuki, flag an ambiguous address and isolate a broken required token. Check that independent lines finish without any AI retry and a repeat pass makes no further edits.
 - **No seasonal backfills.** Introduce an unseen unit with a known suffix and matching evidence in a synthetic DB. It should resolve with byte-identical glossary files. Repeat with missing credit, a conflicting claimant and a terminal exception. Confirm that uncertain cases withhold guidance. Recheck the real DB examples on refresh.
