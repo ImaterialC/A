@@ -71,9 +71,17 @@ Pada [revisi 103de8b6](https://github.com/ImaterialC/PriconneRe-TL/blob/103de8b6
 
 Gunakan format jeda dokumen saat menulis bundle. Verifikasi posisi jeda setelah dibuka kembali, termasuk baris kosong, jeda terakhir dan kotak dengan beberapa segmen. Bedakan escape JSON dari representasi jeda di bundle agar tidak terjadi escape ganda. Hanya jika diaktifkan, gunakan `core/word_wrap.py` dengan lebar terkalibrasi dan `reflow_existing_breaks=False`.
 
-## Pertanyaan terbuka
+## Menu Hapus
 
-Apakah tindakan hapus hanya membersihkan antrean dan hasil kerja lokal, atau juga menawarkan pembatalan pemasangan secara eksplisit?
+**Keputusan pemilik.** Tiga tindakan berikut berdiri sendiri. Masing-masing hanya berlaku pada proyek yang dipilih.
+
+| Tindakan | Yang berubah | Yang tetap tersedia |
+| --- | --- | --- |
+| Hapus antrean | Keluarkan tugas dari antrean aktif. | Hasil lokal, pemasangan dan riwayat run. |
+| Hapus hasil terjemahan lokal | Hapus jawaban dan checkpoint terjemahan lokal yang dipilih. | Antrean, berkas terpasang dan riwayat run. |
+| Undo pemasangan | Hapus hanya berkas milik run di `Auto/Misora/` yang masih cocok dengan hash pemasangan. | Antrean, hasil lokal dan berkas yang sudah berubah. |
+
+Contoh penerimaan untuk pemasangan bertahap dengan 19 episode terpasang dan satu tertahan. Menghapus antrean lalu menghapus hasil lokal tetap memungkinkan pemilik menjalankan `undo`. Jika satu dari 19 berkas sudah diedit, pertahankan dan laporkan berkas itu. Hanya 18 berkas lainnya yang boleh dihapus.
 
 ## Acuan
 
