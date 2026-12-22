@@ -6,6 +6,21 @@
 
 The most important constraint is that **display, unit ownership, speaking role and occurrence referent are four separate decisions**. A unit can have a complete English name and still have no authorized voice. A voice may guide tone without granting a placeholder or a self-reference waiver.
 
+## Scope under review
+
+Give translators the right names and voice guidance for each task while keeping unrelated material out of worker context. Mimi and Misora will both adapt to v4. Judge each change by what it improves for their users, even when that requires changing a v3 interface. The detailed design below remains a proposal.
+
+### In scope
+
+- Separate unrelated glossary domains and keep each character's identity and optional voice together.
+- Use the game DB to identify seasonal units such as Anna `113201` and Nephi Nela `138201` without maintaining seasonal ID lists.
+- Give Mimi enough evidence to select guidance for unit comments. Give Misora the cast, terms and speaker guidance relevant to each scene. Share the meaning of glossary data while letting each application build the context its tasks need.
+
+### Open questions
+
+- Do workers also need to consult character files directly, outside packets prepared by Mimi or Misora? This affects whether splitting characters into smaller files has a practical benefit.
+- Which proposed changes to speaker selection improve accuracy, and which can stay outside the file migration?
+
 ## Evidence and design constraints
 
 | Pinned input | Finding that matters for v4 |
