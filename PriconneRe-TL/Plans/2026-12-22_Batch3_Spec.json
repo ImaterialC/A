@@ -1,0 +1,496 @@
+{
+  "spec_version": 1,
+  "batch": "Batch 3",
+  "target_repo": "ImaterialC/PriconneRe-TL",
+  "base_branch": "feat/glossary-v3-batch2-selfref-voices",
+  "source_evidence": "ImaterialC/A@12bfcc8148b31e370841998b74c3f8787915ac04:PriconneRe-TL/Reports/2026-12-22_Batch3_BallotI_Collision_Evidence.md",
+  "new_characters": [
+    {
+      "category": "character",
+      "jp": "オクトー",
+      "en": "Octo",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "error",
+      "avoid": ["Okto"],
+      "provenance": "Ballot-I",
+      "notes": "Recurring ally and Muimi's companion (Octo); canonical spelling Octo (avoid Okto)."
+    },
+    {
+      "category": "character",
+      "jp": "こころ",
+      "en": "Kokoro",
+      "gender": "F",
+      "pronoun": "she",
+      "gender_status": "verified",
+      "mode": "context_gated",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Kokkoro's real-world given name (Kokoro Natsume); context-gated to avoid generic Japanese word 'kokoro' (heart/mind)."
+    },
+    {
+      "category": "character",
+      "jp": "希留耶",
+      "en": "Kiruya",
+      "gender": "F",
+      "pronoun": "she",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "error",
+      "provenance": "Ballot-I",
+      "notes": "Kyaru's real-world given name (Kiruya Momochi)."
+    },
+    {
+      "category": "character",
+      "jp": "ゴウシン",
+      "en": "Goushin",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "warning",
+      "avoid": ["Gorschin"],
+      "provenance": "Ballot-I",
+      "notes": "Landosol noble council chairman in Arc 2; canonical spelling Goushin (avoid Gorschin)."
+    },
+    {
+      "category": "character",
+      "jp": "グルーヌイ",
+      "en": "Grenouille",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "warning",
+      "avoid": ["Gurunui"],
+      "provenance": "Ballot-I",
+      "notes": "Warlock / Interpol senior agent in Arc 3; canonical spelling Grenouille (avoid Gurunui)."
+    },
+    {
+      "category": "character",
+      "jp": "ヴォルガーノ",
+      "en": "Volgano",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Cat-fairy gatekeeper of Castle of Parfait in Gio Teogonia."
+    },
+    {
+      "category": "character",
+      "jp": "デュラン",
+      "en": "Duran",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "context_gated",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Grace's headless-knight grandfather at Giant Whale Castle in Gio Nivlhel; context-gated."
+    },
+    {
+      "category": "character",
+      "jp": "ミーア",
+      "en": "Mia",
+      "gender": "F",
+      "pronoun": "she",
+      "gender_status": "verified",
+      "mode": "context_gated",
+      "enforce": "warning",
+      "avoid": ["Miia"],
+      "provenance": "Ballot-I",
+      "notes": "Nephi Nela's attendant in Gio Gehenna; context-gated (avoid Miia)."
+    },
+    {
+      "category": "character",
+      "jp": "ポポおじいさん",
+      "en": "Grandpa Popo",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Inventor and grandfather figure to Croce in Gio Teogonia."
+    },
+    {
+      "category": "character",
+      "jp": "マサキ",
+      "en": "Masaki",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "context_gated",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Neneka's Princess Knight (Masaki); context-gated."
+    },
+    {
+      "category": "character",
+      "jp": "ダイゴ",
+      "en": "Daigo",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Rajiraji's Princess Knight (Daigo)."
+    },
+    {
+      "category": "character",
+      "jp": "ラジラジ",
+      "en": "Rajiraji",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "error",
+      "avoid": ["Rajraj"],
+      "provenance": "Ballot-I",
+      "notes": "One of the Seven Crowns (Jump King / Rajiraji); canonical spelling Rajiraji (avoid Rajraj)."
+    },
+    {
+      "category": "character",
+      "jp": "ミロク",
+      "en": "Miroku",
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "error",
+      "provenance": "Ballot-I",
+      "notes": "Arc 2 antagonist and Eris collaborator (Miroku)."
+    },
+    {
+      "category": "character",
+      "jp": "ミネルヴァ",
+      "en": "Minerva",
+      "gender": "F",
+      "pronoun": "she",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "error",
+      "provenance": "Ballot-I",
+      "notes": "Super AI managing Legend of Astrum (Minerva)."
+    },
+    {
+      "category": "character",
+      "jp": "フレイヤ",
+      "en": "Freyja",
+      "gender": "F",
+      "pronoun": "she",
+      "gender_status": "verified",
+      "mode": "auto",
+      "enforce": "error",
+      "avoid": ["Freiya", "Freya"],
+      "provenance": "Ballot-I",
+      "notes": "Arc 3 antagonist / Princess Knight of Wrath (Freyja); avoid Freiya/Freya."
+    }
+  ],
+  "new_terms": [
+    {
+      "category": "term",
+      "jp": "レジェンドオブアストルム",
+      "aliases_jp": ["レジェンド・オブ・アストルム"],
+      "en": "Legend of Astrum",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Full title of the VRMMO setting (abbreviated LoA)."
+    },
+    {
+      "category": "term",
+      "jp": "ミネルヴァの懲役",
+      "en": "Minerva's Imprisonment",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Mass coma incident trapping Legend of Astrum players."
+    },
+    {
+      "category": "term",
+      "jp": "再構築",
+      "en": "Reconstruction",
+      "mode": "prompt_only",
+      "enforce": "advisory",
+      "provenance": "Ballot-I",
+      "notes": "World reconstruction event after Minerva's Imprisonment; prompt_only to avoid generic uses."
+    },
+    {
+      "category": "term",
+      "jp": "再々構築",
+      "en": "Re-reconstruction",
+      "mode": "prompt_only",
+      "enforce": "advisory",
+      "provenance": "Ballot-I",
+      "notes": "Arc 3 world re-reconstruction after Arc 2; prompt_only."
+    },
+    {
+      "category": "term",
+      "jp": "動物苑",
+      "en": "Menagerie",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Beastfolk nation/federation in Astraea."
+    },
+    {
+      "category": "term",
+      "jp": "ギルド管理協会",
+      "en": "Guild Management Association",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "avoid": ["Guild Association"],
+      "provenance": "Ballot-I",
+      "notes": "Landosol's guild oversight body where Karin works."
+    },
+    {
+      "category": "term",
+      "jp": "認識の修正",
+      "en": "Perception Correction",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "System effect suppressing players' awareness that Astrum is a game."
+    },
+    {
+      "category": "term",
+      "jp": "基創錬成",
+      "en": "Original Transmutation",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "avoid": ["Genesis Refinement"],
+      "provenance": "Ballot-I",
+      "notes": "Alces Atelier foundational alchemy art."
+    },
+    {
+      "category": "term",
+      "jp": "象牙の塔",
+      "en": "Ivory Tower",
+      "mode": "prompt_only",
+      "enforce": "advisory",
+      "provenance": "Ballot-I",
+      "notes": "St. Theresa's Academy library tower where Yuni conducts research."
+    },
+    {
+      "category": "term",
+      "jp": "黄泉の食卓",
+      "en": "Dinner Table of the Netherworld",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Arc 3 Gio Nivlhel lore term; prefer Netherworld over Underworld."
+    },
+    {
+      "category": "term",
+      "jp": "深い庭",
+      "en": "Deep Garden",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Arc 3 Gio Nivlhel sanctuary/location."
+    },
+    {
+      "category": "term",
+      "jp": "隻眼の悪魔",
+      "en": "One-Eyed Devil",
+      "mode": "prompt_only",
+      "enforce": "advisory",
+      "provenance": "Ballot-I",
+      "notes": "Mitsuki's epithet / title."
+    },
+    {
+      "category": "term",
+      "jp": "グランドリームパーク",
+      "en": "Grand Dream Park",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Gio Teogonia amusement park managed by Kururu."
+    },
+    {
+      "category": "term",
+      "jp": "プリンセスフォーム",
+      "en": "Princess Form",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Powered-up combat form granted by Princess Knight resonance."
+    },
+    {
+      "category": "term",
+      "jp": "プリンセスナイト",
+      "en": "Princess Knight",
+      "plural_en": "Princess Knights",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Champion granted power by a Seven Crowns member."
+    },
+    {
+      "category": "term",
+      "jp": "ソルオーブ",
+      "en": "Sol Orb",
+      "plural_en": "Sol Orbs",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Arc 2 key artifact collected to unlock the Tower of Sol."
+    },
+    {
+      "category": "term",
+      "jp": "ソルの塔",
+      "en": "Tower of Sol",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "avoid": ["Sol Tower"],
+      "provenance": "Ballot-I",
+      "notes": "Central tower of Landosol; prefer Tower of Sol over Sol Tower."
+    },
+    {
+      "category": "term",
+      "jp": "ルナの塔",
+      "en": "Tower of Luna",
+      "mode": "prompt_only",
+      "enforce": "warning",
+      "provenance": "Ballot-I",
+      "notes": "Mysterious recurring tower / dungeon mode."
+    }
+  ],
+  "existing_entry_updates": {
+    "1162": {
+      "notes": "Arc 4 entity referenced by Nova and Rukbat (MainStory_2301:1008-1009); gender unverified, prompt_only."
+    },
+    "1163": {
+      "gender": "F",
+      "pronoun": "she",
+      "gender_status": "verified",
+      "notes": "Arc 4 character addressed as シェラお姉ちゃん (MainStory_2301:1005); do not confuse with Methuselah (メトシェラ)."
+    },
+    "1164": {
+      "notes": "Arc 4 prompt_only entry; NEVER promote to auto (collides with チアリーディング / ピュアリー★シオリ / アリーナ)."
+    },
+    "1165": {
+      "notes": "One of the Six Calamities (六凶) in Gio Gehenna; Ho-oh's rampaging former form."
+    },
+    "1166": {
+      "notes": "Mysterious mascot creature from Landosol Expo (EventStory_5213); uses あたし, EN uses she/her or it; kept prompt_only and unverified."
+    },
+    "1170": {
+      "notes": "Vision Empress's (幻境竜后) nickname 'Vee-chan' (MainStory_2213:770); prompt_only to avoid German/Italian loanword substrings (アウフ・ヴィーダーゼーエン, ボリートネルヴィーノ)."
+    },
+    "1171": {
+      "notes": "Inanimate golem boss/entity (EventStory_5216); prompt_only."
+    },
+    "1172": {
+      "gender": "M",
+      "pronoun": "he",
+      "gender_status": "verified",
+      "notes": "Male shark sea-monster sovereign (俺, EventStory_5218:531-536); prompt_only."
+    },
+    "1176": {
+      "notes": "Event 103 Uma Musume collab shadow boss variant of Gold Ship; prompt_only."
+    },
+    "2021": {
+      "notes": "Alter Maiden / Gourmet Guild wagon mascot; EN uses she/her or it interchangeably."
+    },
+    "2033": {
+      "notes": "Iroha's nickname for Homun-Homun (ホムンホムン, EventStory_5204); context-gated."
+    },
+    "2089": {
+      "notes": "Nova's (1158) title/epithet in Arc 4; prompt_only."
+    },
+    "2091": {
+      "notes": "Lady Arachne's (1051) Six Calamities epithet; prompt_only."
+    },
+    "2092": {
+      "notes": "Melissa's (1121) Six Calamities epithet; prompt_only."
+    },
+    "4016": {
+      "notes": "Six Calamities faction/group in Arc 3 Gio Gehenna; prompt_only."
+    },
+    "4017": {
+      "notes": "Ho-oh / Kaleid Phoenix's Six Calamities title; prompt_only."
+    },
+    "4018": {
+      "notes": "Medusa and sisters' Arc 3 group epithet; prompt_only."
+    },
+    "4020": {
+      "notes": "Six Calamities epithet; prompt_only."
+    },
+    "4021": {
+      "notes": "Final Seven Crowns antagonist of Arc 3 (Vision Empress); prompt_only."
+    },
+    "4022": {
+      "notes": "Seven Deadly Sins-themed Princess artifacts (Royal Equipment); prompt_only."
+    },
+    "4023": {
+      "notes": "Arc 3 Gio Nivlhel palace (Obsidian Palace); prompt_only."
+    },
+    "4024": {
+      "notes": "Intelligent female monsterfolk race in Gio Gehenna (Monstress / Monstresses); prompt_only."
+    },
+    "4025": {
+      "notes": "Gio Nivlhel trio faction (Satsuki, Yukino, Liza); prompt_only."
+    },
+    "4026": {
+      "notes": "Kokkoro's father's Seven Crowns title (Great Guidance); prompt_only."
+    },
+    "4027": {
+      "notes": "Arc 3 boss/mythical creature (Earth Hydra); prompt_only."
+    },
+    "4028": {
+      "notes": "Mythical dragon deity title (Nine-headed Dragon Deity); prompt_only."
+    },
+    "4029": {
+      "notes": "Gio Gehenna Monstress settlement (Devil's Steps); prompt_only."
+    },
+    "4030": {
+      "notes": "Volcanic mountain in Gio Gehenna (Mount Kazan); prompt_only."
+    },
+    "4031": {
+      "notes": "Shinto-themed fierce spirit term (Aramitama); prompt_only."
+    },
+    "4032": {
+      "notes": "Arc 3/4 lore project name (Orpheus Project); prompt_only."
+    },
+    "4033": {
+      "notes": "Arc 4 title/role (Star-Beast Princess); prompt_only."
+    },
+    "4034": {
+      "notes": "Arc 4 creature classification (Star Beast); prompt_only."
+    },
+    "4035": {
+      "notes": "Five elemental spirits (Fire, Water, Wind, Light, Dark) led by Aglaia/Euros etc.; prompt_only."
+    },
+    "4036": {
+      "notes": "Real-world / Arc 4 physics particle enabling forced dive and hyper-AR (M4 particles); prompt_only."
+    },
+    "4037": {
+      "notes": "Arc 3 tower spanning the three underworlds (Reverse Tower); prompt_only."
+    },
+    "4038": {
+      "notes": "Players who lost their souls/avatars in Astrum (Lost players); prompt_only."
+    },
+    "4039": {
+      "notes": "Event 100 resort location (R&A Resort); prompt_only."
+    },
+    "4040": {
+      "notes": "Event location (Brisa Valley); prompt_only."
+    },
+    "4041": {
+      "notes": "Event 103 Uma Musume collab variant/term (Wrathgolshi); prompt_only."
+    },
+    "4042": {
+      "notes": "Event 103 Uma Musume collab term (Goltunnus); prompt_only."
+    },
+    "4043": {
+      "notes": "Event 103 Uma Musume collab term (Golziz); prompt_only."
+    }
+  }
+}
