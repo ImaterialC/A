@@ -8,6 +8,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 
 - Separate unrelated domains under `PriconneRe-TL/docs/glossary/`. The files themselves are canonical. There is no compiled monolith to distribute or edit.
 - Put optional voice guidance on the character it belongs to. Give aliases and forms of address one clear target when the target is known.
+- **Owner decision on collaborations.** Give distinct crossover characters their own canonical IDs and voice guidance based on their original dialogue. Include Rin Shibuya (Deremas) and Maho Nishizumi (GuP) in v4. Apply the same policy to future collaborations. A new costume for the same person reuses that person's record.
 - Derive seasonal ownership from `master_cdb_derived.db`, including Anna `113201` and Nephi Nela `138201`. Remove manually maintained seasonal lists.
 - Define what a new reader can learn from the data and what evidence a translation task needs before using it. Leave each future application's workflow and implementation to its own design.
 
@@ -25,8 +26,7 @@ At `4138fa24`, six case-folded strings in `avoid` correspond to more than one ap
 
 ## Open questions
 
-- Should v4 include separate character records and script-based voice guidance for Rin (Deremas) and Maho (GuP) at launch, or keep their current display exceptions for the first release?
-- How much evidence is sufficient to infer ownership for a previously unseen variant? The proposed rule and its limits appear below.
+- If the base name, kana and actor credit all identify one character but the variant suffix is new, should the reader wait for suffix approval before applying the character's voice, or use the voice immediately and flag only the untranslated suffix?
 
 ## Proposed design
 
@@ -79,13 +79,13 @@ For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 c
 
 Use a small `manifest.json` with `schema_version: 4` and a map of domains to relative paths. For example, a location lookup follows `files.locations` to `locations.json`. The manifest describes the layout. It contains no record copies, DB snapshot or manually maintained counts. A checkout at one Git revision supplies a coherent set of files. Record the actual inputs used when reproducing a result.
 
-| Proposed file | Authoritative content at the pinned base |
+| Proposed file | Content when migrating the pinned base |
 |---|---|
-| `characters.json` | 175 canonical records including five groups, with 163 nested voices. Another 15 alias records point to their owners. A single character file is the working choice. |
+| `characters.json` | 175 existing canonical records including five groups, plus two distinct crossover characters. Preserve 163 voices and add two. The 15 alias records point to their owners. A single character file is the working choice. |
 | `nicknames.json` | 99 titles, addresses, nicknames and related forms. Keep 82 direct links and 17 independent entries. |
 | `guilds.json`, `locations.json`, `terms.json` | 26 guilds, four location terms and 56 other terms. Preserve IDs across the shared term range. |
 | `variants.json` | 62 unit suffixes and the contexts in which they apply. |
-| `units.json` | 133 reviewed links between characters and reference units, plus 14 exceptional units. No list of inferred seasons. |
+| `units.json` | 135 reviewed reference units, including the two crossover units, and 12 exceptions. No list of inferred seasons. |
 | `honorifics.json`, `rules.json` | Ten suffix slots and related exclusions in the first file. Editorial policy, ID ranges, placeholder rules and protected contexts in the second. |
 
 **Character lookup.** The program can scan the character file or build a temporary map by ID and Japanese label. It selects relevant fields automatically. The worker needs no file search or extra lookup step.
@@ -94,13 +94,16 @@ Use a small `manifest.json` with `schema_version: 4` and a map of domains to rel
 
 **Meaning.** Stechpalm `2018` refers to Anna `1055`. Sigurd `2098` is an address to Yuuki `1026`. Treating both as Anna's names would introduce a false match. Keep both Grandpa Popo IDs `2058/2077` with their distinct exclusions. Equal spelling across unrelated contexts does not establish identity. Check repeated text for editorial inconsistencies without turning free prose into a second reference language.
 
-**Exceptions.** Store each exceptional unit once. Maho (GuP) is a different person from regular Maho. This example preserves the current display decision until she has her own character record.
+**Characters with the same name.** Promote the two v3 display overrides to ordinary reference units. Use a fresh character ID for each person, keeping the existing IDs for the regular characters. The reference unit supplies context even when its label already includes a suffix. Use the existing variant translations to compose each display name.
 
-```json
-{"unit_id":139301,"display":{"base_entry_id":1108,"variant_entry_id":5016},"owner":null,"deny_voice_for":[1108],"reason":"GuP Maho is a distinct person"}
-```
+| Reference unit | Owner of the nested voice | Display | Existing character kept separate |
+|---|---|---|---|
+| `112501` | Rin Shibuya | Rin (Deremas), suffix `5033` | Rin `1130`, unit `102601` |
+| `139301` | Maho Nishizumi | Maho (GuP), suffix `5016` | Maho `1108`, unit `101001` |
 
-Apply the same separation to Rin `112501`. Move the five known NPC ownership claims for `1138/1139` into their existing exception rows. Derive reverse exclusions from those records. Remove `db_ref.unit_ids` after accounting for every old claim. Keep the four Maho seasons as regression examples.
+Keep short names context-dependent. A bare リン or マホ can yield the common spelling when applicable. It cannot choose a voice. Send only the resolved character's guidance to the worker. The two reference links replace the old overrides. No separate collaboration file or negative voice list is needed.
+
+**Exceptions.** Store each remaining exceptional unit once. Move the five known NPC ownership claims for `1138/1139` into their existing exception rows. Derive reverse exclusions from those records. Remove `db_ref.unit_ids` after accounting for every old claim. Keep the four Maho seasons as regression examples.
 
 ### Minimum contract for any future reader
 
@@ -126,8 +129,8 @@ Use `unit_data.unit_name` for the unit. Treat `unit_profile.voice` as a supporti
 
 1. **Check the reference units.** Each reviewed link must point to an active character or group and a unique existing unit with the expected Japanese base. Some reference units already have suffixes, such as `125801`. A changed base or missing reference needs review.
 2. **Resolve display separately.** Prefer the exact exceptional recipe, then the normalized base plus an optional recognized suffix. Use the composer's whitespace and ampersand normalization, exact Japanese names or declared aliases, and one final balanced pair of parentheses. Preserve the full base. Do not infer from partial names.
-3. **Resolve ownership.** An exact exception wins, including a null owner. Next use an exact reviewed link. For remaining units require one unambiguous eligible avatar, one corresponding reference unit, a known variant and matching nonempty kana and actor credit on both rows. Check all candidates, including unvoiced ones. Exclude groups, NPCs, member subcards and denied pairs from automatic inference. Never use another inferred season as a reference.
-4. **Report uncertainty.** Missing evidence, placeholder credit, changed actors, unknown suffixes or competing candidates withhold inference. Report the reason. A new suffix needs a translation once. A new namesake may need an exception. Numeric prefixes, audio IDs, credits alone and English spellings cannot prove identity.
+3. **Resolve ownership.** An exact exception wins, including a null owner. Next use an exact reviewed link. For remaining units, find all eligible reference characters with the exact base, including those without voices. Compare the kana and actor credit of each reference with the unit. Require exactly one match on both fields and a known variant under the proposed policy. Evaluate uniqueness after comparing evidence. A namesake with missing evidence cannot be ruled out. Exclude groups, NPCs, member subcards and denied pairs from automatic inference. Never use another inferred season as a reference.
+4. **Report uncertainty.** Missing evidence, placeholder credit, no matching actor, unknown suffixes or multiple surviving candidates withhold inference. Report the reason. A new suffix needs a translation once. A new namesake may need an exception. Numeric prefixes, audio IDs, credits alone and English spellings cannot prove identity.
 5. **Review changes on refresh.** Compare new, lost, ambiguous and changed assignments with the previous run. Investigate collisions and unexplained regressions. A future namesake could share all observed traits. Recomputation removes stale lists while leaving uncertainty visible.
 
 ### Evidence from the pinned inputs
@@ -138,7 +141,7 @@ Use `unit_data.unit_name` for the unit. Treat `unit_profile.voice` as a supporti
 | [Rename #128 at 663d98c5](https://github.com/ImaterialC/PriconneRe-TL/commit/663d98c58725bacb91c3bbbbdd2aeaf4d60bfe79) · [verification](../Reports/2026-12-22_Rename_Wurm_Wyrm_Riri_Lily.md) | Separate from the baseline. IDs 1005, 1006 and 1152 change spelling. Voice keys `riri` and `wurm` stay stable. |
 | [DB at charter commit 71792104](https://github.com/ImaterialC/A/tree/717921042051cefb55bfe825482d6117782d2a2e/Glossary) | Local `master_cdb_derived.db` matched that blob, SHA-256 `5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`. Read-only SQLite inspection found 51 tables. No common person key in the selected unit tables. |
 
-The DB has 362 profile rows, 361 IDs shared with unit data, 104 unit-only rows and one profile-only row (`928801`). Four shared IDs have unequal raw names, including `427101`. Audit profile display separately. The following read-only trial counted candidates under the proposed rule. It did not verify each person's identity.
+The DB has 362 profile rows, 361 IDs shared with unit data, 104 unit-only rows and one profile-only row (`928801`). Four shared IDs have unequal raw names, including `427101`. Audit profile display separately. The following read-only trial used the v3 reference links and overrides. It counted candidates without verifying each person’s identity.
 
 | First applicable branch | Rows |
 |---|---:|
@@ -149,12 +152,14 @@ The DB has 362 profile rows, 361 IDs shared with unit data, 104 unit-only rows a
 | Remaining bare duplicates `900103`, `906601` | 2 |
 | Total | 465 |
 
+**Trial with the two new identities.** An in-memory comparison using the two crossover units as references moved just those two rows from exceptions to reviewed links (12 exceptions and 135 links). The 224 variant candidates remained the same, including four regular Maho and two regular Rin variants. Maho and Maho (GuP) share both マホ and まほ but have different actor credits. Rejecting duplicate names before that comparison would lose valid matches.
+
 | Input | Required outcome |
 |---|---|
 | Anna `113201` | `100901 → 1055 → anna`, variant `5024`, Anna (Summer). |
 | Nephi Nela `138201` | `129701 → 1013 → nephi_nela`, variant `5062`, Nephi Nela (Kimenbushin). Preserve the full JP base. |
-| Maho `110601/116001/123101/131001` | Derive `1108` without a list. `139301` displays Maho (GuP) and blocks that voice. |
-| Rin `112501` | Rin (Deremas), never regular Rin `1130`. |
+| Maho `110601/116001/123101/131001` | Derive `1108` without a list. `139301` displays Maho (GuP) and selects Maho Nishizumi’s own guidance for her lines. |
+| Rin `112501` | Rin (Deremas) uses Rin Shibuya’s guidance. Regular variants `112701/123501` resolve to Rin `1130`. |
 | `427101`, `906802` | Skull Father (Summer) and Akira. Do not substitute the profile's shorter label or the canonical avatar name. |
 
 The two requested units each have six direct unit comments and respectively 24 and 22 direct room comments. Another six comments each use `113231` and `138231`. These are separate IDs. Count them separately and require a proven relationship before using any corresponding guidance.
@@ -163,18 +168,19 @@ The two requested units each have six direct unit comments and respectively 24 a
 
 All **128 individual characters with a reference unit** have a matching voice record and an existing DB reference. The other five reference units are groups. Anna and Nephi Nela already have their own guidance. Their seasonal IDs lack explicit links in v3. Fix the lookup once for all qualifying seasons.
 
-The figures below count distinct IDs that join directly to `unit_data`. They exclude indirect IDs and story scripts. The explicit column uses only `db_ref.base_unit_id` and `db_ref.unit_ids` for characters with voices. The proposal includes those matches. It counts candidate owners. Each line still needs source evidence.
+The figures below use v3 links before the two additions and count distinct IDs that join directly to `unit_data`. They exclude indirect IDs and story scripts. The explicit column uses only `db_ref.base_unit_id` and `db_ref.unit_ids` for characters with voices. The proposal includes those matches. It counts candidate owners. Each line still needs source evidence.
 
 | Source | Direct IDs / all IDs | Explicit individual links | Proposed individual matches | Other direct IDs |
 |---|---:|---:|---:|---|
 | `unit_comments` | 356 / 784 | 131 | 127 reference + 222 variants = 349 | 5 groups, 2 collaborations |
 | `room_unit_comments` | 361 / 408 | 129 | 125 reference + 222 variants = 347 | 11 member units, Karin `190801`, 2 collaborations |
 
-**A separate gap.** Rin Shibuya `112501` and Maho Nishizumi `139301` each have six unit comments and 22 room comments. V3 distinguishes their display names but has no separate character or voice records for them. The proposal is to give each a canonical ID, bind the exact unit to it, and write guidance from the original scripts. Limit matching to the confirmed context. Neither may inherit the regular character's voice, even while the guidance is pending.
+**A separate gap.** Rin Shibuya `112501` and Maho Nishizumi `139301` each have six unit comments and 22 room comments. V3 distinguishes their display names but has no separate character or voice records for them. Use those original Japanese lines and relevant story scripts to establish each character’s English speech style. Leave unsupported traits out. Neither may inherit the regular character’s voice while guidance is pending.
 
 ## Proposed upstream checks
 
 - **Editorial integrity.** Validate local JSON schemas and the complete reference graph. Check unique IDs and voice ownership, valid targets, no cycles or contradictory exceptions, retired IDs, protected contexts and competing matches. Compare by logical ID across file moves. Account for all 437 entries, 163 voices, 136 explicit self-reference styles and ten suffix slots at the pinned base. Reconcile [rename #128](https://github.com/ImaterialC/PriconneRe-TL/commit/663d98c58725bacb91c3bbbbdd2aeaf4d60bfe79) against the actual migration base before freezing counts.
+- **Collaboration coverage.** At the pinned base expect 439 entries and 165 nested voices after the two additions. Review the two new profiles against their dialogue. Check the two exact references and all six regular variants. With only a bare name, neither the worker nor the fixer may select a persona.
 - **Attribution.** Check that Anna addressing Sigurd gets Anna's guidance, the two group comments can resolve to different members, a generic NPC proceeds without a warning, and repeated lines from a unit with a broken link yield one upstream finding. A missing profile must never erase a known identity.
 - **Translation behavior.** Carry forward the relevant [reference contract](https://github.com/ImaterialC/PriconneRe-TL/blob/4138fa240ba509d5d7ef4252053a40d3521afe84/docs/glossary/CONTRACT.md) and conformance cases. Verify names, guardrails, honorifics, exclusions, placeholder restoration, XUnity syntax and ambiguity handling. Review intentional differences explicitly.
 - **Fixer behavior.** In one batch, correct a confirmed Karyl spelling, preserve a valid Yuki, flag an ambiguous address and isolate a broken required token. Check that independent lines finish without any AI retry and a repeat pass makes no further edits.
