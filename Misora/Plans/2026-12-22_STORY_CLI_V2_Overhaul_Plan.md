@@ -61,10 +61,15 @@ Gunakan `new_speaker=None` saat label harus dipertahankan. [StoryDocument](https
 
 Pada [revisi 103de8b6](https://github.com/ImaterialC/PriconneRe-TL/blob/103de8b6d2dd39f76483dec65b083520f492a711/docs/glossary/glossary.json#L7661-L7679), lokal dan GitHub master sudah sama. Entri 2011, `calls_yuuki` dan panduan Kururu konsisten menggunakan `Hero-san`. Dari 163 profil, ketiganya tersedia untuk Kururu, Mimi dan Iroha. Gunakan ketiga profil yang relevan pada pemeriksaan paket baru 1419001. Tidak perlu pengecualian khusus Kururu atau aturan prioritas tambahan.
 
+## Pemenggalan baris
+
+**Keputusan pemilik.** Sediakan pengaturan lokal `"word_wrap": false` untuk Story CLI. Jika kunci tidak ada, gunakan `false`. Worker mengikuti pemenggalan baris native `\n`. Dalam mode default, `auto_fix` dan `apply` mempertahankan posisi jeda itu tanpa menambah, menghapus atau memindahkannya.
+
+Gunakan format jeda dokumen saat menulis bundle. Verifikasi posisi jeda setelah dibuka kembali, termasuk baris kosong, jeda terakhir dan kotak dengan beberapa segmen. Bedakan escape JSON dari representasi jeda di bundle agar tidak terjadi escape ganda. Hanya jika diaktifkan, gunakan `core/word_wrap.py` dengan lebar terkalibrasi dan `reflow_existing_breaks=False`.
+
 ## Pertanyaan terbuka
 
-1. Apakah pembungkusan baris otomatis diaktifkan saat pemasangan setelah ukuran font dan lebar aman terverifikasi?
-2. Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
+Bagaimana batas pemasangan manual jika ada `hold`, dan batas tindakan hapus terhadap hasil yang sudah terpasang?
 
 ## Acuan
 
