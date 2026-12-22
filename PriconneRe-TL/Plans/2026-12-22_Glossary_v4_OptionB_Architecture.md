@@ -14,6 +14,7 @@ Give a translator just the names, terms and voice guidance needed for the curren
 ## Open questions
 
 - When a worker needs Anna's voice, can it rely on a targeted lookup, or must it be able to open just her record directly without running a tool? This changes the character file layout.
+- For unresolved speakers, should the worker translate in a neutral voice and flag the line, or hold that line for review before translation?
 - How much evidence is sufficient to infer ownership for a previously unseen variant? The proposed rule and its limits appear below.
 
 ## Proposed design
@@ -25,9 +26,27 @@ Give a translator just the names, terms and voice guidance needed for the curren
 | Check a location | Matching place names, approved spelling and relevant cautions | Character biographies, voices and unit data |
 | Translate an identified line by Anna | Anna's name, relevant speech guidance, applicable terms and forms of address | Other characters' voice profiles |
 | Translate a unit name | Approved base and variant spellings, or an exact display exception | Speaker guidance |
-| Translate an ambiguous line | Safe terminology and the unresolved candidates when needed for review | A guessed persona |
+| Translate an ambiguous line | Safe terminology and a flag for review | A guessed persona |
 
 A program may read more data than the worker receives. For unrestricted text, consider every eligible match and exclusion before selecting what to show. Narrowing too early can hide a competing name. A mention alone does not identify a speaker. A display name alone cannot establish ownership or authorize self-reference.
+
+### Proposal for efficient, reliable worker context
+
+Have the calling program prepare a compact glossary excerpt before the translation request. The worker receives it with the source lines. This avoids a separate model turn to search files and lets the program apply the same ownership and exclusion rules each time. Keep one copy of each approved speaker profile per assignment and mark which lines it applies to. Include required terminology, source context and applicable cautions even when they increase the token count.
+
+| Glossary content sent to the worker | Anna | Nephi Nela |
+|---|---:|---:|
+| All character records in one compact document | 27,489 | 27,489 |
+| One complete character record | 178 | 289 |
+| Selected speaker guidance | 97 | 113 |
+| Selected guidance plus both Japanese marker fields | 139 | 162 |
+| Spelling only, for a separate name lookup | 10 | 16 |
+
+These are token counts for an in-memory illustration from upstream `4138fa24` using `tiktoken 0.14.0` with `o200k_base`. They exclude instructions, source text, line assignments, tool messages, extra rules and output. They do not measure translation quality. Storage layout alone has no effect when the model receives identical text.
+
+For reproduction, encode compact UTF-8 JSON with literal Unicode. Wrap the 190 character rows in `entries`, omit `db_ref` and `voice_id`, and nest each voice without its owner ID, renaming its slug to `key`. The selected excerpt uses `speaker` (English name), `pronoun`, `self_ref_style`, `calls_yuuki`, `tone` and `tl_guidance`. Add `first_person_jp` and `speech_markers_jp` when needed. Spelling alone uses `jp` and `en`.
+
+**Prevent misattribution.** Resolve the speaker from evidence independent of the dialogue's vocabulary. Apply exceptions first. For example, a line that merely mentions Anna gets no Anna persona. Maho (GuP) never inherits regular Maho's voice. Keep competing profiles out of the worker prompt and show unresolved candidates to the reviewer. Check required names, placeholders, tags and line IDs after translation. Keep judgment about nuance and tone separate from these mechanical checks.
 
 ### Files and responsibility
 
