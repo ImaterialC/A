@@ -5,7 +5,7 @@
   "base_branch": "master",
   "base_commit_hint": "a1fc9c1e7372427a71294793290b7e3b21e4c04d",
   "source_evidence": "ImaterialC/A@873af280cf0cbfac86672e14b9ff2d8bced06c3c:PriconneRe-TL/Reports/2026-12-22_Batch2_Voice_SelfRef_Evidence.md",
-  "note_removed_aliases": "Removed non-canonical real-world alias IDs 1148 (Kuuka), 1152 (Riri), 1155 (Yuki), 1156 (Akira); alias entries inherit self_ref_style from their canonical entity_id.",
+  "notes": "Rev 2 removes real-world alias IDs 1148/1152/1155/1156 (aliases inherit self_ref_style from their canonical entries 1002/1005/1027/1030).",
   "self_ref_style_updates": {
     "1001": "first_person",
     "1003": "first_person",

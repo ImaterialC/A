@@ -1,9 +1,10 @@
 {
-  "spec_version": 1,
+  "spec_version": 2,
   "batch": "Batch 3",
   "target_repo": "ImaterialC/PriconneRe-TL",
-  "base_branch": "feat/glossary-v3-batch2-selfref-voices",
+  "base_branch": "feat/glossary-v3-batch2-3-voices-ballot-i",
   "source_evidence": "ImaterialC/A@12bfcc8148b31e370841998b74c3f8787915ac04:PriconneRe-TL/Reports/2026-12-22_Batch3_BallotI_Collision_Evidence.md",
+  "notes": "Rev 2 models real-world names こころ (entity_id=1029) and 希留耶 (entity_id=1001) as surface_role=alias entries matching existing 1148-1156 convention.",
   "new_characters": [
     {
       "category": "character",
@@ -22,25 +23,23 @@
       "category": "character",
       "jp": "こころ",
       "en": "Kokoro",
-      "gender": "F",
-      "pronoun": "she",
-      "gender_status": "verified",
+      "entity_id": 1029,
+      "surface_role": "alias",
       "mode": "context_gated",
       "enforce": "warning",
       "provenance": "Ballot-I",
-      "notes": "Kokkoro's real-world given name (Kokoro Natsume); context-gated to avoid generic Japanese word 'kokoro' (heart/mind)."
+      "notes": "Kokkoro's real-world given name (Kokoro Natsume); context-gated alias of 1029 to avoid generic Japanese word 'kokoro' (heart/mind)."
     },
     {
       "category": "character",
       "jp": "希留耶",
       "en": "Kiruya",
-      "gender": "F",
-      "pronoun": "she",
-      "gender_status": "verified",
+      "entity_id": 1001,
+      "surface_role": "alias",
       "mode": "auto",
       "enforce": "error",
       "provenance": "Ballot-I",
-      "notes": "Kyaru's real-world given name (Kiruya Momochi)."
+      "notes": "Kyaru's real-world given name (Kiruya Momochi); alias of 1001."
     },
     {
       "category": "character",
