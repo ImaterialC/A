@@ -27,3 +27,10 @@ Audit `avoid` untuk `enforce="error"` mengikuti konteks sumber per slot. Nama ba
 Windows, `py -3.12 -B -W error::SyntaxWarning -` sekali dengan `compile()` dan utf-8-sig di memori. Enam file Python berhasil, nol gagal. Tidak ada suite, lint, regenerasi N-4, uji runtime atau game yang dijalankan.
 
 Migrasikan `tests/test_story_workflow_headless_contract.py` yang masih merujuk API dan dialog lama. Lanjutkan pengujian, lint, dokumentasi dan regenerasi serta check indeks N-4. Bila memisahkan commit, dahulukan penghapusan GUI beserta wiring sebelum penggantian API CLI. Untuk rollback sumber simpan pekerjaan lokal dahulu lalu batalkan hanya delapan path di atas. Gunakan undo per run untuk instalasi yang hash-nya masih cocok.
+
+
+## Test Update
+
+- `py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_story_batch_headless_contract tests.test_glossary_v3_dynamic_prompt_contract` — 16 tests passed.
+- `py -3.12 -B -m unittest tests.test_story_workflow_headless_contract -v` — failed at import because it imports retired `_build_prompt_zip`. This is a stale test contract, and it did not exercise CLI v2.
+- Migrate that suite before CI. CLI v2 runtime and game verification remain outstanding.
