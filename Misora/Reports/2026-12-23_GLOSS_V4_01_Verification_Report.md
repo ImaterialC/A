@@ -24,3 +24,6 @@ The historical negative-fixture finding was not independently reproduced.
 ## Remaining gates
 
 Full conformance, security-control tests, CI pin updates, architecture changes, both follow-up commits, N-4 regeneration and full headless CI remain incomplete. No final verification or source push is claimed.
+## Follow-up working tree
+
+Updated the four CI count pin files to 43, added the architecture ownership row, and expanded the native suite with four functional tests. The focused command py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_glossary_v4_core passed 8 tests. The first run had one failed test using a stutter-shaped example; the fixture was changed to two distinct sentences and the rerun passed. These changes remain uncommitted. Full requested coverage and final gates remain incomplete. Source HEAD remains 29304e69c204f3726dc2e341fb85eaefe042c1db.
