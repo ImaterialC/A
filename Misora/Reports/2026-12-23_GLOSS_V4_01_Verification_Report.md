@@ -1,23 +1,26 @@
-# GLOSS-V4-01 verification — precheck blocked
+# GLOSS-V4-01 verification — partial
 
-## Observed state
+## Starting state
 
-- Worktree: `D:\Misora-Editor-gloss-v4-01`
-- Branch: `feat/gloss-v4-01-shared-core`
-- Base `origin/main`: `1d2e9b1b5a8d0aae4e0c3060f373a4446fba095a`
-- Local HEAD and remote branch: `29304e69c204f3726dc2e341fb85eaefe042c1db`
-- `git status --porcelain=v1 --untracked-files=all` returned no entries.
-- `git rev-list --count <base>..HEAD` returned 1. The existing commit includes eight tracked glossary files, `tests/test_glossary_v4_core.py`, the CI workflow and the generated symbol index.
-- The CI workflow already registers the glossary suite.
+Source branch `feat/gloss-v4-01-shared-core` was clean at `29304e69c204f3726dc2e341fb85eaefe042c1db`, one commit ahead of `origin/main@1d2e9b1b5a8d0aae4e0c3060f373a4446fba095a`. No source commits or pushes were made in this follow-up.
 
-## Gate result
+## Read-only data checks
 
-The prescribed eight-untracked-files precondition failed. The handoff at `ffc809e0` describes an uncommitted worktree, while the current branch is already committed and pushed. The requested separate source and index commits cannot be produced from this state without rewriting existing history. No history was rewritten and no source push was performed during this verification.
+- The local upstream glossary and tools trees match the corresponding trees at `b3b12dedc33a9ba6d0c340cfe92c627c94198b7f`.
+- Native load succeeded. Entry counts were 194 characters, 100 nicknames, 26 guilds, 4 locations, 56 terms and 62 variants.
+- Native and upstream unit resolution compared equal for every shared result field. Results included 465 units, 470 comment sources and 10 comment members. Unresolved sources, unknown suffixes, unresolved dialogue, unresolved targets and missing guidance were all empty.
+- Native name composition returned Djeeta for the sample ジータ. An assignment produced lines, speakers and tokens sections.
+- The conformance file contains 115 cases and 12 policy cases. These vectors were inspected, not executed.
+- Database SHA-256: `5164c01fdeeC1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`.
 
-## Unverified
+## Supported-data validation
 
-Upstream parity, read-only database resolution, conformance tests, lint, compile, full CI and final index verification were not run. No core contract or parity result is asserted. No database path or hash was recorded because the database was not accessed.
+Command: `py -3.12 -B tools/glossary/validate_glossary.py --require-schema --require-supported-data-checks --db <read-only DB>`
 
-## Delivery
+Exit 0. Output: `Validation PASSED: 442 entries, 167 voices, 10 honorific slots, DB checked (master_cdb_derived.db).`
 
-The source branch was left unchanged. No PR or merge was created. Resume from an authorized baseline or obtain a revised delivery scope for the existing commit.
+The historical negative-fixture finding was not independently reproduced.
+
+## Remaining gates
+
+Full conformance, security-control tests, CI pin updates, architecture changes, both follow-up commits, N-4 regeneration and full headless CI remain incomplete. No final verification or source push is claimed.
