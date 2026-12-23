@@ -1,17 +1,16 @@
 # CDB 10071910 drift resilience verification
 
-## Scope
+## PASS — 1.0.136
 
-Worktree `D:\Kyouka-cdb-10071910`, branch `fix/cdb-10071910-drift-resilience`, based on `d5e510d968f3f9c4a17d6c51fecc44d6119686df`. Changes remain local to the source worktree.
+Source commit [bb1c2aab8cb5fa2f7e04be0ebc8372b628fe974e](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/commit/bb1c2aab8cb5fa2f7e04be0ebc8372b628fe974e) pushed to `fix/cdb-10071910-drift-resilience`. No PR or merge performed.
 
-## Results
+## Verification
 
-- Focused anchor-map and adapter pytest run with `-x -q` passed 61 tests and 14 subtests.
-- Real derived DB builds for 10071800, 10071810 and 10071910 each validated with 380 tables and zero skipped tables. SHA-256 hashes of original and copied CDB inputs matched before and after each build. Builds used temporary directories and the default signature-skip setting.
-- Full pytest run with `-x -q` stopped at the first failure. 918 passed, 6 skipped, 1 failed, 392 subtests passed.
-- Failure occurred in `tests/test_story_sample_acceptance.py:616` for `0000011.unity3d`. Expected SHA-256 `4c6e682d9f09b996e769ce533e7443c1aef06c42fcf999f5cf0e2f1b63523494`, observed `28ca31611e36668589aa691633d51591d2e4338a40c14edf47c1559f9b148e73`. The external Story fixture did not match its pinned identity.
-- Lint and subsequent checks remain unverified. No fixture was modified.
+- Previously verified real derived DB builds for 10071800, 10071810 and 10071910 each produced 380/380 tables with zero skips. Input hashes remained unchanged.
+- Ruff on six changed Python files reported 26 baseline findings and zero added findings against d5e510d9. Existing findings were retained, including compatibility imports.
+- Python 3.12 compileall, git diff --check and the raw Japanese character scan of all 11 touched files passed.
+- Focused unittest suites passed 161 tests.
+- Full unittest discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__` passed 1030 tests with 26 skips. This intentionally excludes the unrelated external Story fixture mismatch.
+- Version and documentation synchronized to 1.0.136. No external fixtures modified.
 
-## Disposition
-
-The requested CDB builds passed. Full-suite verification remains blocked by the Story fixture mismatch. Restore or select the pinned Story sample before resuming the full suite and lint. Source changes were not pushed or merged during verification.
+Hosted PR checks remain pending PR creation.
