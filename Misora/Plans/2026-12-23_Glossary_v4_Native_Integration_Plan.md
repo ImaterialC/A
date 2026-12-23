@@ -36,12 +36,19 @@ Proposed host flow for one episode:
 
 The upstream contract separates the speaker from a name mentioned in the text. Require evidence tied to the specific line before assigning a voice or speaker-dependent rule. Scene membership, nearby lines, a label alone and numeric prefixes cannot prove identity. Keep narration and choices unattributed unless separately established.
 
-The cast audit distinguishes base Rin from Deremas Rin (unit `112501`, owner `1191`). A bare Rin label with only scene evidence stays ambiguous. Omit speaker and unit from `Assignment.add` in that case. Unrelated terms can still match. The proposed pilot records ambiguous lines for review and continues without a voice unless another check requires a hold.
+The cast audit distinguishes base Rin from Deremas Rin (unit `112501`, owner `1191`). A bare Rin label with only scene evidence stays ambiguous. Omit speaker and unit from `Assignment.add` in that case. Unrelated terms can still match.
+
+**Continue ambiguous dialogue with a nonblocking review flag.** Record the affected segment and reason locally. Suppress character voice, speaker-dependent address rules and identity waivers. Allow installation when all other checks pass. Test that an ambiguous Rin can pass while the same line with a damaged placeholder still blocks the episode.
+
+## Proposed database policy
+
+At the upstream pin, `units.resolve(db, root)` opens SQLite read-only. `Assignment` accepts no snapshot for lines without unit attribution, but supplying a unit requires a snapshot. The audit resolved 465 units with DB SHA-256 `5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`. Use that as a pilot reference only.
+
+For reproducible runs, require a read-only DB snapshot on the host at packet creation and replay before apply. Bind its SHA-256 to the run alongside the glossary and source fingerprints. Reject missing or changed inputs before writing. Restore the matching snapshot to resume or start a new run after a DB update. Keep worker translation and journal-based rollback independent of the DB.
 
 ## Open questions
 
-- Should ambiguous dialogue proceed without a voice and with a review flag, or wait for confirmed attribution before installation?
-- Which operations require a pinned `master_cdb_derived.db`, and what should happen if it is absent or changes?
+- Require the DB for every ADV run or also support an explicit mode without unit attribution from the start of a run?
 - Which legacy commands or saved jobs still need a migration path before retirement?
 
 ## Out of scope
