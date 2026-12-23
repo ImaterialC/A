@@ -29,7 +29,7 @@ Follow the [upstream contract](https://github.com/ImaterialC/PriconneRe-TL/blob/
 Proposed host flow for one episode:
 
 1. Map each opaque ID to its exact box, record and segment or separate metadata field. Split multiline text into single-line spans only where protected content stays intact. Preserve blank spans and breaks locally. Hold any unrepresentable input.
-2. Reject missing, duplicate or unexpected IDs. Rebuild the assignment from the bound inputs. Check token ownership per ID and call `finish()` with the original key. Keep flags and gaps visible for review.
+2. Reject missing, duplicate or unexpected IDs. Rebuild the assignment from the saved job state without querying the DB. Check token ownership per ID and call `finish()` with the original key. Keep flags and gaps visible for review.
 3. Reassemble in source order and check restored text for residual tokens, variables, ruby pairs and native breaks. Block episode installation on holds or changed inputs. Test a moved token even when the box-wide token count is unchanged.
 
 ## Speaker evidence
@@ -40,16 +40,29 @@ The cast audit distinguishes base Rin from Deremas Rin (unit `112501`, owner `11
 
 **Continue ambiguous dialogue with a nonblocking review flag.** Record the affected segment and reason locally. Suppress character voice, speaker-dependent address rules and identity waivers. Allow installation when all other checks pass. Test that an ambiguous Rin can pass while the same line with a damaged placeholder still blocks the episode.
 
-## Proposed database policy
+## Database policy and job state
 
-At the upstream pin, `units.resolve(db, root)` opens SQLite read-only. `Assignment` accepts no snapshot for lines without unit attribution, but supplying a unit requires a snapshot. The audit resolved 465 units with DB SHA-256 `5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`. Use that as a pilot reference only.
+**Use the latest local DB at send.** Discover stories by filename and ID. For each new run, use the configured or present `master_cdb_derived.db` automatically. Read it through `units.resolve(db, root)`. Support an explicit no-DB mode that skips resolution and omits unit attribution. Independent speaker evidence and ordinary term matching still apply.
 
-For reproducible runs, require a read-only DB snapshot on the host at packet creation and replay before apply. Bind its SHA-256 to the run alongside the glossary and source fingerprints. Reject missing or changed inputs before writing. Restore the matching snapshot to resume or start a new run after a DB update. Keep worker translation and journal-based rollback independent of the DB.
+**Save the resolution results before dispatch.** In the local job folder, persist the selected mode, relevant unit mappings, attribution decisions, original keys, segment map and restoration state needed to reproduce that run. Keep these private and separate from the worker payload. A DB fingerprint or modification time is optional diagnostic information only. Exclude both from validation and run identity.
+
+**Apply offline from the job.** Never open the current DB to apply, resume the same assignment or roll back. A DB update or removal cannot invalidate a sent job or force a restart. Preserve source, glossary, packet and reply checks. If required job state is missing or corrupt, stop before writing and identify the affected job. Never reconstruct missing state from a newer DB.
+
+Acceptance cases for the pilot:
+
+- Send with DB A, replace it with DB B, then apply the same reply. Repeat with no DB present. Both must restore the same result as the control run with A.
+- Start a fresh run with B and verify it uses B automatically. Run explicitly without a DB even when B exists and verify no unit attribution is sent.
+- Change the source bundle or damage the local restoration ledger. Verify that installation stops independently of DB availability.
+
+## Proposed legacy retirement
+
+After moving shared helpers, retire `python -m core.story_batch` and its `extract`, `export`, `verify` and `rebuild` commands. Keep existing workpacks, replies, Story CLI v2 run folders, outputs and receipts intact. Finish pending jobs with their original compatible version and inputs, or re-extract under v4. Reject old formats with clear instructions before any write. Preserve access to rollback for installed episodes.
+
+An alternative is a one-time importer for unfinished translations. It would have to match original source and segment identities, regenerate v4 assignments and validate each candidate before reuse. It would never load a v3 monolith into the native core.
 
 ## Open questions
 
-- Require the DB for every ADV run or also support an explicit mode without unit attribution from the start of a run?
-- Which legacy commands or saved jobs still need a migration path before retirement?
+- Retire the old commands and preserve historical files as-is, or include a one-time importer for unfinished translations?
 
 ## Out of scope
 
