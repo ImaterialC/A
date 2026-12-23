@@ -1,0 +1,975 @@
+I’m starting the worker in the specified job folder and will translate each batch in order, keeping any genuinely uncertain slots on hold.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch
+
+Command failed (@'
+
+{"batch":"66712769","t":{"1":"Hiyori Harusaki","2":"Deals massive physical damage to 1 enemy in front, and medium physical damage to enemies in a forward area.","3":"Deals medium physical damage to 1 enemy in front.","4":"大アップ","5":"Deals extra-large physical damage to 1 enemy in front, and large physical damage to enemies in a forward area.","6":"Deals large physical damage to 1 enemy in front, and small physical damage to enemies in a forward area.","7":"Cat Strike++","8":"Deals large phys…)
+
+Ran $out = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json
+
+$out.t.'4' = "Greatly increases own physical attack and deals medium physical damage to 1 enemy in front. If there are 2 or more enemies, also deals medium physical damage to enemies in a forward area."
+
+$out.t.'31' = "The sword [[1]] favors. After countless battles and form changes alongside [[1]], it can now be wielded with the speed and precision of a part of their body, or better."
+
+$out | ConvertTo-Json -Depth 5 -Compress | Se… in 1s
+
+Ran @'
+
+{"batch":"bb2941e9","t":{"1":"We're the heroes of justice!\nRace doesn't matter...\nWe fight to protect everyone!\nThe Knights have changed!","2":"If you're ever in trouble,\ndon't hesitate to come to us.\nWe'll always be there for you.\nThat's what heroes do!♪","3":"We join forces\nto protect what matters...\nEven the hardest things are possible\nwhen your friends are there for you!","4":"I can work like this\nwithout holding back\nthanks to you.\nI'll stay by your side forever!","5":"I wan…
+
+Command failed (@'
+
+{"batch":"b51b1eb4","t":{"1":"Deals medium magic damage to all enemies, but greatly decreases own physical and magic defense until the end of battle. This stat decrease cannot be dispelled.","2":"[Self-Destruct] Activates when own HP falls to 10% or less of max HP. Deals large magic damage to enemies in an area around self, but incapacitates self.","3":"Asura Nirvana: [Hegemon's Extremity] Boundless Netherworld Ruin","4":"Temporarily greatly increases own magic attack and deals extra-large m…)
+
+Ran $out = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json
+
+$out.t.'31' = "The bright scarlet longbow favored by [[1]]. It's lightweight and easy to handle, and after constant careful adjustments, it feels like an extension of her arm."
+
+$out.t.'46' = "[[3]] * Infinity * Glitter"
+
+$out | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json in 2s
+
+The first three batches are confirmed with no holds. I’m continuing through the next batch and will stop only if the worker reports a real hold or blocker.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"a4c8f1fe","t":{"1":"Creates a field centered on the third enemy from the front that greatly decreases the magic defense and slightly decreases TP recovery of enemies in range, and slightly decreases their action speed.","2":"Deals small magic damage to enemies in a forward area, binds them, and grants self 1 [Evidence] (up to 5).","3":"Deals medium magic damage to 1 enemy in front and confuses them. If [Evidence] is at its maximum, this skill always lands a critical hit and deals m… in 2s
+
+Ran @'
+
+{"batch":"920fa535","t":{"1":"Look, look~! The moon and I are dancing at night~! It's all sparkly and pretty, right? ...Ahaha, you're staring too much~♪","2":"Nankurunaisa! Here, say it~? ...Mm-hmm, good job~♪ You can live in my hometown anytime~♪","3":"Whenever I'm with you, the rhythm deep in my heart starts beating faster~♪ I wonder why~? Hey, why do you think that is~?","4":"When I dance by the sea, it reminds me of home~ Someday, I want to bring you there and walk along that beach~♪","5… in 1s
+
+Ran @'
+
+{"batch":"e3c54890","t":{"1":"My evolved power... Don't underestimate me! I'll take down every last one of them!","2":"With you and me as a team, I feel like we can overcome anything... It's weird, but I do! I'll break through any limit!","3":"It's all flowing into me... your feelings, your power... With this, no one can beat me! I'll show you what I can really do!","4":"Since you're watching over me, I can fight without worrying... So... um... y-you'd better stay by my side from now on, oka… in 2s
+
+Ran @'
+
+{"batch":"c4b380a3","t":{"1":"Deals extra-large physical damage to 1 enemy in front. If the enemy is defeated, greatly increases own physical attack as well.","2":"Slightly increases own physical attack.","3":"Deals medium physical damage to 1 enemy in front and poisons them.","4":"Deadly Execution","5":"Deals extra-large physical damage to 1 enemy in front twice, slightly increases the critical damage they take, and greatly increases own physical attack. If the enemy isn't defeated, also gr… in 1s
+
+Ran @'
+
+{"batch":"12a39fac","t":{"1":"Central [[1]] bursts onto the scene when summoned! I shall risk my life to protect [[2]]!","2":"I shall conquer like a blaze, Shogun! Now, Shogun, give your orders! I shall show you my finest skills in battle!","3":"Shogun, look! It is the ultimate flaming ninja art! With this, even my sandals will be nice and warm... Ahh! Th-they're on fire!","4":"Shubabababa! How is my hand-sign technique? Wh-what? My fingers are pretty? Ugh... that's an unfair sneak attack...… in 1s
+
+Command failed (@'
+
+{"batch":"3881aaa0","t":{"1":"Yukari Ayase","2":"You've seen me at my most pathetic plenty of times, but I don't show this side of myself to anyone but you, okay?","3":"Grants all allies a magic damage nullifying barrier.","4":"Moderately restores HP to the ally with the lowest HP percentage and has a toast. Can toast up to once.","5":"Greatly increases all allies' physical and magic attack, greatly restores TP to the ally with the lowest TP, and greatly restores TP to allies in an area arou…)
+
+Ran $out = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json
+
+$out.t.'32' = "Mikuma Style Swordplay: Gale Wind++"
+
+$out | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json in 2s
+
+Ran @'
+
+{"batch":"c5a540f5","t":{"1":"Deals medium physical damage to enemies in an area around 1 enemy in front.","2":"Deals small physical damage to enemies in a forward area and paralyzes them. If a target is already poisoned when this skill activates, increases the damage and paralysis duration. If a target is already poisoned and heavily poisoned when this skill activates, also slightly decreases their physical defense. If there are 2 or fewer allies in an area around self, increases the damage… in 2s
+
+Command failed (@'
+
+{"batch":"a52e8dd3","t":{"1":"Deals large magic damage to enemies in an area around 1 enemy in front and moderately restores own HP.","2":"Consumes 90% of own HP to deal medium magic damage to 1 enemy in front, moderately increase own magic attack, and greatly restore own TP. The amount of TP restored scales with the amount of HP consumed, up to 3 times. Damage this skill deals to self does not restore own TP.","3":"Consumes 90% of own HP to deal medium magic damage to enemies in a forward a…)
+
+Ran $out = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json
+
+$out.t.'16' = "Tomi [[1]]"
+
+$out | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json in 1s
+
+Ran @'
+
+{"batch":"a2f64a3c","t":{"1":"Mifuyu Ogami","2":"Vortex Stream","3":"Deals extra-large physical damage to 1 enemy in front and stuns them. If the target is already incapacitated when this skill activates, it always lands a critical hit, and also deals extra-large physical damage to all enemies and stuns them.","4":"Greatly restores own HP, greatly increases own physical and magic defense, and creates a field around self that slightly restores HP to allies in range.","5":"First Aid++","6":"Gr… in 1s
+
+Ran @'
+
+{"batch":"2416aa1c","t":{"1":"Hey, do you have a minute? Don't worry, I won't do anything dangerous. Just trust me... okay?","2":"While I was examining your body, I became interested in you, too. Hehe...","3":"That moment when pain turns into pleasure is bound to come... Would you like to experience it?","4":"I put on perfume to make you fall for me, but why are there so many monsters instead...?","5":"When I'm with you, my heart starts beating so much faster... It's strange. ...Want me to c… in 1s
+
+Ran @'
+
+{"batch":"e48008e8","t":{"1":"Sigh... I wish I could spend even more time with Senpai.","2":"Ehehe...♪ Having Senpai right here by my side... makes me so happy...♪","3":"Ruka Tachiara","4":"Deals large physical damage to 1 enemy in front and greatly decreases their physical defense.","5":"[Taunt] Taunts all enemies. If Ruka is attacked during the post-taunt motion, deals medium physical damage to enemies in a forward area and knocks them back a short distance.","6":"Moderately restores own H… in 1s
+
+Context automatically compacted
+
+Continuing from the active batch; I’m checking the worker state and will proceed through the remaining batches.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"b95b6a7d","t":{"1":"Chaos Sphere","2":"A form taken by the pure magic spilling from the grimoire held by [[1]]. It bears the nature of chaos, inflicting severe and varied harm on anyone who touches it.","3":"Deals massive physical damage to one enemy in front and equips the Heavenly Tower-Cleaving Sword. While equipped, TP continuously decreases, and the weapon is unequipped when TP runs out.","4":"Deals small physical damage twice to enemies in front, stuns them, and knocks them b… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+The previous batch confirmed 60 entries. I’m translating the next 57 and continuing in order.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"7daa5f21","t":{"1":"I wonder about the past you forgot, too...\nAlong with the memories I lost.\nI hope the two of us\ncan find them together.","2":"Why does ice cream\ntaste so incredibly good...?\nMaybe the 'old me'\nliked ice cream, too.","3":"Do I really seem\nlike such a serious person?\nI am admittedly not very good\nat telling jokes.","4":"...Sometimes, things just come back to me.\nLike how I used to lean on [[1]],\nor what [[2]]'s tail tasted like...\nOh... my face is burn… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"d3484003","t":{"1":"Dragon's Roar","2":"Deals major physical damage to enemies in front, inflicts burn, and knocks them back a great distance.","3":"Dragonic Piko Hammer","4":"Dragon Fire","5":"Awakening Roar","6":"Deals major physical damage to enemies in front, inflicts burn, and knocks them back a great distance. Greatly increases your physical attack and greatly increases your physical critical rate. Burn damage increases based on your physical attack.","7":"Dragonic Piko Hamme… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"a0bcdb53","t":{"1":"Dragon's Doom","2":"Deals moderate magic damage to all enemies. If the enemy with the highest magic attack is under Dragon's Eye, deals massive magic damage to that enemy and moderately lowers their magic defense.","3":"Mind Crack","4":"Moderately lowers the magic defense of enemies under Dragon's Eye. If no enemies are under Dragon's Eye, inflicts Dragon's Eye on the enemy with the highest magic attack and slightly increases magic damage they take.","5":"Exploi… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"765a43c7","t":{"1":"Object Creation","2":"Massively increases your physical attack and physical critical rate. Unleashes the power of the Seven Crowns, slightly increasing allies' physical critical damage.","3":"Optimize","4":"Greatly increases all allies' physical attack and moderately increases their physical critical rate.","5":"Build","6":"Optimize+","7":"Massively increases all allies' physical attack and moderately increases their physical critical rate. Moderately restores y… in 1s
+
+Ran py -3.12 worker.py batch in 2s
+
+Ran @'
+
+{"batch":"c291bc48","t":{"1":"Heavenly Eye Star: Annihilating Light","2":"Removes all enemies' barriers and status boosts, then deals major physical and major magic damage. This skill's damage uses the combined values of your physical and magic attack, and its critical rate uses the combined values of your physical and magic critical rate.","3":"Heavenly Cloud Blade: False Flight","4":"Deals moderate physical damage to enemies in front and slightly lowers their TP. Slightly restores your TP.… in 1s
+
+The last batch confirmed 55 entries. I’m moving through the next batch now; all slots so far have cleared with zero holds.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"f5b1a3ff","t":{"1":"Deals major physical damage to one enemy in front and puts you in a state where you evade physical attacks for a set time. This attack always hits and is a critical hit.","2":"Moderately increases your physical attack and slightly increases your TP gain.","3":"Ultimus Avalon","4":"Deals major physical damage twice to one enemy in front, ignoring a fixed amount of their physical defense, and slightly lowers their physical defense. Puts you in a state where you ev… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"9fd39781","t":{"1":"Straw Hat of Memories","2":"The straw hat [[1]] wears when she visits the beach with everyone from the orphanage. Its wide brim shields not only her, but the children by her side, from the summer sun.","3":"Deals small magic damage to one enemy in front and moderately lowers their magic defense.","4":"Summer Full Floater","5":"Deals massive magic damage to one enemy in front and slightly lowers their magic defense. If the target's magic defense is already lowere… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"0cc4210e","t":{"1":"So many sweets,\nMiyako is super\nhappy, nano♪","2":"Deals major magic damage to all enemies, binds and curses them, and slightly lowers their magic defense. Massively increases all allies' magic attack. The increase grows based on the number of different debuffs on one enemy in front, up to 5 times.","3":"Deals small magic damage to one enemy in front and charms them.","4":"Moderately increases the magic attack of allies in range around you.","5":"Deals major m… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"96067b04","t":{"1":"Creates a barrier that nullifies physical and magic damage for all allies and grants continuous HP recovery, but massively lowers your magic attack.","2":"Moderately lowers the physical and magic attack of the second enemy from the front.","3":"Greatly increases the magic attack of allies who deal magic attacks.","4":"Fortune Protection","5":"Creates a physical and magic absorption barrier for all allies, grants physical and magic damage reduction and continuous…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"9a78e205","t":{"1":"Deals major magic damage to enemies in front. [While Field Is Active] Additionally deals major magic damage.","2":"Charges at one enemy in front while invincible and deals moderate magic damage.","3":"Creates a magic damage field centered on the enemy with the lowest magic defense.","4":"Charges at one enemy in front while invincible, dealing major magic damage to them and moderate magic damage to enemies in range around that enemy.","5":"[Summon] Charges at the… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"11c950a7","t":{"1":"Massively restores the HP of the ally with the lowest HP and moderately increases all allies' physical and magic defense.","2":"Deals moderate magic damage to one enemy in front and moderately increases your magic attack.","3":"Deals small magic damage to random enemies in front. Repeats this 4 times.","4":"Blessed Flower Garden","5":"Massively restores the HP of the ally with the lowest HP, massively increases all allies' magic attack, greatly increases their p… in 1s
+
+Context automatically compacted
+
+The previous batch was submitted. I’m checking the worker’s current state and will continue in slot order.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Command failed (@'
+
+{"batch":"4c85c0f4","t":{"1":"Summer Wolfen Sword","2":"A greatsword forged from the fangs of a sea wolf said to appear on especially calm seas. The wolf ornament is [[1]]'s absolute favorite.","3":"Wolfen Summer Bikini","4":"A swimsuit [[1]] wears for all her beach activities, with excellent freedom of movement. To keep Maho from making her wear a frilly swimsuit, [[1]] prepared it herself with [[2]].","5":"Deals medium physical damage to enemies in front. Damage increases with the number o…)
+
+Ran $data = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json; $data.t.'50' = 'A super-cute Chieru-made knuckle duster in pursuit of [[G_F_1034]]. In an emergency, snap off a fluorescent pink nail to activate its light-up magic and cheer on her favorite songstress.'; $json = $data | ConvertTo-Json -Depth 8 -Compress; Set-Content -LiteralPath _out.json -Value $json -Encoding utf8; py -3.12 worker.py step _out.json in 2s
+
+That batch confirmed all 58 entries after one glossary-token correction. I’m continuing with the next 59.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"413d0158","t":{"1":"Moderately lowers the magic defense of the enemy directly ahead and massively increases all allies' magic attack.","2":"Moderately increases the magic attack of the ally with the highest magic attack. Effect increases based on own magic attack.","3":"Magical Trick+","4":"Greatly increases the magic attack of the ally with the highest magic attack. Effect increases based on own magic attack.","5":"Magical Treat+","6":"Greatly increases all allies' magic attack an… in 2s
+
+Ran @'
+
+{"batch":"583c1aa0","t":{"1":"Sacred Spirit Sword: Saint Hope","2":"The one-handed sword of [[1]], a candidate for Santa Claus. Her resolve as an idol and her hopes and dreams for so many people give its blade a dazzling gleam.","3":"[[1]]-fan Penlight","4":"A special penlight styled after Nozomi, sold at her Christmas live show. When the idol answers her fans' fervent cheers, its light grows brighter and illuminates the world.","5":"Deals massive magic damage to the enemy directly ahead and… in 1s
+
+Ran @'
+
+{"batch":"a4410db9","t":{"1":"I want us all to eat lots of delicious food together again this year!","2":"Trying new things is important, right?☆ So, what if we put monsters in the osechi...","3":"Osechi brings good fortune! The more you eat, the happier you'll be!","4":"Do you think there's a lucky grab bag full of food...?","5":"What should I wish for at the shrine...? A bountiful harvest?","6":"I want to spend the start of every year just like this.","7":"Someday, I want to watch the firs… in 1s
+
+The last two batches confirmed 98 entries with no holds. I’m working through 58 more now.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"85401cce","t":{"1":"Deals medium magic damage to all enemies and slightly lowers their TP.","2":"Moderately lowers the TP of the enemy with the most TP, excluding characters at max TP.","3":"Deals light magic damage to enemies in range, centered on the farthest enemy, and binds them.","4":"Magical Hallucination+","5":"Moderately lowers the TP of the enemy with the most TP, excluding characters at max TP, and greatly lowers their physical and magic attack and physical and magic crit… in 1s
+
+Ran @'
+
+{"batch":"2a6fcff9","t":{"1":"When I hear everyone cheering, sometimes it feels so nostalgic.","2":"It feels like the most important person cheering me on was right there beside me...","3":"Hehe. Thanks for always being there! You're giving me so much power~","4":"Hey, hey, are you totally smitten with [[1]]'s charms?","5":"Ranch Daytime","6":"[Physical] An acorn ranger who pierces enemy defenses from the midline. At the start of battle, she greatly lowers the physical defense of enemies in … in 1s
+
+Ran @'
+
+{"batch":"8a802a2b","t":{"1":"Elizabeth Carnival","2":"Deals medium physical damage to enemies in front and confuses them.","3":"No Milk, No Life","4":"Moderately increases own physical attack and grants continuous TP recovery.","5":"Farmer's Rush","6":"Deals medium physical damage to enemies in front. Damage increases with the number of enemies hit. Knocks the enemy directly ahead a great distance away.","7":"No Milk, No Life+","8":"Greatly increases own physical attack, moderately increase… in 1s
+
+Ran @'
+
+{"batch":"0537ee95","t":{"1":"Wonderland Bow","2":"The bow of [[1]], who gained Alice's power inside a mysterious book. By connecting with Alice, she unleashes her power as a savior and fires a shot that can save the world.","3":"When I wear these clothes,\nI feel like the heroine of a story.\nYou know what they say: even the packhorse driver\ngets a huge laugh!\n...Huh? Did I get something wrong?","4":"Aww, this outfit is so nice...\nThe more I look at it, the better it's made.\nLet me take… in 1s
+
+Ran @'
+
+{"batch":"9949ad3f","t":{"1":"This outfit...\nIt makes me look like a real bunny,\nand it's way too cute for me...","2":"...B-bunny girl, hop♪\nJust kidding... Huh?\nS-Senpai, how long have you been there...?\nP-please forget what I just did...!","3":"B-bunnies are a symbol of good luck,\nso if I stayed by your side forever, Senpai... um...\nN-never mind! It's nothing!","4":"I feel lighter than usual somehow...\nMaybe it's because this outfit\nhas Alice-chan's power\ninside it♪","5":"Now tha… in 1s
+
+Ran @'
+
+{"batch":"f49074b2","t":{"1":"When the wind slips through and the wind chimes ring,\nyou get that feeling: summer's here again...\nI like that atmosphere.","2":"I don't wear frilly outfits like this very often...\nI'm not used to it,\nso I'm a little embarrassed.","3":"Do you put anything on your watermelon?\nI like eating it plain.","4":"Are you all set for summer?\nI'm ready, as you can see.\nLet's enjoy a little vacation together.","5":"It's so hot, I could go for shaved ice.\nWant some, … in 1s
+
+Ran @'
+
+{"batch":"dfa51e92","t":{"1":"Thou would dare reveal my true name like this? What an outfit...! H-hey, Sigurd! Stop staring at my chest so much!","2":"Haaaahahaha! The bond between us, my sworn ally, will never change, even at the sea!","3":"Why am I wearing a scarf? Hmph! Because it looks cool, obviously! There could be no other reason!","4":"H-hey, Sigurd... what dost thou think of my swimsuit? ...It suits me? No, I mean, maybe it's cute or... N-never mind!","5":"Hast thou applied sunscree… in 1s
+
+Ran @'
+
+{"batch":"d5dfd58f","t":{"1":"How's this swimsuit? It's a new side of [[1]] you don't usually see from a magical girl! Let me show you my charm!","2":"A magical girl with a mysterious swimsuit... Is she an enemy or an ally...? Doesn't she look like she just made a dramatic entrance? She's totally the kind who joins the party halfway through the story!","3":"A mysterious beauty in a swimsuit... Is she friend or foe...? That's how she'd show up, right!? Then she'd become an ally around the mid… in 2s
+
+Ran @'
+
+{"batch":"dbc95b78","t":{"1":"Fight, fight~♪ I'll cheer you on lots so you can keep doing your best with all your energy!","2":"Good work today! After doing your best, you should take a nice break and shake off all that tiredness!","3":"It's easy to move in, and it's cute. This swimsuit is so~ nice! Huh? You wanna try one on, too?","4":"I'll cheer you on louder than anyone else! No matter what, I'll make sure you can hear me!","5":"Watching you give it your all made my heart race a little...… in 1s
+
+Ran @'
+
+{"batch":"96ab30f5","t":{"1":"There, there. You did your best again today♪ Oh, your face is bright red. Are you more embarrassed than usual? Hmm~ I wonder why...?","2":"Are you keeping up with your hydration? The beach is lots of fun, but you still have to take care of yourself. Here, a special drink made by your teacher♪","3":"Okay, next I have to do the laundry... Huh? You'll help me? Thank you, that'd be a big help♪ Ah! Those clothes over there are mine...","4":"You're pretty toned. You l…
+
+Ran @'
+
+{"batch":"eb226883","t":{"1":"What is it? ...If you keep staring at me so intently, I'll be embarrassed...","2":"The sun feels different when it hits me directly, instead of through my armor... It's not bad, though.","3":"It's nice to move around freely... Now I can swim as much as I want.","4":"I'm dressed more casually than usual... but I feel reassured with you by my side.","5":"When we're like this, I feel like you're closer than usual.","6":"What's wrong, boy? Why are you staring so har…
+
+Ran @'
+
+{"batch":"6e1fb70e","t":{"1":"Onii-chan, look! What do you think of my angel outfit? Does [[1]]... look cute? Eek, you're staring too much~♪","2":"These lots of heart decorations are filled with [[1]]'s feelings. Can you guess what kind? Hey, Onii-chan...♪","3":"[[1]] wants to make everyone happy, just like an angel! Onii-chan, please train me! Push me hard and make me work for it!","4":"Do you think angel powers can help me get better at saxophone...? No, I have to work hard myself. [[1]]..…
+
+Ran @'
+
+{"batch":"3cc761f2","t":{"1":"All right, I have to go help people in need as an angel again today. And of course you're coming with me!","2":"Acting angelic... 'I shall grant your wish☆' Something like that...?","3":"Ugh... An outfit like this just doesn't suit me... Huh? C-cute...? Y-you idiot! Don't say embarrassing things like that!","4":"Talking to people who need help... might be hard for someone as shy as me. W-well, you'll help me, too, so I'll do my best.","5":"Saving people in need … in 1s
+
+The work is progressing cleanly: the recent batches confirmed 158 entries, all without holds. I’m continuing in order.
+
+Ran command in 1s
+
+Context automatically compacted
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"c7ef14bd","t":{"1":"A lady ghost... Woe is me...\nHmm, this doesn't seem quite right...","2":"I've got a chill... D-don't tell me there's a ghost in this room, too?","3":"Halloween's fun. It feels like I've become a kid again.","4":"Maybe I'll invite [[1]] and [[2]] over for Halloween next year.","5":"All the Halloween treats are so cute... I suppose one wouldn't hurt?","6":"I wonder what kind of Halloween I'll spend with him this time...","7":"This kind of lively atmosphere is nic… in 1s
+
+Ran @'
+
+{"batch":"67e73eef","t":{"1":"This outfit... It's so cool, but easy to move in, and super comfy, too!","2":"Maybe this pose... No, this one might be better... This is tough...!","3":"If I say 'Trick or Justice!' do you think I'll get something?","4":"I need to train for my new special move, too... I'm so busy!","5":"I gotta show this look to [[1]], too!","6":"White Tiger, here I come! That pose was perfect!","7":"When I'm with them, I really feel like I can become a hero!","8":"What do you t… in 2s
+
+Ran @'
+
+{"batch":"f8ab6750","t":{"1":"To think I can fight with such a cute weapon... Magical girls really are amazing.","2":"I should practice my victory pose, too... ...No one's watching, right?","3":"An outfit like this would really suit [[1]], I think.","4":"The children asked me for my autograph... This, too, is my duty!","5":"This outfit really stands out... No, an admiral is meant to draw the people's attention!","6":"I should discuss strategy with that guy. He's actually pretty reliable.","7… in 2s
+
+Ran @'
+
+{"batch":"3dad1c8f","t":{"1":"If I become a magical girl, my hairstyle changes, too. Maybe I'll try out a few different ones.","2":"...With my gleaming swordsmanship, I'll cut down evil! Mm, that pose is perfect today, too!♪","3":"Let's see... Which Mikuma-style sword techniques could work as magical girl moves? All right, I'll give this one a try!♪","4":"Now that I'm a magical girl, I have to practice signing autographs, too... Okay, I'll do my best!","5":"I look so cute as a magical girl, … in 1s
+
+The last four batches confirmed 194 entries, with no holds. I’m continuing through the remaining queue.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"44cd0886","t":{"1":"Merry Christmas! Now, let's begin a wonderful party!","2":"Hehe, no matter how old I get, Christmas still fills me with excitement!♪","3":"Trying my hand at cooking has really made me appreciate how amazing chefs are.","4":"When you experience things for yourself, you make all sorts of new discoveries, don't you?♪","5":"The town really comes alive at Christmas... This is a splendid business opportunity!♪","6":"I wonder if that gentleman would try some other Chri… in 1s
+
+Ran @'
+
+{"batch":"4c608af2","t":{"1":"Merry Christmas! Hehe, just saying it puts me in a festive mood.","2":"Usually I'm the one watching over the kids, but it's okay for me to get excited now, right?","3":"The tree, the food, and the presents! No matter how old I get, they still get me excited!♪","4":"The decorations and food have such great style. I'll use them as inspiration for the children's home party.","5":"How can I make yakisoba bread a Christmas staple...?","6":"This is the kind of food he… in 1s
+
+Ran @'
+
+{"batch":"f382e7f5","t":{"1":"Christmas means parties, right? Let's have plenty to drink!♪","2":"Don't think I'm just a beer girl. You're in for a surprise!♪","3":"Christmas drinks are pretty nice, too. Maybe I'll try making some next time.","4":"Beer in a warm room is something special, too...","5":"It's my day off today, so it's okay to start drinking in the morning, right?","6":"A Christmas date with him at one of those holiday spots... Wait, what am I thinking, [[1]]!?","7":"It's such a … in 1s
+
+Ran @'
+
+{"batch":"9cccb2a4","t":{"1":"Is it really okay for me to enjoy New Year's with everyone else, too?","2":"I hope I grow a little taller this year...","3":"Gah! I'm completely out of New Year's money already?! No way... Are you kidding me...?","4":"Spending New Year's with a big group... It's my first time, but I don't mind it.","5":"Hmm... Doesn't look like the Tenro Hadan Sword will be needed here.","6":"I want to make more memories with them that aren't about fighting.","7":"I've never spe… in 2s
+
+Ran @'
+
+{"batch":"879662cd","t":{"1":"There is no displeasure in wearing such a beautiful outfit.","2":"It is good to seek good fortune with auspicious charms from time to time.","3":"It is inefficient, so I do not often do so, but I can cook a meal myself, at least.","4":"For the sake of research, one must sometimes travel far and visit the field in person.","5":"A mutation in the tuna... It is a subject of great interest.","6":"Now that I have replicated a fisherman's technique, I have proven yet …
+
+Ran @'
+
+{"batch":"10a11866","t":{"1":"With this newfound power, I shall carve a path to the future I seek with my friends.","2":"This is the place where you all... and I, may return home.","3":"Would you like to try summoning a spirit, too, Aruji-sama?","4":"Aruji-sama, do you have enough spending money? Please, do not hesitate to tell me.","5":"When I wear these robes, I feel my back straighten of its own accord.","6":"I shall devote myself to training, so that I may not fall behind the evolved spi…
+
+Ran @'
+
+{"batch":"877b353b","t":{"1":"I'll remember the ritual and call out to the spirits... Come on out~♪","2":"Eep! Oh... You can't just touch my back out of nowhere! I don't remember raising a mischievous spirit like you!","3":"These are ceremonial clothes... I shouldn't make any sudden movements... But when it's time to fight, I won't worry about it!","4":"That's it... Maybe I should ask a spirit to stay by Kishi-kun's side and watch over him...","5":"Hehe, I hope these peaceful days continue, … in 2s
+
+Ran @'
+
+{"batch":"e171431a","t":{"1":"A swimsuit detective... I'm starting to feel a little embarrassed...","2":"If there's a case, I'll go anywhere, whether it's the beach or the mountains!","3":"While I have the chance, I should find out Assistant-kun's secrets... W-what am I saying?!","4":"Sometimes you need a vacation... I could relax at the beach... Hm? Do I sense a case?!","5":"A detective's secret tools... In a swimsuit, there's nowhere to hide them!","6":"Is it almost time for Assistant-kun … in 1s
+
+Ran @'
+
+{"batch":"f1542501","t":{"1":"The ball I've always dreamed of... I wonder if I'll be able to dance properly.","2":"Un, deux, trois. Un, deux, trois. I've got my practice down pat!♪","3":"I can't believe I get to wear such a wonderful dress. It feels like a dream!♪","4":"The magic will wear off someday... But the memories will stay in my heart!♪","5":"Glass slippers are magical tools that help you take a step toward your dreams... I'll do my best!","6":"I wish I could dance with you at the ba… in 1s
+
+Ran @'
+
+{"batch":"c05a7f72","t":{"1":"Y-yeah, skirts still make me feel weird... It's kinda drafty...","2":"Since I'm all dressed up like this, maybe I should try a different kind of sword training for a change.","3":"All right, I'd better cook something before the others get back.","4":"S-since I'm wearing clothes like these, it wouldn't be weird to enjoy some tea, right?!","5":"I'm bored, maybe I'll work out... W-whoa! I forgot I was wearing a skirt... Nobody saw that, did they?","6":"We're out of… in 2s
+
+Ran @'
+
+{"batch":"f41a556c","t":{"1":"Twirl, twirl~♪ My dress is so cute.","2":"I don't like the sun, but it'd be nice to get warm in the sunshine once in a while.","3":"The flowers are blooming outside. Maybe I'll arrange some for the first time in a while.","4":"I wonder if everyone would be happy if I gathered lots of flowers and decorated the guildhouse with them.","5":"On a warm day, I'd like to take it easy with a cup of tea.","6":"If you'd like to take lessons in anything, just let me know. I… in 2s
+
+Ran @'
+
+{"batch":"ea53e40d","t":{"1":"Terefes, huh... Don't have many great memories of it. Okay, let's forget it.","2":"I'm bored, maybe I'll check myself out in the mirror... Hmm, nice... Huh? What're you looking at?","3":"One, two, one, two♪ Ah, damn, this is hard... Huh? What're you looking at?","4":"I wonder if [[1]]'s doing okay. Is he still screaming and rolling his eyes back?","5":"[[2]]'s a shift lead at that factory... Maybe I should work there, too...","6":"Hmm... what should I make for d… in 1s
+
+Ran @'
+
+{"batch":"9f3c46c5","t":{"1":"Ugh, homework's such a pain... This isn't fun... I don't need this kind of youth...","2":"The scholarship route's a long way off... I wish the Mercurius Foundation girls would give me some money.","3":"I wonder if [[1]] is doing okay. I bet he's crying because he wants to see [[2]]...","4":"I'm bored, maybe I'll look in the mirror... Whoa, what a face! Who's this unbelievably beautiful girl?!","5":"One, two, one, two♪ Hmm... copying Carmina's choreography is har… in 1s
+
+Ran @'
+
+{"batch":"71c8e858","t":{"1":"The school festival... I have no fond memories of it. Very well, I shall forget it.","2":"A sound mind in a sound body... Hah! As if I care.","3":"I'm bored, perhaps I'll look in the mirror... Hehe, it is I, [[1]]! Splendid, I qualify for the children's fare.","4":"I wonder if [[2]] is doing well... She was more attached to me than anyone else...","5":"Has [[3]] awakened from the delusion that she is an elder sister yet...?","6":"I shall attend the school festiv… in 1s
+
+Ran @'
+
+{"batch":"6643bac7","t":{"1":"Big Boss [[1]]... Heh heh heh... It has a nice ring to it!","2":"Someday, I'll make Onii-san my right-hand aide!","3":"When I'm Big Boss, everyone will give me lots of candy!","4":"Heh! I'm the only one who can pull off these clothes!","5":"Stand tall, then fold your arms! That's the boss pose!","6":"Being chosen as [[1]]'s right-hand aide is a great honor!","7":"As my future right-hand aide, you better spoil me properly!","8":"I'll turn Onii-san into a proper g… in 2s
+
+Context automatically compacted
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"17445ff6","t":{"1":"Ah, ah... All right! My voice is in good shape, so let's get out there and guide some folks!","2":"Come on, time to head out. A guide showing up late? That's no good!","3":"Wouldn't it be great if a bunch of dragonfolk came here on vacation?","4":"The best spots for a fired-up guide... A volcano, a monster's lair... No, wait, I'm the only one who could go to places like that.","5":"That scenic spot we visited the other day was great. It's nice to take in a beaut… in 1s
+
+Ran @'
+
+{"batch":"6152b30b","t":{"1":"I'll practice smiling so I can fit in at work! H-heheh...","2":"Work and work and work... Maybe someday I'll see the way out of being a loner...!","3":"I'll start practicing for work in my head. Strike a pose... good! Change the angle... good!","4":"I heard you need grueling training to join the work friends...!","5":"I'll keep honing my skills until they accept me as one of their work friends! I'm aiming for artisan-level craftsmanship...!","6":"That person is … in 2s
+
+Ran @'
+
+{"batch":"015a0faf","t":{"1":"Hmm... What kind of taiyaki should I make next, nya...?","2":"The taiyaki I sell are packed with dreams, nya!","3":"Someday, I'll rebuild the taiyaki factory for sure, nya!","4":"Sometimes I have snacks besides taiyaki, nya. Like dried sardines!","5":"If I spot a shady merchant, I'll let the Phantom Cats know, nya!","6":"When I'm with you, I get one taiyaki idea after another, nya♪","7":"Even things I can't do feel possible when I'm with you, nya♪","8":"What's u… in 2s
+
+Ran @'
+
+{"batch":"8853da67","t":{"1":"I want to make good things with everyone by improving our efficiency even more!","2":"I need to coordinate my schedule with the other part-timers...","3":"I got a raise! It's so motivating when people recognize your hard work.","4":"If I can work more efficiently, I can take on extra duties... I'm getting fired up!","5":"Maybe I should ask [[1]] for some tips on keeping the books...","6":"As shift leader, I'll whip everyone into shape!","7":"Whether we're fighti… in 2s
+
+Command failed (@'
+
+{"batch":"ca6cb3ca","t":{"1":"I'll make the strongest love potion and bend that person's heart to my will...","2":"Summer means the ocean, watermelons, fireworks, swimsuits... and love potions...","3":"Let's get ready to win that person's heart. This summer, I'll make sure of it...","4":"How should I get rid of the bugs that keep approaching that person...? They're such a nuisance.","5":"...Hee hee. Planning a potion's ingredients is pure bliss...","6":"I hope everything that person has will…)
+
+Ran $p = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json; $p.t.'46' = "Hey, let's walk even closer together?`nI want everyone to see Onee-chan's`nprecious little brother♪`nHehe, don't be shy, don't be shy♪"; $p | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json in 2s
+
+Ran @'
+
+{"batch":"947eea94","t":{"1":"I want to show this swimsuit to [[1]] first♪","2":"I'll sneak [[1]] off to the beach... and surprise him♪","3":"I tried a different hairstyle... I wonder if he'll like it.","4":"I'm looking forward to the beach, but I have to be careful not to get sunburned.","5":"I wonder when he'll get here, [[1]]... Onee-chan's here to greet you in her swimsuit♪","6":"I'd love to live with [[1]] in a house overlooking the ocean~","7":"I wonder what [[1]]'s swimsuit looks like…
+
+Command failed (@'
+
+{"batch":"94253d4b","t":{"1":"This summer, I'll sparkle brighter\nthan anyone else! Because I'm\nan idol!","2":"A parasol, arm covers, a hat,\nsunglasses... My sun protection\nis perfect!","3":"I'll bring everyone\na special summer song!","4":"I'm not very good at doing nothing...\nI wonder when he'll get here?","5":"Ramune feels so summery, doesn't it?\nI'll have some with him later♪","6":"Summer is the season of love!\nI'd like to have a burning romance\nsomeday.","7":"My goal for this sum…)
+
+Ran $p = Get-Content -Raw -LiteralPath _out.json | ConvertFrom-Json; $p.t.'39' = "[[1]]'s staff, decorated for Carmina's summer live show. [[1]]'s gentle voice, like an ocean breeze on the beach, envelops the stage along with the water spirits."; $p | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json
+
+Ran @'
+
+{"batch":"557224dc","t":{"1":"I'm embarrassed to perform in this outfit...","2":"Since it's summer, maybe I should go on a courage test...","3":"Let's have a summer training camp to improve our singing and dancing...!","4":"I'll put on a passionate live show that won't lose to the summer heat...!","5":"I want to put together some ideas for a new song... Maybe I'll take a walk along the beach.","6":"I want shaved ice... I wonder what flavor that person likes?","7":"I wonder if they'll tell me… in 2s
+
+Ran @'
+
+{"batch":"d2a17435","t":{"1":"Swimsuits are great, aren't they? They feel like a single flower floating on the ocean!","2":"It's fun to make a swimsuit for myself or for someone else♪","3":"Final swimsuit check! The stretch and ease of movement... look good!","4":"Choreography, making outfits, singing and dancing practice... There's so much to do.","5":"Sigh... I wish [[1]] would let me make his swimsuit...","6":"I don't like [[2]], but it's not like I hate her or anything...","7":"[[2]] loo…
+
+Ran @'
+
+{"batch":"879c1291","t":{"1":"This is a nice room. Maybe I could make it my branch clinic...♪","2":"I got some unusual kampo medicine, so I'd like to try a few things with it... A few things♪","3":"When I wear these clothes, I feel even more like a doctor. Well, a dark doctor, that is.","4":"Maybe I should gather some herbs for developing new medicines.","5":"I should be ready to handle an emergency patient whenever one comes in.","6":"That girl's research notes have really piled up. I need …
+
+Ran @'
+
+{"batch":"7b6905a2","t":{"1":"An angel in a lab coat... That's\nexactly what they should call me!","2":"Beauty comes from\ndaily effort, you know.","3":"Oh no... Maybe I've\nbecome too beautiful.","4":"Everyone gets healthier\nwhen they're healed by\nmy cuteness♪","5":"No matter what I'm wearing,\nmy beauty never changes.","6":"From now on, I have to do my best\nas an ambassador of beauty too♪","7":"Nothing's more healing than\nseeing my cute smile up close♪","8":"So, what do you think?\nI'm…
+
+Ran @'
+
+{"batch":"cbbd4e12","t":{"1":"I made all kinds of treats from back home~ I'll go hand them out to everyone♪","2":"I wonder what kind of costume would suit him~ Maybe a shisa?","3":"I'm gonna try making pumpkin champuru! I'm sure it'll be tasty~♪","4":"I feel someone looking at me~ Could it be a ghost? I'll go have a chat♪","5":"I made sata andagi earlier. I can't wait for him to try some~♪","6":"I'll think up a special trick just for him~♪","7":"Someday, I want to enjoy Halloween back home w…
+
+Ran @'
+
+{"batch":"ca6d7315","t":{"1":"Mmph! I sense a ghost nearby! Show yourself!","2":"Hmmm... Could I use demonic powers in my ninja arts...?","3":"I'll punish these suspicious demons! I'll protect the peace of Halloween!","4":"Can you hear my festival music? Come gather, everyone! Let's dance and have fun!","5":"The winner of a festival is whoever has the most fun! If you don't dance, you're missing out!","6":"I want to conquer the realm before I become a ghost.","7":"Even in the other world, [[…
+
+Ran @'
+
+{"batch":"52ed8c71","t":{"1":"I wanna try matching Halloween costumes with [[1]]~","2":"Pumpkin dishes, huh... I wonder if [[1]] would eat some if I made them~","3":"Halloween sweets... They're all so crazy delicious!","4":"I wonder what the spirit world is like~ Maybe it's pretty close by?","5":"It's fun to give your clothes a Halloween makeover too♪","6":"A Halloween party with [[1]]... Hehe, I can't wait~","7":"My heart races when I'm with [[1]]... I wonder why~?","8":"Hey, hey, should we…
+
+Ran @'
+
+{"batch":"ba3befae","t":{"1":"The atmosphere here is\nfar too relaxed... I can't settle down.","2":"Isn't security a little lax\nfor a second home that Her Majesty\nwill be visiting?","3":"Oh dear? There's dust on the window!\nHey, Neko-suke! Clean it properly!","4":"My secretary scolded me for\nhanging around here so long...","5":"Maybe I should just rent a room\nhere and work from now on...?","6":"Since I'm imposing on you,\nyou may as well let me help\nwith the housework.","7":"Perhaps I …
+
+Ran @'
+
+{"batch":"d2c71771","t":{"1":"I wonder... if I can make friends... Even someone like me...","2":"I shouldn't look around too much... They'll think I'm weird...","3":"This place is so big... I can't relax... H-how do I... where should I go...?","4":"~♪","5":"[Rage Legion]... Maybe someday... with everyone...","6":"...Just once, I wish I could be a mama too... Ah, um... ...It's nothing.","7":"This is the place I can come home to now... Is it okay if I... think of it that way...?","8":"Um... Ar…
+
+Ran @'
+
+{"batch":"fc7148f8","t":{"1":"Pardon me★ I know I'm already\ngetting comfortable here♪","2":"[[1]]'s guildhouse...★\nSomehow it makes my heart race♪","3":"Where should I put Pen-poko-rin...?\nHmm, right about here★","4":"Hmm, this looks like it'd be fun\nto smash... Just kidding, just kidding★","5":"Maybe I'll try making some friends.\nHehe★","6":"I'm bored. I wonder if [[1]]\nwill come keep me company~","7":"If only I'd met [[1]] much sooner...\n...That's not like me, is it?","8":"Are you w…
+
+Ran @'
+
+{"batch":"754e31d3","t":{"1":"Once I finish cleaning, I'll take care\nof the paperwork... And after that...","2":"While everyone is out adventuring,\nleave the house in my care♪","3":"I'm looking forward to the souvenirs\nthe Gourmet Guild brings back♪","4":"[[1]] and I sometimes have tea together.","5":"A messy guildhouse means a messy guild. Keeping things tidy is important.","6":"I'm so happy to be the manager of such a lovely guildhouse♪","7":"I find myself treating all of you just a lit…
+
+Ran @'
+
+{"batch":"beba3e24","t":{"1":"I'm 23... I can't call myself\na magical girl at my age...","2":"Un, deux, trois~\nEveryone will be good little kids♪","3":"Ah! I sense a naughty student!\nTeacher won't allow anyone\nto disrupt discipline!","4":"It'd be bad if the power of darkness\nactivated here! Oh no... Now that\nI thought of it, I'm getting nervous...\nI can't...!","5":"Why do all the naughty students\nlook so happy when they beg for\nmy loving punishment...?","6":"What should I teach that…
+
+Context automatically compacted
+
+I’ll check the current worker batch state in the isolated job and continue from there.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch
+
+Command failed (@'
+
+{"batch":"bfff5351","t":{"1":"Ahh... My masochist mist is spilling out~","2":"Kuuka will do her best as a magical girl~! With a delusion of love and hope...!","3":"I should practice my getting-hit poses instead of my finishing poses...♪","4":"A Do-M Beam charged with all that built-up pleasure is the best~","5":"Hah! I sense a dark presence! ...It was Kuuka herself.","6":"Do-S-san... Heehee... I'll tie you up... Mmm, drool~♪","7":"By being tormented by Do-S-san, Kuuka will keep evolving~!","…)
+
+Ran py -3.12 worker.py batch
+
+Ran Get-Content -LiteralPath _out.json -Raw; py -3.12 worker.py step _out.json
+
+The worker confirmed the previous 47 entries. My first write did not replace the output file, so I’m correcting that before submitting the current batch.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"bfff5351","t":{"1":"Ahh... My masochist mist is spilling out~","2":"Kuuka will do her best as a magical girl~! With a delusion of love and hope...!","3":"I should practice my getting-hit poses instead of my finishing poses...♪","4":"A Do-M Beam charged with all that built-up pleasure is the best~","5":"Hah! I sense a dark presence! ...It was Kuuka herself.","6":"Do-S-san... Heehee... I'll tie you up... Mmm, drool~♪","7":"By being tormented by Do-S-san, Kuuka will keep evolving~!","…
+
+Ran py -3.12 worker.py step _out.json
+
+Ran @'
+
+{"batch":"75b1979f","t":{"1":"Merry Christmas! I'll be bringing smiles to everyone this holy night!","2":"Dairy sells so well before Christmas, which is a blessing... but it's dizzyingly busy!","3":"I gotta make some Christmas wreaths to sell at the ranch...","4":"I gotta get Christmas presents for our animals, too...","5":"Maybe I should make some limited-edition goods for Christmas?","6":"Choosing a present for An-chan... Should I crack a joke here...? Maybe I'd better not...","7":"I've re…
+
+Ran @'
+
+{"batch":"d6d3a3b2","t":{"1":"Heart embroidery... Is that a bit too much? No, maybe I should show off just a little...","2":"I hope it snows~ Then Onii-chan and I could build a snowman together~","3":"Socks for presents... No matter how many I knit, it's not enough!","4":"I'm not giving up my Christmas date with Onii-chan! It's first come, first served, and I won't lose~!","5":"It's Christmas, so... I'm taking just today off from studying for my entrance exams♪","6":"I wanna go on a Christma…
+
+Ran @'
+
+{"batch":"56cc79d7","t":{"1":"Cake's nice, but pudding's the best, nano. Since it's a special occasion, I'll take both!","2":"When I hear 'Christmas,' I start to feel all warm inside~","3":"Even without a chimney, [[1]] can get into any house♪","4":"Pudding on Christmas Eve! Pudding on Christmas Day! Pudding for presents!","5":"Leave the high-up decorations on the Christmas tree to [[1]]~!","6":"I'm excited for that guy's present~ It must be the most special pudding ever~♪","7":"If [[1]] is …
+
+Command failed (@'
+
+{"batch":"0906e681","t":{"1":"Pudding's nice, but pudding is best! Hmm, they're both pudding's, so I'll take both!","2":"When I hear Christmas, somehow it makes me feel all warm inside~","3":"Even without a chimney, [[1]] can get into your house from anywhere♪","4":"Pudding on Christmas Eve! Pudding on Christmas Day! Pudding for presents!","5":"Leave the high-up decorations on the Christmas tree to [[1]]~!","6":"I'm excited for that guy's present~ It must be the most special pudding ever~♪",…)
+
+The audit found five token mismatches. I’m correcting only those five slots as instructed, then I’ll retry the batch once.
+
+Ran  commands
+
+Command failed ($o = Get-Content -LiteralPath _out.json -Raw | ConvertFrom-Json; $o.t.'5' = 'I should practice my finishing pose... All right, pose♪'; $o.t.'7' = 'My forbidden finishing move is called... the Dark Big-Sister Headbutt.'; $o.t.'8' = 'You’re curious about your magical-girl big sister, aren’t you? I’ll tell you everything♪'; $o.t.'12' = 'Hmm hmm hmm~♪ I finished the magical-girl big sister theme song♪'; $o.t.'23' = 'Gourmet Guild - Guildhouse Exterior (New Year’s)'; $j = $o | ConvertTo-Json -Depth …)
+
+Ran $o = Get-Content -LiteralPath _out.json -Raw | ConvertFrom-Json; $o.t.'5' = "I should practice my finishing pose... All right, pose♪"; $o.t.'7' = "My forbidden finishing move is called... the Dark Big-Sister Headbutt."; $o.t.'8' = "You're curious about your magical-girl big sister, aren't you? I'll tell you everything♪"; $o.t.'12' = "Hmm hmm hmm~♪ I finished the magical-girl big sister theme song♪"; $o.t.'23' = "Gourmet Guild - Guildhouse Exterior (New Year's)"; $j = $o | ConvertTo-Json -Depth …
+
+Ran @'
+
+{"batch":"64706eb1","t":{"1":"New Year's greetings... I wonder if I should try saying them to everyone in town, too...","2":"You're supposed to take it easy over New Year's... What are you supposed to do when you're taking it easy?","3":"I'm getting used to this outfit. It's easier to move around in now.","4":"Hmm, my goal for this year... There are so many things I want to do.","5":"I should prepare some osechi for [[1]], too.","6":"Hehe. New Year's is nice. Everyone looks like they're havi…
+
+Ran @'
+
+{"batch":"80ff37e5","t":{"1":"When I wear a formal kimono, my heart starts to dance. It even puts a spring in my step.","2":"New Year's food is delicious. I could eat it forever.","3":"Even we who usually do as we please behave ourselves at least for New Year's.","4":"New Year's soba and ozoni... Warm food really hits the spot this time of year.","5":"I took it too easy for New Year's. Maybe I'll go fishing for a bit.","6":"It's a fine New Year's. Someday, I'd like to share a drink with that…
+
+Command failed (@'
+
+{"batch":"32b4146f","t":{"1":"One, two... Hmm, I have only a few of the little envelopes left for everyone's New Year's gifts...","2":"Leave the feast preparations to me! I'll show you the skill of a ruler!","3":"If thou seekest a New Year's blessing, ask me. Surely it is more reliable to ask a ruler, is it not?","4":"These New Year's cards everyone gave me... Perhaps I should write some, too♪","5":"There are many kinds of New Year's decorations, aren't there~? They're all so splendid, just …)
+
+Ran $o = Get-Content -LiteralPath _out.json -Raw | ConvertFrom-Json; $o.t.'23' = '[[G_F_1028]] (Overload)'; $j = $o | ConvertTo-Json -Depth 5 -Compress; Set-Content -LiteralPath _out.json -Value $j -Encoding utf8; py -3.12 worker.py step _out.json
+
+Ran @'
+
+{"batch":"577db5f1","t":{"1":"It feels like I'm finally home after so long! This really is the best place~!","2":"Let's eat! I'll savor a meal around the table with everyone☆","3":"I got hungry the moment I came back to Landosol~!","4":"I'm home☆ My everyday life is extra-heaping with happiness!","5":"Now that I'm finally back in Landosol, I should have some monster cuisine after all☆","6":"I need to eat more and get stronger so I can protect my bond with that person☆","7":"I want to give th…
+
+Ran @'
+
+{"batch":"39e7d1c0","t":{"1":"...For that idiot, I'll do whatever it takes, no matter how unreasonable.","2":"Controlling my magic in this form is way too hard... Well, I'm talented, so I can handle anything!","3":"I decided I'd accept everything about that idiot!","4":"Right now, I don't think I could lose to anyone. Dragon or whatever, bring it on!","5":"After all the times that idiot helped me, now it's my turn to help them.","6":"Every adventure I've had with that idiot is a precious mem…
+
+Ran @'
+
+{"batch":"b3c1fa99","t":{"1":"Analyzing myself... This is interesting in its own way♪","2":"I have to be careful handling power this strong... The Seven Crowns are a good example.","3":"That young man's social circle is beyond anything I imagined... I count, too!","4":"I'll thoroughly analyze the principle and prevent this from happening again! ...Can someone help me~?","5":"This can be a blessing or a curse... I should remember that.","6":"I'm so glad that young man woke up...","7":"If I ha…
+
+Command failed (@'
+
+{"batch":"c78c680a","t":{"1":"What a pretty room...! It looks like a set for a grand stage...♪","2":"I'm the senior when it comes to acting, so I have to make sure to escort [[1]] properly.","3":"♪~ Since there are lots of plays with singing, I want to get better at it...!","4":"I want to get along with everyone here... Then I could probably broaden my acting range, too.","5":"If I get the chance, I'd like to act with [[2]], too♪","6":"I need to practice acting a lot so Onii-chan will praise…)
+
+Ran $o = Get-Content -LiteralPath _out.json -Raw | ConvertFrom-Json; $o.t.'36' = 'A mobile sales cart for [[G_F_1110]], her partner in selling goods at the ranch. A crowd is always gathered around the little saleslady, eager to buy her merchandise.'; $j = $o | ConvertTo-Json -Depth 5 -Compress; Set-Content -LiteralPath _out.json -Value $j -Encoding utf8; py -3.12 worker.py step _out.json
+
+Ran @'
+
+{"batch":"dc7414db","t":{"1":"Sigh... Being this cute and beautiful is a sin, isn't it~?","2":"I have to get my stage costume cleaned...","3":"Makeup that looks good on stage... I wonder if [[1]] knows about that?","4":"Which is easier: keeping accounts at the market fair or a mountain of arithmetic homework...?","5":"Ranch work, hot spring duties, acting practice... C-can I take a little break~?","6":"I love it when customers look at me, but... I wonder if that idiot's watching, too?","7":"…
+
+Ran @'
+
+{"batch":"61d502da","t":{"1":"Being a phantom thief... What should I tell Mom and Dad if they ever find out...?","2":"Even if you're a phantom thief, you have to be neat and tidy when visiting someone's house...","3":"Picking locks is hard... Hmm, I should practice more.","4":"A rumor about a phantom thief no one can see...? P-please don't let it be about me...!","5":"A calling card... Where do I put the stamp...?","6":"I'm getting used to being a phantom thief, but... I still feel uneasy wh… in 1s
+
+Ran @'
+
+{"batch":"5963dd3a","t":{"1":"There's nothing this great phantom thief can't steal! Probably!","2":"Where can I find a big treasure fit for me~?","3":"Tiptoe, tiptoe... If I erase my presence, I can eat as many snacks as I want... Heheh.","4":"I got caught slacking off again... The boss has such good ears~!","5":"Gang member and great phantom thief...! So many titles! Proof of my talent!","6":"If it's you, Onii-san... I might let you share the treasure with me.","7":"Onii-san, you're kind of…
+
+Ran @'
+
+{"batch":"d3374543","t":{"1":"I am a dark knight and a legendary pirate! There is nothing I cannot do!","2":"Crew for my pirate crew wanted... If I do this, new allies should join us...!","3":"I'd like a pet to perch on my shoulder. I must go buy pet supplies while I still can...!","4":"Where do they sell treasure maps...? A used bookstore? An antique dealer?","5":"When I wear this pirate outfit, new memories from my past life come flooding back!","6":"Someday, I want to set sail on an ocean…
+
+Context automatically compacted
+
+I’m continuing from the last submitted batch and checking its worker status now.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"58b4af6a","t":{"1":"This outfit is a little too cute for me... It's embarrassing.","2":"Some people say my father's more of a pirate than the pirates themselves.","3":"I should take care of my weapons so they don't rust in the sea breeze.","4":"I think I could help with a treasure hunt... depending on how motivated Dad is.","5":"Exorcisms take a lot of care. One wrong move, and I might send Dad to the afterlife too.","6":"The sight of the sea I saw with him... I want to remember it…
+
+Ran @'
+
+{"batch":"52385f4b","t":{"1":"I never thought my usual mountain hideaway would become a trend... You never know what life will bring.","2":"Camping equipment... No, camping gear! What a cool name...♪","3":"Let's BB camp! That phrase might catch on...!","4":"Maybe I should look for camping buddies? And friends, too...","5":"I wonder how [[1]] and [[2]] are doing... I hope we can camp together again...","6":"I should send the book with my article in it to the Forestier...♪","7":"If he ever get…
+
+Ran @'
+
+{"batch":"319e0157","t":{"1":"My room's getting buried in camping gear... Camping... what a terrifying hobby...","2":"I hope I can be a reliable big sis at work and in the great outdoors...","3":"This outfit is cute and so comfy~♪ It's great being able to enjoy camping in style!","4":"Hmm, what camping food should I make next? Let's see... what's his favorite...","5":"I can't wait for the weekend... I can forget about work and go all out drinking at camp...!","6":"I learned a new camping rec…
+
+The current batches are clearing without holds; I’m continuing in order through the remaining queued slots.
+
+Ran  commands
+
+Ran @'
+
+{"batch":"993941ca","t":{"1":"Bloodkin! Do you like [[1]]'s special place? It's our secret, just for the three of us♪","2":"Mmm! What a nice day! It's perfect for a walk! Come on, come on! Bloodkin, hurry over here♪","3":"Bloodkin, are you tired already? Sheesh... [[1]] will pull you along!","4":"There are monsters here, too. But don't worry! [[1]] will protect you, Bloodkin♪","5":"I wanted to show you my favorite view, Bloodkin. Next time, you show me one of your favorites!","6":"Look, Bloo…
+
+Ran @'
+
+{"batch":"6f5a2041","t":{"1":"Look, look! The weather's amazing!\nLet's enjoy summer together, [[1]]!","2":"[[1]][[1]]!\nHow do I look in this swimsuit...?\nDoes it suit me?\nEhehe, I'm so glad♪","3":"Phew... I'm all sweaty, so I need to drink plenty of water♪\nAre you okay, [[1]]? Be careful not to get heatstroke!","4":"Summer with [[1]]...\nI didn't know it could be this fun!\nI'm gonna enjoy it to the fullest!","5":"I'm full of energy, even in this heat!\nBecause I'm with [[1]]!\nIf you r…
+
+Ran @'
+
+{"batch":"af33d03a","t":{"1":"Watching the sea stretch out before me like this\nputs me in such a bright mood.\nI feel like I could run forever...\nHey, want to race to that spot over there?","2":"The sea breeze feels lovely.\nWhen was the last time I had such a peaceful moment...?\nCome over here and look at the sea with me.","3":"The sun's getting stronger...\nHow about we cool off over there\nand have some shaved ice?\n...It's settled, then. Let's go!","4":"There are couples everywhere I …
+
+Ran @'
+
+{"batch":"d419a862","t":{"1":"I borrowed a float.\nNow you can swim too, right, [[1]]?\n...Huh? It's for two people!?\n...Want to share it?","2":"Make sure to stay hydrated on hot days.\nEven if you aren't thirsty, drink regularly...\nN-no, [[1]]!\nI can't give you mine!","3":"I always get sleepy after swimming.\nWhen I went to the beach with my little brothers,\nthey always did, too...\n...[[1]]? Did you fall asleep?","4":"You want me to put sunscreen on you?\nI-if you don't mind me doing i…
+
+Ran @'
+
+{"batch":"29f9c06e","t":{"1":"Just because we're at the beach doesn't mean I'm going to get carried away. Adults take it slow in moments like this! Ehehe♪","2":"Be careful in the sun. You should wear a hat like this... Huh? You don't have one? ...I'll lend you mine for a little while.","3":"There are so many delicious things at the beach in summer, I end up eating too much... Ah, don't look at my tummy right now! D-don't... You pervert!","4":"You have to watch out for Hentai Fushinsha-san in…
+
+Ran @'
+
+{"batch":"7a2d2775","t":{"1":"Ehehe, cute swimsuit, right?\nIt's easy to move in, so I love it♪\nI want to explore the beach in this!\nOf course, you'll come too, Nii-chan!","2":"Water guns, water balloons, and hot-spring baths~\nToday I'm going to pull a soaking-wet prank on Nii-chan!\nIt's okay if I get wet in a swimsuit, right?","3":"With these goggles, I can see everything clearly underwater!\nHey, Nii-chan! Let's have a staring contest with the fish♪","4":"Porcupinefish spikes, jellyfis…
+
+Ran @'
+
+{"batch":"c7444f65","t":{"1":"Hey, hey, Onii-chan!\nWhat should we do at the beach?\nI bet anything would be fun\nif I were with you♪","2":"Wow, there are so many fish!\nThe starfish are cute, too~♪\nThanks for bringing me\nall the way to the sea, Onii-chan♪","3":"Sometimes [[1]]\ncalls Onii-chan\n[[2]]...\nWhat does that mean?","4":"The shaved ice you're eating, Onii-chan...\nIs it melon flavor? It looks yummy♪\n...You're giving me a bite? Thanks♪\nSay ahh♪ ...Ehehe, it's yummy~♪","5":"Mom …
+
+Ran @'
+
+{"batch":"a684055c","t":{"1":"It's lovely to leave the city and spend time in nature like this. Even a jungle full of danger is all right with [[1]] by my side♪","2":"There are so many bugs around here... I don't care for them much... Butterflies and the like are fine, though.","3":"When you're surviving in the forest, getting a place to stay ready is a real chore... But it's fun when we all prepare together.","4":"You've worked hard, [[1]]. I just finished making tea, so why don't you take …
+
+Ran @'
+
+{"batch":"a57c83fa","t":{"1":"There's so much luggage for a trip... Hey, [[1]]~ Won't you carry some~?","2":"Maybe I don't need an umbrella. I've got [[1]]♪ 'Hey, what do you mean by that...?'","3":"I shouldn't be shy around people when I'm traveling... First, I have to say hello...!","4":"Local stuffed animals are definitely the best souvenirs♪ I'm so excited...","5":"An unfamiliar place... Just thinking about it already makes me homesick...","6":"If we're camping out... maybe I'll get a ch…
+
+Ran @'
+
+{"batch":"fa3e0685","t":{"1":"Does anpan count as candy? Could I get some for Halloween?","2":"Give me candy, or I'll be lazy~! Even when it's not Halloween!","3":"If I became a ghost, could I quit working and laze around all day?","4":"Oh... The sleeves on this costume are really long, so I have to be careful not to snag them~","5":"Pranks take energy, too~ Is there anything I could do without much effort?","6":"I wonder if he dresses up, too. What kind of ghost would suit him?","7":"If it …
+
+Ran @'
+
+{"batch":"99e46768","t":{"1":"All right, my outfit's perfect. Time to head to the Halloween parade♪","2":"Even in costume, I can't be without my sword. It's practically part of my body.","3":"Maybe I'll pretend to invite you on patrol, then sneak off to the parade with you♪","4":"...Huh? Did I drop the handcuff key...? Oh no, I have to find it before we leave...!","5":"Cosplaying at home is fun in its own way, too. I'd better practice lots of cool poses!","6":"There are so many other costume…
+
+Ran @'
+
+{"batch":"4315b3de","t":{"1":"Dressing up really gets me hyped~♪","2":"I'm interested in character cosplay, too... But should I go with Magical or Lovely?","3":"For character cosplay, Misty Shiny is a good choice, too... Uwaaah! I can't decide!","4":"I bet quite a few people secretly cosplay at home in the guildhouse~","5":"I could probably pass this off as everyday wear... No, no! Otaku need to know their limits!","6":"I got some doujinshi at the fes~♪ Maybe I'll bring them to the guildhous…
+
+Ran @'
+
+{"batch":"da1e5a3c","t":{"1":"Hm... The feel of these ears... Astonishing...!","2":"A rabbit that hunts down prey... There's nothing wrong with that, is there?","3":"I'm not afraid of traps. If anything, I'm the sort to step right into one.","4":"A lone rabbit, not a lone wolf... Either way is fine♪","5":"Humans are beasts at heart. Follow your instincts. There's no need to hold back☆","6":"Like a rabbit darting away... No, I won't run. I'll chase you around, boy♪","7":"The beast's path is r…
+
+Ran @'
+
+{"batch":"53ab87ed","t":{"1":"The Hero has arrived at the guildhouse! Everyone, let's get along!","2":"Mom can cook and make armor! She's amazing.","3":"Aww... My cape got caught in the door again...","4":"If I keep wearing armor, maybe I'll get closer to [[1]]? I'm fired up!","5":"I've been practicing my autograph... Should I practice more~?","6":"Even if I'm still a rookie, I'll hold my head high! Someday it'll suit me!","7":"Even different races can overcome their differences with a stron…
+
+Ran @'
+
+{"batch":"f6d3203b","t":{"1":"This year, [[1]] and Big Sis are both Santa... That means twice the happiness♪","2":"I'm practicing sax for Christmas... I'm going to train super hard with Onii-chan!","3":"I've finished decorating the Christmas tree♪ I wonder if Onii-chan and Onee-chan will like it?","4":"Wow, everything outside is white! It looks like a cake covered in whipped cream♪","5":"If I climb down the chimney, my clothes will get dirty... Can't I just use the front door?","6":"When Oni…
+
+Ran @'
+
+{"batch":"12a1c584","t":{"1":"I thought I might become an angel again, but... becoming Santa, too? I didn't see that coming.","2":"When Laffy and the others aren't around, I have to handle things... I am an angel, after all.","3":"Maybe I should decorate the room, too...? Hehe, am I getting carried away?","4":"If we have a party, maybe we can all play some big group board games... Yes!","5":"The fluff on this outfit... I keep petting it without realizing... Well played, Laffy.","6":"When I'm…
+
+Context automatically compacted
+
+The previous batch submission was interrupted in the output, so I’m checking its worker status and will continue from the confirmed queue state.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"12aabfa1","t":{"1":"Even if it's nothing special, spending Christmas relaxing is nice too.","2":"A knit hat, scarf, and earmuffs... I should get ready to keep my face warm.","3":"I couldn't find my socks, so I'll put my armor by my pillow instead.","4":"I'm not so wonderful that I'd be called a saint, but I do want to keep my heart pure. I'll keep striving every day.","5":"Without my helmet, the lights seem brighter than usual.","6":"Shall I put up a Christmas wreath and pray for e…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"52037d97","t":{"1":"Just because it's New Year's doesn't mean a gang boss can let her guard down, you know~?","2":"[[1]] says she wants New Year's money♪ She was a bad girl, so maybe I'll give her 10 rupees☆","3":"I made ozoni for New Year's, and [[2]] absolutely loved it♪","4":"Lago wants to eat mochi, but... I'm a little worried about giving it to her~","5":"There are always so many girls in formal kimono for New Year's, huh~ Maybe I'll put some in my manga next time?","6":"I'd l…
+
+The last two batches passed Mimi’s self audit with all entries confirmed and no holds. I’m continuing through the remaining queue.
+
+Ran  commands
+
+You've hit your usage limit. Upgrade your plan to continue, or try again later.
+
+ 
+
+continue
+
+Worked for 23m 30s
+
+I’ll continue with the next Mimi batch.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"9aa989dc","t":{"1":"Bad luck, bad luck, bad luck... Great misfortune? What kind of fortunes are these? Just because they're for home use doesn't mean the odds should be this sloppy...","2":"I hope this year I can make the best new medicine with so little effort it practically happens by chance.","3":"Mochi that melts away before it can get stuck in your throat... That's my top research priority.","4":"There, finished♪ [[1]]'s special... 'Osechi Reimagined'! It's packed with medical…
+
+Command failed (@'
+
+{"batch":"2c682a97","t":{"1":"No sign of Paradise... Everyone's looking ahead. That's more like it!","2":"If only I could see the results of my lessons as clearly as I can see this outfit.","3":"For my next song, maybe something wild and a little bad... Something like [[1]] and [[2]]!","4":"I'm... wearing clothes, right? Yep, I am! When I feel this light, I suddenly start to panic a little~","5":"I think my fans have been getting more diverse in age lately. Does that mean I'm getting closer …)
+
+Ran (Get-Content -LiteralPath _out.json -Raw).Replace('My fists are the fastest in [[1]] now!','My fists are the fastest in Landosol now!') | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json
+
+Ran @'
+
+{"batch":"34d5f1a0","t":{"1":"If anyone's sitting around worrying, bring 'em to me. I'll give 'em a push!","2":"The family's been strangely on edge lately... What's up with that?","3":"That [[1]] keeps poking me in the ribs... Hey, that tickles!","4":"Being lighter on my feet's great, but... damn, there's a draft everywhere...","5":"It's fine to soak in old memories, but people have gotta live for the future!","6":"It'd be nice to hang out with [[2]] and [[3]] again. Even better if he was th…
+
+Command failed (@'
+
+{"batch":"c3e20871","t":{"1":"Hahaha! The strong and cool supreme villain has arrived!","2":"Everyone looks stylish and cool, but the new me can keep up!","3":"The gang's hideout was nice, but this place is lively too. Not bad!","4":"Even villains need rest. Looks like I can relax here! Mind if I come in?","5":"So many people here... This is my chance to spread the word about what a villain I am!","6":"I bet I can make lots of good memories here!","7":"Someday I'll get a hideout like this wi…)
+
+Ran @'
+
+{"batch":"c3e20871","t":{"1":"Hahaha! The strong and cool supreme villain has arrived!","2":"Everyone looks stylish and cool, but the new me can keep up!","3":"The gang's hideout was nice, but this place is lively too. Not bad!","4":"Even villains need rest. Looks like I can relax here! Mind if I come in?","5":"So many people here... This is my chance to spread the word about what a villain I am!","6":"I bet I can make lots of good memories here!","7":"Someday I'll get a hideout like this wi…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"76a23675","t":{"1":"Well, I've got some time, so maybe I'll practice my latte art, nya~♪","2":"The café cats are working hard, and our customers love them too, nya~♪","3":"Maybe I should put the Phantom Cats' suggestion box on the café counter, nya?","4":"Sweet bean paste and coffee both come from beans, nya~ Of course they go together, nya♪","5":"I want to develop a special [[1]] blend just for him, nya♪","6":"When I work with him, closing time always comes around in no time, nya~…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"55fa4b82","t":{"1":"I think I'm finally getting used to this outfit. Hehe, wearing something like this now and then isn't bad.","2":"Business is good today too, but I am a soldier. I must remember our original objective.","3":"I can't help watching when a cat comes near. Perhaps I'll play with them after work♪","4":"I'm getting better at brewing coffee♪ Perhaps I should study sweets too!","5":"Should I raise prices for the sake of profit? ...No, everyone's smiles matter more than p…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"0afffc48","t":{"1":"I was not used to these clothes at first, but now they feel quite natural on me.","2":"Studying is essential to protecting nature. I must strive to improve every day.","3":"Let us prepare the herbs I gathered. We never know when we may need them.","4":"Training camp was harsh, but I feel I have grown a little stronger thanks to it...♪","5":"It is time to feed the puppy [[1]]...","6":"I must train and study ever more to be of service to [[1]]...","7":"Oh, it is n…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"a97114c2","t":{"1":"Perhaps I will brush Nyatto-chan's fur.","2":"Hehe... So this is the ranger uniform.","3":"It is almost time for patrol...","4":"I want to learn more about monsters. I should look for a book.","5":"I feel like I get sick less often since becoming a ranger...","6":"There is so much about the world that books cannot tell me. I want to know more...","7":"Even someone like me can do something... I believe that.","8":"Um... Would you like to come on patrol with me?",…
+
+Ran py -3.12 worker.py batch
+
+Command failed (@'
+
+{"batch":"921e6870","t":{"1":"Time to make some skyfarer lunch boxes for our next adventure. Onigiri first!","2":"I need to practice magic. I want to be an even more reliable captain!","3":"I'd like to invite [[1]] out... I wonder what sort of places she'd like?","4":"Taking my work seriously and doing it well is the quickest way to get an airship, right?","5":"I wonder if anyone here might be interested in joining a skyfarer crew...?","6":"We've made so many memories already... I want to ma…)
+
+Ran (Get-Content -LiteralPath _out.json -Raw).Replace('It has served successive child deities and found [[3]], supporting her as a guardian in daily life and as a weapon in battle.','It has served successive child deities and found [[3]], supporting [[3]] as a guardian in daily life and as a weapon in battle.') | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json
+
+Ran py -3.12 worker.py batch
+
+Command failed (@'
+
+{"batch":"e8adf6aa","t":{"1":"Everyone! Come shake my hand at the guildhouse!","2":"We're all different ages and species, but everyone looks happy! This really is my utopia!","3":"Haha! It's like a party venue! Now this is a crowd worth entertaining!","4":"Hi, everyone! Want some lucky mouse ears? They're 3 rupees each!","5":"I'll never be short of playmates here. How blessed, how blessed~!","6":"Maybe I'll go somewhere fun♪ Oh, I'll ask that person along too!","7":"Being with that person ma…)
+
+Ran (Get-Content -LiteralPath _out.json -Raw).Replace('[[Karin]]''s potion bottle','[[1]]''s potion bottle') | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"dcda10b3","t":{"1":"Wearing these clothes makes me want to go adventuring, doesn't it?","2":"Adventurer's rule number one. Prepare as thoroughly as possible. How does that sound?","3":"For the ingredients I need this, that, and the other... Whenever I have time, I find myself thinking about it.","4":"Since I have the chance, I'd like to gather better ingredients myself.","5":"I hope these potions will help everyone.","6":"Adventurer's rule number two. When things get dangerous, run…
+
+The queue is at 6,702 confirmed and zero held. I’m continuing with the next batch.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"0e0e544b","t":{"1":"While you are away, Nii-sama, I shall protect your home!","2":"N-Nii-sama's home... Since you have invited me, I must behave properly...!","3":"Hehe... Your wonderful personality shines through every corner of this house, Nii-sama♪","4":"I am not accustomed to entering a house without taking off my shoes... Oh! I could simply fly...!","5":"Some flowers would brighten up this spot. I wonder if you like flowers, Nii-sama...?","6":"If I said I wanted to stay here f…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"e0aa8373","t":{"1":"What a splendid guildhouse♪ Having a lovely place to return to makes adventuring even more fun♪","2":"I thought I might clean a little... But as expected of your home, Onii-san, it is already so tidy♪","3":"Someday I want us to be adventurers who can afford a splendid guildhouse too...♪","4":"I am an adventurer, but perhaps looking after the house and waiting for you to come home would be nice too, Onii-san?","5":"Maybe I will bake some sweets...♪ I will make a …
+
+Context automatically compacted
+
+Continuing the translation batch.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"a330ddd9","t":{"1":"Onii's presence......\nMm, found you.\nHug.","2":"Looking around...\nI'll patrol\nhere too.","3":"Home's lively.\nI'm not\nlonely.","4":"Giant rice ball.\nGiant meat bun.\nGiant... Onii?","5":"Where's\nHappy-chan?\nDid you eat her, Onii?","6":"Sniff sniff... This room\nsmells like Onii.\nCan I live here?","7":"I'm bad at cleaning.\nBut I'll practice.\nScrub scrub.","8":"Wanna touch my ears?\nHmm... No...\nThey feel\ntingly.","9":"Black Precia.\nCool?\nMm... Than…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"46dc7fa3","t":{"1":"To think the day would come when I donned such attire... How touching.","2":"It seems my beauty has made this Guildhouse all the more splendid.","3":"I would hate to dirty my finery in some trivial battle. Perhaps I shall take it easy today.","4":"Today I shall prepare the meal and await his return. What should I make...?","5":"Was it [[1]]? Quite the inscrutable one, but I suppose I can acknowledge that spirit.","6":"Spending leisurely days with my companions l…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"17a0c862","t":{"1":"Is it the dress's influence...? I might like black and red more than I used to.","2":"Just by being here, I've made this place so much more splendid♪","3":"Perhaps I'll bring my portrait here next time and put it on display.","4":"I'm forever captivated by myself♪ What a bewitching being I am.","5":"Anyone want to hear some beauty advice? I'll make you shine brighter and brighter♪","6":"How will they compliment me this time? I'll forgive them if they run out of …
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"c88539c9","t":{"1":"With a vacation like this, I shall stretch my wings to my heart's content.","2":"Whatever secrets you may have, they are quite transparent to me.","3":"I have no interest in childish ghost stories, but spirits do intrigue me... as subjects of observation, that is.","4":"His illustrated diary... I shall take the time to read it later.","5":"Cicadas singing, towering clouds, and cream soda. Now this is summer.","6":"Perhaps I shall make some summer homework. To pl…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"d17edbaa","t":{"1":"I shall show you around the Wisteria family's private beach as well♪","2":"I can arrange a resort cruise around the world for you too.","3":"We have our own villa in a summer retreat. I shall invite you there sometime.","4":"Sunburn is a maiden's mortal enemy. We must be well prepared...","5":"Sparklers alone are hardly satisfying. Something with a bigger bang...","6":"Full effort on guild business! Full effort on vacation! That is who I am!","7":"I chose this c…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"c7dc5a53","t":{"1":"I wasn't sure about it at first, but... Being in a swimsuit is surprisingly fine, isn't it?","2":"They say drinking too much in a swimsuit will chill your tummy, but... Wheat brew should be fine!","3":"The hotter it gets, the better that wheat brew tastes afterward...","4":"Finish my work properly, then enjoy my wheat brew properly! That's the way!","5":"Hehe, the design and fit are both wonderful. I'm glad I splurged on it♪","6":"If I could drink that legendary…
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"f03d05cc","t":{"1":"Hmm... This swimsuit really is rather daring, isn't it...?","2":"Could I look after you at the beach too...? I could be your float, perhaps...?","3":"~♪ Hehe... Even getting ready for the beach is fun... maybe.","4":"Auu... When I walk in this swimsuit... it keeps riding up...","5":"I should get excited at the beach, shouldn't I...? Y-Yay...♪ ...Like that?","6":"With you... I feel like we could make some wonderful summer memories...","7":"I hope we can go to the… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Command failed (@'
+
+{"batch":"723fc138","t":{"1":"Walking around indoors in such an embarrassing outfit feels so good. I could get used to this...","2":"This swimsuit... For some reason, I want to strike a pose in it...","3":"What creatures might live in the sea? My heart is racing~♪","4":"Summer is hot, isn't it...? That's why [[1]]'s body is so hot too... Gufufu...♪","5":"Fantasizing about being stranded on a deserted island with Do-S-san is quite lovely.","6":"That desire-filled gaze of yours, Do-S-san... [[…)
+
+Ran (Get-Content -LiteralPath _out.json -Raw).Replace('Moderately increases own physical attack and physical critical rate. If an allied [[3]] she summoned is present, also greatly restores its HP. Otherwise, summons [[3]].','Moderately increases [[G_M_1139]]''s physical attack and physical critical rate. If an allied [[G_M_1139]] she summoned is present, also greatly restores its HP. Otherwise, summons [[G_M_1139]].') | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out… in 2s
+
+The latest batch passed after correcting a glossary token mismatch. The worker has confirmed 7,190 entries with no holds.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"353ffb41","t":{"1":"Father, does seeing your daughter in a swimsuit make you that happy?","2":"I told the children a scary story and made them cry... It's hard to judge how much is too much...","3":"Whenever we go to the sea, Father chases after all the women in swimsuits. It's troublesome...","4":"Perhaps I'll try a new form of divination with these shells I picked up.","5":"When I hold a shell to my ear, I hear the waves... Ah, this won't do. I hear an ill voice.","6":"This drink… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"a6836c6e","t":{"1":"I bought a new color of highlighter. Studying will be fun with this♪","2":"Lunch in the cafeteria is pretty good, you know. Maybe I'll tell [[1]] about it sometime?","3":"Hehe... I've set a blackboard eraser above the door... Will he fall for it?","4":"A sports club might not be bad. I'll sprint straight toward the setting sun!","5":"Wearing a snug uniform every day must be tough on students. ...It is cute, though.","6":"There weren't any weird doodles in the no… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Command failed (@'
+
+{"batch":"d4a2e25d","t":{"1":"Magic practice! Mmmmmm... Take that...!","2":"Oh, I know! Maybe I'll wear this to Ru Academy and show off my uniform♪","3":"Wouldn't a spell to avoid failing grades be awesome? Somebody teach me~","4":"Where would this uniform look its best? The classroom? An amusement park?","5":"Studying's such a drag... I'll get [[1]] to help me sometime.","6":"Club activities, huh... Might be fun to join one with [[2]]♪","7":"The boys' uniform was super cute... Maybe I'll bo…)
+
+Command failed (py -3.12 worker.py step _out.json)
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"d4a2e25d","t":{"1":"Magic practice! Mmmmmm... Take that...!","2":"Oh, I know! Maybe I'll wear this to Ru Academy and show off my uniform♪","3":"Wouldn't a spell to avoid failing grades be awesome? Somebody teach me~","4":"Where would this uniform look its best? The classroom? An amusement park?","5":"Studying's such a drag... I'll get [[1]] to help me sometime.","6":"Club activities, huh... Might be fun to join one with [[2]]♪","7":"The boys' uniform was super cute... Maybe I'll bo… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"66320c7d","t":{"1":"Next time, I'd love to take the children to Salasaria too.","2":"The children said I looked just like a princess♪","3":"This sword... It's handy for lighting fires and such. I can control it nicely too.","4":"I'm a little nostalgic for that dry heat in Salasaria...","5":"Let's hand out the souvenirs we bought to everyone who's helped us♪","6":"With you, I feel like I could live in any country♪","7":"What if we expanded our business and traveled all over the worl… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"3467b3a1","t":{"1":"After such a long trip, I'm feeling homesick. Let's take it easy in Landosol for a while.","2":"Wearing something different and carrying a different weapon now and then isn't bad.","3":"When we were in Salasaria, I wondered if all that sand was a problem. Now I miss it.","4":"That magic carpet was easy, fast and convenient... I wish I'd brought one home as a souvenir.","5":"Fighting on sand was some good training... Next time, let's go there to train.","6":"The …
+
+Ran py -3.12 worker.py batch
+
+Ran @'
+
+{"batch":"3d377b4b","t":{"1":"So this is where [[1]] and the others live...! I have to be careful not to make any blunders.","2":"I hope everyone's doing their work properly in Gio Teogonia while I'm away...","3":"I think I heard [[2]] has been a retainer for a long time too... At that age, that's amazing...!","4":"Being the one served for a change does make me a little restless...","5":"What shall I do on my next day off...? Oh, maybe I'll visit that new shop with [[3]]?","6":"When I went s… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"68cfaa18","t":{"1":"There's no sweet scent... So this is a different world from Gio Teogonia.","2":"Cleaning's such a drag... Mm, this should be enough, right?","3":"I should get the meal ready soon... Ugh, so much to do...","4":"My secret hiding spot got found by Sis again... Gotta find another one.","5":"Maybe my work will get done without me noticing... No? If only.","6":"To serve properly, I should learn what [[1]] likes too...","7":"At your service, dear master~♪ ...Doesn't su… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"720c0479","t":{"1":"To have a happy Christmas, we have to clean up the Guildhouse♪","2":"Ehehe♪ His present... I'll leave it quietly by his pillow☆","3":"Christmas means roast turkey...☆ Let me wipe my drool and get ready♪","4":"The present I prepared for him... It's too big to fit in the stocking...","5":"Giving and receiving presents both bring happiness...☆","6":"A Christmas date with him at a restaurant overlooking the night scenery... How I dream of it☆","7":"I'm the present..… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"7bfa9e7c","t":{"1":"Your Majesty~♪ Your [[1]] has dressed up and come rushing to your side~♪","2":"A party is a chance to flaunt one's prosperity... Frugality is entirely out of the question!","3":"With a ceiling this high, we could bring in the custom cake for Her Majesty♪","4":"...Achoo! Phew... Perhaps I left a little too much of my back bare...?","5":"My secretary's eyes can't reach me here, so I needn't worry about any tattling notes~♪","6":"Feel free to look twice as often as… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Context automatically compacted
+
+I’ll resume the pending batch in the isolated job.
+
+Ran  commands
+
+Ran py -3.12 worker.py batch in 2s
+
+Ran @'
+
+{"batch":"3c3868c0","t":{"1":"Hmm hmm hmmm~♪ Everyone's all excited for New Year's, huh? Well, whatever♪","2":"Ahh, New Year's is great for lazing around. ...Same as usual for me, though.","3":"A big-shot officer like me oughta get a big New Year's gift. Can't wait.","4":"I'd like to bring Dora-chan a New Year's gift sometime.","5":"Oh, right, I made plans with [[1]]... Guess it's about time to head out.","6":"If I get any New Year's money, what'll I spend it on...? Better think about it now… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"be3e06dd","t":{"1":"[[1]] will happily solve any New Year's troubles that come our way~!","2":"Oh, I know! Let's launch a surprise operation at the New Year's party!","3":"[[2]] and Kasumin looked so cute in their furisode, too~","4":"I want to give [[3]] some New Year's money. Maybe I'll have him find me a part-time job?","5":"What kind of kite should I fly this time? Something that'll surprise everyone would be nice~","6":"I've got it! I'll make his New Year's card all Kira~n☆!",… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"b8e926d9","t":{"1":"Enjoying a brief moment of peace, warm and cozy with a book... Hehe, it doesn't get any better.","2":"Would putting up New Year's decorations make me look a little too excited...?","3":"Oh, dear... I've played so many games alone that I'm nearly a master of New Year's games...","4":"Mysteries know no time or place. In other words... a detective gets no rest, even at New Year's!","5":"Perhaps I'll write New Year's cards to everyone who's helped me. I wonder if [[… in 2s
+
+Ran py -3.12 worker.py batch in 2s
+
+Ran @'
+
+{"batch":"e7166aac","t":{"1":"Training, training, even indoors♪ Though I gotta be careful I don't set anything on fire!","2":"Hmm... Would you call this a warm outfit or a light one...?","3":"Cleaning's easier without my usual paw pads♪ Let's get [[1]]'s room sparkling clean!","4":"I'd love to go to a BBQ with [[1]] over the holiday~ With me around, you won't have to worry about the fire!","5":"In this form I can help even more people...! Ehehe! I'm fired uuuup!","6":"When [[1]] gets back, I… in 2s
+
+Ran py -3.12 worker.py batch in 2s
+
+Ran @'
+
+{"batch":"ffb920de","t":{"1":"This new power... How can I get better at using it?","2":"The elemental power sleeping within me... What other powers are there besides wind?","3":"How far can I go as I am now...? I'll just have to give it my all.","4":"Controlling the power of wind... I'm gradually getting the hang of it.","5":"The power of wind, huh... It seems versatile. I'll try out a few things and see what I can do.","6":"Shall you and I have a cooking contest sometime? I won't lose easil… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"26e472b8","t":{"1":"I wonder if there's a good place to meditate here. Somewhere I can focus... and resist taking a nap.","2":"There's such a warm atmosphere here... It's all thanks to everyone welcoming me in.","3":"It's as if my heart is filled with light... I'd love to share this feeling with everyone♪","4":"This outfit reflects elemental power so easily. No wonder it's sparkling.","5":"I wonder how everyone in the elf village is doing... I'd love to visit them again.","6":"I ca… in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"77ba345f","t":{"1":"...The walls, doors and pillars are all just as I saw in the records. I'm really... here, aren't I?","2":"...Such a noisy place. [[1]] is kind enough to welcome me, so I suppose I can put up with it.","3":"So this is... the place [[1]] wanted to protect. A place filled with [[1]]'s memories...","4":"I can feel their eyes... Such movements of the heart, as if they're sizing me up. Trivial, really.","5":"...Here and there... I remember the records of the time I sp… in 2s
+
+Ran py -3.12 worker.py batch in 2s
+
+Ran @'
+
+{"batch":"885a7eb3","t":{"1":"Merc Resort, huh... I have no fond memories of it. Right, let's forget it.","2":"[[1]], warrior of intellect! Such fearsome strength! Fwoah! Myaaah!","3":"Poon! Give me a swimsuit for a stone! Sexy Rosetta will have every eye on the beach!","4":"I'm starting to think swindling a certain foundation would be quicker than winning a scholarship from the academy...","5":"One, two, one, two... Gyaaah, my leg cramped! Curse you, Carmina! I'll never forgive you!","6":"I… in 1s
+
+Ran py -3.12 worker.py batch in 2s
+
+Ran @'
+
+{"batch":"4dfc6a74","t":{"1":"The old school building's dungeon... the midwinter summer plan... life-size PR... Ugh, my head...!","2":"Might as well look in the mirror. Oh, these abs are coming along... Huh? What're you staring at, punk?","3":"I am the Golden Gale! Hmm... something's off. My name is the Golden... Huh? What're you staring at, punk?","4":"[[1]] and [[2]] sound alike and are about the same height, but their reactions to being treated like kids are total opposites...","5":"Wonde… in 1s
+
+Ran py -3.12 worker.py batch in 1s
+
+Command failed (@'
+
+{"batch":"53cf6bc2","t":{"1":"Winter means summer! ...That's what they say, but what would they promote in summer? Merc Resort...?","2":"The road to a scholarship is long... So long that lately I've almost forgotten about it.","3":"Might as well check the mirror. Ah, looking good today... Ugh, am I a little puffy? Sigh, today's ruined.","4":"I share swimsuits with my Onee-chan... Are we an unusual pair of sisters for doing that?","5":"Aww, [[1]], you're so cute today too, fuhihi... Why does …)
+
+Command failed ((Get-Content -LiteralPath _out.json -Raw).Replace('[[7]]','Chieru').Replace('[[8]]','Chieru') | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json)
+
+Ran (Get-Content -LiteralPath _out.json -Raw).Replace('"38":"A float Chieru bought at Merc Resort and decorated as usual. Its cheerful colors and smooth ride help her get a Chieru grip on even the roughest waves.",','').Replace('{"batch":','{"hold":{"38":"Glossary token could not be resolved in the supplied compact legend"},"batch":') | Set-Content -LiteralPath _out.json -Encoding utf8
+
+py -3.12 worker.py step _out.json in 2s
+
+Ran py -3.12 worker.py batch in 1s
+
+Ran @'
+
+{"batch":"cd03f5e0","t":{"1":"Right, I'd better figure out tomorrow's training menu...","2":"Another one of the new girls gave me a packed lunch... I'll gratefully eat it, though.","3":"Everyone's working together to protect Landosol, no matter their race... It's a good time to be alive, huh.","4":"Everyone's got their strengths. It's an instructor's job to find the rookies' good points, too.","5":"Too strict won't do, and neither will too soft... Being an instructor's tough.","6":"How shoul… in 2s
+
+8,164 confirmed · 1 held · 23,905 pending.
+
+ 
+
+Stopped due to an unresolved glossary token. Nothing applied.
