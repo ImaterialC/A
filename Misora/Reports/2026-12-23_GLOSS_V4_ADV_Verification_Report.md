@@ -1,88 +1,64 @@
-# GLOSS-V4-ADV Verification Report · 2026-12-23 (STOPPED — Production Choice `#91` Bug)
+# GLOSS-V4-ADV Verification Report · 2026-12-23 (PASSED)
 
-- **Status:** **BLOCKED / STOPPED BEFORE COMMIT & PUSH** per mismatch rule (genuine production-logic bug found during real CDN Step 1 pilot).
-- **Worktree:** `D:\Misora-Editor-gloss-v4-adv` on `feat/gloss-v4-adv-cutover` (base `origin/main@0078ac411fe06471508a7e495e1b61479e3f4d5a`, uncommitted core changes from `ImaterialC/A@a769d4e6`).
-- **Git actions on `Misora-Editor`:** **NONE** (no files edited, no commits created, no push performed, `0` `.pyc` files, `D:\Misora-Editor` untouched).
-- **Pilot inputs (read-only):**
-  - CDN ADV bundles: `D:\CDN\a\storydata\assetbundle\*.unity3d` (`29,657` total bundles; copied to disposable temp dir before opening).
-  - Glossary v4: `C:\[Gacha]\PriconneRe-TL\docs\glossary\` (verified zero diff between `b3b12ded` and local `HEAD@eb4bb995` on `docs/glossary/`).
-  - Master DB: `D:\A\Glossary\master_cdb_derived.db` (`sha256=5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`, identical to `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db`).
-  - Python: `Python 3.12.10` (`py -3.12 -B -W error::SyntaxWarning`, `PYTHONUTF8=1`).
+- **Status:** **PASSED — COMMITTED & PUSHED** (after Smart Agent fixed `cmd_id == 11` choices and `cmd_id == 100` location banners in `core/story_packet.py`).
+- **Worktree & Branch:** `D:\Misora-Editor-gloss-v4-adv` on `feat/gloss-v4-adv-cutover` (base `origin/main@0078ac411fe06471508a7e495e1b61479e3f4d5a`; no PR opened, no merge to `main`, `D:\Misora-Editor` untouched).
+- **Commits (pushed to `origin/feat/gloss-v4-adv-cutover`):**
+  - **Commit 1:** `438790a` — `feat(GLOSS-V4-ADV): cut over ADV Story CLI to native Glossary v4 & retire core/story_batch` (`23 files changed, 1387 insertions(+), 5544 deletions(-)`)
+  - **Commit 2 (HEAD):** `bd9856d` — `docs: regenerate N-4 symbol index for GLOSS-V4-ADV` (`1 file changed, 95 insertions(+), 77 deletions(-)`)
+- **Environment:** `Python 3.12.10` (`py -3.12 -B -W error::SyntaxWarning`, `PYTHONUTF8=1`), Windows.
+- **Read-only pilot inputs (copied to disposable temp dir; originals untouched):**
+  - CDN ADV bundles: `D:\CDN\a\storydata\assetbundle\{1001006,2001001,1125001}.unity3d`
+  - Glossary v4: `C:\[Gacha]\PriconneRe-TL\docs\glossary\` (zero diff vs `b3b12ded`)
+  - Master DB: `D:\A\Glossary\master_cdb_derived.db` (`sha256=5164c01fdeec1a51c524943aef17fb76d9bc6239ea418fd9446dc2791333c562`)
 
-## Blocking Finding: Choice `cmd_id == 91` vs Real `cmd_id == 11`
+## 1. Disposable Real-Story Pilot (PASSED)
 
-`core/story_packet.py:52-55` extracts choices exclusively from `record.cmd_id == 91`, inheriting the mislabeled `_CMD_MAP` entry `91: "choice"` in `core/story_ast.py:55`:
+### Direct Extraction Checks
+- **`1001006`** (`sha256=6226ae95ef92bdf81ff4f75b40737bd6e19cc9b67304549f62515d06bf9f8de5`): extracted **all 5** `cmd_id == 11` choices while preserving numeric `args[1]` branch IDs:
+  - `239`: `('手のひらに人と書いてそれを飲む。', '1')`
+  - `240`: `('自分を縛って、動けなくする……？', '2')`
+  - `326`: `('調子がいいなら無理に休まないほうが。', '4')`
+  - `402`: `('一緒に助けよう。', '5')`
+  - `546`: `('終わったらすぐ駆けつける。', '6')`
+- **`2001001`** (`sha256=862e50a8cddc715f1b085aa051ba3ac289d2cec13a03d864eba3f6d44f65cc2e`): extracted `cmd_id == 100` location banner `[(9, 'location', 'ランドソル')]`.
+- **`1125001`** (`sha256=113ad97b5fe1fbef589dc139d3c02aca6fd90ef303b05f355e754071332ed2fc`): bare Rin lines (`107`) remained unvoiced with `{'review_reason': 'Unconfirmed speaker'}`; confirmed `--attribution` on `25.0` (`unit=112501`, `owner=1191`) produced `attributed voiced=1, unvoiced=221`.
 
-```python
-        elif record.cmd_id == 91:
-            for index, option in enumerate(args):
-                if not re.fullmatch(r"\s*[+-]?\d+\s*", option):
-                    yield [i], index, None, index, "choice"
-```
+### Full CLI Lifecycle (`new` -> `send` with DB -> delete DB -> `apply` -> reopen -> `undo`)
+- `new --via agent --ids 1001006,2001001,1125001 --master-db ... --attribution ...`: `rc=0` (`run_id=20261224-f230340512`).
+- Deleted `master_cdb_derived.db` before `apply`: `apply rc=0` (`{'installed': 3}`).
+- Reopen parity & mask leak checks (all passed, **zero** leaked `[[G_...]]` masks, choice branch IDs preserved):
+  - `1001006`: `out_sha=8da84ced8a39acf8bca2cc3ed5fcec1222dcb059b3dac571fd07ad9d6a892c2e` (`records=587, boxes=41`)
+  - `2001001`: `out_sha=153ff3aea79c654535cb4401584f3fd0669d3825b6a1ce859a61bbde6ed218f4` (`records=859, boxes=53`)
+  - `1125001`: `out_sha=cc990db2a2863219164aba1f6fe93e756ac66ece49a534c78b36c9dbf4cde78e` (`records=1268, boxes=67`)
+- `undo #1`: `rc=0` (`0` outputs remaining); `undo #2` (repeated/missing): `rc=0`.
+- Explicit `--no-db` mode: `rc=0`.
 
-### Real CDN Binary Evidence
+## 2. Test, CI & Doc Migration (Commit 1 `438790a`)
 
-Across **1,192** sampled real 7-digit CDN bundles (every 8th bundle in `D:\CDN\a\storydata\assetbundle\`):
+- Deleted `tests/test_story_batch_headless_contract.py` and removed `tests.test_story_batch_headless_contract` from `.github/workflows/ci-headless.yml` (`43 -> 42` suites).
+- Synced all 4 CI suite-count pins (`43 -> 42`):
+  - `tests/test_pa04_headless_contract.py`
+  - `tests/test_pa05b_headless_contract.py`
+  - `tests/test_mecab_ruby_headless_contract.py` (including `len(registered), 42`)
+  - `tests/test_glossary_v3_headless_contract.py` (removed `tests.test_story_batch_headless_contract` assertion)
+- Rewrote `tests/test_story_workflow_headless_contract.py` (pure stdlib, 8 tests, zero local paths): `story_files` / `story_bundle` safety negatives, `cmd_id == 11` choices & `cmd_id == 100` location banners, legacy `cmd_id == 91` ignored, bounded/duplicate-safe JSON, ruby & cross-segment mask ownership checks, agent/ZIP/bare-git web validation, offline apply after DB removal, explicit `--no-db`, changed glossary rejection, legacy pre-v4 job isolation, and receipt-only undo (repeated & edited output blocked).
+- Canonical docs updated: `docs/project/DECISIONS.md` (`DEC-29` marked `SUPERSEDED`) and `docs/architecture/ARCHITECTURE.md` (retired `core/story_batch/`, documented `core/story_bundle.py`, `core/story_files.py`, and Glossary v4 ADV CLI).
+- Untouched boundaries preserved: `misora.py`, `ui/`, `core/story_ast.py`, `core/glossary_plugin/` (`85` exports), `core/story_glossary.py`, `__version__ = "1.4.15.38"`.
 
-| `cmd_id` | `_CMD_MAP` label | Hits | Real record layout | Verdict |
-|---|---|---:|---|---|
-| **`11`** | `"wait"` (wrong) | **3,883** | `[<option_text>, <branch_id_int>]` | **Actual choice option command** |
-| **`91`** | `"choice"` (wrong) | **10** | `[<int>]` (single numeric arg only) | **NOT choice option text** |
-| **`100`** | `"volume"` (wrong) | **26** | `[<location_name>]` | Secondary finding: location/banner text not extracted |
+## 3. Final Verification Gates on Exact HEAD `bd9856d`
 
-Sample real `cmd_id == 11` records in `1001006` (`sha256=6226ae95ef92bdf81ff4f75b40737bd6e19cc9b67304549f62515d06bf9f8de5`):
-- `[237] id=  6 name='print'  args=['ヒヨリ', '\\n大人しく休める方法って知らない！？']`
-- `[238] id= 10 name='touch'  args=[]`
-- `[239] id= 11 name='wait'   args=['手のひらに人と書いてそれを飲む。', '1']`
-- `[240] id= 11 name='wait'   args=['自分を縛って、動けなくする……？', '2']`
-- `[241] id=  7 name='bgm'    args=['1']`
+| Gate | Result |
+|---|---|
+| `tools/generate_symbol_index.py` + `--check` | **PASS** (`CHECK PASS: docs/architecture/MISORA_SYMBOL_INDEX.md`) |
+| Exact 42-suite headless CI (`.github/workflows/ci-headless.yml`) | **PASS** — `Ran 459 tests in 19.914s`, `OK (skipped=2)`, `0` failures, `0` errors |
+| Remaining `core.story_batch` imports | **PASS** (`0` hits) |
+| BOM-safe in-memory compile (`231` tracked `.py`) | **PASS** |
+| Rule 22 (`import core` loads neither `UnityPy` nor `tkinter`) | **PASS** |
+| `core.glossary_plugin.__all__` exports & version | **PASS** (`85`, `1.4.15.38`) |
+| Hardcoded machine paths in `24` branch-changed files | **PASS** (`0` hits) |
+| Recursive `.pyc` count | **PASS** (`0`) |
+| `git status --short` | **PASS** (clean) |
 
-Sample real `cmd_id == 91` records (all numeric single-arg):
-- `1030012` `[259] id=91 args=['3']`, `[572] id=91 args=['0']`
-- `2205102` `[151] id=91 args=['3']`, `[153] id=91 args=['0']`
-- `5054008` `[1015] id=91 args=['5']`, `[1025] id=91 args=['0']`
+## Prior Blocker Resolution
 
-### Impact in `core.story_packet.build()`
-
-Running `story_packet.build(loaded, glossary, resolution)` on real `1001006`:
-```text
-[1001006] sha256=6226ae95ef92bdf81ff4f75b40737bd6e19cc9b67304549f62515d06bf9f8de5
-[1001006] roles extracted={'title': 1, 'summary': 1, 'subtitle': 1, 'label': 41, 'narration': 2, 'dialogue': 119}
-[1001006] choice entries extracted=0
-[1001006] real cmd_id=11 records in bundle=5 -> [(239, ['手のひらに人と書いてそれを飲む。', '1']), (240, ['自分を縛って、動けなくする……？', '2']), (326, ['調子がいいなら無理に休まないほうが。', '4']), (402, ['一緒に助けよう。', '5'])]
-```
-All **5** real choice options in `1001006` were **silently dropped**.
-
-### Secondary Finding: Location Banner `cmd_id == 100`
-
-In `2001001` (`sha256=862e50a8cddc715f1b085aa051ba3ac289d2cec13a03d864eba3f6d44f65cc2e`):
-```text
-[7]  id= 86 name='cmd_86' args=['-170', '0']
-[8]  id= 32 name='cmd_32' args=['ドジっ娘メイドからの依頼']
-[9]  id=100 name='volume' args=['ランドソル']
-```
-`core/story_packet.py` does not extract `cmd_id == 100` (its `ランドソル` text only appeared elsewhere in `log` and `print` records). Same pattern in `2003005` `[6] id=100 args=['サレンディア救護院~庭~']`.
-
-## Partial Positive Evidence Collected Before Stop
-
-`1125001` (`sha256=113ad97b5fe1fbef589dc139d3c02aca6fd90ef303b05f355e754071332ed2fc`, bare ambiguous Rin + narration + variable):
-```text
-[1125001] total fields=295, total segments=296, unvoiced_dialogue=222
-[1125001] bare Rin lines=107, sample=[(25, 0, {'review_reason': 'Unconfirmed speaker'}, '準備はこれで大丈夫そうかな……'), (30, 0, {'review_reason': 'Unconfirmed speaker'}, 'それじゃ、')]
-[1125001] no-db fields=295, packet_keys=['lines', 'terms', 'tokens']
-```
-No crash, and all 107 bare Rin lines remained unvoiced with `{'review_reason': 'Unconfirmed speaker'}`.
-
-## Not Executed (Blocked by Stop Rule)
-
-- Full `new`/`send`/`apply`/`reopen`/`undo` pilot cycle and `--attribution` crossover run.
-- Deletion of `tests/test_story_batch_headless_contract.py` and `.github/workflows/ci-headless.yml` `43 -> 42` cutover.
-- Syncing the 4 CI suite-count pins and rewriting `tests/test_story_workflow_headless_contract.py`.
-- `docs/project/DECISIONS.md` (`DEC-29 -> SUPERSEDED`) and `docs/architecture/ARCHITECTURE.md` updates.
-- Commit 1, N-4 regeneration + Commit 2, 42-suite CI run, path/import/compile/Rule 22 scans, and push.
-
-## Recommended Core Fix Before Re-Running Verification
-
-1. Update `core/story_packet.py` (and confirm whether `core/story_ast.py` `_CMD_MAP` should also be corrected) to extract choice options from **`cmd_id == 11`** (preserving numeric branch ID argument `args[1]`, translating option text `args[0]`), NOT `cmd_id == 91`.
-2. Decide whether **`cmd_id == 100`** (location/place banner text, 26 hits in 1,192 sampled bundles) should be included in `story_packet.py` (`META` or `location` role) in the same fix or tracked separately.
-3. Re-run this single-pass verification, pilot, test migration, N-4 regeneration, commit, and push.
+The previous stop (`ImaterialC/A@6b95d7a`, real-CDN `cmd_id == 91` vs `cmd_id == 11` mismatch) is resolved and verified end-to-end on real CDN story bundles.
