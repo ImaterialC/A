@@ -1,339 +1,267 @@
-# Leave-it-to-Mimi — Kyouka v1.0.136 (380-Table) & `PriconneBossDescFixup.dll` Rev 3 Adaptation Plan
+# Leave-it-to-Mimi — Kyouka v1.0.136 (380-Table), Export Routing Overhaul & `PriconneBossDescFixup.dll` Rev 3 Adaptation Plan (Rev 2)
 
 **Date:** 2026-12-24  
+**Revision:** Rev 2 (incorporates owner review of `ImaterialC/A@a56b733` + empirical audit of `0_MasterDB/Z_Shared.txt` and Export Routing & Indexing Overhaul)  
 **Status:** Draft for Owner Review (No source changes made in `Leave-it-to-Mimi`)  
 **Baselines Verified Locally:**
-- `ImaterialC/Leave-it-to-Mimi` `origin/main` @ `4eb752620a3c84baa13a59dd064bf4e812d77312` *(note: local checkout currently at `4d42b4b`, 1 commit behind `origin/main` — PR #24)*
+- `ImaterialC/Leave-it-to-Mimi` `origin/main` @ `4eb752620a3c84baa13a59dd064bf4e812d77312` *(branch cleanly from `origin/main` @ `4eb75262`)*
 - `ImaterialC/Kyouka-Asset-Explorer-Beta` `main` @ `2bb1661fd32aec85c643ddac1e0c7cc7794491d9` (`v1.0.136`, `ADAPTER_SCHEMA_VERSION = 3`, live `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` + `cdb_master_provenance.json`, `truth_version = 10071910`, `380/380` tables)
 - `ImaterialC/XUAT-for-Priconne` `priconne/sandbox` @ `9bc34f339a8111babf8703d12d83ee6415f754d3` (`PriconneBossDescFixup.dll` Rev 3)
 - Local Global MasterDB: `D:\Leave-it-to-Mimi\GlobalMasterData\20230330\redive_en_mask.db` + `20230220\redive_jp_mask10025900_CB36.db`
-- Local `PriconneRe-TL`: `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Text`
+- Local `PriconneRe-TL`: `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Text\0_MasterDB`
 
 ---
 
-## 1. Goal Description
+## 1. Confirmed Decisions (Locked from Rev 1 Review)
 
-Adapt `Leave-it-to-Mimi` to consume Kyouka `v1.0.136`'s expanded **380-table** `master_cdb_derived.db` safely and incrementally, while aligning Mimi's literal enemy, boss description, Shadow name, and enemy skill exports with **`PriconneBossDescFixup.dll` Rev 3**'s synchronous two-layer literal cache lookup (`allowRegex=false`, `allowToken=false`) so boss descriptions and enemy skills work natively without `MobsRegex.txt` or `ShadowRegex.txt`.
-
-Specifically, this plan addresses five coupled engineering problems discovered during static + live-DB inspection:
-
-1. **Kyouka v3 Provenance & Optional-Table Removal Safeguard (P0 — Safety Blocker):**  
-   In Kyouka `v1.0.136` (`ADAPTER_SCHEMA_VERSION = 3`), all 329 Wave 1/2 tables **plus 11 baseline tables** (`enemy_comment_override`, `item_data`, `equipment_data`, `unique_equipment_data`, `room_item`, `room_item_detail`, `emblem_data`, `tips`, `quest_data`, `quest_area_data`, `daily_mission_data`) are `optional=True` and may be skipped via per-projection savepoints on future anchor drift, recorded in `cdb_master_provenance.json` (`optional_missing_tables`, `optional_table_issues`). Today, `extractor.py` unconditionally marks all entries from any absent table as `presence_status = 'REMOVED'`, which causes `exporter.py` to drop translated lines and prune `0_MasterDB/<Category>.txt` files.
-2. **Schema Scaling, Composite/String PKs, and Context Governance:**  
-   Expanding beyond 51 tables introduces **16 new composite-PK tables** (18 total) and **1 string-PK table** (`srt_action.action_name: TEXT`), plus requires scaling `config/extraction_schema.json` and `src/mimi/glossary/contexts.py` (`EXPLICIT_FIELD_CONTEXTS`) without breaking existing single-unit routing or introducing non-UI noise.
-3. **Global MasterDB Column Aliasing (`name_jp -> name`, etc.):**  
-   Live-DB comparison against `redive_en_mask.db` revealed schema name divergences where Kyouka's derived DB uses different column names than Global MasterDB:
-   - `enemy_parameter.name_jp` (25,625 rows; **5,540 PK hits** in Global `enemy_parameter.name`)
-   - `actual_unit_background.unit_name_jp` (342 rows vs Global `unit_name`)
-   - `ailment_data.unknown_3` (67 rows vs Global `ailment_name`)
-   Without explicit `global_column` aliasing in `extraction_schema.json` + `global_masterdb.py`, Mimi would miss thousands of free canonical Global translations.
-4. **Phased, Evidence-Based Table Triage (Not Blind 380-Table Ingestion):**  
-   Empirical sampling of all 329 new tables proved that **36 tables should NOT be blindly ingested**: 6 are non-UI/dev comments or Japanese kanji-quiz internals (`voice_group`, `voice_group_chara`, `skip_monster_data`, `taq_kanji_list`, `taq_necessary_word`, `taq_incorrect_word`), 2 duplicate existing tables (`equipment_enhance_rate`, `unique_equipment_enhance_rate`), and 28 are bytecode `*_drama_script` tables where ~90–95% of rows are numeric IDs/asset keys.
-5. **`PriconneBossDescFixup.dll` Rev 3 Literal Export Alignment (Critical `{0}` Discovery):**  
-   Live inspection of `skill_data` + `unit_skill_data` revealed a **silent runtime trap**: modern multi-plate bosses (e.g., `unit_id=301101` Mad Bear, `3166`, `3264`, etc.) store their base description in `unit_enemy_data.comment` (or `enemy_comment_override.comment`) and their skill plates in enemy-owned `skill_data.description` — and **38 enemy `skill_data.description` rows contain runtime format placeholder `【スキル{0}】`** (`main_skill_1..4`).  
-   Because `PriconneBossDescFixup.dll` queries XUAT with `allowRegex=false, allowToken=false` and `TemplateAllNumberAway=False`, an unexpanded literal `【スキル{0}】` will **never match** runtime `【スキル１】`..`【スキル４】`, causing **Layer 2's strict all-or-nothing lookup to abort and leave the entire boss panel in Japanese**. In addition, enemy `skill_data` currently routes to `Z_Shared.txt` instead of `Enemies.txt`, and **358 of 378 unique Shadow enemy names** (`<UnitJP>のシャドウ`) can be deterministically materialized from Glossary v4 to retire `ShadowRegex.txt` Rule 1 with zero LLM cost.
+All of the following decisions from Rev 1 are **locked in**:
+- **380-table empirical triage & Option A phased rollout:** Exclude the 8 non-UI/quiz/duplicate tables (`voice_group`, `voice_group_chara`, `skip_monster_data`, `taq_kanji_list`, `taq_necessary_word`, `taq_incorrect_word`, `equipment_enhance_rate`, `unique_equipment_enhance_rate`), exclude `music_list.kana` and `srt_panel.reading`, and hold the 28 bytecode `*_drama_script` tables.
+- **Phase 0 Kyouka v3 provenance & `PRESERVE_LAST_KNOWN` safeguard:** Validate `cdb_master_provenance.json` (`adapter_schema_version` 2/3, SHA-256, `optional_missing_tables`, `optional_table_issues`); preserve prior `ACTIVE` rows for provenance-skipped optional tables instead of marking them `REMOVED` (and handle `last_snapshot_id` safely in `splitter.py` — see §4.1); allow permissive fallback with warning only when sidecar is absent (synthetic/legacy fixtures).
+- **Composite & string PK hardening + Global MasterDB `global_column` aliasing:** `enemy_parameter.name_jp -> name`, `actual_unit_background.unit_name_jp -> unit_name`, `ailment_data.unknown_3 -> ailment_name`.
+- **`PriconneBossDescFixup.dll` Rev 3 alignment:**
+  - Route enemy-only `skill_data` (plus boss extra effects & environment skills) to `0_MasterDB/Enemies.txt`.
+  - Expand `【スキル{0}】` at export time using **full-width `１..４` only** (Q1 locked until live Observe proves otherwise).
+  - Deterministically materialize `<UnitJP>のシャドウ` → `<DisplayEN>'s Shadow` (and `(モード1)` → `(Mode 1)`) via Glossary v4 (Q3 locked).
+  - Add read-only `mimi audit-boss-coverage` diagnostic command; gate `MobsRegex.txt` / `ShadowRegex.txt` retirement on live client evidence.
+- **Branch base:** Branch cleanly from `origin/main` @ `4eb75262`.
 
 ---
 
-## 2. Critical Opinions, Recommendations & Alternative Approaches
+## 2. Export Routing & Indexing Overhaul — Live Audit & Critical Evaluation
 
-> [!IMPORTANT]
-> **Opinion 1 — Do NOT ingest all 329 new tables in one shot (and permanently exclude non-UI/quiz/duplicate tables).**
-> Adding 329 tables indiscriminately would inject ~43,000 unique JP strings (plus ~45,000 junk quarantine rows from bytecode drama scripts) into Mimi's backlog at once, polluting workpacks and risking global XUAT collisions (e.g., `taq_kanji_list` single kanji or `srt_panel.reading` kana). Instead, **ship Phase 0 (Engine & Safeguards) + Phase 1 (Enemies/Bosses/Combat: 26 tables, only ~2,303 unique strings across 36,970 rows) first**, then roll out Phases 2A–2C and Phase 3 as clean, independently verifiable PRs while keeping Phase 4 minigames opt-in and bytecode drama scripts deferred.
+Live inspection of `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Text\0_MasterDB\Z_Shared.txt` and simulation on `d:\Leave-it-to-Mimi\data\mimi.db` **100% confirmed** the owner's diagnosis and surfaced five subtle edge cases that must be designed explicitly before coding.
 
-> [!IMPORTANT]
-> **Opinion 2 — Treat Kyouka provenance-skipped optional tables as `PRESERVE_LAST_KNOWN`, NOT `REMOVED`.**
-> **Alternative A (Strict Fail-Closed):** Abort the entire `extract_derived_db()` run whenever `optional_missing_tables` or `optional_table_issues` is non-empty for any Mimi-configured table.  
-> **Alternative B (Recommended — Table-Scoped Preservation):** Validate provenance integrity strictly (hash + contract + `adapter_schema_version`), fail closed on *required* tables or *provenance corruption/mismatch*, and for *optional* tables explicitly listed in `optional_missing_tables` or `optional_table_issues`:
-> 1. Do **not** mark prior `ACTIVE` entries from that table as `REMOVED` — preserve their existing `ACTIVE` rows and translations intact so `0_MasterDB/*.txt` never suffers silent data loss.
-> 2. Record `skipped_optional_tables` in `snapshots.provenance_json` and `ExtractResult.warnings`, surface a prominent warning in CLI / `auto_sync` / dashboard, and block `auto_start` from dispatching brand-new packs for a skipped table.
-> 3. If a table is absent from the DB *without* being accounted for in `optional_missing_tables` / `optional_table_issues` (unexpected schema drift on a non-legacy provenance), emit a hard `SchemaDriftError` (or explicit escape hatch for synthetic unit tests).  
-> **Why B beats A:** Kyouka v1.0.136 specifically introduced savepoint isolation so a single CDB table edit (like the `10071910` `seven_navi_comment` edit) doesn't brick the entire pipeline. Alternative A would undo that resilience; Alternative B preserves resilience *without* allowing silent translation deletion.
+### 2.1 Root-Cause Evidence from Live `0_MasterDB/Z_Shared.txt`
+- **Section-header thrashing (`373` headers for `926` KV lines — 1 header every 2.5 lines):**
+  - `unit_profile.favorite`: **78×** repeated headers
+  - `unit_profile.voice`: **76×** repeated headers
+  - `unit_profile.catch_copy`: **75×** repeated headers
+  - `unit_profile.self_text`: **41×** repeated headers
+  - `unit_background.bg_name`: **35×** repeated headers
+  - `unit_background.unit_name`: **35×** repeated headers
+  - **Cause:** `ownership.py:604–612` sorts `Units/` and `Z_Shared.txt` by `(kind, field_order // 1000, record_group_key, field_order, ...)` — sorting by `record_group_key` (`unit_id`) **before** `field_order`, so every character alternates through `catch_copy` → `self_text` → `favorite` → `voice`, flushing a brand-new `// --- ... ---` header on almost every line.
+- **Representative-row hijacking (`355` playable unit names exiled to `Z_Shared.txt`):**
+  - `ownership.py:216` orders SQL rows by `ORDER BY e.source_table`, then `ownership.py:486` picks `rep = eligible[0]` (alphabetically first table). So `caravan_buddy` < `dear_story_detail` < `emblem_data` < `event_navi_comment` < `unit_background` < `unit_data` < `unit_profile` hijacks `rep.source_table` AND `_determine_key_destination()` dumps the key into `Z_Shared.txt` whenever any secondary catalog table (like `emblem_data` or `event_navi_comment`) or a `90xxxx` guest row in `unit_data` shares the character's name.
+
+### 2.2 Critical Pushback & Edge-Case Analysis (Owner's 8 Points)
+
+> [!CAUTION]
+> **Critical Architecture Rule — Decouple Entity Ownership (`relations.py`) from Export File Routing (`ownership.py`)!**
+> Today, `UNIT_CONSOLIDATED_TABLES` in `relations.py` serves **two jobs**: (1) setting `owner_scope = 'SINGLE_UNIT'` and `primary_unit_id` during extraction (which drives unit-first workpack splitting, `unit_id` filters, and **speaker voice/persona attribution** in `splitter.py` and `auto_start`), AND (2) deciding which files go into `0_MasterDB/Units/<Unit>.txt` in `ownership.py`.  
+> **Do NOT remove `unit_profile`, `unit_background`, or `room_unit_comments` from `relations.py`'s `UNIT_OWNED_TABLES`!** Keep `owner_scope = 'SINGLE_UNIT'` and `primary_unit_id` intact in `mimi.db` so unit-first workpacks and speaker voice guides remain 100% unchanged; move file-destination decisions strictly into `ownership.py`'s export router.
 
 > [!WARNING]
-> **Opinion 3 — Clean up the dead interim F-01 guard (`guard_ordinary_extract_against_extended_skill_db`) and align `skill/provenance.py` for v3.**
-> In `src/mimi/skill/provenance.py`, `assert_no_extended_skill_columns` / `guard_ordinary_extract_against_extended_skill_db` is a leftover Slice 1A guard that is no longer called by `cli.py` or `auto_flow.py` (only imported & caught in `cli.py:54,1260`). Meanwhile `validate_skill_derived_db()` records `adapter_schema_version` as an unchecked `int | None` and ignores `optional_table_issues` (even if `unit_skill_data_rf` failed via savepoint). We should:
-> - Enforce `adapter_schema_version in (2, 3)` (preferring `>= 2` with explicit `v3` support) and surface `optional_table_issues` in `SkillDbProvenance` (still failing closed if `unit_skill_data_rf` is missing/errored, since M-SKILL-01 requires RF completeness).
-> - Remove or deprecate the dead `ExtendedSkillDbExtractGuardError` path (confirming whether any legacy test still imports it) so the codebase has one clear provenance authority.
+> **Edge Case A — Playable `unit_data.unit_name` "Multi-Playable" Collisions & Sparse-Unit Folding (`Units/` vs `Z_Shared.txt`)**
+> Live simulation on `data/mimi.db` found **355** playable `unit_data.unit_name` keys currently exiled to `Z_Shared.txt`, only **5** with >1 playable `unit_id`, and **20** non-playable/NPC/summon names:
+> - The 5 multi-playable names are:
+>   - `'ヒヨリ'`: `[100101, 900103]` (standard playable `100101` + story guest `900103`)
+>   - `'ジータ'`: `[105701, 170101]` (standard playable `105701` + special `170101`)
+>   - `'イノリ'`: `[106601, 906601]` (standard playable `106601` + story guest `906601`)
+>   - `'カリン'`: `[118501, 190801]` (standard playable `118501` + special `190801`)
+>   - `'主人公'`: `[191501, 191601, 191701]` (3 special Yuuki forms, no standard `<170000` unit)
+> - **Clean Resolution:** For `unit_data.unit_name`, if multiple playable `unit_id`s share a name, check if **exactly one** is a standard roster unit (`100000 <= unit_id < 170000`). That routes `ヒヨリ` → `Hiyori_100101.txt`, `ジータ` → `Djeeta_105701.txt`, `イノリ` → `Inori_106601.txt`, and `カリン` → `Karin_118501.txt`, leaving **only** `主人公` and true non-playable NPC/summon names (`ビカラ（コラボ）`, `リリ`, `クリア`, `プレシア`, `ペテルギウス`, `ドクロ親父`, `精霊`, `アカ`, `アオ`, etc. — ~15 keys total) in `Z_Shared.txt`.
+> - **Pushback on Sparse-Unit Folding (`ownership.py:576–596`):** Currently, Mimi folds any `Units/<Unit>.txt` whose *only* translated lines are `glossary_v4_deterministic` unit names back into `Z_Shared.txt` to avoid 1-line stub files. Moving `unit_profile`, `unit_background`, and `room_unit_comments` out of `Units/` leaves **17** playable units whose *only* currently-translated non-deterministic entries were in those tables (only **1** unit was `room_unit_comments`-only).  
+>   - If sparse-unit folding stays enabled, those ~17 (+ any untranslated newly added) units' names will bounce back into `Z_Shared.txt`, contradicting Point 2 ("unit names stay in `Units/`").  
+>   - **Recommendation:** Disable sparse-unit folding for canonical playable units (364 total files vs 359 already on disk today — only +5 files!). That guarantees every playable character has a permanent, predictable home in `Units/<Unit>_<ID>.txt` from day one and never bounces between files on export.
+
+> [!WARNING]
+> **Edge Case B — `unit_background.unit_name` (52 Real-World IRL Names) & `unit_profile` Numeric Columns**
+> 1. **52 Real-World Names (`春咲 ひより`, `草野 優衣`, etc.):** In `unit_background.unit_name`, a character's IRL name is shared across all costume variants (e.g., Hiyori Base/NY/Princess/Astral all share `春咲 ひより`), so it has >1 unit owner. If not given a dedicated home, all 52 IRL names end up as the single biggest bucket in `Z_Shared.txt`.  
+>    - **Recommendation:** Route multi-unit `unit_background.unit_name` (and later Phase 2C `actual_unit_background.unit_name_jp`) into **`0_MasterDB/Profiles.txt`** (section `// --- unit_background.unit_name ---`), NOT `Locations.txt` and NOT `Z_Shared.txt`.
+> 2. **Numeric `unit_profile` columns (`height`, `birth_month`, `birth_day`):** `extraction_schema.json` intentionally extracts only the 10 text/mixed `unit_profile` fields (`unit_name`, `catch_copy`, `self_text`, `favorite`, `guild`, `race`, `voice`, `age`, `weight`, `blood_type`), omitting `height`, `birth_month`, `birth_day` because their values are pure ASCII digits (`156`, `3`, `31`). `Profiles.txt` will consolidate the 8 profile metadata/bio fields (`catch_copy` [136 uniq], `self_text` [49 uniq], `favorite` [129 uniq], `guild` [28 uniq], `race` [25 uniq], `age` [28 uniq], `weight` [41 uniq], `blood_type` [7 uniq]) + the 52 IRL `unit_background.unit_name` entries = **~495 unique entries** cleanly grouped by field.
+> 3. **Cross-table `unit_profile.guild` vs Phase 2C `guild.guild_name`:** When Phase 2C adds `guild.guild_name` (25 rows), it overlaps 100% with `unit_profile.guild` (28 uniq). Explicit precedence keeps all guild names cleanly in `Profiles.txt` (never leaking into `Z_Shared.txt`).
+
+> [!WARNING]
+> **Edge Case C — `GuildHouse.txt` (`room_unit_comments.description`) Size vs Ergonomics Pushback**
+> Empirical numbers on live `master_cdb_derived.db` vs existing `0_MasterDB/*.txt` files:
+> - Current largest files in `0_MasterDB/`: `Enemies.txt` (256 KB / 1,388 lines), `Furniture.txt` (199 KB / 3,253 lines), `Equipment.txt` (130 KB / 1,565 lines), `StoryTitles.txt` (109 KB / 3,857 lines), `Z_Shared.txt` (89 KB / 2,004 lines). `Units/*.txt` = 359 files totaling 3.19 MB (~9 KB/file).
+> - `room_unit_comments.description` has **`9,421` rows / `9,083` unique lines** (`757.1 KB` JP-only → **`~1.5–1.7 MB`** and **`~9,200+` lines** once translated to EN). Only **`338` of `9,083` (3.7%)** are shared across >1 unit; `8,745` (96.3%) are single-unit lines.
+> - **Technical safety check (all 4 points requested):**
+>   - `bootstrap_from_managed_tree()` (`src/mimi/skill/state.py:870`): **100% safe** — walks all `.txt` files under `0_MasterDB/` and matches purely by `key_collapsed_sha` (path-agnostic).
+>   - `sync_manual_edits()` (`src/mimi/xuat/indexer.py:315`): **100% safe** — matches by `key_collapsed_sha` across `managed_files` (~80–120 ms re-parse on edit).
+>   - `managed_files` orphan pruning on upgrade: **100% safe** — `compute_managed_orphans()` removes empty old paths and updates modified `Units/*.txt` in one atomic `--apply`.
+>   - Sparse-unit impact: **Negligible** — only **1** unit out of 363 had `room_unit_comments` as its sole non-deterministic translation.
+>   - Workpack splitting & speaker voice attribution: **100% safe** once `relations.py`'s `UNIT_OWNED_TABLES` is decoupled from export routing.
+> - **Honest Pushback / Tradeoff:** Putting all 9,083 GuildHouse lines into ONE `0_MasterDB/GuildHouse.txt` makes it **~6–10× larger** than every other catalog file in `0_MasterDB/` (~1.6 MB, exceeding GitHub web diff truncation thresholds) and splits a character's spoken lines across two files.
+>   - **Option G1 (Unified `0_MasterDB/GuildHouse.txt`):** All 9,083 `room_unit_comments.description` lines in one file, sorted by `(primary_unit_id, record_group_key)` under 1 header. Best if you want `Units/*.txt` strictly focused on Names + HomeScreen + UE + Skills and don't mind a ~1.6 MB `GuildHouse.txt`.
+>   - **Option G2 (Recommended for GitHub diff readability):** Route ONLY the **338** multi-unit/shared `room_unit_comments.description` lines into `0_MasterDB/GuildHouse.txt` while keeping the 8,745 single-unit lines inside each character's `Units/<Unit>_<ID>.txt` (under a single `// --- room_unit_comments.description ---` header). Keeps every file <300 KB and keeps all spoken voice lines per character together for proofreading.
+>   - **Option G3 (Per-unit folder `0_MasterDB/GuildHouse/<Unit>_<ID>.txt`):** Separates GuildHouse cleanly from `Units/` with zero 1.6 MB monolith (adds ~360 small files).  
+>   *Please confirm your preference (G1, G2, or G3) in §3.*
+
+### 2.3 Target Export File Map & Resulting Lean `Z_Shared.txt`
+
+Under the new **Authoritative Precedence + Dedicated Domain Files** model (measured on live `data/mimi.db` + `data/skill_effects/state.json`):
+
+| Target File under `0_MasterDB/` | Owns | Expected Unique Keys (Current 51-table) | Section Structure |
+|---|---|---:|---|
+| `Units/<Unit>_<ID>.txt` | Canonical playable `unit_data.unit_name`, `unit_data.comment`, `unit_comments.description`, `unique_equipment_data.*`, single-unit `skill_data.*`, single-unit `skill_effects` (+ single-unit `room_unit_comments` if Option G2) | ~363–364 files | Strict single header per section (`unit_data.unit_name` → `unit_data.comment` → `unique_equipment_data.*` → `unit_comments.description` → `skill_data.*` → `Skill Effects`) |
+| `VoiceActors.txt` **[NEW]** | ALL `unit_profile.voice` | **124** | 1 header: `// --- unit_profile.voice ---` |
+| `Profiles.txt` **[NEW]** | ALL `unit_profile.{catch_copy,self_text,favorite,guild,race,age,weight,blood_type}` + multi-unit `unit_background.unit_name` (IRL names) | **~495** | 1 header per field, sorted cleanly in `field_order` |
+| `Locations.txt` **[NEW]** | ALL `unit_background.bg_name` *(Phase 2C may add `worldmap.name` / `content_map_data.name` per Q-R3)* | **128** | 1 header: `// --- unit_background.bg_name ---` |
+| `Skills_Shared.txt` **[NEW]** | Shared playable `skill_data.name`, shared playable `skill_data.description`, shared whole-popup `skill_effects` regexes | **~561** (201 names + 281 descs + 79 regexes) | Strictly 3 headers (`skill_data.name`, `skill_data.description`, `Skill Effects (Whole-Popup Regex)`) |
+| `GuildHouse.txt` **[NEW]** *(per G1/G2)* | `room_unit_comments.description` (all 9,083 if G1, or 338 shared if G2) | **9,083** (G1) / **338** (G2) | 1 header: `// --- room_unit_comments.description ---` |
+| `Enemies.txt` | All enemy/boss names, comments, overrides, enemy-only `skill_data` (with `{0}` → `１..４` expansion), Shadow names, boss extra effects | ~2,300+ (after Phase 1) | 1 header per table/section |
+| Domain Catalogs (`Items.txt`, `Equipment.txt`, `ExEquipment.txt`, `Furniture.txt`, `Quests.txt`, `Missions.txt`, `Emblems.txt`, `Tips.txt`, `StoryTitles.txt`, `Events.txt`, `Caravan.txt`, `Talent.txt`, `Abyss.txt`, + Phase 2/3 domains) | Single-domain catalog keys (with authoritative precedence preventing minor cross-refs from pulling them into `Z_Shared.txt`) | ~30,000+ | 1 header per table |
+| **`Z_Shared.txt`** *(Lean Residual)* | **ONLY** genuinely cross-domain residual keys (~15 NPC/summon `unit_data.unit_name`, ~37 cross-mode battle effects shared by Abyss/Talent/TDF, ~20 genuine cross-category phrases) + curated `pattern_rules.json` | **~90–96** *(down from 926 lines & 373 headers!)* | 1 header per authoritative section + 1 `Pattern Rules (Curated)` section |
+
+### 2.4 Authoritative Precedence & Single-Header-Per-Section Rules
+
+1. **Deterministic Table/Field Authority Rank (`AUTHORITY_RANK` in `ownership.py`):**
+   Replace alphabetical `rep = eligible[0]` with `rep = min(eligible, key=_authority_sort_key)`:
+   - **Tier 1 (Highest — Authoritative Entity Definitions):**
+     `unit_data.unit_name` (10) → `unit_data.comment` (12) → `unit_profile.voice` (15) → `unit_profile.*` (20) → `unit_background.bg_name` (25) → `unit_background.unit_name` (26) → `unique_equipment_data.*` (30) → `unit_comments.description` (35) → `room_unit_comments.description` (40) → `skill_data.*` (50) → `unit_enemy_data.*` (60) → `enemy_comment_override.*` (62) → `enemy_parameter.name_jp` (64) → `equipment_data.*` (70) → `ex_equipment_data.*` (72) → `item_data.*` (75).
+   - **Tier 2 (Standard Domain Catalogs):**
+     `quest_area_data`, `quest_data`, `dungeon_area*`, `labyrinth_*`, `abyss_*`, `talent_*`, `gacha_*`, `guild`, `room_item*`, `caravan_*`, `story_detail*`, `*_mission_data`, etc. (100–200).
+   - **Tier 3 (Lowest — Secondary References / Derived Mentions):**
+     `emblem_data` (500), `tips` (510), `dear_story_detail` (520), `event_navi_comment.character_name` (530), `seven_navi_comment.character_name` (531), `caravan_navi_comment.character_name` (532), `caravan_buddy.name` (535).
+2. **Guaranteed Single Header Per Section (`ownership.py` + `exporter.py`):**
+   - Fix the sort key in `ownership.py:600–622` so **section identity ALWAYS comes BEFORE `record_group_key`**:
+     - For `Units/*.txt`, `Profiles.txt`, `VoiceActors.txt`, `Locations.txt`, `Skills_Shared.txt`, `GuildHouse.txt`, and `Z_Shared.txt`:
+       sort by `(kind_rank, field_order // 1000, field_order % 1000, source_table, field_path, _group_sort_key(record_group_key), len(decoded_jp), decoded_jp)`.
+     - For multi-field entity catalogs (`Equipment.txt`, `Items.txt`, `Caravan.txt`, `Enemies.txt`, `StoryTitles.txt`, etc.):
+       section header is `item.source_table`, so sorting by `(kind_rank, table_order, source_table, _group_sort_key(record_group_key), field_order, decoded_jp)` guarantees 1 header per table AND preserves adjacent `name` + `description` pairing per item.
+   - Add an explicit export invariant asserting no `// --- ... ---` header repeats within any emitted `ExportFilePlan`.
+
+### 2.5 Recommended PR Phasing (PR 0.5 vs Inside PR 1)
 
 > [!TIP]
-> **Opinion 4 — `PriconneBossDescFixup.dll` Rev 3 alignment should rely on Layer 2 plate literals + `{0}` slot expansion FIRST, rather than trying to synthesize combinatorial multi-plate Layer 1 blocks.**
-> **Alternative A (Synthesize whole-block Layer 1 entries):** Attempt to reconstruct the game's exact `List<string>` plate assembly order (comment + UB + main skills + mode transitions) from MasterDB and export giant pre-joined multi-plate strings. *Criticism:* Fragile! Assembly order varies by boss archetype (MODE1/2/3, summoned creatures, overrides, hidden passive slots) and we do not have live Observe traces for every archetype yet.  
-> **Alternative B (Recommended — Exact Per-Plate Literals + Slot-Expanded `{0}` + Whole-Comment Literals):**
-> - Every `unit_enemy_data.comment` (1,724 unique) and `enemy_comment_override.comment` (140 unique) is exported as a whole-block literal with `\n` / `\n\n` preserved (NEVER in `newline_strip`), matching both single-plate Layer 1 and Plate-0 Layer 2.
-> - Every enemy-owned `skill_data.description` (including the 38 `【スキル{0}】` rows) is routed to `0_MasterDB/Enemies.txt` (unless shared with a playable unit -> `Z_Shared.txt`) and **deterministically expanded at export time** for each observed `unit_skill_data` slot (`main_skill_k` -> full-width `１`..`４` on JP LHS, ASCII `1`..`4` on EN RHS). Workers still translate only **1** `{0}` template row in `mimi.db`.
-> - **Shadow names:** Deterministically materialize `<UnitJP>のシャドウ` -> `<DisplayEN>'s Shadow` (358/378 unique Shadow names; optionally 370/378 with `(モード1)` -> `(Mode 1)`) from Glossary v4 `resolved_units` as literals in `0_MasterDB/Enemies.txt`, replacing `ShadowRegex.txt` Rule 1 with zero LLM spend.
-> - **Gated Regex Retirement:** Do NOT delete `MobsRegex.txt` or `ShadowRegex.txt` inside this Mimi PR; instead, add a read-only `mimi audit-boss-coverage` diagnostic command that measures exact literal coverage against `unit_enemy_data`, `enemy_comment_override`, enemy `skill_data`, Shadow names, and `Enemy/BossDesc.txt` conflicts (such as the 17 monster-name conflicts cited in BossDescFixup Rev 3) so retirement is strictly evidence-gated after live Observe client traces.
-
-> [!NOTE]
-> **Opinion 5 — Re-evaluate `enemy_m_parts.name` carefully before exporting it blindly.**
-> Live inspection showed `enemy_m_parts.name` contains 1,267 rows (374 unique), e.g., `401021505: 'ツインピッグス 1段階目'`, `925012101: '1月深淵討伐戦ゴブリンライダー'`, `105810301: 'ティタノタートル メインクエストEX'`. Global MasterDB *did* translate 42 of them (`'Twin Pigs (Stage 1)'`), meaning they can appear in multi-target boss/Clan Battle UI, **not** as body-part labels (actual body-part names live in `enemy_parameter.name_jp` via `child_enemy_parameter_1..5`). Include `enemy_m_parts.name` in Phase 1 (`Enemies`, `ui` context rather than strict `unit_name` because of suffixes like `1段階目` / `4部HELL-2`), and **do not** add it to playable `LITERAL_NAME_FIELDS`.
+> **Recommendation: Ship Export Routing & Indexing Overhaul as a Small Standalone PR 0.5 (Right Before PR 1)!**
+> - **Exact 100% Key-Parity Proof:** Because PR 0.5 stays on the exact 51-table baseline, we can assert `exported_key_value_map(before) == exported_key_value_map(after)` — proving **zero keys dropped, zero values altered** while cleaning up `Z_Shared.txt` and establishing `VoiceActors.txt`, `Profiles.txt`, `Locations.txt`, `Skills_Shared.txt`, `GuildHouse.txt`, and `Units/*.txt`.
+> - **Clean `PriconneRe-TL` Migration Commit:** Running `mimi export --apply` after PR 0.5 produces a pure reorganization diff in `PriconneRe-TL` before PR 1 adds Kyouka v3 provenance + 26 Enemy/Boss/Combat tables + `PriconneBossDescFixup` `{0}` expansion on top of the new `AUTHORITY_RANK` + `DEDICATED_FIELD_FILES` router.
+> - **Small PR 0.5 blast radius:** Touches only `relations.py`, `ownership.py`, `exporter.py`, and `tests/test_export_routing_and_indexing.py`.
 
 ---
 
-## 3. User Review Required & Open Questions
+## 3. Open Questions Requiring Final Owner Sign-Off
 
 > [!IMPORTANT]
-> Please review and confirm the following design decisions before implementation begins:
+> Only **4 concise decisions** remain before implementation starts:
 
-1. **Q1 — `【スキル{0}】` Digit Width Expansion (Until Live Observe Trace):**  
-   `PriconneRe-TL` (`BossDesc.txt` & `MobsRegex.txt`) exclusively shows full-width numerals (`【スキル１】`..`【スキル５】`). Should Mimi's export-time `{0}` expansion emit **full-width `１..４` only** (recommended, cleaner `Enemies.txt`), or emit **both full-width `１..４` and ASCII `1..4`** until a live `PriconneBossDescFixup` Observe trace confirms whether any boss uses ASCII digits?
-2. **Q2 — Enemy-Only `skill_data` Routing (`Enemies.txt` vs `Z_Shared.txt`):**  
-   Currently all enemy-only `skill_data` rows (55 descriptions, 32 names) route to `0_MasterDB/Z_Shared.txt` because `relations.py` ignores `unit_enemy_data` owners. Do you approve routing enemy-only `skill_data` entries (and `hatsune_boss_extra_effect`, `seven_boss_extra_effect`, `environment_skill_detail`, `labyrinth_skill_action_replace`) into **`0_MasterDB/Enemies.txt`** (keeping all boss-panel literals co-located)?
-3. **Q3 — Deterministic Shadow Name Materialization (`<UnitJP>のシャドウ`):**  
-   358 of 378 unique Shadow enemy names match `<unit_data.unit_name>のシャドウ` exactly (+12 with `(モード1)`). Should we add `materialize_v4_shadow_names()` alongside `materialize_v4_unit_names()` to auto-materialize `<DisplayEN>'s Shadow` as `REVIEWED` (same deterministic origin & safeguard model as playable names), or leave them for Global MasterDB + AI workpacks?
-4. **Q4 — Scope of Initial PR(s):**  
-   Do you prefer:
-   - **Option A (Recommended — Multi-PR Phased Rollout):**  
-     - **PR 1:** Phase 0 (v3 Provenance & Optional-Table Preservation + Composite/String PK hardening + Global Column Aliasing + Context/Schema Registry) + Phase 1 (Enemies/Bosses/Combat 26 tables + `PriconneBossDescFixup` Rev 3 export alignment + `audit-boss-coverage`).  
-     - **PR 2:** Phase 2A–2C (Endgame modes: Dawn Labyrinth, Invasion, Mirage/Dimension, Zodiac, Hunt, Dungeon, Clan Battle, Stadium/Colosseum, Missions/BattlePass, Gacha/Shop/Core UI).  
-     - **PR 3 (Later):** Phase 3 (Events/Stories/Raids) & optional Phase 4 (Minigames/Arcade).
-   - **Option B (Single PR):** Phase 0 + Phase 1 + Phase 2 together.
-5. **Q5 — Unprovenanced / Legacy DB Extraction Policy:**  
-   When `cdb_master_provenance.json` is *absent* next to `derived_db_path` (e.g., synthetic test fixtures or legacy snapshots), should `extract_derived_db()` default to permissive fallback with a warning while strictly enforcing provenance hash + optional-skip preservation whenever `cdb_master_provenance.json` **is** present?
-6. **Q6 — Local `Leave-it-to-Mimi` Checkout Baseline:**  
-   Local `d:\Leave-it-to-Mimi` is currently on `4d42b4b` while `origin/main` is at `4eb75262` (PR #24). Implementation will branch cleanly from `4eb75262` (`origin/main`).
+1. **Q-R1 (`GuildHouse.txt` — `room_unit_comments.description`):** Given the empirical size (`9,083` unique lines / `~1.6 MB`, 96.3% single-unit, 3.7% shared), do you want:
+   - **G1:** Unified `0_MasterDB/GuildHouse.txt` (all 9,083 lines in one file, sorted by unit_id)?
+   - **G2 (Recommended for GitHub diff readability):** `0_MasterDB/GuildHouse.txt` for the **338** shared/multi-unit lines + keep the 8,745 single-unit lines in `Units/<Unit>_<ID>.txt` (under one single `// --- room_unit_comments.description ---` header per unit)?
+   - **G3:** Separate per-unit folder `0_MasterDB/GuildHouse/<Unit>_<ID>.txt`?
+2. **Q-R2 (Sparse-Unit Folding vs Playable Unit Names in `Units/`):** Confirm disabling sparse-unit folding for canonical playable units (so all ~364 playable units permanently keep their `unit_data.unit_name` in `Units/<Unit>_<ID>.txt` instead of bouncing ~17 units back into `Z_Shared.txt` when profiles/GuildHouse move out)?
+3. **Q-R3 (`Locations.txt` Future Scope):** Confirm `Locations.txt` starts with `unit_background.bg_name` (128 uniq) in PR 0.5, and whether Phase 2C `worldmap.name` (7) / `content_map_data.name` (5) should also route to `Locations.txt` (while quest/dungeon/travel areas remain in `Quests.txt` / `Dungeon.txt`)?
+4. **Q-R4 (PR 0.5 Split):** Confirm shipping **PR 0.5 (Export Routing & Indexing Overhaul)** first as a small standalone PR with 100% key-parity proof, followed immediately by **PR 1 (Phase 0 Kyouka v3 Provenance/PK/Aliasing + Phase 1 Enemies/Bosses/Combat 26 tables + `PriconneBossDescFixup` Rev 3 alignment)**, then **PR 2 (Phase 2A–2C)**, then **PR 3 (Phase 3)**?
 
 ---
 
-## 4. Empirical Audit of All 380 Tables (Live Kyouka `v1.0.136` Snapshot)
+## 4. Detailed Implementation Plan (Ordered by PR)
 
-Verified read-only against `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` (`truth_version = 10071910`, `ADAPTER_SCHEMA_VERSION = 3`, `optional_missing_tables = []`, `optional_table_issues = {}`):
-
-- **Existing Mimi Baseline (`config/extraction_schema.json`):** `51 / 51` tables present in DB (48 text-extractable + 3 `relation_only`: `unit_skill_data`, `unit_skill_data_rf`, `still`).
-- **New Materialized Tables in Kyouka `v1.0.136`:** `329` tables — **all 329 contain JP text** (`0` zero-JP tables), including **16 composite-PK tables** and **1 string-PK table** (`srt_action.action_name: TEXT`).
-- **Global MasterDB (`redive_en_mask.db`) Overlap:** `120 / 329` new tables exist in Global MasterDB.
-
-### 4.1 Complete Domain Triage & Phasing Matrix
-
-| Phase | Domain Bucket | Tables | JP Cells | Unique Strings (per-col sum) | Global DB Tables | Composite / Str PKs | Disposition |
-|---|---|---:|---:|---:|---:|---:|---|
-| **P1** | **Enemies, Bosses & Combat** | **26** | **36,970** | **2,303** | **5** | 1 / 0 | **Ship First** (with Phase 0 + BossDescFixup alignment) |
-| **P2A** | **Endgame Live Modes** (Dawn Labyrinth, Invasion, Mirage/Dimension, Zodiac, Hunt, Dome, Trial, Byway) | **37** | **6,687** | **1,690** | 0 | 3 / 0 | **Ship Next** (highest JP-only live gameplay ROI) |
-| **P2B** | **Dungeon, Clan Battle, Colosseum/Stadium, Travel, Training/6★** | **12** | **785** | **248** | **6** | 1 / 0 | **Ship Next** (tiny backlog, 50% Global overlap) |
-| **P2C** | **Core Systems, Missions, BattlePass, Gacha, Shop, Profile, Music, Notifs** | **63** | **26,210** | **12,011** | **40** | 4 / 0 | **Ship Next** (split 2C-1 Core/Missions/Gacha & 2C-2 Album/Music/Notifs; high Global yield) |
-| **P3** | **Events, Story Groups & Raids** (Hatsune, Shiori, Seven, Dear, Tower, Legion, SRE/MRE, Kaiser, Space, Sekai, ACN, Empress, Miroku) | **67** | **21,656** | **6,661** | **33** | 4 / 0 | **Later PR** (event archive & seasonal raid catalog) |
-| **P4** | **Minigames & Arcade** (ASM, TAQ, BSM, SRT incl. `srt_action`, SJR, PKB, NBB, PSY, CGG, FPC, OBTENT, NYX, OMP, sub-stories) | **88** | **17,682** | **15,550** | **25** | 3 / 1 | **Opt-In / Deferred** (low urgency, high unique count; exclude `srt_panel.reading`) |
-| **DEFER** | **Bytecode Drama Scripts** (`*_drama_script`, `*_drama`) | **28** | **3,656** | **3,615** | 6 | 0 / 0 | **Hold** (90–95% non-JP command params; needs predicate filter before ingestion) |
-| **EXCL** | **Duplicate Enhance Tables** (`equipment_enhance_rate`, `unique_equipment_enhance_rate`) | **2** | **1,818** | **1,082** | 2 | 0 / 0 | **Exclude** (duplicates `equipment_data` / `unique_equipment_data` + weapon-type metadata) |
-| **EXCL** | **Non-UI Dev Comments & Kanji Quiz Internals** (`voice_group`, `voice_group_chara`, `skip_monster_data`, `taq_kanji_list`, `taq_necessary_word`, `taq_incorrect_word`) | **6** | **9,258** | **3,922** | 3 | 0 / 0 | **Exclude** (dev labels, internal quest tags, single-kanji quiz keys that would poison XUAT) |
-| | **Total New Tables** | **329** | **124,722** | **47,082** | **120** | **16 / 1** | **+ 51 Baseline = 380 Tables** |
-
-### 4.2 Column-Level Exclusions Inside Admitted Tables
-- `music_list.kana` (523 rows): hiragana sort key (`ろすとぷりんせす`), never shown as translatable UI. Admit `music_list.list_name` only.
-- `srt_panel.reading` (Phase 4, 753 rows): Shiritori kana reading (`リンゴ`, `アップル`); translating breaks the kana-chain mechanic and collides globally. Admit `srt_panel.detail_text` only.
-- `unit_profile_display_override` (`unknown_3`, `unknown_4`): hold for Phase 2C-2 manual spot-check so unnamed Kyouka columns are verified before exposing to workers.
-
-### 4.3 Global MasterDB Column-Aliasing Findings (Verified Against `redive_en_mask.db`)
-| Derived DB Table | Derived Column | Global MasterDB Column | Derived Rows | Global PK Hits | Notes |
-|---|---|---|---:|---:|---|
-| `enemy_parameter` | `name_jp` | `name` | 25,625 | **5,540 (21.6%)** | Kyouka Wave 2 stores `name_jp` only; high free EN yield + shared-key propagation |
-| `actual_unit_background` | `unit_name_jp` | `unit_name` | 342 | Present | Real-world character names; keep excluded from Global import under Glossary v4 name rules |
-| `ailment_data` | `unknown_3` | `ailment_name` | 67 | Present | Status effect names (`スロウ`, `ヘイスト`, `麻痺`); Glossary v4 swap applies |
-| `gacha_data` | `pick_up_chara_text`, `tab_name` | *(absent in 2023 Global)* | 827 / 80 | 0 | Other 4 cols (`gacha_name`, `description`, `description_2`, `description_sp`) match Global directly |
-| `arcade_list` | `clan_chat_title` | *(absent in 2023 Global)* | 4 | 0 | `title`, `description` match Global directly |
-| `room_item_get_announcement` | `room_announcement_name` | *(absent in 2023 Global)* | 1 | 0 | JP-only column |
-
----
-
-## 5. Architecture & Dataflow Overview
-
-```mermaid
-flowchart TD
-    CDB["master_cdb_derived.db (380 tables, v3)"] --> PROV["readonly.py: inspect_kyouka_provenance()"]
-    SIDECAR["cdb_master_provenance.json (v3)"] --> PROV
-    PROV -->|"Hash/Contract mismatch or Required missing"| FAIL["Fail-Closed (SchemaDriftError / ProvenanceError)"]
-    PROV -->|"Valid; optional_missing / optional_table_issues"| EXT["extractor.py: extract_derived_db()"]
-    EXT -->|"Present tables"| UPSERT["Upsert ACTIVE entries + links (Composite & Str PK safe)"]
-    EXT -->|"Provenance-skipped optional tables"| PRESERVE["Preserve prior ACTIVE entries (DO NOT mark REMOVED)"]
-    EXT -->|"Unaccounted missing rows in present tables"| REMOVE["Mark truly absent rows REMOVED"]
-    UPSERT --> REL["relations.py: Playable + Enemy Skill Slot Graph"]
-    REL --> GM["global_masterdb.py: Column-Aliased Global Import (name_jp -> name)"]
-    REL --> MAT["materialize.py: v4 Unit Names + Deterministic Shadow Names"]
-    UPSERT --> OWN["ownership.py: Route Enemy Skills -> Enemies.txt"]
-    OWN --> EXP["exporter.py: Expand Enemy Skill {0} -> １..４ Literals"]
-    EXP --> OUT["0_MasterDB/Enemies.txt (+ Domain Catalogs)"]
-    OUT --> FIXUP["PriconneBossDescFixup.dll Rev 3 (Layer 1 & Layer 2, allowRegex=false)"]
-```
-
----
-
-## 6. Proposed Changes (By Component & Phase)
-
----
-
-### Phase 0 — Core Engine Hardening (Kyouka v3 Provenance, Optional-Skip Preservation, Composite/String PKs, Global Aliasing)
-
-#### [MODIFY] `src/mimi/extract/readonly.py`
-- Add a structured `KyoukaProvenanceReport` dataclass and `inspect_kyouka_provenance(db_path: Path, *, actual_sha256: str | None = None) -> KyoukaProvenanceReport` built on `load_full_kyouka_provenance()`:
-  - Parses and validates `adapter_schema_version` (supporting `2` and `3`), `adapter_contract_sha256`, `derived_db_sha256`, `truth_version`, `application_version`, `table_count`, `resolved_tables`, `optional_missing_tables`, `optional_table_issues`, and `warnings`.
-  - Computes `hash_verified: bool`, `skipped_optional_tables: dict[str, dict[str, str]]` (unifying `optional_missing_tables` and `optional_table_issues` with stage & reason), and `is_partial: bool` (`bool(skipped_optional_tables)`).
-  - Fails closed (`DatabaseSafetyError`) if `cdb_master_provenance.json` exists and is corrupt/unreadable or its `derived_db_sha256` disagrees with the on-disk DB SHA-256.
-- Enrich `load_kyouka_provenance()` summary to include `adapter_schema_version`, `adapter_contract_sha256`, `optional_missing_tables`, `optional_table_issues`, and `partial_build`.
-
-#### [MODIFY] `src/mimi/extract/extractor.py`
-- **Provenance validation & optional-table preservation:**
-  - Call `inspect_kyouka_provenance(derived_db_path, actual_sha256=db_sha)` at the start of `extract_derived_db()`.
-  - Partition absent schema tables into:
-    1. `required=True` -> raise `SchemaDriftError` (always fail closed).
-    2. `required=False` AND present in `prov.skipped_optional_tables` -> add to `preserved_optional_tables: set[str]`, emit explicit warning (`"Preserved prior ACTIVE entries for Kyouka-skipped optional table '<tbl>' (stage=..., reason=...)"`).
-    3. `required=False` AND absent from the DB contract (e.g., running Mimi against an older 51-table DB with an expanded schema) -> preserve prior entries and warn clearly (`"Optional table absent from derived DB: <tbl> (prior entries preserved)"`).
-  - **CRITICAL SAFEGUARD CHANGE to the `REMOVED` update:**
-    ```python
-    # Only mark prior ACTIVE entries as REMOVED if their source_table was actually
-    # processed (or explicitly retired from extraction_schema.json). Never mass-remove
-    # entries from an optional table that Kyouka skipped via savepoint isolation or
-    # that is absent in an older adapter build.
-    preserved_tables = set(absent_optional_tables)
-    removed_ids = [
-        (eid,)
-        for eid, (src_tbl, _sha, status) in prior_map.items()
-        if eid not in seen_ids
-        and status == "ACTIVE"
-        and src_tbl not in preserved_tables
-    ]
-    ```
-  - Record `skipped_optional_tables` and `preserved_optional_tables` in `snapshot_provenance["kyouka_optional_guard"]` and add `preserved_optional_tables: list[str]` to `ExtractResult`.
-- **Composite & String PK extraction hardening:**
-  - Preserve declared canonical `pk_columns` order in `ORDER BY` and `format_record_key()`.
-  - Guard against `None` PK values or PK values containing `\r`/`\n`.
-  - Ensure string PKs (`srt_action.action_name`) never assume integer coercion in `extractor.py`, `ownership.py`, `splitter.py`, or `global_masterdb.py`.
-- **Schema v3 support (`global_column`, explicit `context`):**
-  - Bump `config/extraction_schema.json` `schema_version` to `3` (backward-compatible reader for `2` and `3`).
-
-#### [MODIFY] `src/mimi/skill/provenance.py` & `src/mimi/cli.py`
-- Update `SkillDbProvenance` to record `optional_missing_tables`, `optional_table_issues`, and `partial_build`.
-- In `validate_skill_derived_db()`:
-  - Explicitly accept `adapter_schema_version in (2, 3)` (warn if `> 3`, fail if `< 2`).
-  - Include Kyouka `optional_table_issues["unit_skill_data_rf"]` stage/reason when `unit_skill_data_rf` fails the RF-completeness gate.
-  - Surface unrelated `optional_table_issues` as informational warnings without blocking `mimi skill`.
-- Clean up the unused interim F-01 guard (`guard_ordinary_extract_against_extended_skill_db` / `assert_no_extended_skill_columns`).
-
-#### [MODIFY] `src/mimi/extract/global_masterdb.py`
-- **Column Aliasing Support (`global_column`):**
-  - In `_load_source_table_map()`, resolve each schema field `fname` against `src_col = fname if fname in cols else str(fspec.get("global_column") or fname)` when querying both Global EN (`en_conn`) and Archive JP (`ajp_conn`), storing values under the canonical derived field key `fname`.
-  - Bump `GLOBAL_QUALITY_FILTER_VERSION` to `4` (or include resolved alias map in `compute_global_import_fingerprint()`) so `auto_sync()` refreshes Global imports once new tables & aliases land.
-- **Exclusion policy:**
-  - Allow `enemy_parameter.name_jp`, `tower_enemy_parameter.name`, `enemy_m_parts.name`, and `ailment_data.unknown_3` (with Glossary v4 avoid-swap applied automatically).
-  - Add `actual_unit_background.unit_name_jp` and `unlock_unit_condition.unit_name` to `DEFAULT_GLOBAL_EXCLUDE_FIELDS` (real-world character names governed by Glossary v4).
-
-#### [MODIFY] `src/mimi/glossary/contexts.py`
-- Keep `EXPLICIT_FIELD_CONTEXTS` synchronized with 100% of non-`relation_only` `(table, field)` pairs in `config/extraction_schema.json` (or support explicit per-field `"context"` in `extraction_schema.json` validated against `ALLOWED_CONTEXTS` with a strict pytest coverage gate).
-- Add `_FALLBACK_CATEGORY_CONTEXTS` entries for new categories (`DawnLabyrinth`, `ClanBattle`, `Dungeon`, `Colosseum`, `Dimension`, `BattlePass`, `Gacha`, `Guild`, `SystemUI`, `Music`, `Profile`, `Minigames`).
-- Keep `LITERAL_NAME_FIELDS` strictly restricted to standalone playable/character name fields.
-
----
-
-### Phase 1 — Enemies, Bosses, Combat & `PriconneBossDescFixup.dll` Rev 3 Export Alignment
-
-#### 6.1 Enemy Skill Graph & `{0}` Slot Resolution
+### PR 0.5 — Export Routing & Indexing Overhaul (51-Table Parity Baseline)
 
 #### [MODIFY] `src/mimi/extract/relations.py`
-- Extend `RelationGraph` with enemy skill ownership tracking (strictly separate from playable `skill_owners` so `Units/*.txt` consolidation is unchanged):
-  ```python
-  enemy_skill_owners: dict[int, set[int]] = field(default_factory=lambda: defaultdict(set))
-  enemy_skill_slots: dict[int, list[str]] = field(default_factory=lambda: defaultdict(list))
-  ```
-- During `_ingest_unit_skill_table()`: ingest `uid in graph.enemy_unit_ids` (not in `playable_unit_ids`) into `enemy_skill_owners` and `enemy_skill_slots`.
-- In `extractor.py`: attach `ctx["enemy_skill_slots"]`, `ctx["enemy_unit_ids"]` (capped preview), and `ctx["is_enemy_only_skill"] = True` for enemy-only `skill_data` rows.
+- Rename/document `UNIT_CONSOLIDATED_TABLES` as `UNIT_OWNED_TABLES` (keeping `UNIT_CONSOLIDATED_TABLES = UNIT_OWNED_TABLES` as a backward-compatible alias) so DB-level `owner_scope = 'SINGLE_UNIT'` and `primary_unit_id` stay **100% unchanged** for all 8 unit tables (`unit_data`, `unit_profile`, `unit_background`, `unique_equipment_data`, `unit_comments`, `room_unit_comments`, `skill_data`, `skill_action`). This guarantees zero regression in `splitter.py` unit-first workpacks and speaker voice attribution.
 
 #### [MODIFY] `src/mimi/xuat/ownership.py`
-- Route `skill_data` literal keys whose occurrences are exclusively `is_enemy_only_skill == True` to **`0_MasterDB/Enemies.txt`** (`category="Enemies"`) instead of `0_MasterDB/Z_Shared.txt`.
-- Keep playable-shared skills (e.g., Shadow clones sharing playable skill descriptions) in `Z_Shared.txt`.
+- Add explicit routing constants: `VOICE_ACTORS_REL_PATH`, `PROFILES_REL_PATH`, `LOCATIONS_REL_PATH`, `SKILLS_SHARED_REL_PATH`, `GUILDHOUSE_REL_PATH`.
+- Add `AUTHORITY_RANK` + `_select_authoritative_rep(rows)` replacing alphabetical `rep = eligible[0]`.
+- Rewrite `_determine_key_destination()` with deterministic precedence:
+  1. Dedicated field destinations (`unit_profile.voice` → `VoiceActors.txt`, `unit_background.bg_name` → `Locations.txt`, `unit_profile.{8 profile fields}` → `Profiles.txt`, `room_unit_comments.description` → `GuildHouse.txt` per G1/G2/G3).
+  2. Canonical playable `unit_data.unit_name` (unique playable owner or unique standard roster `100000 <= uid < 170000`) → `Units/<stem>.txt` regardless of Tier-3 secondary mentions or `90xxxx` guest duplicates.
+  3. Multi-unit IRL character names (`unit_background.unit_name`) → `Profiles.txt`.
+  4. Unit-file tables (`unit_data.comment`, `unit_comments.description`, `unique_equipment_data.*`, single-unit `skill_data.*`, + single-unit `room_unit_comments.description` if G2) → `Units/<stem>.txt`; shared playable `skill_data.*` → `Skills_Shared.txt`.
+  5. Single-category catalog keys → `0_MasterDB/<Category>.txt` (Tier-1/Tier-2 beats Tier-3).
+  6. Genuine cross-domain residuals + curated pattern rules → `Z_Shared.txt`.
+- Remove sparse-unit folding for canonical playable units (per Q-R2).
+- Fix per-file sorting so section identity precedes `record_group_key`, guaranteeing 1 header per section.
 
 #### [MODIFY] `src/mimi/xuat/exporter.py`
-- **Deterministic Export-Time `{0}` Slot Expansion for Enemy `skill_data.description` (`PriconneBossDescFixup` Rev 3 Compatibility):**
-  - For any literal `RoutedItem` where `source_table == "skill_data"`, `field_path == "description"`, `"{0}" in export_jp`, and `"{0}" in export_en`, with observed `main_skill_<N>` / `sp_skill_<N>` slots in `enemy_skill_slots`:
-    - Expand `{0}` for each observed slot index `N`:
-      - JP LHS: `{0}` -> full-width digit `１..４` (and optionally ASCII `1..4` per Q1).
-      - EN RHS: `{0}` -> ASCII digit `1..4`.
-    - Validate every expanded line through `escape_xuat_field`, `seen_literal_shas`, `_check_output_guards()`, and codec round-trip checks.
-    - Omit the unreachable raw `{0}` template line once expanded; warn and retain raw `{0}` only if no slot index is found in `unit_skill_data`.
-  - **Newline Safety Invariant:** Assert `unit_enemy_data.comment`, `enemy_comment_override.comment`, and `skill_data.description` are never in `newline_strip.lhs_fields` or `newline_strip.rhs_fields`.
+- Route shared whole-popup `skill_effects` (line 599) to `SKILLS_SHARED_REL_PATH` (`0_MasterDB/Skills_Shared.txt`) instead of `Z_Shared.txt`.
+- Treat dedicated field files (`Profiles.txt`, `VoiceActors.txt`, `Locations.txt`, `Skills_Shared.txt`, `GuildHouse.txt`) as `table.field`-sectioned files with single-header-per-section flushing.
+- Add export assertion preventing duplicate `// --- ... ---` section headers within any `ExportFilePlan`.
 
-#### 6.2 Deterministic Shadow Enemy Name Materialization (`ShadowRegex.txt` Replacement)
+---
+
+### PR 1 — Phase 0 (Kyouka v3 Provenance, Optional-Skip Preservation, Composite/String PKs, Global Aliasing) + Phase 1 (26 Enemies/Bosses/Combat Tables & `PriconneBossDescFixup` Rev 3 Alignment)
+
+#### 4.1 Phase 0 Core Engine Hardening
+
+#### [MODIFY] `src/mimi/extract/readonly.py`
+- Add `KyoukaProvenanceReport` + `inspect_kyouka_provenance(db_path, actual_sha256=...)` validating `adapter_schema_version in (2, 3)`, `derived_db_sha256`, `adapter_contract_sha256`, `optional_missing_tables`, and `optional_table_issues`. Fail closed on corrupt sidecar or hash mismatch; permissive warning fallback only when sidecar is absent.
+- Enrich `load_kyouka_provenance()` summary with `adapter_schema_version`, `adapter_contract_sha256`, `optional_missing_tables`, `optional_table_issues`, and `partial_build`.
+
+#### [MODIFY] `src/mimi/extract/extractor.py`, `src/mimi/workpack/splitter.py`, `src/mimi/workpack/materialize.py`
+- **Optional-Table `PRESERVE_LAST_KNOWN` Safeguard:**
+  - `required=True` absent table → raise `SchemaDriftError`.
+  - `required=False` absent table (listed in `optional_missing_tables`/`optional_table_issues` or absent in an older adapter build) → add to `preserved_optional_tables`, emit warning, and exclude `src_tbl in preserved_optional_tables` from the `presence_status = 'REMOVED'` update.
+  - Record `kyouka_optional_guard: {skipped_optional_tables, preserved_optional_tables}` in `snapshots.provenance_json` and `ExtractResult.preserved_optional_tables`.
+  - **`last_snapshot_id` Compatibility Fix (`splitter.py:405` & `materialize.py:118`):** Read `preserved_optional_tables` from the active snapshot's `provenance_json` and skip those entries with a warning instead of raising `GlossaryV4Error(code="snapshot_mismatch")`, while keeping existing translated rows exportable in `ownership.py`/`exporter.py`.
+- **Composite & String PK Hardening:** Enforce declared canonical `pk_columns` order in `ORDER BY` and `format_record_key()`, reject `None` or `\r`/`\n` in PK values, and ensure string PKs (`srt_action.action_name: TEXT`) never assume integer coercion.
+- **Schema v3:** Support `schema_version: 3` in `config/extraction_schema.json` with optional `global_column` and `context` metadata.
+
+#### [MODIFY] `src/mimi/skill/provenance.py` & `src/mimi/cli.py`
+- Update `SkillDbProvenance` and `validate_skill_derived_db()` to accept `adapter_schema_version in (2, 3)`, record `optional_missing_tables` / `optional_table_issues` / `partial_build`, surface Kyouka savepoint reason when `unit_skill_data_rf` fails, and remove the dead Slice 1A F-01 guard (`guard_ordinary_extract_against_extended_skill_db` / `assert_no_extended_skill_columns`).
+
+#### [MODIFY] `src/mimi/extract/global_masterdb.py`
+- Add `global_column` aliasing in `_load_source_table_map()` for both `en_conn` and `ajp_conn` (`enemy_parameter.name_jp -> name`, `actual_unit_background.unit_name_jp -> unit_name`, `ailment_data.unknown_3 -> ailment_name`).
+- Bump `GLOBAL_QUALITY_FILTER_VERSION = 4` so `auto_sync()` refreshes Global imports automatically.
+- Exclude `actual_unit_background.unit_name_jp` and `unlock_unit_condition.unit_name` in `DEFAULT_GLOBAL_EXCLUDE_FIELDS`.
+
+#### [MODIFY] `src/mimi/glossary/contexts.py`
+- Synchronize `EXPLICIT_FIELD_CONTEXTS` (plus optional per-field `"context"` validation from `extraction_schema.json`) with 100% coverage of all schema fields; add `_FALLBACK_CATEGORY_CONTEXTS` for new domains; keep `LITERAL_NAME_FIELDS` strictly restricted to standalone playable/character names.
+
+#### 4.2 Phase 1 — Enemies, Bosses, Combat (26 Tables) & `PriconneBossDescFixup` Rev 3 Alignment
+
+#### [MODIFY] `src/mimi/extract/relations.py`
+- Add `enemy_skill_owners` and `enemy_skill_slots` on `RelationGraph` (separate from playable `skill_owners`), populated from `unit_skill_data` for `unit_enemy_data` units; attach `enemy_skill_slots`, `enemy_unit_ids`, and `is_enemy_only_skill` in `extractor.py`.
+
+#### [MODIFY] `src/mimi/xuat/ownership.py` & `src/mimi/xuat/exporter.py`
+- Route enemy-only `skill_data` literals to **`0_MasterDB/Enemies.txt`** (while playable-shared skills route to `0_MasterDB/Skills_Shared.txt`).
+- **Export-Time `【スキル{0}】` Slot Expansion:** For enemy `skill_data.description` entries containing `{0}`, expand `{0}` deterministically for each observed `main_skill_<N>` / `sp_skill_<N>` slot (`１..４` full-width on JP LHS, `1..4` ASCII on EN RHS), omit the unreachable raw `{0}` key once expanded, validate through codec + `_check_output_guards()`, and warn if no slot is found.
+- Assert `unit_enemy_data.comment`, `enemy_comment_override.comment`, and `skill_data.description` are never in `newline_strip.lhs_fields` or `rhs_fields`.
 
 #### [MODIFY] `src/mimi/workpack/materialize.py`
-- Add `materialize_v4_shadow_names(store: WorkspaceStore, *, snapshot_id: int)` (if Q3 approved):
-  - Matches active enemy-name rows whose `decoded_jp` equals `<avatar_jp>のシャドウ` (or `<avatar_jp>のシャドウ(モード1)`) where `avatar_jp` uniquely resolves in Glossary v4 `resolved_units` with no `display_issue`.
-  - Materializes `f"{disp}'s Shadow"` (and `f"{disp}'s Shadow (Mode 1)"`) with `status = 'REVIEWED'`, `origin = 'glossary_v4_shadow_deterministic'`, respecting protected `APPROVED`/human rows.
-  - Deterministically covers **358–370 of 378 unique Shadow enemy names** with zero LLM cost.
+- Add `materialize_v4_shadow_names()` (invoked alongside `materialize_v4_unit_names()` in `auto_sync` & `materialize-names`): deterministically materializes `<avatar_jp>のシャドウ` → `<DisplayEN>'s Shadow` and `<avatar_jp>のシャドウ(モード1)` → `<DisplayEN>'s Shadow (Mode 1)` (`origin = 'glossary_v4_shadow_deterministic'`, `status = 'REVIEWED'`, respecting protected `APPROVED`/human rows) — covering 358–370 of 378 unique Shadow names with zero LLM spend.
 
-#### 6.3 Phase 1 Table Additions (`config/extraction_schema.json`)
+#### [MODIFY] `config/extraction_schema.json`
+Add the **26 Phase 1 tables** (`required: false`):
+- Enemy parameters & parts (16): `enemy_parameter` (`name_jp`, `global_column: "name"`), `enemy_m_parts` (`name`, context=`ui`), `enemy_tag_setting` (`name`), `tower_enemy_parameter`, `seven_enemy_parameter`, `labyrinth_enemy_parameter`, `invasion_enemy_parameter`, `hunt_enemy_parameter`, `zodiac_enemy_parameter`, `mirage_enemy_parameter`, `sre_enemy_parameter`, `mre_enemy_parameter`, `acn_enemy_parameter`, `empress_enemy_parameter`, `sekai_enemy_parameter`, `secret_dungeon_enemy_info` (composite PK `["floor_num", "dungeon_area_id"]`).
+- Boss extra effects & combat/skill metadata (10): `hatsune_boss_extra_effect` (`detail`, `decode_literal_newline: true`), `seven_boss_extra_effect` (`detail`, `decode_literal_newline: true`), `environment_skill_detail` (`name`, `description`), `labyrinth_skill_action_replace` (`description`), `spskill_label_data` (`normal_label_text`, `sp_label_text`), `quest_guide_skill_description` (`description`), `ailment_data` (`unknown_3`, `global_column: "ailment_name"`), `param_type` (`parameter_name`), `team_skill_title` (`title_text`), `talent_skill_title` (`title_text`).
 
-Add the **26 Phase 1 Enemies / Bosses / Combat tables** (all `required: false`):
-
-| Table | PK | Fields | `decode_literal_newline` | Category / File Stem | Glossary Context | Global Alias / Notes |
-|---|---|---|---|---|---|---|
-| `enemy_parameter` | `["enemy_id"]` | `name_jp` | `false` | `Enemies` | `unit_name` | `global_column: "name"` (5,540 Global PK hits) |
-| `enemy_m_parts` | `["enemy_id"]` | `name` | `false` | `Enemies` | `ui` | Multi-target boss stage/instance labels (42 Global hits) |
-| `enemy_tag_setting` | `["tag_id"]` | `name` | `false` | `Enemies` | `ui` | Enemy trait tags (`物理`, `魔法`, `アタッカー`) |
-| `tower_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 4,717 rows / 190 uniq (2,211 Global PK hits) |
-| `seven_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 685 rows / 127 uniq |
-| `labyrinth_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 2,385 rows / 133 uniq |
-| `invasion_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 293 rows / 27 uniq |
-| `hunt_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 264 rows / 122 uniq |
-| `zodiac_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 108 rows / 62 uniq |
-| `mirage_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 119 rows / 25 uniq |
-| `sre_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 139 rows / 61 uniq |
-| `mre_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 12 rows / 3 uniq |
-| `acn_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 13 rows / 11 uniq |
-| `empress_enemy_parameter` | `["enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 2 rows / 1 uniq |
-| `sekai_enemy_parameter` | `["sekai_enemy_id"]` | `name` | `false` | `Enemies` | `unit_name` | 6 rows / 3 uniq |
-| `secret_dungeon_enemy_info` | `["floor_num", "dungeon_area_id"]` | `enemy_name` | `false` | `Enemies` | `unit_name` | Composite PK; 85 rows / 41 uniq |
-| `hatsune_boss_extra_effect` | `["id"]` | `detail` | `true` | `Enemies` | `ui` | 389 rows / 39 uniq (literal `\n`) |
-| `seven_boss_extra_effect` | `["id"]` | `detail` | `true` | `Enemies` | `ui` | 486 rows / 19 uniq (literal `\n`) |
-| `environment_skill_detail` | `["id"]` | `name`, `description` | `false`, `true` | `Enemies` | `ui` | 14 rows / 13 + 14 uniq |
-| `labyrinth_skill_action_replace` | `["action_id"]` | `description` | `true` | `Enemies` | `ui` | 5 rows / 2 uniq |
-| `spskill_label_data` | `["unit_id"]` | `normal_label_text`, `sp_label_text` | `false`, `false` | `Skills` | `ui` | 64 rows / 1 + 12 uniq |
-| `quest_guide_skill_description` | `["id"]` | `description` | `true` | `Skills` | `ui` | 3 rows / 3 uniq |
-| `ailment_data` | `["ailment_id"]` | `unknown_3` | `false` | `Skills` | `ui` | `global_column: "ailment_name"`; 67 rows / 57 uniq |
-| `param_type` | `["parameter_type"]` | `parameter_name` | `false` | `Skills` | `ui` | 26 rows / 26 uniq |
-| `team_skill_title` | `["title_id"]` | `title_text` | `false` | `Skills` | `ui` | 25 rows / 25 uniq |
-| `talent_skill_title` | `["title_id"]` | `title_text` | `false` | `Skills` | `ui` | 22 rows / 22 uniq |
-
-#### 6.4 Boss Coverage & Regex-Retirement Diagnostic Tool
-
-#### [NEW] `src/mimi/audit/boss_coverage.py` & [MODIFY] `src/mimi/cli.py`
-- Add read-only command `mimi audit-boss-coverage [--json]` emitting `reports/boss_desc_coverage.{json,md}`:
-  - Reports exact translated vs pending unique literal counts for `unit_enemy_data.comment`, `enemy_comment_override.comment`, enemy `skill_data.description` (including `{0}` slot-expanded keys), enemy/Shadow names, and boss extra effects.
-  - Cross-checks `0_MasterDB/Enemies.txt` against unmanaged `Enemy/BossDesc.txt`, `Enemy/MobsRegex.txt`, and `Enemy/ShadowRegex.txt` to report cross-file conflicts, non-splitter literals needing disposition, and any boss translation exceeding `MaxCharactersPerTranslation` (`2000`).
+#### [NEW] `src/mimi/audit/boss_coverage.py` & `src/mimi/cli.py`
+- Read-only `mimi audit-boss-coverage [--json]` command emitting `reports/boss_desc_coverage.{json,md}`: exact literal coverage for boss comments/overrides/enemy skills/Shadow names, cross-file conflict report (`Enemies.txt` vs `Enemy/BossDesc.txt`), remaining `MobsRegex.txt`/`ShadowRegex.txt` disposition checklist, and `MaxCharactersPerTranslation` (2000) safety audit.
 
 ---
 
-### Phase 2 — High-Value Live Gameplay Domains (PR 2)
+### PR 2 & PR 3 — Remaining Verified Gameplay Domains
 
-Add the **112 Phase 2 tables** across dedicated `0_MasterDB/<Category>.txt` catalogs:
-- **Phase 2A — Endgame Live Modes (`37` tables, `1,690` unique strings):** `DawnLabyrinth` (12 tables), `Dimension` (Invasion/Mirage/Zodiac/Hunt: 18 tables), `Dome`/`TrialBattle`/`Byway` (7 tables).
-- **Phase 2B — Dungeon, Clan Battle, Stadium/Colosseum & Travel (`12` tables, `248` unique strings):** `Dungeon` (3), `ClanBattle` (`clan_battle_period` composite PK), `Colosseum` (1), `Quests` (7).
-- **Phase 2C — Core Systems, Missions, BattlePass, Gacha, Shop, Profile & Music (`63` tables, `12,011` unique strings, 40 Global DB tables):** `Missions` (11), `BattlePass` (3), `Gacha` (6), `SystemUI` (23), `Profile` (18), `Music` (2, excluding `music_list.kana`).
-
-### Phase 3 & Phase 4 — Events/Raids & Minigames (PR 3 / Opt-In)
-- **Phase 3 (`67` tables):** Events (`hatsune_*`, `shiori_*`, `seven_*`, `dear_*`, `story_data`, `event_story_data`, `tower_story_data`) and Raids (`legion_*`, `sre_*`, `mre_*`, `kaiser_*`, `space_*`, `sekai_*`, `acn_*`, `empress_*`, `miroku_*`, `sfc_*`, `sd_navi_comment`).
-- **Phase 4 (`88` tables, opt-in):** Arcade/Minigames including **`srt_action`** (`action_name: TEXT` string PK) and `srt_panel.detail_text` (excluding `srt_panel.reading`).
-- **Permanent Exclusions (`8` tables) & Held Drama Bytecode (`28` tables):** Recorded explicitly in schema ledger so future audits never re-add them accidentally.
+| PR | Phase | Tables | JP Cells | Unique Strings | Global DB Tables | Key New Catalog Files |
+|---|---|---:|---:|---:|---:|---|
+| **PR 2** | **2A Endgame Live Modes** | 37 | 6,687 | 1,690 | 0 | `DawnLabyrinth.txt`, `Dimension.txt`, `Dome.txt`, `TrialBattle.txt`, `Byway.txt` |
+| **PR 2** | **2B Dungeon / Clan / Colosseum / Travel** | 12 | 785 | 248 | 6 | `Dungeon.txt`, `ClanBattle.txt`, `Colosseum.txt`, `Quests.txt` |
+| **PR 2** | **2C Core Systems / Missions / Pass / Gacha / Profile / Music** | 63 | 26,210 | 12,011 | 40 | `Missions.txt`, `BattlePass.txt`, `Gacha.txt`, `SystemUI.txt`, `Profiles.txt`, `Music.txt` (excl. `kana`) |
+| **PR 3** | **3 Events, Story Groups & Raids** | 67 | 21,656 | 6,661 | 33 | `Events.txt`, `StoryTitles.txt`, `Raids.txt` |
+| **Opt-in** | **4 Minigames & Arcade** (incl. `srt_action` string PK; excl. `srt_panel.reading`) | 88 | 17,682 | 15,550 | 25 | `Minigames.txt` |
+| **Excluded / Held** | 8 Permanent Exclusions + 28 Drama Bytecode Scripts | 36 | 14,732 | 8,619 | 11 | Intentionally omitted (documented in schema ledger) |
 
 ---
 
-## 7. Verification Plan
+## 5. Verification Plan
 
-### Automated Tests (Synthetic Fixtures — Zero Real JP Text Committed)
+### PR 0.5 Automated & Real-DB Verification
+1. **`tests/test_export_routing_and_indexing.py` [NEW]:**
+   - Authoritative table precedence (`unit_data` beats `emblem_data`/`unit_background`/`caravan_buddy`; `skill_data` beats minor refs).
+   - Playable `unit_data.unit_name` stays in `Units/<Unit>_<ID>.txt` even with `90xxxx` guest duplicates (`100101` + `900103`), while true multi-unit/NPC names (`主人公`, summons) stay in `Z_Shared.txt`.
+   - Dedicated routing for `VoiceActors.txt`, `Profiles.txt` (+ multi-unit `unit_background.unit_name`), `Locations.txt`, `Skills_Shared.txt` (including shared `skill_effects`), and `GuildHouse.txt` (per G1/G2/G3).
+   - **Zero duplicate `// --- ... ---` section headers** invariant across every emitted file.
+   - **Workpack & Speaker Attribution Regression:** Assert `room_unit_comments`, `unit_profile`, and `unit_background` retain `owner_scope = 'SINGLE_UNIT'` and `primary_unit_id` in `mimi.db`, so `split_workpacks(unit_first=True)` is 100% unaffected.
+   - **Cold-Reset & Upgrade Migration Test:** Simulate exporting old layout → upgrading to new layout (`compute_managed_orphans()` cleans old files cleanly) → deleting `mimi.db` → running `bootstrap_from_managed_tree()` → assert 100% ordinary & skill restoration, plus `sync_manual_edits()` on a dedicated file (`Profiles.txt` / `VoiceActors.txt`).
+2. **Disposable Live Key-Parity Check:** Stage export on a disposable copy of `data/mimi.db` before vs after PR 0.5 and assert **exact 100% key/value set equality** across `0_MasterDB/` (`Z_Shared.txt` drops from 926 lines / 373 headers to ~90–96 lines / <15 headers).
+
+### PR 1 Automated & Real-DB Verification
 1. **`tests/test_kyouka_v3_provenance_and_pks.py` [NEW]:**
-   - `inspect_kyouka_provenance()` for `adapter_schema_version = 3`, SHA-256 verification, `optional_missing_tables`, `optional_table_issues`, and fail-closed errors.
-   - Optional-skip preservation vs true row-level `REMOVED` regression tests.
-   - Composite PK (`secret_dungeon_enemy_info`, `clan_battle_period`) and string PK (`srt_action`) end-to-end extract -> Global import -> split -> import -> export -> `exclude_entries` tests.
-   - Global MasterDB column aliasing (`enemy_parameter.name_jp -> name`, `ailment_data.unknown_3 -> ailment_name`).
-   - `EXPLICIT_FIELD_CONTEXTS` 100% coverage & BossDescFixup newline-preservation invariant tests.
+   - `inspect_kyouka_provenance()` for v3, SHA-256 mismatch fail-closed, corrupt JSON fail-closed, permissive absent-sidecar fallback.
+   - Optional-table `PRESERVE_LAST_KNOWN` vs true row-level `REMOVED`, **plus `split_workpacks()` & `materialize_v4_unit_names()` non-crash verification when preserved rows have older `last_snapshot_id`**.
+   - Composite PK (`secret_dungeon_enemy_info`, `clan_battle_period`) & string PK (`srt_action`) full pipeline round-trip + `exclude_entries` matching.
+   - Global MasterDB `global_column` aliasing (`enemy_parameter.name_jp -> name`, `ailment_data.unknown_3 -> ailment_name`).
+   - `EXPLICIT_FIELD_CONTEXTS` 100% coverage & BossDescFixup newline-preservation invariants.
 2. **`tests/test_boss_desc_alignment.py` [NEW]:**
-   - Enemy-only `skill_data` routing to `0_MasterDB/Enemies.txt` vs playable-shared `Z_Shared.txt` vs single-unit `Units/*.txt`.
-   - Export-time `{0}` slot expansion (`main_skill_1..4` -> `１..４` / `1..4`) with zero raw `{0}` leaks and codec round-trip verification.
-   - Deterministic Shadow name materialization (`<UnitJP>のシャドウ` -> `<DisplayEN>'s Shadow`) respecting protected `APPROVED`/human rows.
-   - `audit-boss-coverage` report generation on synthetic conflicts and length checks.
-3. **Regression & Lint:**
+   - Enemy-only `skill_data` → `Enemies.txt` vs playable-shared → `Skills_Shared.txt` vs single-unit playable → `Units/<Unit>.txt`.
+   - Export-time `【スキル{0}】` → `【スキル１】..【スキル４】` slot expansion with zero raw `{0}` leaks.
+   - Deterministic Shadow name materialization (`<UnitJP>のシャドウ` → `<DisplayEN>'s Shadow`) respecting protected `APPROVED`/human rows.
+   - `audit-boss-coverage` report & 2,000-char ceiling check.
+3. **Regression & Disposable Live Sync:**
    - `pytest -q`, `python -m compileall -q src tests`, `ruff check src tests`.
-
-### Manual & Disposable Real-DB Verification (Read-Only on Live DBs & `PriconneRe-TL`)
-1. Run disposable workspace sync against `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` (380 tables, v1.0.136) + `GlobalMasterData/20230330/redive_en_mask.db` + `C:\[Gacha]\PriconneRe-TL\docs\glossary`:
-   - Confirm clean extraction (`adapter_schema_version = 3`, `preserved_optional_tables = []`), Global alias hits (`enemy_parameter` ~5,540 PK hits, `tower_enemy_parameter` ~2,211), Shadow materialization (~358–370 names), staged `0_MasterDB/Enemies.txt` with expanded `【スキル１】`..`【スキル４】` literals, and `mimi audit-boss-coverage` output.
-2. **Client Verification Gate (Outside Mimi):**
-   - Run `PriconneBossDescFixup.dll` Rev 3 in `Observe` mode on a modern boss to confirm plate boundaries and `{0}` digit width, then validate active mode with staged `0_MasterDB/Enemies.txt` before retiring `MobsRegex.txt` or `ShadowRegex.txt`.
+   - Disposable sync against live `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` (380 tables, v1.0.136) + `GlobalMasterData/20230330/redive_en_mask.db` + `C:\[Gacha]\PriconneRe-TL\docs\glossary`, verifying staged `Enemies.txt` and `mimi audit-boss-coverage` before any live client `PriconneBossDescFixup` Observe/Active run.
