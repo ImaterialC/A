@@ -20,23 +20,27 @@ Give ADV story translators canonical terms and character voices from Glossary v4
 
 At the Misora pin, `story_packet.py` imports the desktop loader and speaker resolver directly. Its bundle opener also imports legacy code through `story_batch.extract`. Both `story_apply.py` and `story_workflow.py` use `story_batch.models`. Removing the batch package first would break ADV.
 
-## Proposed worker contract
+## ADV worker contract
 
 Follow the [upstream contract](https://github.com/ImaterialC/PriconneRe-TL/blob/b3b12dedc33a9ba6d0c340cfe92c627c94198b7f/docs/glossary/CONTRACT.md). Create an `Assignment` on the host for each batch. Send only `payload()` with opaque IDs. Keep the original keys, segment map, native breaks and restoration ledger local. An unmasked v2 exchange would require a separate upstream contract.
 
-For example, a Japanese name in segment 1 might read better in English in segment 2. Today `story_worker.canonical_error` checks the whole box. Upstream `finish()` evaluates one ID at a time.
+**Mask each segment separately for the initial ADV rollout.** Keep a name token from segment 1 in segment 1 even when English word order favors segment 2. Hold cross-segment moves for review. The existing whole-box check in `story_worker.canonical_error` cannot enforce this alone.
 
-| Proposed boundary | Consequence for that name |
-|---|---|
-| One ID per translatable segment or smaller single-line span | Keep the token in segment 1. Hold a move across IDs for review. |
-| One ID for the box | Allow movement within the box, but design and validate a reversible encoding for boundaries and native breaks first. |
+Proposed host flow for one episode:
 
-Rebuild the assignment from the same inputs before applying a reply. Run `finish()` locally before Misora checks restored text for residual tokens, variables, ruby pairs and line breaks. Surface gaps and review flags. Block installation on holds or changed inputs.
+1. Map each opaque ID to its exact box, record and segment or separate metadata field. Split multiline text into single-line spans only where protected content stays intact. Preserve blank spans and breaks locally. Hold any unrepresentable input.
+2. Reject missing, duplicate or unexpected IDs. Rebuild the assignment from the bound inputs. Check token ownership per ID and call `finish()` with the original key. Keep flags and gaps visible for review.
+3. Reassemble in source order and check restored text for residual tokens, variables, ruby pairs and native breaks. Block episode installation on holds or changed inputs. Test a moved token even when the box-wide token count is unchanged.
+
+## Speaker evidence
+
+The upstream contract separates the speaker from a name mentioned in the text. Require evidence tied to the specific line before assigning a voice or speaker-dependent rule. Scene membership, nearby lines, a label alone and numeric prefixes cannot prove identity. Keep narration and choices unattributed unless separately established.
+
+The cast audit distinguishes base Rin from Deremas Rin (unit `112501`, owner `1191`). A bare Rin label with only scene evidence stays ambiguous. Omit speaker and unit from `Assignment.add` in that case. Unrelated terms can still match. The proposed pilot records ambiguous lines for review and continues without a voice unless another check requires a hold.
 
 ## Open questions
 
-- Should the masked ADV pilot keep tokens within each segment or allow movement across a box?
-- What evidence identifies a speaker when labels are ambiguous, a crossover shares a name or only the scene cast is known?
+- Should ambiguous dialogue proceed without a voice and with a review flag, or wait for confirmed attribution before installation?
 - Which operations require a pinned `master_cdb_derived.db`, and what should happen if it is absent or changes?
 - Which legacy commands or saved jobs still need a migration path before retirement?
 
