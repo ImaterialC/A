@@ -14,7 +14,7 @@
 - Global import considered 14,972 candidates and imported 14,701 primary keys. It propagated 4,646 rows, recorded 184 semantic drift cases and excluded 53 rows for quality. Reasons were missing_popup_newlines 28, american_time_or_timezone 22, question_mark_placeholder 2 and crushed_extended_ellipsis 1.
 - Verified JP-gated Deremas, Christmas and Ooedo variants, Global NBSP normalization and preservation of pure star spacing. Placeholder question marks were excluded while legitimate three-mark JP text remained valid.
 - Unlimited agent dispatch produced 1,933 ordinary and 364 skill packs with 32,070 unique representatives, including all 1,372 expected skill IDs. Character skill packs followed their ordinary packs and shared skills came last. A separate capped workspace produced two packs with 14 entries.
-- Verified nearest-rank Global hints for Kitty Kapow++ and Maho-Maho Healing++ source names. Fresh worker subprocesses emitted one batch rule, printed the next step without repeating the rule, advanced held windows to `rem=0`, and reported wire aliases without internal IDs. Invented bracket tokens were rejected. Mechanical normalization preserved tags and flair while handling brackets and NBSP.
+- Verified nearest-rank Global hints for the two ++ skill names. Fresh worker subprocesses emitted one batch rule, printed the next step without repeating the rule, advanced held windows to `rem=0`, and reported wire aliases without internal IDs. Invented bracket tokens were rejected. Mechanical normalization preserved tags and flair while handling brackets and NBSP.
 
 ## Handoff
 
