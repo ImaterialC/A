@@ -165,3 +165,14 @@ Every r/sr row migrated. A dash identifies a family outside the original registr
 |svd_story|–|–|–|8|8|0|0|
 |shadow_effect|–|–|–|80|74|6|0|
 |mastery_slot|–|–|–|320|320|0|0|
+
+
+## Chores verification update
+
+- Added `tests/test_pr5b_deterministic_materializer.py` for finite rule parsing, protected owners, exact-field matching and linked/numbered dependencies. Updated the PR4A/PR4B tests and isolated test configuration handling in `tests/conftest.py`.
+- Scoped Ruff passed on the implementation and changed tests. Targeted tests passed (**31 passed**). Active full suite passed (**175 passed**) with `tests/archive` excluded. The requested unfiltered full pytest command failed during collection: **23 archived v2/v3 modules** import removed legacy APIs (`mimi.extract.glossary_sync`, `glossary_v3`, and related modules). No active test failure was reported.
+- Repeated a cold/warm `auto_sync()` in a temporary workspace using the live derived DB, copied glossary and Global source DB. The source inputs and normal workspace stayed read-only. Cold materialized 7,730 canonical v4 names/shadows plus the finite literal output; warm materialized **0** and kept ordinary pending at **69,469**. Warm reported no Global re-import.
+- Independent technical validation covered **59,017** reviewed/approved deterministic and Global rows: **0 errors**, **0** divergent shared-key groups. Materializer family counters showed **0 invalid** and **0 stale**; updated linked-base matching reduced waiting-for-base to **7,661**.
+- Preserved the pre-existing local `config/default_config.json` edit. The audit used the repository HEAD config with isolated newline-field overrides.
+
+The full pytest gate is not green because legacy archive tests are still collected by the repository's current pytest configuration. Source changes remain uncommitted and unmerged; do not merge until the collection blocker is explicitly resolved and the required full pytest gate passes.
