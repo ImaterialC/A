@@ -1,7 +1,7 @@
 # Leave-it-to-Mimi — PR 5B Draft Implementation Plan (Deterministic Literal Materializer vs. Runtime XUAT Regex)
 
 **Date:** 2026-12-25  
-**Status** — Draft v2 for review. Read-only findings below guide the implementation audit.
+**Status** — Draft v3 for approval. The user selected same-dispatch deferral. All measurements below are read-only.
 **Target Repo & Base:** `ImaterialC/Leave-it-to-Mimi` `main` @ `5c764ea0d4cfbb7ed20895ea5a40d737297c9c1b` *(includes merged PR 5A BossDesc Rev 4 Formatter, 345/380 tables, 164 pytest passed)*  
 **Target Branch:** `feat/deterministic-literal-materializer-p5b`  
 **References:**
@@ -32,12 +32,21 @@ The census searched nonempty decoded fields from the derived DB under the extrac
 
 **Use verified name sources.** Global has 112 matching IDs for the 378 full Shadow comments, four for the four name-only comments and 111 for 358 bond emblems. All matching English rows follow the proposed formats. For 1,306 of 1,322 main quest stages, the numbered area title matches the captured base and area ID. Use a trusted area translation only after verifying the prefix and JP match. Leave the 16 whitespace mismatches unresolved unless independently verified.
 
-### Open question about dispatch
+### Agreed workpack behavior
 
-All 1,547 BSM bonuses refer to 17 distinct names across 129 part records. For example, `オムレツに<1>HP+10%` requires a trusted English name for `オムレツ` and must preserve `<1>`. Sorting alone can still send both rows to workers when `auto_start()` builds an unlimited batch.
+**Defer a derivative only when the same automatic dispatch includes its unambiguous base.** A dispatch can contain multiple packs. All 1,547 BSM bonuses refer to 17 distinct names across 129 part records. For example, `オムレツに<1>HP+10%` depends on the English name for `オムレツ`.
 
-- **Proposed** — Defer a dependent only if its unambiguous base is selected in the same automatic dispatch. Keep the row pending in status and reevaluate after collection. If a filter or limit excludes the base, leave the dependent eligible. Avoid a general scheduler.
-- **Alternative** — Keep dispatch membership unchanged and prioritize bases where practical. This is simpler, but workers may translate derivatives before the bases return.
+| What happens to the base | What Mimi does with the bonus |
+|---|---|
+| A current, trusted English name already exists | Materialize the bonus with the exact `<1>` tag before splitting. |
+| The worker receives the base in this dispatch | Omit the bonus from this dispatch only. Keep it pending and count it as deferred. |
+| A unit, category, entry or pack limit excludes the base | Keep the bonus eligible under the ordinary filters. |
+| Collection accepts a reviewed, technically valid base | Resolve the bonus before the next dispatch. |
+| Collection fails, the answer remains a draft, or names disagree | Keep it pending and reconsider it at the next selection. Never infer the name. |
+
+**Apply the decision before binding.** [auto_start](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/5c764ea0d4cfbb7ed20895ea5a40d737297c9c1b/src/mimi/ops/auto_flow.py#L603-L627) sets an entry limit, then [verify_generation](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/5c764ea0d4cfbb7ed20895ea5a40d737297c9c1b/src/mimi/ops/manifest.py#L440-L453) separately caps ordinary packs. Pass that cap into [split_workpacks](https://github.com/ImaterialC/Leave-it-to-Mimi/blob/5c764ea0d4cfbb7ed20895ea5a40d737297c9c1b/src/mimi/workpack/splitter.py#L654-L761) for automatic dispatch. Use the final filtered, deduplicated chunks within the quota, including character limits, before creating bindings. For unlimited mode use all selected chunks.
+
+Reuse the finite rules to identify direct dependencies. Keep the base in the selection, preserve linked entries as a group and drop empty chunks. Do not refill from outside the selected quota. Leave ambiguous, cyclic or uncertain cases eligible. Do not change manual splitting, the worker protocol, manifest validation or pending counts.
 
 ## 1. Core Architectural Principle (Zero-Overengineering Boundary)
 
@@ -47,7 +56,7 @@ Why this is both simpler and faster in-game:
 1. **XUAT runtime cost:** Exact literals resolve in expected `O(1)` hash lookups and short-circuit before regexes run. Standard `r:` rules scan linearly (`O(R)`) on cache misses; `sr:` rules scan linearly in reverse order with **no failed-input cache** and recursively re-enter translation lookup.
 2. **XUAT recursion limit:** Default `MaxTextParserRecursion=1` disables nested multi-layer `sr:` chains at runtime.
 3. **Table-scope safety:** `Z_Shared.txt` regexes match globally across the entire game UI (ignoring `target_tables`/`target_fields`). Materialized literals apply strictly to exact full Japanese keys and stay inside their authoritative domain files (`Items.txt`, `Equipment.txt`, `Missions.txt`, `Enemies.txt`, `StoryTitles.txt`, `Minigames.txt`, etc.).
-4. **Automatic future-proofing:** Whenever Cygames adds new rows in a MasterDB update, `auto_sync()` extracts the delta and the materializer immediately populates exact literals for every new matching row with **0 AI tokens**.
+4. **Updates.** On a new extraction, generate validated literals for recognized rows with trusted inputs. Missing bases stay pending.
 
 ### Explicitly OUT of Scope (Do NOT Overengineer)
 - **NO** multi-group `dict_capture_groups` engine or 2-pass nested `sr:` fixpoint in `src/mimi/xuat/patterns.py`.
@@ -80,7 +89,7 @@ Instead of running a separate full-table `SELECT` per family on every `auto_sync
 Establish one unambiguous precedence hierarchy so `auto_sync()` never oscillates or churns `translation_history`:
 
 1. **`APPROVED` / `origin == "human"`** (never overwritten)
-2. **Up-to-date `worker_*` AI translations** (never overwritten by materializer)
+2. **Current `worker_*` translations**, including drafts, remain protected during materialization and Global import.
 3. **`V4_AUTHORITATIVE_ORIGINS`** (`glossary_v4_deterministic`, `glossary_v4_shadow_deterministic` — Glossary v4 names, Shadow names, Shadow comments, `<Unit>の絆` emblems):
    - Runs **before** `import_global_masterdb()`.
    - **Protected inside `import_global_masterdb()`** (both per-row and in shared-key divergence checks) whenever `tl_source_sha256 == live_source_sha256`, so Global import never overwrites Glossary v4 Shadow names/comments/emblems.
@@ -116,13 +125,13 @@ Keep the template handlers **data-driven and compact** in a small dedicated modu
    - **BSM Parts Bonus (`bsm_parts_bonus.description`, 1,547 rows):** `<PartName>に<1>HP+N%` and `<PartName>に<0>攻撃力+N%` (resolving `<PartName>` from `bsm_parts.name`).
    - **Event/Shiori Quest Stages (`hatsune_quest`, `shiori_quest`, `quest_data`), Story Episode Titles (`story_detail`, `event_story_detail`, `seven_story_data`, `tower_story_detail`), Event Boss Missions & Emblems (`hatsune_stationary_mission_data`, `emblem_data` with `VERY HARD` before `HARD`), Labyrinth Guild Missions & Select Signs, Recipe Descriptions (`item_data`).**
    - **Unresolved base reporting (Honest, Zero-Hiding):** Any Tier-B row whose base literal is not yet translated stays `UNTRANSLATED` (never hidden from `pending`), and the materializer reports a concise `waiting_for_base` counter so operators know how many rows will auto-materialize as soon as their base terms are translated.
-   - **Simple Priority Ordering in `splitter.py` (Optional, <= 15 LOC):** If trivial and clean, ensure base tables (`equipment_data.equipment_name`, `bsm_parts.name`, etc.) naturally sort ahead of their derived rows (or check if existing `table_order` / `field_order` already puts `equipment_name` before `description` and `bsm_parts` before `bsm_parts_bonus` — verify first before adding any new code!).
+   - **Automatic dispatch.** Apply the agreed workpack behavior above in `auto_flow.py` and `splitter.py`. Track `deferred` separately from `waiting_for_base`. A deferred row still counts as pending.
 
 3. **Audit & Trim `config/pattern_rules.json` (Shrink Runtime XUAT Regex Overhead):**
    - Empirically classify all **53 existing rules** in `config/pattern_rules.json`:
      - Migrate finite MasterDB rules into `deterministic_rules.py` so they export as exact `O(1)` literals in their proper domain files instead of scanning globally in `0_MasterDB/Z_Shared.txt`.
      - Keep `config/pattern_rules.json` (and the existing `patterns.py` single-pass engine) intact **strictly** for any rule empirically proven to cover non-enumerable / dynamic runtime UI strings (or keep `rules: []` / minimal allowlist if all 53 are finite MasterDB rows — Smart Agent should verify empirically and document exact justification for every rule kept vs migrated).
-   - **Note on existing tests:** If finite rules migrate out of `config/pattern_rules.json`, cleanly update the PR 4A/4B tests that previously pinned exact rule counts (47 / 53) in `config/pattern_rules.json` (deferred to Chores Agent with exact list in the implementation report).
+   - **Tests.** PR 4B pins 53 rules. PR 4A looks up specific IDs. See the Chores Agent handoff below.
 
 ---
 
@@ -146,6 +155,6 @@ Keep the template handlers **data-driven and compact** in a small dedicated modu
   - Run `py -3.12 -m py_compile` + read-only disposable live-DB dry-run/measurement (exact total rows materialized on Global+Glossary baseline vs after base-name coverage, per-family breakdown, 0 conflicts, 0 technical validation errors, warm `auto_sync()` 0 churn, and `Z_Shared.txt` runtime regex reduction).
   - Publish `Mimi/Reports/2026-12-25_MIMI_PR5B_Deterministic_Materializer_Implementation.md` to `ImaterialC/A` (noting any plan refinements and exact test updates needed by Chores Agent).
 - **Chores Agent:**
-  - Update PR 4A `test_plural_one_stays_literal` and `test_dotnet_regex_utf8_stdin` plus PR 4B `test_global_quality_and_rules` and `test_bsm_bonus_rules_require_literal_name_dictionary`. Keep independent regex engine fixtures and author lean `tests/test_pr5b_deterministic_materializer.py`.
+  - Update PR 4A `test_plural_one_stays_literal` and `test_dotnet_regex_utf8_stdin` plus PR 4B `test_global_quality_and_rules` and `test_bsm_bonus_rules_require_literal_name_dictionary`. Keep independent regex engine fixtures. In `tests/test_pr5b_deterministic_materializer.py`, cover protected groups, changed bases, idempotence, capped and unlimited dispatch, a base beyond the final pack, unit/category filters, linked entries, empty packs, failed or partial collection, and unchanged pending counts.
   - Run disposable live 380-table workflow inside `tempfile.TemporaryDirectory()` (extract -> materialize -> import-global -> materialize-literals -> warm re-sync 0-churn check -> staged export -> `effective-map` -> PowerShell `.NET` compile on all remaining `pattern_rules.json` + emitted `template_regex` patterns).
   - Run scoped `ruff`, full `pytest` (clean temp overlay preserving local `config/default_config.json`), `git diff --cached --check`, handle source cleanup, commit, push and merge to main only after all checks pass, and publish `Mimi/Reports/2026-12-25_MIMI_PR5B_Deterministic_Materializer_Verification.md` to `ImaterialC/A`.
