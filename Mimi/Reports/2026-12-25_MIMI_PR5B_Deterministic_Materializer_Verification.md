@@ -4,7 +4,7 @@
 
 ## Result
 
-All requested PR 5B verification gates passed. The source candidate was committed and pushed only to `origin/feat/deterministic-literal-materializer-p5b`. No merge, PR creation, or push to the source repository's `main` was performed. The pre-existing local `config/default_config.json` edit remains unstaged and untouched.
+All requested PR 5B verification gates passed. The source candidate was committed and pushed to `origin/feat/deterministic-literal-materializer-p5b`, then merged and pushed to `origin/main` after the user clarified that green gates should complete the merge. No PR was opened. The pre-existing local `config/default_config.json` edit remains unstaged and untouched.
 
 ## Disposable 380-table workflow
 
@@ -39,4 +39,5 @@ The standing active pytest gate excludes retired v2/v3 modules under `tests/arch
 
 - Source commit: `60d32ed57468f2a0cc253db0ea0fa62e3ab49fdd` (`feat(mimi): add deterministic literal materializer`).
 - Pushed branch: [`origin/feat/deterministic-literal-materializer-p5b`](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/feat/deterministic-literal-materializer-p5b).
+- Merge commit pushed to `origin/main`: `d3a794a39eac8b9bcbab96083187353d83dd0845`.
 - Protected local `config/default_config.json` was excluded from staging and remains unchanged.
