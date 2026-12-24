@@ -1,7 +1,7 @@
 # Leave-it-to-Mimi — PR 5B Draft Implementation Plan (Deterministic Literal Materializer vs. Runtime XUAT Regex)
 
 **Date:** 2026-12-25  
-**Status:** Draft v1 (Lead AI) — Smart Agent is explicitly invited to audit, correct, refine, and empirically extend this draft against live local DBs while implementing **PR 5B**, avoiding harmful overengineering.  
+**Status** — Draft v2 for review. Read-only findings below guide the implementation audit.
 **Target Repo & Base:** `ImaterialC/Leave-it-to-Mimi` `main` @ `5c764ea0d4cfbb7ed20895ea5a40d737297c9c1b` *(includes merged PR 5A BossDesc Rev 4 Formatter, 345/380 tables, 164 pytest passed)*  
 **Target Branch:** `feat/deterministic-literal-materializer-p5b`  
 **References:**
@@ -10,6 +10,34 @@
 - XUAT Runtime Mechanics: `bbepis/XUnity.AutoTranslator` (`TextTranslationCache.cs`, `RegexSplittingTextParser.cs`, `AutoTranslationPlugin.cs`)
 
 ---
+
+## Local findings and proposed decisions
+
+**Migrate the 53 finite rules and retain the empty registry.** The estimate of 130 includes proposed additions. The current registry contains 49 `r:` and four `sr:` rules. No matches fell outside the targets, overlapped another rule or touched template or skill regex fields. DB data cannot establish coverage of UI strings assembled outside MasterDB. Preserve runtime templates and document any proved dynamic exception by ID.
+
+| Configured rules | Raw matching rows |
+|---|---:|
+| 49 ordinary regexes | 8,969 |
+| `chara_story_episode` | 1,635 |
+| `quest_stage_area_num` | 6,286 |
+| `bsm_parts_bonus_hp` | 1,092 |
+| `bsm_parts_bonus_atk` | 455 |
+| Total | 18,437 |
+
+The census searched nonempty decoded fields from the derived DB under the extraction schema, excluding relation-only tables. It found 9,801 distinct JP strings before extraction filters or key normalization. Snapshot 1 of the live workspace contains 132,060 entries and lacks BSM rows. Report matches, actual writes, waiting rows and exported keys separately.
+
+**Keep one current view.** After extraction and any cold bootstrap, build the active context once. Apply v4, Global and finite rules in order. Update the in-memory rows and base index as writes or clears occur. A frozen pre-import index would miss new bases and risk overwriting Global translations. Respect active dispatch locks. After successful collection, resolve derivatives from accepted answers before the next dispatch.
+
+**Guard the whole key group.** All 399 local worker drafts have matching source hashes. Protect them even during Global propagation. Check protected siblings and preserved tables before writes or cleanup. Check the effective export key after newline normalization as well as the stored key. Recompute eligible Mimi-owned derivatives when a base changes even if the derived JP hash stays fixed. Mark only previously generated, unprotected derivatives stale when a required base becomes ambiguous or disappears.
+
+**Use verified name sources.** Global has 112 matching IDs for the 378 full Shadow comments, four for the four name-only comments and 111 for 358 bond emblems. All matching English rows follow the proposed formats. For 1,306 of 1,322 main quest stages, the numbered area title matches the captured base and area ID. Use a trusted area translation only after verifying the prefix and JP match. Leave the 16 whitespace mismatches unresolved unless independently verified.
+
+### Open question about dispatch
+
+All 1,547 BSM bonuses refer to 17 distinct names across 129 part records. For example, `オムレツに<1>HP+10%` requires a trusted English name for `オムレツ` and must preserve `<1>`. Sorting alone can still send both rows to workers when `auto_start()` builds an unlimited batch.
+
+- **Proposed** — Defer a dependent only if its unambiguous base is selected in the same automatic dispatch. Keep the row pending in status and reevaluate after collection. If a filter or limit excludes the base, leave the dependent eligible. Avoid a general scheduler.
+- **Alternative** — Keep dispatch membership unchanged and prioritize bases where practical. This is simpler, but workers may translate derivatives before the bases return.
 
 ## 1. Core Architectural Principle (Zero-Overengineering Boundary)
 
@@ -111,13 +139,13 @@ Keep the template handlers **data-driven and compact** in a small dedicated modu
 
 ## 4. Verification Gates (Smart Agent Stop-After-Coding -> Chores Agent)
 
-- **Smart Agent (`Tidak perlu Plan`, stop-after-coding):**
+- **Implementation agent after approval:**
   - Branch `feat/deterministic-literal-materializer-p5b` cleanly from `main` @ `5c764ea0d4cfbb7ed20895ea5a40d737297c9c1b`.
   - Empirically audit live `master_cdb_derived.db`, `redive_en_mask.db`, and `config/pattern_rules.json` (53 existing rules); refine/correct this draft plan wherever live data shows a cleaner or safer boundary (without overengineering).
   - Implement PR 5B cleanly (`deterministic_rules.py`, `materialize.py`, `global_masterdb.py`, `auto_flow.py`, `cli.py`, trimmed `config/pattern_rules.json`, plus any minimal touch in `ownership.py`/`exporter.py`/`splitter.py` if genuinely needed).
   - Run `py -3.12 -m py_compile` + read-only disposable live-DB dry-run/measurement (exact total rows materialized on Global+Glossary baseline vs after base-name coverage, per-family breakdown, 0 conflicts, 0 technical validation errors, warm `auto_sync()` 0 churn, and `Z_Shared.txt` runtime regex reduction).
   - Publish `Mimi/Reports/2026-12-25_MIMI_PR5B_Deterministic_Materializer_Implementation.md` to `ImaterialC/A` (noting any plan refinements and exact test updates needed by Chores Agent).
 - **Chores Agent:**
-  - Update affected PR 4A/4B `pattern_rules.json` count assertions (if rules migrated) and author lean `tests/test_pr5b_deterministic_materializer.py`.
+  - Update PR 4A `test_plural_one_stays_literal` and `test_dotnet_regex_utf8_stdin` plus PR 4B `test_global_quality_and_rules` and `test_bsm_bonus_rules_require_literal_name_dictionary`. Keep independent regex engine fixtures and author lean `tests/test_pr5b_deterministic_materializer.py`.
   - Run disposable live 380-table workflow inside `tempfile.TemporaryDirectory()` (extract -> materialize -> import-global -> materialize-literals -> warm re-sync 0-churn check -> staged export -> `effective-map` -> PowerShell `.NET` compile on all remaining `pattern_rules.json` + emitted `template_regex` patterns).
-  - Run scoped `ruff`, full `pytest` (clean temp overlay preserving local `config/default_config.json`), `git diff --cached --check`, commit & push **ONLY** `origin feat/deterministic-literal-materializer-p5b` (never merge/push directly to `main`), and publish `Mimi/Reports/2026-12-25_MIMI_PR5B_Deterministic_Materializer_Verification.md` to `ImaterialC/A`.
+  - Run scoped `ruff`, full `pytest` (clean temp overlay preserving local `config/default_config.json`), `git diff --cached --check`, handle source cleanup, commit, push and merge to main only after all checks pass, and publish `Mimi/Reports/2026-12-25_MIMI_PR5B_Deterministic_Materializer_Verification.md` to `ImaterialC/A`.
