@@ -1,50 +1,38 @@
 # Mimi PR 8A Audit Hardening Verification
 
 **Date** 2026-12-26  
-**Result** BLOCKED — production import regression. Escalate to Smart Agent.  
-**Source** `fix/audit-p8a-global-glossary-skills` at `afc7b9c63283b8e220e00ad1603dbaaecdeec587`  
+**Result** BLOCKED — production cache validation defect. Escalate to Smart Agent.  
+**Source** `fix/audit-p8a-global-glossary-skills` at `d4f78a3088745d269c9d4c00610c9266a3a1a1b2`  
 **Base** `main` at `a19d4de507f65251ac5547268fae360da0a766d1`  
 **Handoff** [PR 8A](https://github.com/ImaterialC/A/blob/5abc41c1aa84c45fc8286b6b19bec8dd441799fb/Mimi/Reports/2026-12-26_MIMI_PR8A_Audit_Hardening_Handoff.md)
 
-## Prechecks
+## Prechecks and gates
 
-- Checkout and HEAD matched. Initial and final `git status -sb` were clean on the feature branch.
-- `git diff --exit-code <base> HEAD -- config/default_config.json src/mimi/xuat/patterns.py` passed.
-- AST inspection found 0 `mimi` imports in `src/mimi/ops/protocol.py`.
-- Windows .NET executable found at `C:\Program Files\dotnet\dotnet.exe`.
+- Feature branch and HEAD matched the resolved handoff. Initial tracked and untracked status was clean. The eight source files differed from base as expected. Default config and XUAT patterns were unchanged. AST inspection found zero `mimi.*` imports in protocol.
+- Initial Windows `py -3.12 -m pytest -q --tb=short` with `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`, `PYTEST_ADDOPTS=-p no:cacheprovider` returned 256 passed, 1 failed. The existing test's collision-check mock returned a list where production returns a dict. Corrected the mock to return `{}`.
+- Authored `tests/test_pr8a_audit_hardening.py`. Scoped Ruff returned zero findings after import ordering and an unused loop-variable rename in the three touched skill source files.
+- Final full pytest returned **286 passed, 1 failed** in 71.56 seconds. Both forced and non-forced .NET recovery cases passed. The failing case is below.
+- `git diff --check` passed for tracked changes. Live metadata and `skill verify-refs` smoke remain UNVERIFIED because the stop rule applies.
 
-## First gate failed
+## Exact failure
 
-Ran `py -3.12 -m pytest -q --tb=short` with `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`, and `PYTEST_ADDOPTS=-p no:cacheprovider`. Exit 1, before collection.
+`tests/test_pr8a_audit_hardening.py::test_glossary_cache_tampering_and_wal` changes a top-level payload collection while preserving the cache identity hashes. For `comment_members`, the test inserts a non-object member (`"tampered": 123`). The loader should reject the invalid cache and rebuild.
 
 ```text
-ImportError while loading conftest 'D:\Leave-it-to-Mimi\tests\conftest.py'.
-src\mimi\cli.py:15: in <module>
-    from mimi.audit.auditor import audit_priconnere_tl
-src\mimi\audit\auditor.py:13: in <module>
-    from mimi.config import ValidationConfig
-src\mimi\config.py:12: in <module>
-    from mimi.glossary.catalog import GLOSSARY_PROFILE_V4
-src\mimi\glossary\__init__.py:3: in <module>
-    from .assignment import Assignment, FinishResult, FixNameResult
-src\mimi\glossary\assignment.py:20: in <module>
-    from .units import ResolvedUnitsSnapshot
-src\mimi\glossary\units.py:17: in <module>
-    from mimi.extract.readonly import SQLITE_HEADER, detect_sidecars
-src\mimi\extract\__init__.py:12: in <module>
-    from .extractor import ExtractResult, extract_derived_db
-src\mimi\extract\extractor.py:13: in <module>
-    from mimi.glossary.staged import ActiveGlossaryV4
-src\mimi\glossary\staged.py:26: in <module>
-    from .units import ResolvedUnitsSnapshot, load_or_build_resolved_snapshot, resolve
-ImportError: cannot import name 'ResolvedUnitsSnapshot' from partially initialized module 'mimi.glossary.units' (most likely due to a circular import) (D:\Leave-it-to-Mimi\src\mimi\glossary\units.py)
+tests/test_pr8a_audit_hardening.py:55
+    rebuilt = load_or_build_resolved_snapshot(db, root, **kwargs)
+src/mimi/glossary/units.py:546
+    candidate = ResolvedUnitsSnapshot.from_cache_dict(cached)
+src/mimi/glossary/units.py:230
+    str(g): {str(t): int(e) for t, e in m.items()}
+E   AttributeError: 'int' object has no attribute 'items'
 ```
 
-The new import in `glossary/units.py` loads the eager `extract` package initializer, which imports `extractor`, then `glossary.staged`, which imports the partially initialized `units` module. Smart Agent should resolve the dependency cycle before a new verification pass.
+The cache loader catches KeyError, TypeError and ValueError around deserialization, leaving this malformed nested value uncaught. Smart Agent should address malformed cached payload handling, including the prior-snapshot reader, and rerun the gates.
 
-## Protected file hashes
+## Protected files
 
-All three SHA-256 values matched before and after the failed gate.
+Pre-run and post-failure SHA-256 values matched for all three files.
 
 | File | SHA-256 |
 | --- | --- |
@@ -52,6 +40,6 @@ All three SHA-256 values matched before and after the failed gate.
 | `data/skill_effects/state.json` | `802EEC81862A6D2320221B96E9C42D7D41E698FD8263B2B4A4A865831151011B` |
 | `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` | `DE49CFE1D653523E60823024D3144C3F51925CC0258A42734B86AAD13BE5310D` |
 
-## Remaining work
+## Publication
 
-Focused regression tests, scoped Ruff, live-DB metadata and verify-refs smoke, final pytest and diff checks remain UNVERIFIED. No source edits, commits, pushes or merge were made in the source repository. Checkout remains on the feature branch.
+No source commit, push or merge was performed. Checkout remains on the feature branch with the focused tests, fixture adjustment and trivial lint fixes uncommitted.
