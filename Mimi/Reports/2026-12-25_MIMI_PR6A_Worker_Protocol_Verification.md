@@ -1,9 +1,9 @@
 # Mimi PR 6A Worker Protocol Verification
 
-**Date:** 2026-12-25  
-**Repository:** `ImaterialC/Leave-it-to-Mimi`  
-**Branch:** `feat/worker-protocol-v3-lean-p6a`  
-**Base / current HEAD:** `d3a794a39eac8b9bcbab96083187353d83dd0845`  
+**Date:** 2026-12-25
+**Repository:** `ImaterialC/Leave-it-to-Mimi`
+**Branch:** `feat/worker-protocol-v3-lean-p6a`
+**Base / current HEAD:** `d3a794a39eac8b9bcbab96083187353d83dd0845`
 **Status:** BLOCKED before full-suite, live-worker smoke, source commit, merge, and push.
 
 ## Preflight
@@ -12,8 +12,8 @@
 
 ## Gates run
 
-- Scoped Ruff command from the handoff: **PASS** — `All checks passed!`
-- `py -3.12 -m pytest -q tests/test_pr6a_worker_protocol.py`: **1 failed, 5 passed** (six PR 6A test groups). The failure is a genuine production classifier defect below, so the prescribed mismatch rule stopped later gates.
+- `ruff check src/mimi/glossary/auto_swap.py src/mimi/glossary/assignment.py src/mimi/ops/protocol.py src/mimi/ops/agent_job.py src/mimi/ops/manifest.py src/mimi/ops/collector.py src/mimi/ops/auto_flow.py src/mimi/cli.py src/mimi/skill/workflow.py src/mimi/skill/state.py src/mimi/skill/cli.py tests/test_pr6a_worker_protocol.py`: **PASS** — `All checks passed!`
+- `$env:PYTHONUTF8='1'; py -3.12 -m pytest -q tests/test_pr6a_worker_protocol.py`: **1 failed, 5 passed** (six PR 6A test groups). The failure is a genuine production classifier defect below, so the prescribed mismatch rule stopped later gates.
 - Full `py -3.12 -m pytest --ignore=tests/archive`: **NOT RUN**.
 - Disposable live-worker smoke: **NOT RUN**.
 - Hygiene, commit, merge to `main`, and push `origin/main`: **NOT RUN**.
