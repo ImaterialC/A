@@ -1,9 +1,9 @@
 # Leave-it-to-Mimi — PR 7A Hybrid Dispatch Verification
 
-**Date:** 2026-12-25  
-**Source repo / branch:** `D:\Leave-it-to-Mimi`, `feat/multi-worker-agent-hybrid-p7a`  
-**Requested base:** `ae7246b2507452ebd6cb7073ca658207ec4feddc`  
-**Source HEAD at verification:** `ae7246b2507452ebd6cb7073ca658207ec4feddc`  
+**Date:** 2026-12-25
+**Source repo / branch:** `D:\Leave-it-to-Mimi`, `feat/multi-worker-agent-hybrid-p7a`
+**Requested base:** `ae7246b2507452ebd6cb7073ca658207ec4feddc`
+**Source HEAD at verification:** `ae7246b2507452ebd6cb7073ca658207ec4feddc`
 **Status:** **BLOCKED — disposable live-copy smoke has not passed. No source commit, merge, or push performed.**
 
 ## Gates
