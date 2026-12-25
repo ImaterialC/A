@@ -76,3 +76,12 @@
   4. Recalculate patch version from live origin/main and bump 1.0.142 -> 1.0.143 in src/__init__.py, README.md, and LEDGER.md
   5. Commit and push fix/windows-sqlite-uri-extended-path from D:\Kyouka-Asset-Explorer-Beta-wt-sqlite-uri and publish verification report to ImaterialC/A
 ```
+
+---
+
+## 5. Repair Pass (Addressing Verification Report `658fd61f`)
+
+- **Production fix ([src/path_safety.py](file:///D:/Kyouka-Asset-Explorer-Beta-wt-sqlite-uri/src/path_safety.py)):** Updated `_validate_unc_remainder` to validate `share = path_part.partition("/")[0]` is non-empty, rejecting empty-share UNC paths such as `\\?\UNC\server\\`, `//?/UNC/server/`, and `//?/UNC/server//`.
+- **Test fix 1 ([tests/test_sqlite_uri.py](file:///D:/Kyouka-Asset-Explorer-Beta-wt-sqlite-uri/tests/test_sqlite_uri.py)):** Renamed `_recording_connect`'s first positional parameter from `uri` to `database` so it does not collide with `sqlite3.connect(..., uri=True)`.
+- **Test fix 2 ([tests/test_sqlite_uri.py](file:///D:/Kyouka-Asset-Explorer-Beta-wt-sqlite-uri/tests/test_sqlite_uri.py)):** Guarded `match.group(0)` behind `if match is not None: self.fail(...)` in `test_zero_raw_japanese_characters_in_touched_zero_jp_files`, and expanded invalid UNC test inputs to cover single and double trailing slashes.
+- **Targeted check:** `py -3.12 -m py_compile src/path_safety.py tests/test_sqlite_uri.py && py -3.12 -m unittest -v tests.test_sqlite_uri` -> **PASS (`Ran 10 tests in 3.207s — OK`)**. Remaining focused/full suites, Ruff, compileall, version/doc sync (`1.0.143`), commit, and push remain ready for Chores Agent.
