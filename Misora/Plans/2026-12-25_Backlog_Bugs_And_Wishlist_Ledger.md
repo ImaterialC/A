@@ -1,12 +1,12 @@
 # Misora Editor — v1.5.0 & v1.5.1 Roadmap, Bug Reports, Empirical Research & Feature Wishlist Ledger
 
 - **Recorded / Updated:** 2026-12-25 (Project Lead `ImaterialC` / `Cornelia`)
-- **Baseline:** `ImaterialC/Misora-Editor` `main@66a91bfd0a2b2aec5779e9a295bdd7f10dc430af` (post-Track 1 + PA-01 guard + N-4 sync, internal `__version__ = "1.4.15.38"`, Hosted CI 43 suites GREEN)
+- **Baseline:** `ImaterialC/Misora-Editor` `main@5d6df2ad47b5ad4a0d073d7645da95850f5bd793` (post-Track 2 combined 2A+2B merge + N-4 sync `4b26e281`, `ai-slices` `3fc32803`, internal `__version__ = "1.4.15.38"`, Hosted CI 43 suites + 8/8 Live Tk GREEN)
 - **Purpose:** Authoritative, Lead-agnostic intake ledger and release roadmap so any future Lead Web AI or Coding Agent can pick up, plan, and execute work cleanly without losing empirical measurements, requirements, or governance links.
 - **Release Roadmap Charter (Project Lead Directive, 2026-12-25):**
   - **`v1.5.0` Target Release:** All desktop editor bug fixes and features recorded in this ledger (Tracks 1–5 below, **excluding** Misora Auto Story CLI). Once all `v1.5.0` tracks are implemented and verified, a formal release-cut PR will supersede historical `DEC-01A` and promote the release to **`v1.5.0`**. *(During intermediate Track PRs, keep internal `__version__ = "1.4.15.38"` until the explicit release cut so existing version-pin contract tests stay green without churn.)*
   - **`v1.5.1` Target Release:** **Misora Auto Story** (`story.bat` / headless Story CLI automation) enhancements and continued development.
-- **Live Game Client Milestone (2026-12-25):** Project Lead confirmed `PA-04` Continuation Box (`Insert Box`) runs smoothly in live *Princess Connect! Re:Dive* with **zero freeze**. `PA-04` is cleared to graduate out of `EXPERIMENTAL` in Track 2A.
+- **Live Game Client Milestone (2026-12-25):** Project Lead confirmed `PA-04` Continuation Box (`Insert Box`) runs smoothly in live *Princess Connect! Re:Dive* with **zero freeze**. `PA-04` is graduated in Track 2 (`main@5d6df2ad`).
 
 ---
 
@@ -20,41 +20,16 @@ All four Track 1 defects are resolved, merged, and verified on `main@66a91bfd` (
 
 ---
 
-## Part B — `PA-04` Graduation, Multi-Tier Auto-Resize Ruler & Smart Auto Word Wrap (Tracks 2A & 2B)
+## Part B — `PA-04` Graduation, Multi-Tier Auto-Resize Ruler & Smart Auto Word Wrap (Track 2 — COMPLETE on `main@5d6df2ad`)
 
-### WISH-08 — Graduate `PA-04` (Remove Warning Dialog) & Add Delete Artificial / Inserted Box Only (Track 2A)
-- **Basis:** Live *Princess Connect! Re:Dive* client test confirmed `Insert Box` (`PA-04`) works smoothly with zero freeze.
-- **Binding Owner Rules (2026-12-25):**
-  1. **Remove Experimental Warning Modal:** Clicking Row 3 `Insert` or `Edit -> Insert Continuation Box` inserts directly without showing `ContinuationWarningDialog` (log/toast non-blocking hazard note when adjacent to ADV control commands; update `PA-04` status in `MANUAL_QA.md` / `TECHNICAL_SPEC.md`).
-  2. **Strict Single-Pointer Insert Rule (No Mass Production):** `Insert Continuation Box` operates **strictly 1-at-a-time on the active pointer box (`current_box_idx`)** — NEVER mass-inserting across `_selected_boxes` (distinct from legacy behavior). *(Explicit opt-in spillover in `Tools -> Auto Word Wrap...` remains a separate user-triggered tool.)*
-  3. **Delete Artificial / Inserted Box Only (Supports Multi-Box Selection):**
-     - **Original story boxes are strictly protected and CANNOT be deleted.**
-     - Deleting artificial boxes supports **both**:
-       - **Multi-box selection (`_selected_boxes` non-empty):** deletes all selected unlocked artificial boxes in descending order inside **ONE atomic `DocumentRecordsDelta`**, skipping/protecting any original boxes, Box 0, and locked boxes (fails closed if selection contains 0 deletable artificial boxes without touching unselected boxes).
-       - **Single pointer (`_selected_boxes` empty):** deletes the active pointer box iff it is an unlocked artificial box.
-     - Cross-session identity uses the hardened SHA-256 + exact descriptor app-local registry (`misora_artificial_boxes.json` beside `CONFIG_PATH`, fail-closed on any mismatch, zero `.unity3d` binary mutation, zero JP-key assignment on reopen).
-
-### WISH-01 — Multi-Tier Auto-Resize Ruler & Vertical-to-Horizontal Tier Coupling (`DEC-08` Amendment — Track 2B)
-- **Empirical *Princess Connect! Re:Dive* In-Game Auto-Resize Measurements (Project Lead Live Test, 2026-12-25):**
-  - **Horizontal Auto-Resize Tiers (Lines 1–3):**
-    - **Tier 1:** `<= 54d` (default font scale)
-    - **Tier 2:** `55d..59d` (1st horizontal auto-shrink)
-    - **Tier 3:** `60d..66d` (2nd auto-shrink)
-    - **Tier 4:** `67d..74d` (3rd auto-shrink)
-    - **Tier 5+:** `>= 75d` (4th+ auto-shrink; exact upper bound unresearched)
-  - **Vertical Linebreak Coupling:**
-    - **4 lines (linebreak 4):** immediately enters **Tier 3** (`66d` horizontal capacity; escalates to Tier 4/5 if horizontal width exceeds `66d`).
-    - **5+ lines (linebreak 5+):** immediately enters **Tier 5** (`75+d` horizontal capacity).
-- **Feature:** Pure-Python `core/ruler_tiers.py`, multi-tier pixel ruler markers (`54d / 59 / 66 / 74 / 75+`) with dynamic active-tier highlight on 4L/5L, WCAG-verified tier pill (`lbl_char_overflow`), dual-layer `line_overflow_tier2` + `line_overflow` highlights, and `DEC-08` amendment.
-
-### WISH-07 — Smart Auto Word Wrap (`55..59` Tolerance + Auto Insert Box Integration — Track 2B)
-- **Requested Behavior:**
-  1. **Tier-2 Tolerance Option:** Leave lines within `55..59d` (`<= 3` lines) unwrapped when enabled; lines `>= 60d` or `>= 4` lines wrap strictly under the **`54/3`** rule.
-  2. **Auto Insert Box Integration:** Spill overflow `> 3` lines from single-segment boxes into newly inserted artificial continuation box(es) with lossless NGUI tag-stack balancing across box boundaries, multi-segment safety, locked-box skipping, and single atomic `DocumentRecordsDelta` Undo.
+All three Track 2 deliverables (combined 2A + 2B + owner multi-select artificial-delete amendment `958a4fa` + ruler label draw-order fix `4b123c12`) are implemented, verified, merged, and pushed to `main@5d6df2ad` (`43/43` Hosted CI headless suites: `439 PASS / 2 SKIP / 0 FAIL / 0 ERROR`; `8/8` Live Windows Tk suites: `55/55` + `8/8` `test_v15_track1_core_bugfixes`; BOM-safe compile `226` files; Rule 22 PASS; N-4 `CHECK PASS` at `4b26e281`; `0` new `.pyc`; `0` icon changes; report: `../Reports/2026-12-25_V150_Track2_Verification_Report.md` @ `1a3ffe90`):
+- **`WISH-08` (RESOLVED):** `PA-04` graduated out of `EXPERIMENTAL` (warning modal removed, non-blocking hazard note retained, `MANUAL_QA.md` / `TECHNICAL_SPEC.md` synced); strict single-pointer `Insert Continuation Box` (no mass production); `Delete Inserted Box` (`Ctrl+Alt+Backspace`, Row 2 conditional `[Inserted]` badge & `Delete Box` / `Delete Selected (N)`, All Script `[Inserted]` badge) supporting both single pointer and multi-box `_selected_boxes` deletion in one atomic `DocumentRecordsDelta` while strictly protecting original story boxes, Box 0, and locked boxes; fail-closed SHA-256 + exact descriptor cross-session registry (`misora_artificial_boxes.json` beside `CONFIG_PATH`).
+- **`WISH-01` (RESOLVED):** Pure-Python `core/ruler_tiers.py` (`T1 <=54d`, `T2 55..59d`, `T3 60..66d / 4L`, `T4 67..74d`, `T5 >=75d / 5L+`), multi-tier pixel ruler with dynamic 4L/5L active capacity highlight, WCAG AA tier header pill (`lbl_char_overflow`), dual-layer `line_overflow_tier2` + `line_overflow` highlights, and `DEC-08` amendment.
+- **`WISH-07` (RESOLVED):** Smart Auto Word Wrap (`AutoWordWrapDialog` `Smart Options`: `Allow Tier-2 tolerance (55–59d, <=3 lines)` and `Auto-insert continuation box when >3 lines`) with NGUI tag-stack balancing across split continuation boxes, 4-line short-text split support, multi-segment protection, and single atomic `DocumentRecordsDelta` Undo/Redo.
 
 ---
 
-## Part C — Safe Inject Workflow, Onboarding, Cross-Import & UX Polish (Tracks 3, 4 & 5)
+## Part C — Safe Inject Workflow, Onboarding, Cross-Import & UX Polish (Tracks 3, 4 & 5 — Remaining for `v1.5.0`)
 
 ### WISH-02 — Inject Confirmation Prompt & Explicit Single-File vs All-Dirty-Files Scope (Track 3 · Cross-Link `T-20`, `T-21`)
 - Add explicit confirmation/summary prompt before injecting, clearly distinguishing **Inject Current File** vs **Inject All Dirty Opened Files** (listing dirty files to inject and clean files to skip).
@@ -83,20 +58,15 @@ All four Track 1 defects are resolved, merged, and verified on `main@66a91bfd` (
      - Maintain clean focus and scroll-into-view when extending selection via keyboard across virtualized `_AllScriptPoolCard` slots (must never rebuild all cards or exceed the 1,000-card pool cap).
   2. **Clear Visual Distinction: Active Pointer vs Selected Cards:**
      - Highlight **every selected card** visually at the card level (`T-10`), while keeping **Active Pointer** (the single focused/cursor box where `Insert Box` and typing operate) unmistakably distinct from **Selected** cards (e.g., distinct accent border + active badge for Pointer vs subtle tinted background/fill for Selected, plus clear combined styling when a card is both Active Pointer and Selected).
-- **Synergy:** Directly pairs with Track 2A's multi-select `Delete Inserted Box` and existing multi-box Copy/Cut/Replace/Auto-Word-Wrap.
 
 ### WISH-10 — Dark Scrollbars & Dark Windows Native Title Bar in Dark Themes (Track 5)
-- **Observed Complaint (2026-12-25):** When using Dark themes (`Misora Classic (Dark)`, `Midnight Violet`, or custom dark palettes), the Windows native title bar and scrollbars remain bright white/light.
-- **Technical Design Direction:**
-  1. **Windows Native Dark Title Bar:** Pure-stdlib `ctypes` helper calling `dwmapi.dll` `DwmSetWindowAttribute` (`DWMWA_USE_IMMERSIVE_DARK_MODE = 20`, fallback `19`) on the top-level wrapper HWND (`GetParent(winfo_id())`) whenever `_is_light_theme()` is `False` (and `0` when `True`). Apply on `MisoraApp` startup, live theme switches, and all `tk.Toplevel` dialogs (`OptionsSettingsModal`, `AutoWordWrapDialog`, etc.), safely no-oping on non-Windows or unsupported builds.
-  2. **Dark Scrollbars:** Replace/theme classic `tk.Scrollbar` controls (which ignore `bg`/`troughcolor` under Windows Win32 rendering) with themed `ttk.Scrollbar` using `clam` style configuration (`TScrollbar`: `background`, `troughcolor`, `arrowcolor`, `bordercolor`, `darkcolor`, `lightcolor` + `style.map` hover/pressed states) updated live in `_apply_styles()` / `_apply_theme_and_fonts_live()`. Audit all scrollbars across `panels.py`, `all_script_view.py`, `bottom_dock.py`, `mtl_drawer.py`, `side_drawer.py`, `options_modal.py`, `subtitle_editor.py`, and dialogs while preserving all `test_mod_*` AST locks.
+- **Windows Native Dark Title Bar:** Pure-stdlib `ctypes` helper calling `dwmapi.dll` `DwmSetWindowAttribute` (`DWMWA_USE_IMMERSIVE_DARK_MODE = 20`, fallback `19`) on the top-level wrapper HWND (`GetParent(winfo_id())`) whenever `_is_light_theme()` is `False` (and `0` when `True`), applied on startup, live theme switches, and `tk.Toplevel` dialogs.
+- **Dark Scrollbars:** Replace/theme classic `tk.Scrollbar` controls with themed `ttk.Scrollbar` (`clam` `TScrollbar` style) updated live in `_apply_styles()` / `_apply_theme_and_fonts_live()`, preserving all `test_mod_*` AST locks.
 
 ### WISH-11 — Window Title Bar Version Placement at Far Right (Track 5)
-- **Requested / Recommended Format (2026-12-25):**
-  - Place Misora's version at the **far right** of the window title bar so the most actionable context (dirty `*`, filename, episode title) stays on the left where Windows taskbar/Alt-Tab/narrow titles never clip it, while the version stays clearly visible at the end:
-    - **No file open:** `Misora: Story Editor v<version>` (e.g. `Misora: Story Editor v1.5.0`)
-    - **File open:** `<*>filename.unity3d — Episode Title — Misora: Story Editor v<version>` (keeping Q-12 65-char title truncation and `*` dirty prefix on the left).
-  - Note: Update `tests/test_v15_s11d_import_ux_productivity.py` (`assertEqual(self.app.title(), "Misora: Story Editor")` on empty close) cleanly when implementing.
+- Place Misora's version at the **far right** of the window title bar so dirty `*`, filename, and episode title stay intact on the left:
+  - **No file open:** `Misora: Story Editor v<version>`
+  - **File open:** `<*>filename.unity3d — Episode Title — Misora: Story Editor v<version>` (preserving Q-12 65-char truncation and `*` prefix).
 
 ---
 
@@ -105,9 +75,8 @@ All four Track 1 defects are resolved, merged, and verified on `main@66a91bfd` (
 | Target Version | Track | Scope | Status |
 |---|---|---|---|
 | **`v1.5.0`** | **Track 1 — Core Editor Bug Fixes** | `BUG-NEW-01..04` + `select_active_editor_text` CI guard (`main@66a91bfd`) | **COMPLETE (43 CI suites + Track 1 GREEN)** |
-| **`v1.5.0`** | **Track 2A — `PA-04` Graduation & Multi-Select Artificial-Box Delete** | `WISH-08` (remove warning modal, strict 1-pointer Insert, single + multi-select Delete Artificial Box only, SHA-256 cross-session registry) | **ACTIVE — Approved to Code** |
-| **`v1.5.0`** | **Track 2B — Multi-Tier Auto-Resize Ruler & Smart Auto Word Wrap** | `WISH-01` (`54/59/66/74/75+` + 4L/5L coupling + `DEC-08`) + `WISH-07` (`55..59` tolerance + Auto Insert Box with NGUI tag balancing) | Ready immediately after Track 2A |
-| **`v1.5.0`** | **Track 3 — Safe Inject & Destination Workflow** | `WISH-02` + `WISH-03` (Inject confirmation prompt, Single vs All Dirty, Inject to `RedirectedResources` as primary Inject shortcut) | Queued after Track 2B |
+| **`v1.5.0`** | **Track 2 — `PA-04` Graduation, Artificial-Box Delete, Multi-Tier Ruler & Smart Auto Word Wrap** | `WISH-08` (incl. multi-select delete amendment `958a4fa`) + `WISH-01` (`54/59/66/74/75+` + 4L/5L coupling + `DEC-08`) + `WISH-07` (`55..59` tolerance + Auto Insert Box) (`main@5d6df2ad`) | **COMPLETE (43/43 CI + 8/8 Live Tk GREEN)** |
+| **`v1.5.0`** | **Track 3 — Safe Inject & Destination Workflow** | `WISH-02` + `WISH-03` (Inject confirmation prompt, Single vs All Dirty, Inject to `RedirectedResources` as primary Inject shortcut) | **NEXT UP** |
 | **`v1.5.0`** | **Track 4 — Setup Wizard, Keyboard Nav & `.unity3d` Cross-Import** | `WISH-04` (First-run Setup Wizard + GUI CDN path), `WISH-05` (`Opened Files` keyboard arrows), `WISH-06` (Workspace `.unity3d` drop disambiguation + `Import from .unity3d...`) | Queued after Track 3 |
 | **`v1.5.0`** | **Track 5 — All Script Excel Selection & Dark Chrome / Title Polish** | `WISH-09` (All Script `Shift+Arrow`/`Shift+Click` selection + distinct Selected vs Pointer card highlight, `T-10`), `WISH-10` (Dark scrollbars + Win32 dark title bar), `WISH-11` (Window title version at far right) | Queued after Track 4 |
 | **`v1.5.0`** | **Release Cut `v1.5.0`** | Supersede `DEC-01A` via Project Lead release charter, bump `__version__ = "1.5.0"`, final QA & release publication | Gated on Tracks 1–5 PASS |
