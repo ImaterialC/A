@@ -1,38 +1,37 @@
 # Mimi PR 8A Audit Hardening Verification
 
 **Date** 2026-12-26  
-**Result** BLOCKED — production cache validation defect. Escalate to Smart Agent.  
-**Source** `fix/audit-p8a-global-glossary-skills` at `d4f78a3088745d269c9d4c00610c9266a3a1a1b2`  
-**Base** `main` at `a19d4de507f65251ac5547268fae360da0a766d1`  
+**Result** PASS — merged and pushed to main.  
+**Base** `a19d4de507f65251ac5547268fae360da0a766d1`  
+**Resolved source** `5549dbb9d93c22e41c3f3f030a774ad6374384d6`  
+**Feature tip** `eb82ae7544917536aa07f7b5f5e6eb9bbceaa3d9`  
+**Merge commit** `30f26606c68d6110fad931fc4f992e0b88db98cd`  
 **Handoff** [PR 8A](https://github.com/ImaterialC/A/blob/5abc41c1aa84c45fc8286b6b19bec8dd441799fb/Mimi/Reports/2026-12-26_MIMI_PR8A_Audit_Hardening_Handoff.md)
 
-## Prechecks and gates
+## Preconditions
 
-- Feature branch and HEAD matched the resolved handoff. Initial tracked and untracked status was clean. The eight source files differed from base as expected. Default config and XUAT patterns were unchanged. AST inspection found zero `mimi.*` imports in protocol.
-- Initial Windows `py -3.12 -m pytest -q --tb=short` with `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`, `PYTEST_ADDOPTS=-p no:cacheprovider` returned 256 passed, 1 failed. The existing test's collision-check mock returned a list where production returns a dict. Corrected the mock to return `{}`.
-- Authored `tests/test_pr8a_audit_hardening.py`. Scoped Ruff returned zero findings after import ordering and an unused loop-variable rename in the three touched skill source files.
-- Final full pytest returned **286 passed, 1 failed** in 71.56 seconds. Both forced and non-forced .NET recovery cases passed. The failing case is below.
-- `git diff --check` passed for tracked changes. Live metadata and `skill verify-refs` smoke remain UNVERIFIED because the stop rule applies.
+Confirmed feature HEAD and main base, the expected source changes, unchanged default config and XUAT patterns, and zero `mimi.*` imports in protocol via AST. The working tree contained only the test, fixture and lint changes from the previous verification pass.
 
-## Exact failure
+## Gates
 
-`tests/test_pr8a_audit_hardening.py::test_glossary_cache_tampering_and_wal` changes a top-level payload collection while preserving the cache identity hashes. For `comment_members`, the test inserts a non-object member (`"tampered": 123`). The loader should reject the invalid cache and rebuild.
+- Windows Python 3.12 with .NET host available. Initial full pytest with `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`, and `PYTEST_ADDOPTS=-p no:cacheprovider` returned **287 passed** in 75.68 seconds.
+- Scoped `py -3.12 -m ruff check --no-cache tests` plus the eight PR source files returned **0 findings**.
+- Final `py -3.12 -m pytest -q --tb=short` returned **287 passed** in 83.32 seconds. No skips or failures.
+- `git diff --check` and staged diff check passed. Final checkout is clean on `main`, aligned with `origin/main`.
 
-```text
-tests/test_pr8a_audit_hardening.py:55
-    rebuilt = load_or_build_resolved_snapshot(db, root, **kwargs)
-src/mimi/glossary/units.py:546
-    candidate = ResolvedUnitsSnapshot.from_cache_dict(cached)
-src/mimi/glossary/units.py:230
-    str(g): {str(t): int(e) for t, e in m.items()}
-E   AttributeError: 'int' object has no attribute 'items'
-```
+## Focused coverage
 
-The cache loader catches KeyError, TypeError and ValueError around deserialization, leaving this malformed nested value uncaught. Smart Agent should address malformed cached payload handling, including the prior-snapshot reader, and rerun the gates.
+Added `tests/test_pr8a_audit_hardening.py` covering shared-key drift, source and target quality exclusions, stale reverts and protected translations, cache tampering and WAL rejection, revision repair and pins, AoE range semantics, formatting, .NET outage and recovery with both force settings, LF-divergent grouping, audit/reset, collisions, dollar escaping, and placeholder multiplicity. Corrected an existing test's collision mock to return a dict. Applied import ordering and unused-variable lint fixes in three skill files.
 
-## Protected files
+The previously failing malformed `comment_members` cache case now passes with the committed deserialization fix. The .NET recovery tests use the real host after the simulated outage.
 
-Pre-run and post-failure SHA-256 values matched for all three files.
+## Read-only live smoke
+
+Used an isolated `tempfile.TemporaryDirectory()` for output and opened the derived DB read-only. Inventory contained 2,487 popups. All eight specified false-positive action IDs were observed and emitted no range. Header-parent action `141000208` retained range. **1,012** unique visible action IDs retained range. `py -3.12 -m mimi --json skill verify-refs --out-dir <temporary directory>` exited 0 with **12/12** references passing and all four Akari checks passing. The reference verifier reported `python_re_reference_parity_only`.
+
+## Protected file hashes
+
+Pre-run and post-gate SHA-256 values matched.
 
 | File | SHA-256 |
 | --- | --- |
@@ -40,6 +39,6 @@ Pre-run and post-failure SHA-256 values matched for all three files.
 | `data/skill_effects/state.json` | `802EEC81862A6D2320221B96E9C42D7D41E698FD8263B2B4A4A865831151011B` |
 | `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` | `DE49CFE1D653523E60823024D3144C3F51925CC0258A42734B86AAD13BE5310D` |
 
-## Publication
+## Delivery
 
-No source commit, push or merge was performed. Checkout remains on the feature branch with the focused tests, fixture adjustment and trivial lint fixes uncommitted.
+Committed the tests, fixture and lint fixes on the feature branch and pushed it. Checked out main, merged with `--no-ff`, and pushed `origin/main`. No protected files were modified.
