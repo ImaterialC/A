@@ -10,7 +10,7 @@
 - Initial HEAD and live origin/main both 6fb0227350563859001eac72ec48470d5acf41ed, v1.0.141.
 - Initial changes were limited to src/dataminer.py, src/dataminer_workers.py and tests/test_dataminer_workers.py. All forbidden paths were unchanged.
 - The separate D:\Kyouka-Asset-Explorer-Beta checkout remained clean on main at the base commit. No files were edited there.
-- Live GitHub API showed no open PRs and successful Windows and Ubuntu validation checks on the base SHA. No PR was opened or merged.
+- Live GitHub API showed no open PRs and successful Windows and Ubuntu validation checks on the base SHA. No PR was open at preflight.
 
 ## Verification
 
@@ -35,5 +35,10 @@ The focused runs used py -3.12 -m unittest -v with the prescribed 13 headless mo
 
 - Mechanical cleanup sorted imports, moved typing imports to collections.abc and annotated three existing broad exception handlers for BLE001. No worker logic was changed during cleanup.
 - Version and ledger were synced to 1.0.142. The download ledger records worker and stage-pool ownership. The roadmap marks M-09 complete and unlocks M-08.
-- Pushed refactor/m-09-9b-dataminer-workers-pool at 7330a89cc1fc24e79b1d83fc0a97b7281b13b9d6 and verified the remote ref. No exact-head workflow runs were present at the publication check. PR and CI review remain with the Lead Web AI.
+- Pushed refactor/m-09-9b-dataminer-workers-pool at 7330a89cc1fc24e79b1d83fc0a97b7281b13b9d6 and verified the remote ref. No exact-head workflow runs were present at the initial branch publication check. PR #197 subsequently passed Windows and Ubuntu validation on that head.
 - The reports repository was published from an isolated worktree to preserve its unrelated local changes.
+## Merge and closeout
+
+- PR #197 was squash-merged into main at ef2ff663acd3c96d011829aa39386f44b18f6d2c. The merged tree matches the verified branch tree.
+- Exact-main-head Windows and Ubuntu validation, publication and Google Drive synchronization all completed successfully.
+- The remote branch was automatically deleted. The clean temporary worktree and local feature branch were removed after tree comparison. The separate main checkout and unrelated report-repository changes were preserved.
