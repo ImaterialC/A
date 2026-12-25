@@ -14,7 +14,8 @@ Verdict **FAIL**. No source commit or push. No version or ledger changes were ma
 
 ## Exact failure diagnostics
 
-```text======================================================================
+```text
+======================================================================
 ERROR: test_callers_pass_normalized_uri_to_sqlite3_connect_under_extended_resolve (tests.test_sqlite_uri.MockedExtendedPathCallerTests.test_callers_pass_normalized_uri_to_sqlite3_connect_under_extended_resolve)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
