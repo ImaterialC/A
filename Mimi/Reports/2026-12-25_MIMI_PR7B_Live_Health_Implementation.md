@@ -41,8 +41,21 @@
 - **Drift checks skipped for `RECEIVED` / `CLOSED` runs:** Avoids false snapshot/target-drift errors once a run finishes and subsequent pipeline steps update DB rows.
 
 ### Verification Status (So Far)
-- **PASS:** `py -3.12 -m py_compile src/mimi/ops/health.py src/mimi/ops/dashboard.py src/mimi/ops/wizard.py src/mimi/ops/auto_flow.py src/mimi/cli.py` (exit 0).
-- **UNVERIFIED (handed to Chores Agent):** `ruff check`, full `pytest -q`, new `tests/test_pr7b_live_health.py`, and disposable live-copy smoke / latency check (`< 500ms`).
+- **PASS:** `py -3.12 -m py_compile` on changed PR 7B files (exit 0).
+- **PASS:** Scoped Ruff (`tests/test_pr7b_live_health.py`, `src/mimi/cli.py`, `src/mimi/ops/{health,dashboard,wizard,auto_flow}.py`): `All checks passed!`.
+- **PARTIAL / REVERIFICATION NEEDED:** Focused `tests/test_pr7b_live_health.py` passed 37/38 before the `_classify_health()` precedence fix, and `test_a5_running_lock_and_mtime` + `test_a8_overlap_and_conflict` passed 2/2 afterward (4.26s). Full `pytest -q`, full `tests/test_pr7b_live_health.py` rerun, disposable live-copy smoke (`< 500ms`), and `git diff --check` remain for Chores Agent.
+
+### Post-Blocker Repair Addendum (2026-12-25)
+- `src/mimi/ops/health.py`:
+  - Removed stale `is_active = bool(pointer.get("active")) ...` line in `_inspect_db_readonly()` that shadowed the `is_active` parameter and caused `NameError`.
+  - Updated `_classify_health()` precedence to `error > collected > attention > running > healthy` so cross-lane overlap / held / DB-flag warnings surface as `attention` even while an Agent batch is `running`.
+- `src/mimi/cli.py`:
+  - Sorted `mimi.ops.wizard` imports (`I001`).
+- `tests/test_pr7b_live_health.py`:
+  - Set `agent_wave` to `soft_ordinary_entries=4, hard_ordinary_entries=10` (synthetic DB packs share `unit_id=103601` with `[4, 6, 2, 3, 2]` entries), producing `b01` (`w01`, `w02`) and `b02` (`w03`, `w04`, `w05`); updated `test_a2_healthy_readonly` worker set assertion accordingly.
+  - Removed redundant `"responses/" +` prefix in `return_zip()` (`protocol.response_name()` already includes `responses/`).
+  - Inserted matching `ops_receipt:v1:...` rows in `test_a11_received_state`.
+  - Matched `b'<script id="mimi-live" type="application/json">'` in `test_b2_headers_and_static`.
 
 ### Test Focus
 1. Read-only guarantees & `< 500ms` latency (zero byte/mtime changes on `mimi.db`, `state.json`, `results/`, `inbox/`, and absent `.worker.lock` not created).
