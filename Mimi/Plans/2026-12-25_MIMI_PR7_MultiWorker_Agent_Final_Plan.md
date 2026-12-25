@@ -1,28 +1,33 @@
-# Leave-it-to-Mimi — PR 7 Final Implementation Plan: Multi-Worker Agent, 4-Mode Hybrid Dispatch, 3-Prompt Dashboard & Safe Incremental Collection
+# Leave-it-to-Mimi — PR 7 Final Implementation Plan (Rev 3): Nested Multi-Lane Hybrid Dispatch, Single-Folder Segment Architecture, 3-Prompt Auto-Open Dashboard & Live Batch Health Checker
 
 **Date:** 2026-12-25  
-**Status:** Final Plan (Ready for Owner Review & Approval)  
+**Status:** Final Plan Rev 3 (Ready for Owner Review & Approval)  
 **Target Repo & Baseline:** `ImaterialC/Leave-it-to-Mimi` `main` @ `ae7246b2507452ebd6cb7073ca658207ec4feddc`  
 **Target Branch (once approved):** `feat/multi-worker-agent-hybrid-p7`  
-**Supersedes / Finalizes:** `Mimi/Plans/2026-12-25_MIMI_PR7_MultiWorker_Agent_Dashboard_And_Incremental_Collect_Plan.md`
+**Supersedes / Finalizes:** `Mimi/Plans/2026-12-25_MIMI_PR7_MultiWorker_Agent_Dashboard_And_Incremental_Collect_Plan.md` (and Rev 1/2)
 
 ---
 
 ## 1. Goal Description
 
-PR 6A/6B proved that a bounded Agent worker (`~1,000–1,200` ordinary entries + `~180` `clauses_v2` skills) delivers near-zero error rates (`250/251` complete packs, `179` `.NET`-verified skills, `0` flagged, `0` soft-warning, `1` held). However, three structural bottlenecks remain:
+PR 6A/6B proved that a bounded Agent worker (`~1,000–1,200` ordinary entries + `~180` `clauses_v2` skills) achieves near-zero error rates (`250/251` complete packs, `179` `.NET`-verified skills, `0` flagged, `0` soft-warning, `1` held). PR 7 extends this to full multi-worker & multi-lane flexibility:
 
-1. **Dispatch-wide truncation in Agent mode:** `auto_start --mode agent` applies the per-session budget to the *entire dispatch* (creating only `w01`) instead of *per worker* (`w01`, `w02`, ...), forcing ~44 sequential `Start -> Collect -> Start` cycles.
-2. **Rigid single-lane lock-in vs. asymmetric Agent/Web AI throughput:** Operators cannot currently mix high-throughput local Agents (working top-down on large ~1,000-entry segments) with Web AI sessions (working bottom-up from the tail on smaller ~150–320-entry ZIP or GitHub MCP segments), nor freely choose which of the 3 lanes (Agent, ZIP, GitHub MCP) executes a given segment.
-3. **Unsafe multi-worker collection & live truncation friction:** `auto_collect_apply()` currently closes the entire dispatch on any committed Agent work (killing active sibling workers), runs `observe()` across all workers concurrently (colliding with live checkpoint writes in sibling folders), uses a non-blocking `operation_lock`, and occasionally pauses on `WINDOW_MAX_WIRE_BYTES = 9000` stdout truncation.
-
-**PR 7 delivers:**
-- **4-mode dispatch (`1. Agent`, `2. GitHub MCP`, `3. ZIP`, `4. Hybrid`)** governed by portable `ops` configuration (`config/default_config.json`, overridable in `local_config.json` and CLI flags).
-- **Config-driven multi-worker Agent waves** (`w01..wN`, default `5` workers/wave) preserving character-cohort cohesion and interleaved unit skills.
-- **Hybrid mode with asymmetric head/tail partitioning:** large Agent-tier workers at the head (`w01..w04`) + the tail slice pre-partitioned into smaller Web-AI-friendly sub-workers (`w05..w08`), all published across config-enabled lanes (`agent`, `zip`, `github`) so any segment can be executed via Agent, ZIP, or GitHub MCP (honoring the owner's trust assumption that any worker with ZIP access is also trusted to edit remotely).
-- **3-prompt `worker_dashboard.html`:** every Hybrid worker card exposes one-click **Copy Agent Prompt**, **Copy ZIP Prompt**, and **Copy GitHub Prompt** buttons (plus lane availability/completion badges and cross-lane collected state).
-- **Drift-free incremental multi-worker & multi-lane `auto-collect-apply`:** worker-scoped auto-apply (`--worker w01 --lane agent`), bounded lock wait (`wait_seconds=30`), live-write sibling tolerance, strict `verify_pending()` safety (no premature partial-pack mutation while `PARTIAL`), explicit `--finalize-partial` recovery/close, and `materialize_literals()` gated strictly on `dispatch_closed`.
-- **Live-run polish:** `WINDOW_MAX_WIRE_BYTES = 7500`, explicit truncation recovery in `PROMPT.txt` / `AGENTS.md` / `BATCH_RULE`, and `clause_en`-only assembly support in `check_response()` so ZIP/GitHub Web AI workers also get PR 6B deterministic skill assembly.
+1. **4-mode dispatch (`1. Agent`, `2. GitHub MCP`, `3. ZIP`, `4. Hybrid`)** governed by portable `ops` config (`config/default_config.json`, overridable in `local_config.json` and CLI flags).
+2. **Nested Hybrid Hierarchy (`Agent Batch b01..bM` -> `Web AI Segments w01..wN`) with Single-Folder Storage:**
+   - Every Agent-sized parent batch (`b01..bM`, e.g. `~1,000` ord + `180` skills) is partitioned internally into disjoint Web-AI-sized child segments (`w01..wN`, e.g. `~250` ord + `45` skills).
+   - **Key Rev 3 Improvement (Single Source of Truth):** Instead of duplicating `packs/` across both `b01..b04/` and `w01..w16/` (20 Agent folders), Hybrid creates **only `b01..bM/` on disk for Agent mode** (4 folders instead of 20 — 50% fewer files/fsyncs, 5x faster health/observe scans, zero `b01` vs `w01` split-brain!).
+   - Inside `b01/`:
+     - Running **Full Batch Agent** executes `py -3.12 worker.py batch` / `step _out.txt` across all remaining segments `w01 -> w02 -> w03 -> w04`.
+     - Running **Single-Segment Agent** executes `py -3.12 worker.py batch --segment w04` / `step _out_w04.txt --segment w04` inside the **same `b01/` folder** (using per-segment `.worker.counts.w04.json` + `_out_w04.txt` + `b01/.worker.lock` with bounded wait). Because both share `b01/results/`, work completed on `--segment w04` is **instantly visible** to `b01` with zero duplicate translation!
+     - Running **Web AI ZIP** uses `out/worker_04.zip`; running **Web AI GitHub MCP** uses branch `worker/<run>/w04`.
+     - Whenever `w04` is collected via ZIP or GitHub, `auto-collect-apply` writes `w04`'s collected `workpack_id`s into `b01/.collected_packs.json`, so `b01`'s Agent automatically skips `w04` (even mid-run!) with zero wasted tokens and zero receipt conflicts!
+3. **Immediate HTML Auto-Open + Nested 3-Prompt Dashboard (`worker_dashboard.html`):**
+   - Running `4. Hybrid` (or multi-worker `1. Agent`) **immediately opens the dashboard in the browser**.
+   - Each parent batch `b01` renders as an expandable card with a top-level **`Copy Full Batch Agent Prompt (b01)`** button and nested sub-segment rows (`w01..w04`), each exposing **3 prompt buttons (`Agent`, `ZIP`, `GitHub`)** plus live lane/overlap badges.
+4. **Built-In Live Batch Health Checker:**
+   - **Live mode (automatic inside `mimi.bat` + `mimi dashboard --serve`):** A tiny stdlib-only, **strictly read-only loopback server (`127.0.0.1:<ephemeral_port>`)** secured with a per-launch random `X-Mimi-Token` header and strict `Host` check. Clicking **`Check Batch Health`** in the browser inspects live SHA-256 integrity, job hygiene (no stray scripts), checkpoint activity & `.worker.lock` running state, inbox ZIP validity, read-only `mimi.db` drift/flags/conflicts, and optional GitHub PR state in `< 500ms`.
+   - **Static offline fallback (`file://.../worker_dashboard.html`):** Always written to disk with the latest health snapshot embedded (`auto-start`, `auto-collect-apply`, `mimi auto-status`), so opening the HTML offline still displays complete health diagnostics and a one-click command to start live health checks.
+5. **Drift-free incremental multi-worker collection & truncation polish:** Worker/batch-scoped auto-apply (`--worker b01 --lane agent`), `lock(..., wait_seconds=30)`, live-write sibling tolerance, complete-pack-only incremental collection while `PARTIAL`, explicit `--finalize-partial`, `materialize_literals()` gated strictly on `dispatch_closed`, `WINDOW_MAX_WIRE_BYTES = 7500`, and `clause_en`-only assembly for ZIP/GitHub `clauses_v2` skills.
 
 ---
 
@@ -30,89 +35,75 @@ PR 6A/6B proved that a bounded Agent worker (`~1,000–1,200` ordinary entries +
 
 Measured directly against `D:\Leave-it-to-Mimi\data\mimi.db` (`238.69 MB`), `D:\Leave-it-to-Mimi\data\skill_effects\state.json`, and prior live run `20261225T035044Z_4eeeac4f2234`:
 
-| Metric | Observed Value | Architectural Impact |
+| Metric | Observed Value | Design Impact |
 |---|---|---|
 | Raw pending ordinary rows | `106,019` (`106,037` incl. drafts) | Deduplicates heavily by `key_collapsed_sha` |
-| **Deduplicated ordinary representatives** | **`44,076`** (`12,741` unit-scoped across `364` units + `31,335` non-unit) | **~44 Agent-sized workers total** (not 90–100) |
-| Total pending ordinary JP chars | `1,511,079` (`501,146` unit + `1,009,933` non-unit) | Avg ~`34.3` JP chars/rep; median unit has `47` reps |
+| **Deduplicated ordinary representatives** | **`44,076`** (`12,741` unit-scoped across `364` units + `31,335` non-unit) | **~44 Agent-sized batches total** |
 | Pending `skill_effects` groups | **`1,205`** (`1,127` single-unit + `78` shared; `1` held) | ~`100–105` skill packs (`pack_size=12`) |
-| Estimated ordinary packs (`standard` 50/4500) | **`2,076` packs** (`1,373` unit-scoped @ **9.2 reps/pack**, `703` non-unit @ **44.6 reps/pack**) | **Critical finding:** unit-scoped cohorts create many small packs (`~231` ord packs per 1,000 entries!) |
-| Live 1-worker run (`w01`: `1,015` ord + `180` skills) | `251` packs (`231` ord + `20` skill), `54,436` JP chars, `812 KB` packets, `355.8 KB` `manifest.json`, `52.6 KB` HTML, `256` files in `out/w01/` | 1 Agent worker ≈ `251` pack files; `44` workers ≈ `~8,700+` `fsync` writes + `~15 MB` manifest |
-| `zip_bundle.py` hard limits | `MAX_MEMBERS = 500`, `MAX_TOTAL = 64 MiB` | `251 + 3 = 254 <= 500` fits comfortably per worker |
-| `github.py` hard limits | **`3,000` published files/run**, **`4,000` total files on `walk()`** | **Critical finding:** 44 workers (`~4,400+` files w/ responses) **exceeds GitHub's hard ceiling!** A bounded wave of `4–5` Agent-equivalents (`~1,100–1,250` packs = `~2,200–2,500` total files) stays safely inside both limits. |
+| Ordinary packs (`standard` 50/4500) | **`2,076` packs** (`1,373` unit-scoped @ **9.2 reps/pack**, `703` non-unit @ **44.6 reps/pack**) | Unit cohorts average `9.2` reps/pack (~`231` ord packs per 1,000 entries) |
+| 1 Agent batch (`1,015` ord + `180` skills) | `251` packs, `54,436` JP chars, `812 KB` packets, `1.1 MB` on disk | Rev 3 single-folder layout: `4` batches = only `4` Agent folders (~`4.4 MB`) + `16` ZIPs (~`4.4 MB`) = `~9 MB` total |
+| `zip_bundle.py` hard limits | `MAX_MEMBERS = 500`, `MAX_TOTAL = 64 MiB` | Each Web segment (`~25–40` packs) is `~200 KB` ZIP (`<< 500` members) |
+| `github.py` hard limits | **`3,000` published files/run**, **`4,000` total files on `walk()`** | `4` Agent batches (`~1,000` packs = `~2,000` total files incl. responses) fit safely inside GitHub's ceiling |
 
 ---
 
-## 3. Critique of Owner's Proposal & Resolution of Open Questions 1–6
+## 3. Architectural Critique & Trade-Offs
 
-The owner's core proposal — **4 selectable modes (`1 Agent`, `2 GitHub MCP`, `3 ZIP`, `4 Hybrid`), config-governed Agent limits, bottom-tail splitting into smaller Web AI batches, and 3 prompts per worker assuming ZIP-capable workers can also edit remotely** — is architecturally strong because it matches real Agent vs. Web AI capacity asymmetry and naturally avoids overlap (Agents work top-down; Web AI works bottom-up).
-
-### Five Technical Contradictions & Hazards Resolved
-
-1. **Same-slot race / receipt conflict if Agent and Web AI overlap inside one worker:**
-   - `collector.inventory()` (`src/mimi/ops/collector.py:92`) hard-fails with `"delivered response conflicts with its committed receipt"` (or `"conflicting versions were delivered"`) if two lanes return non-identical translations for the same pack.
-   - **Resolution:** Partition the wave into **disjoint frozen worker slots** (`w01..w04` Agent-tier at the head; `w05..w08` Web-tail pre-sliced from the bottom slice). Every slot still exposes all 3 prompts, and once ANY lane delivers a slot and it is collected, the dashboard marks that slot **`Collected (via <lane>)`** and collapses its prompts so another lane will not duplicate it.
-2. **`reset.py` and `zip_bundle.py` require `w\d{2,}` worker IDs:**
-   - `src/mimi/ops/reset.py:29` enforces `_WORKER_DIR_RE = re.compile(r"^w\d{2,}$")` and `zip_bundle.py:48` builds `worker_{wid[1:]}.zip`.
-   - **Resolution:** Keep all worker IDs strictly `w01`, `w02`, ..., `w08` (never `w05a` or `web01`), and tag each worker record in `manifest.json` with `"tier": "agent" | "web"` + `"lanes": [...]` so `reset.py`, `zip_bundle.py`, `github.py`, and `agent_job.py` stay 100% compatible.
-3. **GitHub MCP file-count explosion on unit-scoped Agent workers (Open Question #1 & #5):**
-   - Unit-scoped packs average `9.2` entries/pack (`~251` pack files per 1,000-entry Agent worker). A bounded wave (`4` Agent + `4` Web tail ≈ `1,100–1,250` packs) fits under GitHub's `3,000`-file publish / `4,000`-file walk ceiling, whereas full-backlog (~44 workers) or large waves (`10+` Agent workers) would crash `github.py` and trigger `~8,700+` slow Windows NTFS `os.fsync()` writes.
-   - **Resolution:** Default to bounded waves (`5` Agent workers in `agent` mode; `4` Agent + `4` Web tail in `hybrid` mode), and expose `ops.hybrid.github_scope` (`"all"` | `"web_tail"`) with a strict `<= 1,800` GitHub-published packs preflight check. Even with `github_scope: "all"`, a Web AI that receives `worker_XX.zip` and also has GitHub remote-edit access can read the ZIP and commit `runs/<run>/responses/<wid>/<pack>.response.json` to branch `worker/<run>/<wid>` for seamless `github.Board.observe()` verification.
-4. **Incompatible `rules_path` / `rules_sha256` across Agent, ZIP, and GitHub:**
-   - `protocol.py:1032` already accepts `rules_name in {"README_WORKER.md", "WORKER_RULES.md"}`.
-   - **Resolution:** In `hybrid` mode, freeze ONE unified `WORKER_RULES.md` (`HYBRID_RULES` / `HYBRID_SKILL_RULES` / `HYBRID_MIXED_RULES`) across all workers in the run, and update `agent_job.py` and `zip_bundle.py` to copy `job["rules_path"]` instead of hardcoding `"README_WORKER.md"`. Pure `agent`, `zip`, and `github` modes remain 100% backward compatible.
-5. **Incremental collection drift, cross-worker shared keys, `materialize_literals()`, & concurrent writes (Open Questions #2, #3, #4):**
-   - **Cross-worker shared keys:** Verified in `src/mimi/workpack/splitter.py:456` — `split_workpacks()` deduplicates globally by `key_collapsed_sha` across the entire generation and `manifest.verify_generation()` asserts disjoint `all_targets & targets == empty`, so sibling workers `w01..wN` have **strictly disjoint `target_ids` and `key_collapsed_sha`**.
-   - **Incremental `verify_pending()` safety:** Complete packs receive `ops_receipt`s and are skipped by `verify_pending()` on subsequent collects. Partial (incomplete/held) packs MUST NOT be committed while a multi-worker wave stays `PARTIAL` (otherwise `UNTRANSLATED -> REVIEWED` mutation without a receipt causes `linked target drift` on the next collect). Default multi-worker `auto-collect-apply` therefore commits **all complete packs** (even from a worker with 1 held pack, e.g. `250/251`), keeps the wave `PARTIAL`, and reserves partial/held pack recovery for `--finalize-partial` (which closes the wave cleanly).
-   - **`materialize_literals()` boundary:** Remains strictly gated on `dispatch_closed and not manifest.get_pointer(cfg).get("active")`, guaranteeing zero drift on uncollected sibling workers while `PARTIAL`.
-   - **Concurrent multi-worker auto-apply:** Multi-worker `PROMPT.txt` / `AGENTS.md` emit worker-scoped `auto-collect-apply --dispatch-id <run> --worker <wid> [--lane agent]` (never scanning sibling `results/` folders!), paired with bounded `lock(path, wait_seconds=30)` retry in `protocol.py` so simultaneous worker completions serialize cleanly. Unscoped `observe()` also retries live writes twice (`150ms` backoff) and skips actively-writing untargeted siblings cleanly instead of aborting.
-6. **Live-run truncation & `clauses_v2` Web AI parity (Open Question #6):**
-   - Tighten `WINDOW_MAX_WIRE_BYTES = 7500` (from `9000`) and explicitly instruct immediate `py -3.12 worker.py batch` recovery on stdout truncation in `PROMPT.txt`, `AGENTS.md`, `BATCH_RULE`, and `SKILL_BATCH_RULE`.
-   - Extend `protocol.check_response()`, `build_return()`, and `collector.py` to accept `{"id": "...", "clause_en": [...]}` for `clauses_v2` skill packs (auto-assembling `"en"` via `assemble_popup_v2`), bringing PR 6B deterministic cast-time/bullet/metric assembly to ZIP and GitHub Web AI workers too.
+1. **Why Rev 3 Single-Folder (`b01..bM` + `--segment wXX`) beats Duplicate Folders (`b01..bM` + `w01..wN`):**
+   - Separate `w01..w16/` Agent folders alongside `b01..b04/` duplicate every pack JSON twice on disk and create two separate `results/` directories that can conflict if an operator runs both.
+   - Keeping **one `b01/` folder per parent batch** and adding `--segment wXX` to `worker.py` cuts disk writes by 50%, speeds up health/observe scans 5x, guarantees a single checkpoint source of truth (`b01/results/`), and still gives every nested segment its own isolated Agent, ZIP, and GitHub prompt.
+2. **GitHub MCP per-file friction on unit-scoped packs (`9.2` entries/pack):**
+   - A `250`-entry unit-scoped segment contains `~25–30` tiny `.workpack.json` files (1 per `(category, unit_id)`). Trivial in a single `worker_XX.zip`, slower via single-file GitHub MCP commit calls.
+   - **Recommendation:** Default `ops.hybrid.web_segment.max_packs = 40` (~4–6 segments per 1,000-entry batch) and let GitHub-heavy users lower `max_packs` to `10–12` in `local_config.json` without changing the immutable per-category workpack binding schema.
+3. **Static `file://` vs. `127.0.0.1` Live Health Server:**
+   - Browsers forbid `file://` pages from scanning local folders or SQLite directly. Running the read-only `127.0.0.1` server automatically inside `mimi.bat` solves this with zero friction, while static `worker_dashboard.html` keeps full offline snapshot diagnostics after `mimi.bat` exits.
+4. **Optional PR Staging (Single PR 7 vs. PR 7A + PR 7B):**
+   - Total scope (~1,100–1,400 LOC) is cleanly deliverable as one cohesive **PR 7**, or optionally split into **PR 7A** (4-mode Nested Hybrid + `--segment` + `.collected_packs.json` + safe incremental collect + static health snapshot) and **PR 7B** (live `127.0.0.1` `DashboardHealthServer` + `mimi dashboard --serve`).
 
 ---
 
 ## 4. User Review Required
 
 > [!IMPORTANT]
-> **Please confirm these 3 recommended defaults before implementation starts:**
-> 1. **Default `ops.hybrid.github_scope`:** Default to **`"all"`** (every Hybrid card `w01..w08` publishes to Agent + ZIP + GitHub subject to `<= 1,800` packs preflight and renders all 3 active prompt buttons), with `"web_tail"` supported in config for faster GitHub pushes or larger waves.
-> 2. **Default Hybrid wave shape (`ops.hybrid`):** `agent_workers: 4` (`~1,000` ord + `180` skills each) + `web_tail_workers: 4` (`~250` ord / `<= 12` packs / `<= 36` skills each) = **8 worker cards** (~`5,000` ord + `864` skills per wave), with `require_github_board: false` so Hybrid degrades cleanly to Agent + ZIP when GitHub board is not enrolled yet.
-> 3. **Launcher submenu ordering:** `1. Agent`, `2. GitHub (MCP)`, `3. ZIP`, `4. Hybrid` (matching owner's requested order).
+> **Please confirm before implementation starts:**
+> 1. **Delivery cadence:** Implement as **one cohesive PR 7** (Recommended) or split into **PR 7A (core + static health)** -> **PR 7B (live `127.0.0.1` health server)**?
+> 2. **Default Nested Hybrid Wave (`ops.hybrid`):**
+>    - `batches_per_wave: 4` (parent `b01..b04` using `ops.agent_wave`: `1,000/1,200` ord + `180` skills each)
+>    - `web_segment`: `soft_ordinary_entries: 250`, `hard_ordinary_entries: 320`, `max_skill_groups: 45`, `max_jp_chars: 30000`, **`max_packs: 40`** (lowerable to `12` in `local_config.json` for smaller GitHub PRs)
+>    - `lanes: ["agent", "zip", "github"]`, `require_github_board: false`.
+> 3. **Launcher Menu Order (Option 1):** `1. Agent`, `2. GitHub (MCP)`, `3. ZIP`, `4. Hybrid`.
 
 ---
 
-## 5. Architecture & State Machine
+## 5. Architecture: Single-Folder Nested Hybrid, Convergence & Health Checking
+
+```mermaid
+flowchart TD
+    Start["auto-start --mode hybrid"] --> Split["split_workpacks() (1 generation, disjoint key_collapsed_sha)"]
+    Split --> P1["Partition into Parent Batches: b01..b04 (~1,000 ord + 180 skills each)"]
+    P1 --> P2["Sub-partition EACH bK into Atomic Web Segments: b01 -> [w01..w04]"]
+    P2 --> Pub["Publish Enabled Lanes (unified WORKER_RULES.md)"]
+    Pub --> AgB["4 Agent Folders ONLY: jobs/<run>/b01..b04/ (full batch OR --segment wXX)"]
+    Pub --> ZipW["16 Segment ZIPs: out/worker_01.zip..worker_16.zip"]
+    Pub --> GhW["16 GitHub Branches: worker/<run>/w01..w16 (when enrolled)"]
+    AgB & ZipW & GhW --> Open["Auto-Open Dashboard (http://127.0.0.1:<port>/ in mimi.bat OR file:// fallback)"]
+    Open --> Health["Live 'Check Batch Health' -> Read-Only /api/health (integrity, checkpoints, locks, inbox, DB drift)"]
+    Health --> Col["auto-collect-apply -> Commits complete packs + writes bXX/.collected_packs.json"]
+    Col --> Skip["b01 Agent automatically skips any segment already collected via ZIP/GitHub!"]
+```
 
 ```mermaid
 stateDiagram-v2
     [*] --> PREPARED: auto-start (agent | github | zip | hybrid)
-    PREPARED --> PUBLISHED: publish enabled lanes (Agent dirs / ZIPs / GitHub board)
-    PUBLISHED --> PARTIAL: auto-collect-apply (complete packs collected, siblings pending/running)
-    PARTIAL --> PARTIAL: incremental collect (--worker wXX or Option 2 across all lanes)
-    PARTIAL --> RECEIVED: len(receipts) == total_packs -> release pointer -> materialize_literals()
-    PUBLISHED --> RECEIVED: single-pass full completion -> release pointer -> materialize_literals()
-    PARTIAL --> CLOSED: auto-collect-apply --finalize-partial (recover partial/held) OR explicit Close
+    PREPARED --> PUBLISHED: publish enabled lanes -> auto-open dashboard
+    PUBLISHED --> PARTIAL: incremental collect (complete packs only + sync .collected_packs.json)
+    PARTIAL --> PARTIAL: collect next batch/segment (--worker b01/w04 or Option 2)
+    PARTIAL --> RECEIVED: all packs collected -> release pointer -> materialize_literals()
+    PUBLISHED --> RECEIVED: full wave collected -> release pointer -> materialize_literals()
+    PARTIAL --> CLOSED: --finalize-partial (recover partial/held) OR explicit Close
     PUBLISHED --> CLOSED: explicit Close (untouched or abandoned)
     RECEIVED --> [*]
     CLOSED --> [*]
-```
-
-```mermaid
-flowchart LR
-    Wave["auto-start --mode hybrid"] --> Split["split_workpacks() (1 generation, disjoint key_collapsed_sha)"]
-    Split --> Head["Head: w01..w04 (Agent Tier: ~1,000 ord + 180 skills each)"]
-    Split --> Tail["Tail: w05..w08 (Web Tier: ~250 ord / <=12 packs / <=36 skills each)"]
-    Head --> Pub["Publish Enabled Lanes (immutable WORKER_RULES.md + ASSIGNMENT.json)"]
-    Tail --> Pub
-    Pub --> L1["Agent: <agent_jobs_dir>/<run>/wXX/"]
-    Pub --> L2["ZIP: out/worker_XX.zip -> inbox/"]
-    Pub --> L3["GitHub: ImaterialC/Mimi runs/<run>/ (when enrolled)"]
-    L1 --> Dash["worker_dashboard.html (3 Prompt buttons per card + lane status)"]
-    L2 --> Dash
-    L3 --> Dash
-    Dash --> Col["auto-collect-apply (complete packs only while PARTIAL; --worker scoped or all lanes)"]
-    Col --> Exp["0_MasterDB/ export + dashboard refresh"]
 ```
 
 ---
@@ -120,7 +111,7 @@ flowchart LR
 ## 6. Module-by-Module Implementation Plan
 
 ### 6.1 Configuration (`src/mimi/config.py`, `config/default_config.json`)
-- Add `AgentWaveConfig` and `HybridConfig` dataclasses on `OpsConfig`:
+- Add `AgentWaveConfig`, `WebSegmentConfig`, and `HybridConfig` on `OpsConfig`:
   ```json
   "ops": {
     "github_preset": "standard",
@@ -141,70 +132,49 @@ flowchart LR
     },
     "hybrid": {
       "lanes": ["agent", "zip", "github"],
-      "agent_workers": 4,
-      "web_tail_workers": 4,
-      "web_max_packs": 12,
-      "web_soft_ordinary_entries": 250,
-      "web_hard_ordinary_entries": 320,
-      "web_max_skill_groups": 36,
-      "web_max_jp_chars": 24000,
-      "web_max_packet_bytes": 1000000,
-      "github_scope": "all",
-      "require_github_board": false
+      "batches_per_wave": 4,
+      "web_segment": {
+        "soft_ordinary_entries": 250,
+        "hard_ordinary_entries": 320,
+        "max_skill_groups": 45,
+        "max_jp_chars": 30000,
+        "max_packet_bytes": 750000,
+        "max_packs": 40
+      },
+      "require_github_board": false,
+      "auto_open_dashboard": true
     }
   }
   ```
-- Strictly validate all bounds (`hard >= soft`, `workers_per_wave >= 1`, `agent_workers + web_tail_workers >= 1`, `lanes` non-empty subset of `("agent", "zip", "github")`, `github_scope in ("all", "web_tail")`, `"hybrid"` accepted in `pilot_verified_modes` and `auto_batch_packs`).
 
-### 6.2 Partitioning (`src/mimi/ops/capacity.py`)
-- Add `partition_agent_workers(...)`: groups packs by character cohort (`unit_id`) under per-worker budgets (`soft/hard` ordinary entries, `180/200` skills, `120k` JP chars, `2.5 MB` packet bytes, plus `<= 495` packs safety cap when ZIP lane is active) up to `max_workers`.
-- Add `partition_hybrid_workers(...)`: allocates up to `agent_workers` large `"agent"` tier slots from the head, then partitions the tail slice into up to `web_tail_workers` compact `"web"` tier slots (`<= web_max_packs`, `web_soft/hard` ordinary entries, `web_max_skill_groups`, `web_max_jp_chars`).
-- Keep `agent_capacity()` intact for backward compatibility with `mimi dispatch --mode agent`.
+### 6.2 Nested Partitioning (`src/mimi/ops/capacity.py`)
+- `partition_bounded_workers(...)`: character-cohort-cohesive partitioning under ordinary/skill/JP-char/byte/pack ceilings.
+- `partition_nested_hybrid(...)`: partitions wave packs into `batches_per_wave` parent Agent batches (`b01..bM`), then partitions each `bK`'s exact pack list into disjoint child Web segments (`w01..wN`) with zero dropped packs (`union(bK.segments) == bK.packs`).
 
-### 6.3 Dispatch & Auto-Flow (`src/mimi/ops/auto_flow.py`, `src/mimi/cli.py`)
-- `auto_start(...)`:
-  - Supports `mode in ("agent", "zip", "github", "hybrid")`, plus `--workers`, `--agent-workers`, `--web-workers`, `--lanes`.
-  - Computes wave entry/skill ceilings upfront before calling `split_workpacks()` so a 5-worker wave only splits/verifies the packs needed for that wave (keeping `auto-start` fast and avoiding unnecessary NTFS `fsync` writes).
-  - Resolves Hybrid lanes with GitHub board check (`require_github_board` toggle + `<= 1,800` GitHub-published packs preflight).
-  - Auto-opens `worker_dashboard.html` for all multi-worker Agent runs (`len(workers) > 1`) and all Hybrid runs; preserves clipboard copy for single-worker Agent runs (`len(workers) == 1`).
-- `auto_collect_apply(...)`:
-  - Adds `--worker wXX`, `--lane {agent,zip,github}`, and `--finalize-partial`.
-  - Acquires `lock(manifest.operation_lock(cfg), wait_seconds=30)`.
-  - Uses `include_partial = finalize_partial or (run["mode"] == "agent" and len(run["workers"]) == 1)`.
-  - Keeps multi-worker/Hybrid dispatches in `PARTIAL` while `0 < len(receipts) < total_packs`, auto-closes to `RECEIVED` only when `len(receipts) == total_packs` (zero cleanup pending, zero parse errors), and runs `materialize_literals()` strictly when `dispatch_closed`.
-  - Re-renders `worker_dashboard.html` after every collect so collected workers flip immediately to `Collected (via <lane>)`.
-- `run_launcher(cfg)`:
-  - Updates Option 1 mode picker to `1. Agent`, `2. GitHub (MCP)`, `3. ZIP`, `4. Hybrid`.
-  - Prints per-worker status lines after Option 2 (`Collect & Apply`) and hints `--finalize-partial` when only holds/incomplete workers remain.
+### 6.3 Standalone Protocol (`src/mimi/ops/protocol.py`)
+- 100% Python 3.12 stdlib-only with zero `mimi.*` imports.
+- Adds `".collected_packs.json"` to `_PROTECTED_JOB_FILES` (and allows `.worker.counts.<segment>.json`).
+- Adds optional `--segment <wXX>` to `batch` and `step` (filtering `job["packs"]` by `spec.get("segment_id")`, using per-segment cache file `.worker.counts.<segment>.json`, sharing `results/` with full-batch `bXX` runs!).
+- `_scan_agent_index()` and `_step_agent()` skip any `workpack_id` in `.collected_packs.json` (including mid-window race between `batch` and `step`).
+- Tightens `WINDOW_MAX_WIRE_BYTES = 7500`, updates `BATCH_RULE` / `SKILL_BATCH_RULE` for truncation recovery, adds `HYBRID_RULES` / `HYBRID_SKILL_RULES` / `HYBRID_MIXED_RULES`, adds `lock(path, wait_seconds=0.0)`, and accepts `{"id", "clause_en"}` in `check_response()` / `build_return()`.
 
-### 6.4 Manifest & Multi-Lane Publishers (`manifest.py`, `wizard.py`, `agent_job.py`, `zip_bundle.py`, `github.py`)
-- `manifest.freeze(...)`: accepts pre-partitioned `(tier, group)` lists + `lanes` + `github_scope`; freezes unified `WORKER_RULES.md` in `hybrid` mode; records `"lanes"` on manifest and `"tier"` / `"lanes"` on each worker; emits `helper.py` and `AGENTS.md` (with `total_workers` context) for all Agent-enabled workers.
-- `wizard.publish(...)`: idempotently publishes all enabled Hybrid lanes (`agent` -> `zip` -> `github`), recording `published_lanes`, `artifacts`, and `publication_sha` in `state.json`.
-- `agent_job.py`: reads `job["rules_path"]`; adds `worker_ids` scoping and `tolerate_live_writes` (2 retries × `150ms`, then graceful `"busy"` skip for untargeted siblings); updates `agents_md()` and `prompt()` for worker-scoped auto-apply (`--worker <wid> [--lane agent]`) and truncation recovery.
-- `zip_bundle.py`: reads `job["rules_path"]`; owns `zip_bundle.prompt(...)` with `clauses_v2` guidance and optional remote-PR delivery note when GitHub lane is active.
-- `github.py`: adds concise `clauses_v2` `clause_en` note and optional attached-ZIP hint in `github.prompt(...)` for Hybrid mode.
+### 6.4 Frozen Manifest & Multi-Lane Publishers (`manifest.py`, `wizard.py`, `agent_job.py`, `zip_bundle.py`, `github.py`, `reset.py`)
+- `manifest.freeze(...)`: in `hybrid` mode, stores atomic segments in `manifest["workers"]` (`w01..wN`) and parent Agent batches in `manifest["batches"]` (`b01..bM`), freezing unified `WORKER_RULES.md` across `out/bXX/` (pack specs tagged with `segment_id`) and `out/wXX/`.
+- `wizard.publish(...)`: publishes **only `b01..bM/`** Agent folders, `out/worker_01.zip..worker_NN.zip`, and `ImaterialC/Mimi/runs/<run>/...`.
+- `agent_job.py`: reads `job["rules_path"]`; adds `sync_collected_packs()`; supports `prompt(..., segment_id=...)` (full batch `b01` vs single segment `--segment w04` with `_out_w04.txt`); observes `b01..bM/` mapping candidates back to canonical `wXX` IDs; adds `tolerate_live_writes=True`.
+- `zip_bundle.py`, `github.py`, `reset.py`: read `job["rules_path"]`, add `clauses_v2` `clause_en` & ZIP-to-remote-PR prompt guidance, and update `_WORKER_DIR_RE = re.compile(r"^[wb]\d{2,}$")`.
 
-### 6.5 Collector (`src/mimi/ops/collector.py`)
-- Supports `worker_ids`, `lanes`, and `tolerate_live_writes`.
-- For `mode == "hybrid"`, observes all active lanes, merges candidates by `workpack_id` (enforcing canonical digest agreement across lanes in `inventory()`), attributes per-pack DB/skill `origin` as `worker_agent` / `worker_zip` / `worker_github`, and assembles `clause_en`-only skill submissions deterministically via `assemble_popup_v2()`.
+### 6.5 Collector, Auto-Flow & CLI (`collector.py`, `auto_flow.py`, `cli.py`)
+- `collector.py`: expands `--worker b01` to child segments; merges multi-lane candidates with canonical digest verification; records per-pack `worker_agent` / `worker_zip` / `worker_github` provenance; auto-assembles `clause_en`-only skill submissions; syncs `.collected_packs.json`.
+- `auto_flow.py` & `cli.py`: bounded wave split; immediate dashboard auto-open; `lock(..., wait_seconds=30)`; `PARTIAL` incremental lifecycle + `--finalize-partial`; `materialize_literals()` gated strictly on `dispatch_closed`; `mimi.bat` auto-starts `DashboardHealthServer`; Option 1 ordered `1. Agent`, `2. GitHub (MCP)`, `3. ZIP`, `4. Hybrid`; adds `mimi dashboard [--serve] [--open]` and `mimi auto-status`.
 
-### 6.6 Standalone Protocol (`src/mimi/ops/protocol.py`)
-- Remains 100% Python 3.12 stdlib-only with zero `mimi.*` imports.
-- `WINDOW_MAX_WIRE_BYTES = 7500`.
-- Adds `HYBRID_RULES`, `HYBRID_SKILL_RULES`, `HYBRID_MIXED_RULES`.
-- Updates `BATCH_RULE` / `SKILL_BATCH_RULE` with stdout truncation recovery (`py -3.12 worker.py batch` ONCE).
-- Adds optional `wait_seconds=0.0` retry parameter to `lock()`.
-- Accepts `{"id", "clause_en"}` in `check_response()` and normalizes to `{"id", "en", "clause_en"}` in `build_return()`.
-
-### 6.7 HTML Dashboard (`src/mimi/ops/dashboard.py`)
-- Filter bar (`All`, `Remaining`, `Agent Tier`, `Web Tail`, `Collected`) + wave summary counts.
-- Per-worker cards with Tier badge (`Agent Tier` / `Web Tail`), Scope badge, live per-lane progress & `Collected (via <lane>)` state.
-- **3 Prompt buttons** on Hybrid cards (`Copy Agent Prompt`, `Copy ZIP Prompt`, `Copy GitHub Prompt`), plus `Copy codex --cd` / `Copy job path` / `Copy ZIP path` / branch & PR links, and collapsible `<details>` viewer for all prompts.
-- GitHub live-status refresh panel enabled for both pure `github` and Hybrid runs with an active `board`.
+### 6.6 Batch Health Engine & 3-Prompt Dashboard (`src/mimi/ops/health.py` [NEW], `src/mimi/ops/dashboard.py`)
+- `health.py`: read-only `inspect_dispatch_health(cfg, *, check_github=False)` (SHA-256 integrity, job hygiene, live `bXX/results/` per-segment breakdown & mtime, `.worker.lock` probe, `inbox/` ZIP check, read-only `mimi.db` drift/flags/conflicts, overlap detection) + stdlib `127.0.0.1` `DashboardHealthServer` (`GET`-only, `X-Mimi-Token`, strict `Host`, no wildcard CORS).
+- `dashboard.py`: Health summary banner + filter pills + live **`Check Batch Health`** button (with graceful `file://` static fallback) + optional 30s auto-refresh; expandable `b01..bM` cards (`Copy Full Batch Agent Prompt`) containing nested `w01..w04` rows, each with **3 Prompt Buttons (`Agent`, `ZIP`, `GitHub`)** and live overlap/collection badges.
 
 ---
 
-## 7. Verification & Smoke Plan (for Chores Agent)
+## 7. Verification & Smoke Plan
 
 ### Automated Gates
 ```powershell
@@ -212,18 +182,16 @@ py -3.12 -m ruff check src tests
 py -3.12 -m pytest -q
 ```
 
-New test suite `tests/test_pr7_multiworker_hybrid.py` covering:
-1. `ops.agent_wave` & `ops.hybrid` config defaults and strict validation errors.
-2. `partition_agent_workers()` & `partition_hybrid_workers()` cohort cohesion, skill interleaving, pack ceilings (`<= 495`), and `^w\d{2,}$` ID invariant.
-3. Hybrid freeze + publish (Agent + ZIP + mocked GitHub) with unified `WORKER_RULES.md`, 3-prompt `worker_dashboard.html` output, and graceful unenrolled-GitHub fallback.
-4. Incremental multi-worker collection (`w01` Agent -> `PARTIAL`, `w02` ZIP -> `PARTIAL`, `w03` GitHub -> `RECEIVED` + `materialize_literals()`), verifying zero `verify_pending()` drift and per-lane `origin` values.
-5. Held-pack incremental collection (complete packs collected while held pack stays untouched in `PARTIAL`) + `--finalize-partial` recovery & close.
-6. Cross-lane conflicting-translation fail-closed rejection (zero DB writes).
-7. `lock(wait_seconds=...)` contention retry + `tolerate_live_writes` sibling skip.
-8. `WINDOW_MAX_WIRE_BYTES == 7500`, truncation recovery wording, zero `mimi.*` imports in `protocol.py`, and `clause_en`-only ZIP/GitHub skill assembly.
+New test suite `tests/test_pr7_multiworker_hybrid.py`:
+1. Config validation & nested partitioning (`union(bK.segments) == bK.packs`, `^[wb]\d{2,}$` reset recognition).
+2. Single-folder Hybrid freeze/publish (`b01..bM/` only, unified `WORKER_RULES.md`, nested 3-prompt HTML, unenrolled GitHub fallback).
+3. `--segment wXX` + `.collected_packs.json` convergence (shared `b01/results/`, per-segment `.worker.counts.wXX.json`, mid-window skip race).
+4. Drift-free incremental collection (`PARTIAL` -> `RECEIVED` + `materialize_literals()`), `--finalize-partial`, per-lane `origin`, cross-lane conflict fail-closed, `lock(wait_seconds=...)`, `tolerate_live_writes`.
+5. `inspect_dispatch_health()` read-only detection (tamper, stray `.py`, broken ZIP, active lock, held items, DB drift) + `DashboardHealthServer` security & `/api/health`.
+6. `WINDOW_MAX_WIRE_BYTES == 7500`, zero `mimi.*` imports in `protocol.py`, `clause_en`-only assembly.
 
 ### Live Disposable Smoke (Non-Production Copy)
-1. Copy `data/mimi.db` + `data/skill_effects/state.json` to a temporary workspace.
-2. Run `mimi auto-start --mode agent --workers 3 --no-open` and record wall-clock time, pack counts, and `manifest.json` size.
-3. Run `mimi auto-start --mode hybrid --agent-workers 2 --web-workers 2 --lanes agent,zip`, inspect rendered `worker_dashboard.html`, collect 1 worker via Agent and 1 via ZIP incrementally, verify untouched siblings stay valid, and verify `mimi reset --scope jobs --dry-run` detects all worker folders cleanly.
-4. Once all verification gates are 100% green, Chores Agent commits, merges to `main`, and pushes directly.
+1. Run `mimi.bat` on disposable DB copy -> `1` -> `4 (Hybrid)` -> verify auto-open to `http://127.0.0.1:<port>/?token=...`, nested `b01..b04` -> `w01..w16`, 3 prompts per segment, only 4 Agent folders on disk.
+2. Click **`Check Batch Health`** -> verify `< 500ms` live health report.
+3. Complete `w04` via ZIP + `Option 2` -> click **`Check Batch Health`** -> confirm `w04` flips to `Collected (via ZIP)` and `b01` skips `w04`.
+4. Inject dummy `.py` into `b02/` -> click **`Check Batch Health`** -> confirm 🔴 Hygiene Error surfaces immediately, then remove -> 🟢 Healthy.
