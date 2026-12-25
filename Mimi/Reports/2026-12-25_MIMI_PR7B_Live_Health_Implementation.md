@@ -64,7 +64,21 @@
 4. Launcher & CLI (`mimi dashboard --json`, `mimi dashboard --serve` Ctrl+C exit, `run_launcher()` startup/teardown on `0`/`EOFError`/`KeyboardInterrupt`).
 5. Static invariants (`protocol.py` zero `mimi.*` imports, portable `config/default_config.json`, clean `git diff --check`).
 
-### Remaining Chores
+### Post-Latency Optimization Addendum (2026-12-25)
+- Root cause of 1,376 ms cold `/api/health` on Windows:
+  1. `handle.read(MAX_RESPONSE + 1)` requested a 16 MiB CPython buffer allocation per file across 324+ small pack JSONs (~300 ms overhead vs `handle.read(info.st_size + 1)`).
+  2. Sequential file SHA-256 hashing and sequential batch inspection (~700 ms cold right after `auto_start()`).
+  3. Re-parsing the full `data/skill_effects/state.json` on every health check (~77 ms) and opening `mimi.db` twice.
+- Fixes in `src/mimi/ops/health.py`:
+  - Size-bounded exact read (`handle.read(info.st_size + 1)` instead of `limit + 1`) in `_sha256_file_readonly()` and `_read_bytes_readonly()`.
+  - `os.scandir()` hygiene walk & pack directory indexing + parallel `ThreadPoolExecutor` (`_HASH_WORKERS = 8` for input hashing, `<= 4` workers across multiple batches/workers).
+  - Single read-only SQLite connection per health check (`_parse_snapshot_row` reused inside the same connection).
+  - `(size, mtime_ns, ino)`-keyed slim `{gid: (removed, status)}` cache for `data/skill_effects/state.json`.
+- Observed disposable live-copy smoke after fix (2 Hybrid batches, 11 segments, 324 packs, 1,946 entries, 2,258 targets):
+  - Cold HTTP #1: **369.9 ms** (`inner 368 ms`), Warm HTTP #2–#4: **164.6–181.3 ms** (`inner 162–179 ms`).
+  - Hygiene inject `bad.py`: **PASS** (`181 ms`); clear: **PASS** (`172 ms`); `stop()`: **80.8 ms**; static dashboard check: **PASS**.
+  - Scoped Ruff: **PASS** (`All checks passed!`).
+  - Remaining for Chores Agent: full `pytest -q`, full live-copy smoke verification (incl. live protected SHA-256 equality & TCP refused), `git diff --check`, commit, merge `--no-ff` to `main`, push, and verification report in `ImaterialC/A`.
 - Author `tests/test_pr7b_live_health.py` per `Mimi/Plans/2026-12-25_MIMI_PR7B_Chores_Test_Plan.md`.
 - Run `py -3.12 -m ruff check src tests` (fix only lint findings introduced by PR 7B if any) and `py -3.12 -m pytest -q`.
 - Run disposable live-copy smoke (measure `GET /api/health` `< 500ms`, inject/remove `bad.py` in `b02/`, verify live production SHA-256 unchanged).
