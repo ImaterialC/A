@@ -39,7 +39,7 @@ No display-related skips.
 - `py -3.12 -c "import UnityPy; from src.config import HAS_UNITYPY; assert HAS_UNITYPY; print('UnityPy import OK')"`: passed.
 - `py -3.12 -m compileall -q src assets pae_gui.py priconne_asset_extractor.py kyouka_asset_explorer.py`: passed.
 - `py -3.12 -c "import src.gui; from assets import KyoukaSplashScreen, SupportAuthorDialog, apply_window_icon"`: passed.
-- Full suite: `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__ py -3.12 -m unittest discover -s tests -v` — 1,050 tests passed, 26 skipped, 0 failures/errors. Skips were environment-dependent optional fixtures/resources.
+- Full suite: `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__ py -3.12 -m unittest discover -s tests -v` — 1,050 tests ran: 1,024 passed, 26 skipped, 0 failures/errors. Skips were environment-dependent optional fixtures/resources.
 - `git diff --check`: passed.
 
 ## Version and documentation
@@ -49,3 +49,4 @@ Synchronized the version to `1.0.140` in `src/__init__.py`, `README.md`, and `LE
 ## Delivery
 
 The verified source commit was pushed to `origin/refactor/m-09-8-download-delta-ui`. No PR was opened and no merge was performed; PR creation, exact-head audit, and CI are for the Lead Web AI.
+
