@@ -70,3 +70,35 @@ The unauthenticated fallback request to `GET /repos/ImaterialC/Kyouka-Asset-Expl
 Classification: **UNVERIFIED — CI log access blocker.** The actual job failure and root cause cannot be determined without its log; it cannot be safely classified as test-harness/Tk-runner fragility or as a production defect. No source or test files were changed, no verification gates were rerun, and the PR branch was not committed or pushed. Escalate to Smart Agent with authenticated access to the specified Actions job log before making a code change.
 
 Outcome: **ESCALATE TO SMART**. The PR remains unmerged and at the supplied head as far as the local worktree check established.
+
+### Smart Agent CI Log Retrieval & Root-Cause Classification (Resolved)
+
+Retrieved the full `Run unit tests` log for `Validate (windows-latest)` (run `51779457508`, job `160075252953`, head `2ea61e67f7308abac6ee5327bb69bede6d38cfd5`). `Validate (ubuntu-latest)` (job `160075253249`) passed completely.
+
+- **Result on `windows-latest`:** `Ran 1050 tests in 165.424s — FAILED (failures=1, skipped=26)`.
+- **All M-09.8 tests passed** (`test_download_tab`, `test_delta_review_dialog`, `test_preset_capabilities_and_ui`, `test_scroll_helper`, `test_startup_probe`, `test_gui_settings_and_presets`, `test_download_handoff`, `test_delta_update`, `test_explorer_tab`, `test_completion_popup_and_tray`, `test_gui_localization`).
+- **Sole failing test (unrelated to M-09.8):**
+  `test_download_and_install_serializes_processes_and_keeps_db_metadata_paired (test_db_updater.DatabaseUpdaterTests.test_download_and_install_serializes_processes_and_keeps_db_metadata_paired)`
+
+```text
+Process SpawnProcess-7:
+Traceback (most recent call last):
+  File "...\tests\test_db_updater.py", line 177, in _master_db_download_process
+    updater.download_and_install(remote=remote)
+  File "...\src\db_updater.py", line 1475, in download_and_install
+    return self._download_and_install_locked(...)
+  File "...\src\db_updater.py", line 1546, in _download_and_install_locked
+    raise DatabaseUpdateError(
+src.db_updater.DatabaseUpdateError: Downloaded master.db failed validation: SQLite validation failed: invalid uri authority: %3F
+```
+
+- **Root cause:** Pre-existing intermittent Windows-only bug in `src/db_updater.py:569` (`DatabaseUpdater.validate_database_file`), untouched by PR #195:
+  ```python
+  uri_path = quote(db_path.resolve().as_posix(), safe="/:")
+  conn = sqlite3.connect(f"file:{uri_path}?mode=ro", uri=True)
+  ```
+  When `Path.resolve()` on Windows retains an extended-length prefix (`\\?\C:\...`), `.as_posix()` produces `//?/C:/...`, `quote(..., safe="/:")` encodes `?` to `%3F` (`//%3F/C:/...`), and SQLite parses `%3F` as a `file://` URI authority and rejects it with `invalid uri authority: %3F`. (The sibling process in the same test and all other `test_db_updater` tests passed; local rerun also passes.)
+- **Classification:** **UNRELATED PRE-EXISTING BACKEND DEFECT (WINDOWS EXTENDED-PATH SQLITE URI) — ZERO M-09.8 REGRESSION.**
+- **Action taken & recommendation:** Kept `refactor/m-09-8-download-delta-ui` (`2ea61e67`) strictly within M-09.8 GUI scope (no backend edits).
+  1. **Unblock PR #195:** Re-run the failed `Validate (windows-latest)` job on `2ea61e67`; once green, PR #195 is ready to squash-merge as `v1.0.140`.
+  2. **Follow-up fix:** Open a small dedicated fix PR to strip leading `\\?\` / `//?/` (and handle `\\?\UNC\`) before building SQLite `file:` URIs in `src/db_updater.py` (and audit the sibling `_sqlite*_uri` helpers in `src/alias_catalog.py`, `src/cdb_*.py`, `src/coneshell_v3.py`, `src/delta_update.py`, `src/intent_resolver.py`, `src/mdb.py`).
