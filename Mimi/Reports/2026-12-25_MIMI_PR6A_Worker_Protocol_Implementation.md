@@ -107,6 +107,14 @@
 
 ---
 
+## 4. Repair Addendum (2026-12-25 — `auto_swap.py` `re.IGNORECASE` Bitmask Fix)
+
+- **Root cause:** `compute_safe_swap_avoids()` in `src/mimi/glossary/auto_swap.py` checked `pat.flags == 0`, which evaluated to `False` because Python `re.compile()` retains `re.UNICODE` (`32`) on `str` patterns.
+- **Fix:** Updated `src/mimi/glossary/auto_swap.py` to import `re` and test `case_sensitive = not bool(pat.flags & re.IGNORECASE)`.
+- **Verified:** `py -3.12 -m py_compile src/mimi/glossary/auto_swap.py` + direct check confirming `YUUKI`/`Yuuki` -> `case_sensitive=True` and `Lima-lima`/`Lima-Lima` -> `case_sensitive=True`, `Rimarima` -> `case_sensitive=False`.
+
+---
+
 ```
 [HANDOFF: READY FOR TESTING & CHORES]
 - Changes:
