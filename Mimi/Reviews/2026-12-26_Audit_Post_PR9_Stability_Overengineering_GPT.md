@@ -2,8 +2,8 @@
 
 **Audit date:** 2026-12-26  
 **Target:** [ImaterialC/Leave-it-to-Mimi](https://github.com/ImaterialC/Leave-it-to-Mimi)  
-**Audited ref:** \`c125507f59b35f4070f7f9214f4de566cbe10204\` (main; post PR 8A, 8B, 8C and PR 9)  
-**Requested destination:** \`ImaterialC/A/Mimi/Reviews/2026-12-26_Audit_Post_PR9_Stability_Overengineering_GPT.md\`
+**Audited ref:** `c125507f59b35f4070f7f9214f4de566cbe10204` (main; post PR 8A, 8B, 8C and PR 9)  
+**Requested destination:** `ImaterialC/A/Mimi/Reviews/2026-12-26_Audit_Post_PR9_Stability_Overengineering_GPT.md`
 
 ## 1. Executive summary
 
