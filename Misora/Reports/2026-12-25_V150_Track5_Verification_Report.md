@@ -1,5 +1,18 @@
 # v1.5.0 Track 5 verification
 
+## Final closeout — all required gates green
+
+- Step A — PASS, 232 tracked Python files at verification time.
+- Step D — PASS, 43 suites, 461 passed, 2 skipped, 0 failed, 0 errors.
+- Live Windows Tk — PASS, 6 suites, 36 passed, 0 skipped, 0 failed, 0 errors.
+- N-4 — generation and parity PASS after source commit. Parity also passed after merge.
+
+The geometry probe now checks each font against its calibrated 54d width. N-4 required a clean indexed-source commit. Commands and initial failure evidence are retained below. The final runs used the same Step A, Step D and live commands shown below.
+
+Source commit [bfa156f](https://github.com/ImaterialC/Misora-Editor/commit/bfa156ff94ce4d33285a0adbfff3178a314eac98), index commit [d882987](https://github.com/ImmaterialC/Misora-Editor/commit/d8829875ef6d3247b7e7a8657c3c57a51afa76c5), merged and pushed to main at [df257c4](https://github.com/ImaterialC/Misora-Editor/commit/df257c4b5a0428217350f0a51ac72e7dee449239). Remote parity verified, merged local feature branch deleted, and working tree clean. Internal version remains 1.4.15.38. Final logs are in the Windows temporary directory as misora-track5-final-headless.log and misora-track5-final-live.log.
+
+## Initial verification — historical evidence
+
 **Result — partial.** Headless CI passed with two skips. Live Tk has one baseline failure. N-4 generation and parity were blocked by the indexed-source cleanliness guard.
 
 ## Scope and environment
