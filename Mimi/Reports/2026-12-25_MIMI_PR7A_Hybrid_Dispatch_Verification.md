@@ -1,49 +1,23 @@
-# Leave-it-to-Mimi PR 7A Verification Report
+# Leave-it-to-Mimi — PR 7A Hybrid Dispatch Verification
 
-Date: 2026-12-25
-Source repo: `D:\Leave-it-to-Mimi`
-Branch: `feat/multi-worker-agent-hybrid-p7a`
-Expected base: `ae7246b2507452ebd6cb7073ca658207ec4feddc`
+**Date:** 2026-12-25  
+**Source repo / branch:** `D:\Leave-it-to-Mimi`, `feat/multi-worker-agent-hybrid-p7a`  
+**Requested base:** `ae7246b2507452ebd6cb7073ca658207ec4feddc`  
+**Source HEAD at verification:** `ae7246b2507452ebd6cb7073ca658207ec4feddc`  
+**Status:** **BLOCKED — disposable live-copy smoke has not passed. No source commit, merge, or push performed.**
 
-## Outcome
+## Gates
 
-**BLOCKED at scoped Ruff.** No pytest, disposable live-copy smoke, source commit, merge, or source push was run. The user-specified mismatch rule requires stopping when Ruff remains red.
+- **Scoped Ruff: PASS, 0 findings.** Command: `py -3.12 -m ruff check --no-cache tests src/mimi/cli.py src/mimi/config.py src/mimi/glossary src/mimi/ops src/mimi/skill src/mimi/workpack`.
+- **Active full pytest: PASS.** Command: `py -3.12 -m pytest -q --tb=short`; result: `203 passed in 18.08s` with `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`, and `PYTEST_ADDOPTS=-p no:cacheprovider`.
+- **Portable config: PASS.** `config/default_config.json` has empty `derived_db_path` and `priconne_tl_root`; `load_config()` loaded successfully. The active local config resolves local machine paths as designed.
+- **Smoke: BLOCKED.** All smoke writes were contained in Python `tempfile.TemporaryDirectory()`; protected source DB, skill state, derived DB, and glossary fingerprints matched in completed runs. `auto-start --mode hybrid --batches 2 --lanes agent,zip --no-open` returned `PUBLISHED`, created only `b01` and `b02` in the agent jobs directory, produced 11 segment ZIPs, and dashboard assertions passed. The attempted synthetic ZIP return fixture did not pass `check_bundle.py`: one attempt omitted required glossary token `[[G_F_1117]]`; after adjusting token copying, validation reported `Provide nonblank English without outer whitespace`. Because a valid ZIP return was not produced, incremental collect/Agent convergence and reset smoke checks remain **UNVERIFIED**. These errors are from the generated response fixture; no production defect has been established.
+- **Cached-diff check: NOT RUN.** No source files were staged because the smoke gate is blocked.
 
-## Scope inspected
+## Source worktree
 
-- `git status -sb` showed exactly the 14 expected PR 7A modified files and no untracked source-repository files.
-- `git diff --stat ae7246b2507452ebd6cb7073ca658207ec4feddc` showed 14 files, 2,514 insertions, and 464 deletions.
-- `src/mimi/ops/protocol.py` had zero `mimi.*` imports.
-- `config/default_config.json` retains empty `derived_db_path` and `priconne_tl_root`; config loading was not run as a gate.
-- Added `tests/test_pr7_multiworker_hybrid.py` with focused config validation, partition conservation, lock retry/protocol boundary, and reset worker-directory checks.
-- Added missing `Any` imports in the PR 7A `collector.py` and `wizard.py` files after Ruff identified those typing names. Removed an unused import from the new test.
+Source worktree remains on the requested feature branch at the requested base SHA with the PR 7A implementation, the new `tests/test_pr7_multiworker_hybrid.py`, the necessary existing fixture update, and five scoped Ruff cleanup edits. No live input was modified. The test suite and Ruff passed, but the smoke gate prevents the requested commit, merge, and source push.
 
-## Gate result
+## Required next step
 
-Command:
-
-```powershell
-$env:PYTHONUTF8='1'; $env:PYTHONDONTWRITEBYTECODE='1'; py -3.12 -m ruff check --no-cache tests src/mimi/cli.py src/mimi/config.py src/mimi/glossary src/mimi/ops src/mimi/skill src/mimi/workpack
-```
-
-Result: **FAIL, 5 findings**. All remaining findings are in files outside the 14-file PR 7A source scope:
-
-```text
-F401 src/mimi/glossary/catalog.py:7:8 `os` imported but unused
-B007 src/mimi/glossary/placeholder.py:437:33 loop variable `surface` not used within loop body; Ruff suggests `_surface`
-F401 src/mimi/workpack/__init__.py:12:5 `.validator.evaluate_v4_avoid_rules` imported but unused; Ruff suggests adding it to `__all__`
-F401 src/mimi/workpack/binding.py:11:21 `pathlib.Path` imported but unused
-I001 src/mimi/workpack/warning_review.py:3:1 import block is unsorted or unformatted; Ruff suggests placing `mimi.extract.text_utils` before `mimi.glossary.staged`
-```
-
-These five findings remain the blocker. They were not edited because the requested commit allowlist limits source staging to the 14 PR 7A files; the remaining files are outside that scope.
-
-## Not run
-
-- Full active `pytest -q --tb=short`
-- Disposable smoke using copies inside `TemporaryDirectory()`
-- `git diff --cached --check`
-- Source commit, merge, and push
-- Live-input before/after fingerprints
-
-Source `HEAD` remains `ae7246b2507452ebd6cb7073ca658207ec4feddc`; no live input was opened for writing.
+Repair the disposable response fixture so it emits valid responses for every packet type and entry shape in `w01`, then rerun the entire smoke. If all gates pass, stage only the authorized PR 7A/test files, run `git diff --cached --check`, commit, merge, and push as requested. If the fixture validator continues to fail, retain this report as the blocked verification record and investigate with the exact rejected packet/output pair.
