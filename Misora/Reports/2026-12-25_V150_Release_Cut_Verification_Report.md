@@ -88,3 +88,17 @@ MANUAL_QA.md remains open for Track 5 native 125% title bars, scrollbars and car
 ## Next action
 
 Address the Ubuntu permission error in setup-wizard discovery or its test environment under a separate authorized change. Require a green exact-head hosted run before tagging. No release tag was created.
+
+## Green closeout — setup discovery fix and v1.5.0 tag
+
+The Ubuntu permission error recorded above was resolved by skipping unreadable directory and manifest probes during Glossary v4 discovery. The regression test verifies that a denied manifest probe does not prevent discovery of a valid sibling.
+
+- Baseline main b8ee10c850d4c495176efc5db2e2dc3dfac918c8. PRE_PYC 106, tracked .pyc 0.
+- Step A 234 tracked Python files PASS, Rule 22 PASS. Exact 43-suite Step D 462 PASS / 2 SKIP / 0 FAIL / 0 ERROR (464 tests, 55.133 s). POST_PYC 106, tracked .pyc 0, icons unchanged.
+- Commit 1 e6c6a5a5fbc14dfb3c83f35ca694fa1d48c98114 — setup discovery guard and one regression test.
+- N-4 generated and CHECK PASS. Commit 2 bc064248a3daf9fddd31206830be6dfd473ef36f — index only. Pushed main and post-push CHECK PASS. Bytecode remained 106.
+- [Pure-Python Headless CI](https://github.com/ImaterialC/Misora-Editor/actions/runs/51831022508) passed on this exact HEAD. Windows 462 PASS / 2 SKIP, Ubuntu 457 PASS / 7 SKIP, both 0 FAIL / 0 ERROR. Both compiled 234 files and passed N-4.
+- [Publish AI Code Slices Mirror](https://github.com/ImaterialC/Misora-Editor/actions/runs/51831023234) passed on the same HEAD.
+- Annotated tag v1.5.0 created and pushed. Tag object 13151169044bbbb08462b4577bcc2cefdd48c9f3, peeled target bc064248a3daf9fddd31206830be6dfd473ef36f. git ls-remote verified both remote refs.
+
+Commands used for delivery included git commit with the requested messages, py -3.12 -B -W error::SyntaxWarning tools/generate_symbol_index.py and --check, git push origin main, git tag -a v1.5.0 -m "Misora: Story Editor v1.5.0", and git push origin v1.5.0. The local Step D log is in %TEMP%\misora-v150-setup-discovery-step-d.log. Manual QA remains open as listed above.
