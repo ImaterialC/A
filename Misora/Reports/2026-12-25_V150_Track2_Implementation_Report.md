@@ -47,3 +47,11 @@
 - Regenerate `docs/architecture/MISORA_SYMBOL_INDEX.md` and run `--check`.
 - Run BOM-safe compile, zero-`.pyc` check, all 43 Hosted CI headless suites, and targeted live Windows Tk suites.
 - If 100% green: commit on a Track 2 branch, merge to `main`, push `origin main`, and publish verification report to `ImaterialC/A`.
+
+
+## Addendum — Owner Multi-Select Artificial Delete Amendment (`958a4fa`)
+
+- `core/continuation_box.py`: Added nested trailing breaker `_pa04_owner_uid` transfer when inserting `Cont2` immediately after `Cont1` before a synthetic trailing `touch#10` (ensures byte-exact nested `Delete C2 -> Delete C1` and `Delete C1 -> Delete C2`).
+- `ui/pa01_layout.py`: Extended `delete_artificial_action_state(app)` and `sync_box_actions(app)` to support `_selected_boxes` (partitioning deletable vs original/locked; `lbl_inserted_badge` stays tied to active pointer; `btn_delete_artificial_box` switches label to `Delete Selected (N)` when multi-selecting deletable artificial boxes; fails closed when selection contains 0 deletable artificial boxes).
+- `misora.py`: Updated `on_delete_artificial_box()` to support `_selected_boxes` in descending order inside **ONE atomic `DocumentRecordsDelta`**, preserving original/locked boxes, remapping surviving `_selected_boxes` / `_locked_box_uids` by UID, preserving `old_is_box0` when deleting selected boxes from Box 0, and reporting deleted + protected/locked skipped counts. `on_insert_continuation_box()` strictly remains single-pointer (inserts exactly 1 box, ignores `_selected_boxes`).
+- Compile re-check: `AMENDMENT COMPILE OK`.
