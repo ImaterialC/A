@@ -49,4 +49,3 @@ Synchronized the version to `1.0.140` in `src/__init__.py`, `README.md`, and `LE
 ## Delivery
 
 The verified source commit was pushed to `origin/refactor/m-09-8-download-delta-ui`. No PR was opened and no merge was performed; PR creation, exact-head audit, and CI are for the Lead Web AI.
-
