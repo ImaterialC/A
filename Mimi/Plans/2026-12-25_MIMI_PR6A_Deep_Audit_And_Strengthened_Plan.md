@@ -1,105 +1,66 @@
-# Leave-it-to-Mimi — PR 6A Deep Audit & Strengthened Implementation Plan
+# Leave-it-to-Mimi — PR 6A Deep Audit & Strengthened Implementation Plan (Rev 2)
 
 **Date:** 2026-12-25  
 **Base Plan Audited:** [2026-12-25_MIMI_PR6A_Worker_Protocol_And_Glossary_Offload_Plan.md](https://github.com/ImaterialC/A/blob/8c3538a9ed811096473cc883102cdcfbe09990d4/Mimi/Plans/2026-12-25_MIMI_PR6A_Worker_Protocol_And_Glossary_Offload_Plan.md)  
 **Target Repo & Base:** `ImaterialC/Leave-it-to-Mimi` `origin/main` @ `d3a794a39eac8b9bcbab96083187353d83dd0845`  
 **Target Branch:** `feat/worker-protocol-v3-lean-p6a`  
-**Status:** Plan Mode — Awaiting Owner Approval before source edits
+**Status:** Plan Mode (Rev 2 — incorporates real Codex worker telemetry from `Mimi/AgentLogFull.txt`)
 
 ---
 
-## 1. Executive Audit: 9 Concrete Gaps & Traps Found Empirically
+## 1. Executive Audit: 9 Algorithmic Gaps & Traps Found Empirically
 
-Direct inspection of `src/mimi/`, `C:\[Gacha]\PriconneRe-TL\docs\glossary\` (442 active entries), `D:\Leave-it-to-Mimi\data\mimi.db`, `D:\Leave-it-to-Mimi\data\skill_effects\state.json` (1,306 `VERIFIED` groups), and `tests/test_worker_protocol_v2.py` surfaced 9 high-impact gaps in the draft plan:
+Direct inspection of `src/mimi/`, `C:\[Gacha]\PriconneRe-TL\docs\glossary\` (442 active entries), `D:\Leave-it-to-Mimi\data\mimi.db`, `D:\Leave-it-to-Mimi\data\skill_effects\state.json` (1,306 `VERIFIED` groups), and `tests/test_worker_protocol_v2.py` surfaced 9 high-impact gaps:
 
 1. **Glossary Post-Swap Collisions, Pack-Wide Leakage & Existing Test Breakage**
-   - `packet["glossary"]` is **pack-wide**, not entry-scoped. Without entry-level JP surface gating, an entry mentioning `クリア` (`Quria`, avoid `Clear`) can corrupt a sibling entry's `"Clear the stage!"`.
-   - `docs/glossary/` contains exact collisions even inside `enforce == "error"`:
-     - **Bidirectional canonical-EN collisions:** `Yuuki` (`avoid: ['Yuki']`) ↔ `Yuki` (`avoid: ['Yuuki']`), `Naana` (`avoid: ['Nana']`) ↔ `Nana` (`avoid: ['Naana']`), `Kokkoro` (`avoid: ['Kokoro']`) vs `Kokoro`. Sequential `re.sub()` loops risk ping-pong corruption.
-     - **Multi-target shared avoids:** `Knight-san` → `Kishi-san` / `Naito-san`; `Mr. Knight` → `Kishi-san` / `Kishi-shi`.
-     - **Common English words in `avoid`:** `Clear`, `Tear`, `Canon`, `Cal`, `Uni`, `Pops`, `Navi`, `Ray`, `Sir`, `Brother`, `Bro`, `Mister`.
-     - **Plural-to-singular mismatch:** `youma people` → `Monstress` (`plural_en: Monstresses`), `Walking tornadoes` → `Living Storm`.
-   - `Assignment.add()` (`src/mimi/glossary/assignment.py`) currently emits only `("avoid", "enforce", "plural_en")` into `term_rules` — missing `category`, `subtype`, and `aliases_jp`/`matched_surfaces`.
-   - **Existing test incompatibility:** `tests/test_worker_protocol_v2.py::test_worker_step_rejects_error_glossary_avoid` passes a raw `{"jp": "騎士くん", "en": "Kishi-kun", "avoid": ["Knight-kun"], "enforce": "error"}` packet (with `ctx=""`) and asserts exit code `5`. Blindly auto-swapping all `enforce == "error"` entries breaks this test.
-   - **Missed offload value on `enforce == "warning"` proper nouns:** Only 12 unmasked entries in `docs/glossary/` have `enforce == "error"`, while **15+ unambiguous proper-noun guilds, locations, and lore terms** (`Alces Atelier`, `Bandy Sisters`, `Gio Teogonia`, `Gio Gehenna`, `Gio Nivlhel`, `Kaleid Phoenix`, `HaniHani-chan`, `Purgatory Phoenix`, `Royal Equipment`, `Three Demon Princesses`, `Nine-headed Dragon Deity`, `Devil's Steps`, `Mount Kazan`, `Reverse Tower`, `Guild Management Association`, `Original Transmutation`, `Tower of Sol`) have `enforce == "warning"` and currently cause `soft_flag` `DRAFT` stalls in `importer.py`.
-
+   - `packet["glossary"]` is pack-wide, not entry-scoped; without entry-level JP gating, entry #1's `クリア` (`Quria`, avoid `Clear`) can corrupt entry #2's `"Clear the stage!"`.
+   - `docs/glossary/` contains bidirectional canonical-EN collisions (`Yuuki↔Yuki`, `Naana↔Nana`, `Kokkoro` vs `Kokoro`), multi-target avoids (`Knight-san`, `Mr. Knight`), common English words (`Clear`, `Tear`, `Canon`, `Cal`, `Uni`, `Pops`, `Navi`, `Ray`, `Sir`, `Brother`, `Bro`, `Mister`), and plural-to-singular mismatches (`youma people → Monstress`, `Walking tornadoes → Living Storm`).
+   - `Assignment.add()` omits `category`, `subtype`, and `aliases_jp`/`matched_surfaces` from `term_rules`.
+   - `test_worker_step_rejects_error_glossary_avoid` expects exit 5 on raw `{"jp":"騎士くん","en":"Kishi-kun","avoid":["Knight-kun"],"enforce":"error"}` packets. Driving auto-swap strictly from host-computed `swap_avoids` keeps raw packets fail-closed while offloading both `enforce == "error"` and 15+ conflict-free proper-noun `enforce == "warning"` guilds/locations/lore terms (`Alces Atelier`, `Gio Gehenna`, `Tower of Sol`, `Mount Kazan`, `Kaleid Phoenix`, etc.) that otherwise stall as `DRAFT` soft-flags in `importer.py`.
 2. **Wire Pruning Trap for `["glossary", ...]`**
-   - Pruning `[jp, en]` of unmasked lore terms from `["glossary", ...]` is unsafe: if `六凶 -> Six Calamities` is omitted, the translator may output `"Six Disasters"` (not in `avoid`, unfixable by post-swap).
-   - **Safe offload:** Keep `[jp, en]` on the wire for unmasked lore terms, and **prune ONLY script-handled `swap_avoids` from the wire tuple** (retaining `swap_avoids` on disk in `packet["glossary"]` for `_mechanical_normalize()`).
-
-3. **Grammar Corruption in Naive `\bself's\b -> own`**
-   - Local `data/skill_effects/state.json` contains real phrasal clitic possessives (`sk_0df005cfe521`, `sk_613bb00f6fe2`): `"Increases allies within 180 range of self's P.ATK by {2} for 18 seconds."`
-   - Blind `\bself's\b -> own` produces `"within 180 range of own P.ATK"` (broken grammar) and lowercases sentence-initial `"Self's"`.
-   - **Fix:** Preposition negative lookbehind (`of`, `around`, `near`, `from`, `to`, `on`, `behind`) + case-preserving `Own`/`own` + strict scoping to `is_skill or (source_table == "skill_data" and field_path == "description")`.
-
-4. **`["tok", ...]` Gender Tags Need Zero Schema Changes**
-   - Canonical tokens (`[[G_F_1001:chan]]`, `[[G_M_1026]]`, `[[G_PL_...]]`, `[[G_IT_...]]`) already carry the gender/number tag; `_build_window_aliases()` currently drops it. Appending ` ({tag})` for `tag in {"M", "F", "PL", "IT"}` directly inside `_build_window_aliases()` costs ~0 tokens and requires zero `Assignment`/packet schema changes.
-
+   - Keep `[jp, en]` on the wire for unmasked lore terms so the LLM never invents unlisted translations (`"Six Disasters"` instead of `"Six Calamities"`); strip **only** script-handled `swap_avoids` from the wire tuple.
+3. **Phrasal Clitic Bug in Naive `\bself's\b → own`**
+   - Real `state.json` entries (`sk_0df005cfe521`, `sk_613bb00f6fe2`) contain `"within 180 range of self's P.ATK"`. Guard with preposition negative lookbehind (`of`, `around`, `near`, `from`, `to`, `on`, `behind`) + case preservation (`Own`/`own`) + scope strictly to `is_skill or (source_table == "skill_data" and field_path == "description")`.
+4. **`["tok", ...]` Gender Tags Already Exist in Canonical Tokens**
+   - Format `f"{label} ({tag})"` for `tag in {"M", "F", "PL", "IT"}` directly inside `_build_window_aliases()` with zero `Assignment`/packet schema changes.
 5. **Per-Slot Token Errors Fire in TWO Places**
-   - `_expand_aliases()` runs *before* `_check_v4_tokens()` and currently gives generic errors when an alias doesn't belong to a slot. Both `_expand_aliases()` and `_check_v4_tokens()` must emit the exact expected alias set for the failing slot (or `source has NO tokens; remove it`), while keeping the `"Unknown token alias '[[2]]'"` prefix tested in `test_worker_protocol_v2.py`.
-
-6. **Block Reply Format (`_out.txt`) Fail-Closed Edge Cases**
-   - Verified in local `mimi.db`: **0 active JP/EN rows** start a line with `@`.
-   - Parser must explicitly reject: non-empty lines before `@batch` or after `@end`; missing/duplicate `@batch` or `@end`; duplicate `@N` or `@hold N`; non-canonical keys (`@01`, `@0`); unescaped single-`@` body lines (must escape as `@@`); multi-line `@hold` bodies.
-   - Feeds identical `{"batch": ..., "t": ..., "hold": ...}` dict into `_validate_slot_map()`, `payload_sha`, `pending_batch` crash recovery, idempotent replay, and auto-unlink.
-
+   - Upgrade BOTH `_expand_aliases()` and `_check_v4_tokens()` to report exact expected aliases for the failing slot (keeping `"Unknown token alias '[[2]]'"` prefix).
+6. **Block Format (`_out.txt`) Parser Fail-Closed Edge Cases**
+   - Verified 0 active JP/EN rows in `mimi.db` start with `@`. Reject stray header/footer text, missing/duplicate `@batch`/`@end`, duplicate `@N`/`@hold N`, non-canonical `@01`/`@0`, unescaped single-`@` body lines, and multi-line `@hold N`.
 7. **`w01/AGENTS.md` Tamper Chain & `--reconcile-missing` Semantics**
-   - `--reconcile-missing` currently exists only in `exporter.py`, not `agent_job.py`, and `observe()` has no frozen source for `AGENTS.md`.
-   - **Fix:** Freeze `out/<worker>/AGENTS.md` + `agents_md_sha256` in `manifest.freeze()` (verified in `frozen_worker()`), copy/verify in `agent_job.publish()` and `agent_job.observe()` (gracefully skipping legacy dispatches without `source/AGENTS.md`), and thread `reconcile_missing` through `auto_collect_apply` → `collector.collect` → `agent_job.observe` so missing `AGENTS.md` is recreated atomically while tampered `AGENTS.md` always fails closed.
-
+   - Freeze `out/<worker>/AGENTS.md` + `agents_md_sha256` in `manifest.freeze()`, verify in `frozen_worker()` and `agent_job.observe()` (gracefully skipping pre-PR6A dispatches), and recreate missing-only `AGENTS.md` when `reconcile_missing=True` (tampered files always fail closed).
 8. **Skill Corruption Audit: 30 Missed Leaks + 20 False Positives Fixed**
-   - Local `data/skill_effects/state.json` (1,306 `VERIFIED` groups) empirical findings:
-     - Draft enum regex `(radius of|AoE range:|area) [12]` caught 62 groups, missing **30 real `(AoE 1)` / `(AoE 2)` leaks** (plus DB `action.area` includes `3`). Expanded regex catches all **92** true positives with 0 false positives.
-     - Naive `duration / 10` check would **falsely reset 20 CLEAN groups** that have both an `18s` visible buff and a `180s` mark/seal action (type 35). Guarding that `d / 10` is NOT itself another action's true duration eliminates all 20 false positives while still catching all **54** true `÷10` bugs (including 10 `< 10s` bugs like `6→0.6s`, `8→0.8s`).
-   - Exact breakdown on local `state.json`: **146 `CONFIRMED_BAD`** (54 `div10` + 92 `enum_leak`), **42 `SUSPECTED`**, **96 `UNVERIFIABLE`**, **1,022 `CLEAN`**.
-
-9. **Bounded Agent Jobs & Backward-Compatible Test Invariants**
-   - Replace silent unlimited Agent dispatch with default budgets (`soft=1000` / `hard=1200` ordinary entries at unit boundaries, `180` unified / `200` skill-only skill groups, `120,000` JP chars / `2.5 MB` packet bytes ceiling, always admitting ≥1 pack) + `--unlimited` opt-in + cumulative `wire_bytes` advisory in `.worker.counts.json` at `≥ 200 KB`.
-   - Preserve all existing assertions in `tests/test_worker_protocol_v2.py` and keep `config/default_config.json` untouched.
+   - On local `data/skill_effects/state.json` (1,306 `VERIFIED`): expanded `(AoE [123])` enum regex catches all **92** true leaks (draft caught 62; 0 FP); cross-action exact-duration guard eliminates **20 false resets** on clean `18s`+`180s` skills while catching all **54** true `÷10` bugs (including 10 `< 10s` bugs like `6→0.6s`, `8→0.8s`). Exact totals: **146 `CONFIRMED_BAD`**, **42 `SUSPECTED`**, **96 `UNVERIFIABLE`**, **1,022 `CLEAN`**.
+9. **Bounded Agent Jobs & Test Invariants**
+   - Default budgets: `soft=1000`/`hard=1200` ordinary (unit-aligned), `180` unified / `200` skill-only skills, `120,000` JP chars / `2.5 MB` packet bytes (≥1 pack floor) + `--unlimited` + `.worker.counts.json` wire-byte advisory at `≥ 200 KB`.
 
 ---
 
-## 2. Strengthened Component Design
+## 2. Rev 2 Additions: 8 Empirical Worker-Efficiency Optimizations (`Mimi/AgentLogFull.txt`)
 
-### 2.1 Host-Side Glossary Auto-Swap Classifier (`src/mimi/glossary/auto_swap.py`, `assignment.py`, `manifest.py`, `skill/workflow.py`)
-- New pure helper `compute_safe_swap_avoids(entry, all_active_entries, *, include_warning_proper_nouns=True)` builds conflict-free `swap_avoids` per glossary entry:
-  - Rejects `subtype in {"protagonist_nickname", "kinship"}` and `category == "variant"`.
-  - Rejects `len(bad) < 4`, common-English blocklist words, any `bad` matching another active entry's `en`/`plural_en`, any `bad` mapping to ≥2 distinct `en` values, and plural-to-singular mismatches.
-  - Preserves case-only rules (`case_sensitive=True` when `bad` matches `en` case-insensitively).
-- `Assignment.add()` attaches `category`, `subtype`, and `matched_surfaces` to `term_rules`.
-- `manifest.project_packet()` and `skill/workflow._match_skill_glossary()` attach `swap_avoids` and `matched_surfaces` to `packet["glossary"]`.
+Direct analysis of real Codex runs (`Mimi/AgentLogFull.txt`: 167 `step` calls, 30 compactions) and wire profiling uncovered 8 additional zero-risk optimizations included in PR 6A:
 
-### 2.2 Single-Pass Deterministic Swap & Lean Protocol (`src/mimi/ops/protocol.py`)
-- `_mechanical_normalize(jp, answer, *, context="", source_table="", field_path="", is_skill=False, expected_aliases=None, glossary=None)`:
-  1. Alias bracket spacing fix (`[[ 1 ]]` → `[[1]]`).
-  2. Non-protected segment normalization: ellipses, ASCII map, `ルピ`-gated `rupees→rupies`, `bg_name` `_→' - '` (only when `field_path == "bg_name"` and `"_"` in JP), preposition-guarded case-preserving `self's→own` (only in `is_skill` or `skill_data.description`), exact numeric `seconds?/secs?→s` (only in `is_skill`), flair spacing, multi-space collapse.
-  3. **Single-pass combined-alternation `swap_avoids` replacement** gated on entry-level JP match + entry-level non-ambiguity + protected-span isolation + post-swap invariant rollback check (placeholders, Unity/NGUI tags, canonical/alias tokens, JP chars).
-  4. Existing skill `$N→{N}`, `► ` bullet spacing, `Cast time:` blank-line collapse, and dialogue trailing flair restoration.
-- `_check_glossary_avoid(answer, glossary_terms, *, jp=None)` adds entry-level JP gating when `jp` is passed.
-- `_parse_block_payload(raw)` implements strict fail-closed `@batch` / `@N` / `@hold N` / `@end` parsing with `utf-8-sig`, CRLF/CR→LF, `@@` unescaping, and unified downstream commit pipeline.
-- `_expand_aliases()` and `_check_v4_tokens()` report exact expected aliases for the failing slot.
-- `_build_window_aliases()` appends ` ({tag})` for `M`/`F`/`PL`/`IT`.
-- `_compact_glossary_tuple()` omits script-handled `swap_avoids` from the wire tuple while keeping `[jp, en]` and any non-swapped avoids visible.
-- `_PROTECTED_JOB_FILES` adds `"AGENTS.md"`.
-- `.worker.counts.json` tracks cumulative `wire_bytes` and emits a non-blocking advisory at `≥ 200_000` bytes.
+| # | Observed Failure / Waste | PR 6A Fix | Impact |
+|---|---|---|---|
+| **E1** | `step` stdout truncated mid-batch (L19, L53, L273, L493), causing wasted recovery turns | Lower `WINDOW_MAX_WIRE_BYTES` from `12000` → **`9000`** (under Codex ~10 KB output cap; passes all tests including 8 KB guidance) | Zero truncated `step` outputs |
+| **E2** | Single `・` (`\u30fb`) caused `JP_CHAR` exit-5 retry (L26: `[[3]]・∞・Glitter`) | Extend `_ASCII_MAP` (outside protected spans): `・→·` (`\u00b7`), `＋→+`, `＆→&`, `－→-`, `０-９→0-9`, digit-preceded `％→%` | Eliminates punctuation-only exit-5 retries; never masks kana/kanji leaks |
+| **E3** | Windows PowerShell 5.1 UTF-8 BOM broke `worker.py step _out.json` (L597) | Strip BOM (`utf-8-sig`) in `_step_agent()` for **both** `_out.txt` and `_out.json` | Eliminates Windows PowerShell BOM failures |
+| **E4** | Risk of JSON-habit literal `\n` (`\\n`) inside new `_out.txt` replies | Fail-closed check rejecting literal `\\n` in block mode when `\\n` is absent from source JP | Prevents silent `\n` corruption in popups/dialogue |
+| **E5** | Multi-error batches truncated at `errors[:5]` & missing expected placeholders (L35, L46, L145, L389) | Raise cap to **`errors[:15]`** and include `expected: {1}, {2}, ...` in `Skill placeholders mismatch` | 1-edit batch repair without scrolling back |
+| **E6** | `sib_en: {"unit_name": "Eriko"}` duplicated section `card: "Eriko"` (L214) | Omit `sib_en` keys whose value equals `defaults.get("card")` in `_compact_ordinary_row()` | Cleaner wire rows |
+| **E7** | Missing trailing period on `Cast time: 1.2s\n►` | Auto-normalize `^(Cast time:[ \t]*[0-9.]+s)\.?[ \t]*\n+` → `\1.\n` when `is_skill=True` | Zero style drift on cast times |
+| **E8** | ~530 B `BATCH_RULE` repeated every turn (~88 KB / 167 turns) + 42-line `PROMPT.txt` | Trim `BATCH_RULE` (~45% shorter), `SKILL_BATCH_RULE` (~40% shorter), `PROMPT.txt` (~55% shorter) | Cuts ~40–50% per-turn instruction bloat |
 
-### 2.3 Protected `w01/AGENTS.md` & Handoff (`src/mimi/ops/agent_job.py`, `manifest.py`, `collector.py`)
-- Compact ~12–15 line `AGENTS.md` frozen in `out/<worker>/AGENTS.md` with `agents_md_sha256` in `manifest.json`, published to `w01/AGENTS.md`, verified in `observe()`, and recreated when missing under `--reconcile-missing` (never bypassing tamper checks).
-- `PROMPT.txt` and `format_handoff()` trimmed to minimal rules, using `_out.txt` block format, native file edit/write tools (avoiding PowerShell here-strings), and `codex --cd "<job_dir>"`.
-
-### 2.4 Bounded Agent Jobs (`src/mimi/ops/auto_flow.py`, `src/mimi/cli.py`)
-- Default Agent job budgets: ordinary `soft=1000` / `hard=1200` (unit-aligned), skill `180` unified / `200` skill-only, combined `120,000` JP chars / `2,500,000` packet bytes (always ≥1 pack).
-- Explicit `--unlimited` flag on `mimi auto-start` (mutually exclusive with `--max-packs`).
-
-### 2.5 Skill Corruption Audit & Safe `--reset-bad` (`src/mimi/skill/state.py`, `src/mimi/skill/cli.py`)
-- `audit_skill_state(state)` classifies `VERIFIED` groups into `CONFIRMED_BAD` (`enum_leak` + guarded `div10_duration`), `SUSPECTED`, `UNVERIFIABLE`, `CLEAN`.
-- `reset_bad_skill_groups(state_path, state)` backs up `state.json` and idempotently flips only `CONFIRMED_BAD` to `STALE` (preserving `prior_en`), refusing if an active dispatch is open.
-- Exposed as `mimi skill audit [--reset-bad] [--state-path <Path>]`.
+### Deferred Future-PR Recommendations (Out of PR 6A Scope)
+- **PR 6B (`clauses_v2`):** Wire profiling of 200 skill groups showed `desc` (`skill_desc_jp`) = **38.8%** and `act` = **15.5%** of skill wire bytes. Script-owned `clauses_v2` in PR 6B will cut skill wire size >55% and structurally eliminate duration/placeholder retries.
+- **Future Deterministic Materializer Slice:** Local `mimi.db` contains **19 active pending rows with zero Japanese characters** (`1st Round Clear！`, `CONQUEST！`, `Anemos ＆ Qualia`, `case01：a first date`) eligible for zero-token materialization in a future `deterministic_rules.py` PR.
+- **Keep Full Active Speaker Profiles Per Turn:** Average ~250–300 B/speaker; keeping full profiles per turn is cheap insurance against voice drift after compaction.
+- **No `worker.py patch` Subcommand:** Human-readable `@batch`/`@1`/`@end` blocks in `_out.txt` already enable 1-call native file edits without extra CLI/prompt surface.
 
 ---
 
-## 3. Open Decisions for Owner Approval
+## 3. Component Summary & Verification
 
-1. **Glossary Auto-Swap Scope:** Approve **(Recommended)** `enforce == "error"` + conflict-free proper-noun `enforce == "warning"` (guilds/locations/lore), or restrict strictly to `enforce == "error"` only?
-2. **Default Agent Job Budgets:** Approve **(Recommended)** `1000/1200` ordinary entries, `180/200` skill groups, `120,000` JP chars / `2.5 MB` packet bytes + `--unlimited`?
-3. **Skill Corruption Audit:** Approve **(Recommended)** expanded `(AoE [123])` enum detection (92 leaks) + cross-action exact-duration guard (prevents 20 false resets on clean `18s`+`180s` skills)?
+- **Files to add/modify in PR 6A:** `src/mimi/glossary/auto_swap.py` (NEW), `src/mimi/glossary/assignment.py`, `src/mimi/ops/{protocol,agent_job,manifest,collector,auto_flow}.py`, `src/mimi/skill/{workflow,state,cli}.py`, `src/mimi/cli.py`.
+- **Untouched invariants:** `docs/glossary/` (Glossary v4), `SCHEMA_VERSION = "2"`, `boss_desc.py`, `deterministic_rules.py`, `config/default_config.json`, live `data/mimi.db`, live `data/skill_effects/state.json`.
+- **Execution Gate:** Awaiting owner confirmation on Rev 2 (including E1–E8) before branching `feat/worker-protocol-v3-lean-p6a` and implementing.
