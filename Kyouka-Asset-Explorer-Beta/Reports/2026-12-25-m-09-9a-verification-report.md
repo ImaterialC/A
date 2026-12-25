@@ -24,7 +24,7 @@ The process terminated with exit code -2147483645 before unittest printed its su
 | Ruff, compile, import hygiene, zero-JP | 0 | 0 | Not run |
 | Post-documentation checks | 0 | 0 | Not run |
 
-[Complete focused command output](2026-12-25-m-09-9a-focused.log) has SHA-256 `E15E9E6FEC43C78AF45EF5CF591F8AEF367F9DCA8616F69E6BD1E9EFE90950AE`.
+[Complete focused command output](2026-12-25-m-09-9a-focused.log) has SHA-256 `A66B8AE10B20709F6375BC5315E8D25A524E6C96E219AF5585948879B20CEBCA` in Git after CRLF-to-LF normalization. The original local log has SHA-256 `E15E9E6FEC43C78AF45EF5CF591F8AEF367F9DCA8616F69E6BD1E9EFE90950AE`.
 
 ## Disposition
 
