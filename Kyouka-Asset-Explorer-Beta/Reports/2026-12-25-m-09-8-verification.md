@@ -102,3 +102,25 @@ src.db_updater.DatabaseUpdateError: Downloaded master.db failed validation: SQLi
 - **Action taken & recommendation:** Kept `refactor/m-09-8-download-delta-ui` (`2ea61e67`) strictly within M-09.8 GUI scope (no backend edits).
   1. **Unblock PR #195:** Re-run the failed `Validate (windows-latest)` job on `2ea61e67`; once green, PR #195 is ready to squash-merge as `v1.0.140`.
   2. **Follow-up fix:** Open a small dedicated fix PR to strip leading `\\?\` / `//?/` (and handle `\\?\UNC\`) before building SQLite `file:` URIs in `src/db_updater.py` (and audit the sibling `_sqlite*_uri` helpers in `src/alias_catalog.py`, `src/cdb_*.py`, `src/coneshell_v3.py`, `src/delta_update.py`, `src/intent_resolver.py`, `src/mdb.py`).
+
+### Windows CI rerun result
+
+At the user's request, reran the failed Windows job without changing the PR branch. GitHub Actions attempt `#2` completed successfully on the same head `2ea61e67f7308abac6ee5327bb69bede6d38cfd5`:
+
+- Run: [51779457508](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/51779457508)
+- Windows job: [160087335544](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/51779457508/job/160087335544) — passed.
+- Ubuntu job: `160087337666` — passed.
+- Workflow result: **Success**, 2/2 jobs, 2m46s. Only annotation was the existing Node.js 20 deprecation warning for `actions/checkout@v4` and `actions/setup-python@v5`.
+
+The original Windows failure excerpt was:
+
+```text
+FAIL: test_download_and_install_serializes_processes_and_keeps_db_metadata_paired (test_db_updater.DatabaseUpdaterTests.test_download_and_install_serializes_processes_and_keeps_db_metadata_paired)
+  File "D:\a\Kyouka-Asset-Explorer-Beta\Kyouka-Asset-Explorer-Beta\tests\test_db_updater.py", line 882, in test_download_and_install_serializes_processes_and_keeps_db_metadata_paired
+    self.assertEqual(process.exitcode, 0)
+AssertionError: 1 != 0
+Ran 1050 tests in 165.424s
+FAILED ( failures=1, skipped=26)
+```
+
+The worker traceback and SQLite error are recorded in the preceding section. The affected test was also rerun locally on the same HEAD and passed (`Ran 1 test in 2.631s; OK`). The successful CI retry confirms the failure is intermittent; it does not disprove the recorded Windows extended-path SQLite URI defect. **No source/test changes were made and no commit was pushed to the PR branch.** Root cause remains classified as a pre-existing `src/db_updater.py` defect for a dedicated follow-up fix; rerun outcome is **PASSED**.
