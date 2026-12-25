@@ -1,0 +1,225 @@
+EX voice.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp3txaznbm\voice.wav
+EX voice.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp3txaznbm\voice_1.wav
+EX voice.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp3txaznbm\voice_2.wav
+EX intro.usm -> C:\Users\Cornelia\AppData\Local\Temp\tmp63tqz_ku\intro.mp4
+[Pipeline] Streaming 2 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=0)...
+Total Size incomplete for first.unity3d: [WinError 3] The system cannot find the path specified: 'C:\\Users\\Cornelia\\AppData\\Local\\Temp\\tmpga9rytak\\a\\first.unity3d'
+  [1/2] [DL  ] first.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpga9rytak\a\first.unity3d
+Total Size incomplete for second.unity3d: [WinError 3] The system cannot find the path specified: 'C:\\Users\\Cornelia\\AppData\\Local\\Temp\\tmpga9rytak\\a\\second.unity3d'
+  [2/2] [DL  ] second.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpga9rytak\a\second.unity3d
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[RETRY] 1 conversion source file(s) are missing or have the wrong size; recovering them through the CDN before conversion.
+  [1/1] [FAIL] storydata_100001.unity3d (network timeout)
+  [1/1] [FAIL] storydata_1001001.unity3d (network failure)
+[RETRY] Conversion-only pass for 1 CDN file(s); the existing raw files will not be downloaded again.
+[CONV-FAIL] UsmToolkit still unavailable
+[RETRY] Conversion-only pass for 1 CDN file(s); the existing raw files will not be downloaded again.
+[RETRY] 1 conversion source file(s) are missing or have the wrong size; recovering them through the CDN before conversion.
+[RETRY] intro.usm: conversion remains pending because its per-type conversion option is disabled.
+[RETRY] 1 conversion source file(s) are missing or have the wrong size; recovering them through the CDN before conversion.
+[Pipeline] Streaming 20 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=1)...
+  [1/20] [DL  ] bp_00.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_00.awb
+  [2/20] [DL  ] bp_01.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_01.awb
+  [3/20] [DL  ] bp_02.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_02.awb
+  [4/20] [DL  ] bp_03.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_03.awb
+  [5/20] [DL  ] bp_04.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_04.awb
+  [6/20] [DL  ] bp_05.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_05.awb
+  [7/20] [DL  ] bp_06.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_06.awb
+  [8/20] [DL  ] bp_07.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpba03j7fu\v\bp_07.awb
+[Pipeline] Streaming 3 target(s) (mode=skip, dl_workers=2, inspect_workers=1, convert_workers=0)...
+  [1/3] [DL  ] bundle_1.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpm6xdmlsy\a\bundle\assetbundle\bundle_1.unity3d
+[CONTENT INDEX] Inspection worker crashed for bundle_1.unity3d; keeping the raw bundle: BrokenProcessPool: unitypy worker crashed
+  [2/3] [DL  ] bundle_0.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpm6xdmlsy\a\bundle\assetbundle\bundle_0.unity3d
+[CONTENT INDEX] Inspection worker pool unavailable for bundle_0.unity3d; keeping the raw bundle: BrokenProcessPool: unitypy worker crashed
+  [3/3] [DL  ] bundle_2.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpm6xdmlsy\a\bundle\assetbundle\bundle_2.unity3d
+[CONTENT INDEX] Inspection worker pool unavailable for bundle_2.unity3d; keeping the raw bundle: BrokenProcessPool: unitypy worker crashed
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[Pipeline] Streaming 4 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=1)...
+  [1/4] [DL  ] clip_0.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmppeipbh_z\v\clip_0.awb
+  [2/4] [DL  ] clip_1.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmppeipbh_z\v\clip_1.awb
+  [3/4] [DL  ] clip_3.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmppeipbh_z\v\clip_3.awb
+  [CONV-FAIL] Conversion worker failed for clip_3.awb: BrokenProcessPool: simulated pool already broken
+  [CONV-FAIL] Conversion worker failed for clip_1.awb: BrokenProcessPool: simulated pool already broken
+  [4/4] [DL  ] clip_2.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmppeipbh_z\v\clip_2.awb
+  [CONV-FAIL] Conversion worker pool crashed for clip_2.awb: BrokenProcessPool: simulated pool already broken
+[Pipeline] Streaming 12 target(s) (mode=skip, dl_workers=4, inspect_workers=0, convert_workers=1)...
+  [1/12] [FAIL] track_00.awb (RuntimeError: simulated network error)
+  [2/12] [DL  ] track_02.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_02.awb
+  [3/12] [DL  ] track_01.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_01.awb
+  [4/12] [DL  ] track_03.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_03.awb
+  [5/12] [DL  ] track_04.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_04.awb
+  [6/12] [DL  ] track_05.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_05.awb
+  [7/12] [DL  ] track_06.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_06.awb
+  [8/12] [DL  ] track_07.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_07.awb
+  [9/12] [DL  ] track_08.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_08.awb
+  [10/12] [DL  ] track_09.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp_da_r_gp\v\track_09.awb
+[Pipeline] Streaming 2 target(s) (mode=skip, dl_workers=2, inspect_workers=1, convert_workers=0)...
+  [1/2] [DL  ] mutated.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpem_7enou\a\mutated.unity3d
+  [2/2] [DL  ] good.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpem_7enou\a\good.unity3d
+[CONTENT INDEX] Could not validate inspected bundle mutated.unity3d; keeping the raw file: Local bundle MD5 does not match the manifest content MD5.
+[ASSET INVENTORY] Indexed 1 Unity object(s) from good.unity3d.
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[Pipeline] Streaming 2 target(s) (mode=skip, dl_workers=2, inspect_workers=1, convert_workers=1)...
+  [1/2] [DL  ] image_only.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpjhc_w1tf\a\image\assetbundle\image_only.unity3d
+[ASSET INVENTORY] Indexed 0 Unity object(s) from image_only.unity3d.
+[CONTENT INDEX] image_only.unity3d: no objects for profile 'text_story'; new download removed.
+  [2/2] [DL  ] text_bundle.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpjhc_w1tf\a\text\assetbundle\text_bundle.unity3d
+[ASSET INVENTORY] Indexed 0 Unity object(s) from text_bundle.unity3d.
+[Pipeline] Streaming 2 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=2)...
+  [1/2] [DL  ] one.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpm135rm4_\v\one.awb
+  [2/2] [DL  ] two.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpm135rm4_\v\two.awb
+[Pipeline] Streaming 2 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=1)...
+  [1/2] [DL  ] first.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpwkzq12oe\a\first.unity3d
+  [2/2] [DL  ] second.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpwkzq12oe\v\second.awb
+[Pipeline] Streaming 4 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=1)...
+  [1/4] [DL  ] clip_0.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpuci3jbtg\v\clip_0.awb
+  [2/4] [DL  ] clip_1.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpuci3jbtg\v\clip_1.awb
+  [3/4] [DL  ] clip_2.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpuci3jbtg\v\clip_2.awb
+  [CONV-FAIL] Conversion worker failed for clip_1.awb: OSError: simulated OSError on convert submit
+  [CONV-FAIL] Conversion worker pool crashed for clip_2.awb: OSError: simulated OSError on convert submit
+  [4/4] [DL  ] clip_3.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpuci3jbtg\v\clip_3.awb
+  [CONV-FAIL] Conversion worker pool crashed for clip_3.awb: OSError: simulated OSError on convert submit
+[Pipeline] Streaming 3 target(s) (mode=skip, dl_workers=2, inspect_workers=1, convert_workers=1)...
+  [1/3] [DL  ] bundle_1.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpreh7cte2\a\bundle\assetbundle\bundle_1.unity3d
+[CONTENT INDEX] Inspection worker crashed for bundle_1.unity3d; keeping the raw bundle: OSError: simulated OSError on inspect submit
+  [2/3] [DL  ] bundle_0.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpreh7cte2\a\bundle\assetbundle\bundle_0.unity3d
+[CONTENT INDEX] Inspection worker pool unavailable for bundle_0.unity3d; keeping the raw bundle: OSError: simulated OSError on inspect submit
+  [3/3] [DL  ] bundle_2.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpreh7cte2\a\bundle\assetbundle\bundle_2.unity3d
+[CONTENT INDEX] Inspection worker pool unavailable for bundle_2.unity3d; keeping the raw bundle: OSError: simulated OSError on inspect submit
+[Pipeline] Streaming 4 target(s) (mode=skip, dl_workers=2, inspect_workers=0, convert_workers=1)...
+  [1/4] [DL  ] clip_0.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp1hw5jms2\v\clip_0.awb
+  [2/4] [DL  ] clip_1.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp1hw5jms2\v\clip_1.awb
+  [CONV-FAIL] Conversion worker failed for clip_1.awb: RuntimeError: simulated RuntimeError on convert submit
+  [3/4] [DL  ] clip_2.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp1hw5jms2\v\clip_2.awb
+  [CONV-FAIL] Conversion worker pool crashed for clip_2.awb: RuntimeError: simulated RuntimeError on convert submit
+  [4/4] [DL  ] clip_3.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmp1hw5jms2\v\clip_3.awb
+  [CONV-FAIL] Conversion worker pool crashed for clip_3.awb: RuntimeError: simulated RuntimeError on convert submit
+[Pipeline] Streaming 3 target(s) (mode=skip, dl_workers=2, inspect_workers=1, convert_workers=1)...
+  [1/3] [DL  ] bundle_0.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpgwd4dcdy\a\bundle\assetbundle\bundle_0.unity3d
+[CONTENT INDEX] Inspection worker crashed for bundle_0.unity3d; keeping the raw bundle: RuntimeError: simulated RuntimeError on inspect submit
+  [2/3] [DL  ] bundle_1.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpgwd4dcdy\a\bundle\assetbundle\bundle_1.unity3d
+[CONTENT INDEX] Inspection worker pool unavailable for bundle_1.unity3d; keeping the raw bundle: RuntimeError: simulated RuntimeError on inspect submit
+  [3/3] [DL  ] bundle_2.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpgwd4dcdy\a\bundle\assetbundle\bundle_2.unity3d
+[CONTENT INDEX] Inspection worker pool unavailable for bundle_2.unity3d; keeping the raw bundle: RuntimeError: simulated RuntimeError on inspect submit
+[Pipeline] Streaming 5 target(s) (mode=skip, dl_workers=4, inspect_workers=1, convert_workers=1)...
+  [1/5] [DL  ] unity_3.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpfr8mfkim\a\unity\assetbundle\unity_3.unity3d
+  [2/5] [DL  ] unity_0.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpfr8mfkim\a\unity\assetbundle\unity_0.unity3d
+  [3/5] [DL  ] unity_1.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpfr8mfkim\a\unity\assetbundle\unity_1.unity3d
+  [4/5] [DL  ] unity_2.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpfr8mfkim\a\unity\assetbundle\unity_2.unity3d
+  [5/5] [DL  ] bgm.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpfr8mfkim\v\bgm.awb
+[ASSET INVENTORY] Indexed 0 Unity object(s) from unity_3.unity3d.
+[ASSET INVENTORY] Indexed 0 Unity object(s) from unity_0.unity3d.
+[ASSET INVENTORY] Indexed 0 Unity object(s) from unity_1.unity3d.
+[ASSET INVENTORY] Indexed 0 Unity object(s) from unity_2.unity3d.
+[EXACT CDN QUEUE] Downloading 1 selected AssetBundle(s), 0 audio file(s), and 0 video file(s) from 1 manifest(s).
+[Pipeline] Streaming 1 target(s) (mode=skip, dl_workers=4, inspect_workers=1, convert_workers=0)...
+  [1/1] [DL  ] first_001.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpq66r4ig6\a\first\assetbundle\first_001.unity3d
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[EXACT CDN QUEUE] Downloading 1 selected AssetBundle(s), 0 audio file(s), and 0 video file(s) from 1 manifest(s).
+[Pipeline] Streaming 1 target(s) (mode=skip, dl_workers=4, inspect_workers=1, convert_workers=0)...
+  [1/1] [DL  ] second_002.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpq66r4ig6\a\second\assetbundle\second_002.unity3d
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[EXACT CDN QUEUE] Downloading 1 selected AssetBundle(s), 0 audio file(s), and 0 video file(s) from 1 manifest(s).
+[ASSET INVENTORY] Could not open the local object inventory; selected metadata bundles remain downloaded but unindexed: OperationalError: locked
+[Pipeline] Streaming 1 target(s) (mode=skip, dl_workers=4, inspect_workers=0, convert_workers=0)...
+  [1/1] [DL  ] first_001.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpq66r4ig6\a\first\assetbundle\first_001.unity3d
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[EXACT CDN QUEUE] Downloading 1 selected AssetBundle(s), 0 audio file(s), and 0 video file(s) from 1 manifest(s).
+[ASSET INVENTORY] Could not open the local object inventory; selected metadata bundles remain downloaded but unindexed: OperationalError: locked
+[Pipeline] Streaming 1 target(s) (mode=skip, dl_workers=4, inspect_workers=0, convert_workers=0)...
+  [1/1] [DL  ] second_002.unity3d -> C:\Users\Cornelia\AppData\Local\Temp\tmpq66r4ig6\a\second\assetbundle\second_002.unity3d
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+Starting offline conversion for 1 local files (conversion workers=1; download workers are separate).
+Conversion cancelled; active files were allowed to finish safely.
+[RETRY] Conversion-only pass for 1 CDN file(s); the existing raw files will not be downloaded again.
+[RETRY] Skipping unretryable CDB record masterdata_master_0003.cdb: CDB manifest entries must include a valid field-2 content MD5.
+[RETRY] Skipping unretryable asset_bundle record escape.unity3d: Output path escapes the selected output directory: '../../escape.unity3d'
+[Pipeline] Streaming 1 target(s) (mode=skip, dl_workers=4, inspect_workers=0, convert_workers=0)...
+  [1/1] [DL  ] vo_good.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmpln41rbyu\v\vo_good.awb
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+Starting offline conversion for 1 local files (conversion workers=1; download workers are separate).
+[Pipeline] Streaming 1 target(s) (mode=skip_any, dl_workers=4, inspect_workers=0, convert_workers=0)...
+  [1/1] [SKIP] vo_paired.awb
+[Stage 3/3] Conversion is disabled in settings (raw downloads only).
+[RETRY] vo_paired.awb: raw file is still missing or does not match the manifest size after the download retry; conversion remains queued.
+Starting offline conversion for 1 local files (conversion workers=1; download workers are separate).
+[Pipeline] Streaming 1 target(s) (mode=skip, dl_workers=4, inspect_workers=0, convert_workers=1)...
+  [1/1] [DL  ] vo_retry.awb -> C:\Users\Cornelia\AppData\Local\Temp\tmppq3udduz\v\vo_retry.awb
+[Pipeline] Streaming 1 target(s) (mode=skip_any, dl_workers=1, inspect_workers=0, convert_workers=1)...
+  [1/1] [DL  ] masterdata_master_0003.cdb -> C:\Users\Cornelia\AppData\Local\Temp\tmpcdkw7mj_\a\masterdata_master_0003.cdb
+[CDB PROVENANCE] Batch report: C:\Users\Cornelia\AppData\Local\Temp\tmpcdkw7mj_\reports\cdb-acquisition\cdb-acquisition-20261225T141016359276Z-34e5dbfa.json (0 local integrity failure(s)).
+[CONTENT] Profile=text_story; 0 cached non-matching bundle(s) skipped, 0 unknown bundle(s) queued for first-time inspection, 0 unknown bundle(s) skipped by strict cache-only mode.
+[Pipeline] Streaming 1 target(s) (mode=skip_any, dl_workers=1, inspect_workers=0, convert_workers=1)...
+  [1/1] [SKIP] masterdata_master_0003.cdb
+[CDB PROVENANCE] Batch report: C:\Users\Cornelia\AppData\Local\Temp\tmpmcr1_dpv\reports\cdb-acquisition\cdb-acquisition-20261225T141016402916Z-d8ea476b.json (0 local integrity failure(s)).
+[CONTENT] Profile=text_story; 0 cached non-matching bundle(s) skipped, 0 unknown bundle(s) queued for first-time inspection, 0 unknown bundle(s) skipped by strict cache-only mode.
+[Pipeline] Streaming 1 target(s) (mode=skip_any, dl_workers=1, inspect_workers=0, convert_workers=1)...
+  [1/1] [DL  ] masterdata_master_0003.cdb -> C:\Users\Cornelia\AppData\Local\Temp\tmpw8zufn1v\a\masterdata_master_0003.cdb
+......E.EF........................................................................................................................................Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Exception ignored in: <function Variable.__del__ at 0x000002030832F740>
+Traceback (most recent call last):
+  File "C:\Users\Cornelia\AppData\Local\Programs\Python\Python312\Lib\tkinter\__init__.py", line 414, in __del__
+    if self._tk.getboolean(self._tk.call("info", "exists", self._name)):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: main thread is not in main loop
+Tcl_AsyncDelete: async handler deleted by the wrong thread
+[CDB PROVENANCE] Batch report: C:\Users\Cornelia\AppData\Local\Temp\tmpw8zufn1v\reports\cdb-acquisition\cdb-acquisition-20261225T141016435321Z-d8eef748.json (0 local integrity failure(s)).
