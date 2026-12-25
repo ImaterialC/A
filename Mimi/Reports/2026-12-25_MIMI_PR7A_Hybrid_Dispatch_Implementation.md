@@ -10,7 +10,14 @@
 ## [HANDOFF: READY FOR TESTING & CHORES]
 
 ### Changes
-14 files modified across config, ops, standalone worker protocol, dashboard, and CLI (zero changes to live `data/mimi.db`, `data/skill_effects/state.json`, or `PriconneRe-TL`):
+19 source files modified across config, ops, standalone worker protocol, dashboard, CLI, and 5 pre-existing Ruff lint cleanups (plus `tests/test_pr7_multiworker_hybrid.py` added by Chores Agent; zero changes to live `data/mimi.db`, `data/skill_effects/state.json`, or `PriconneRe-TL`):
+
+- **Pre-existing Ruff Blocker Cleanup (5 files — resolved scoped Ruff gate to 0 findings):**
+  - `src/mimi/glossary/catalog.py`: removed unused `os` import (`F401`).
+  - `src/mimi/glossary/placeholder.py`: renamed unused loop variable `surface` -> `_surface` (`B007`).
+  - `src/mimi/workpack/__init__.py`: added `evaluate_v4_avoid_rules` to `__all__` (`F401`).
+  - `src/mimi/workpack/binding.py`: removed unused `pathlib.Path` import (`F401`).
+  - `src/mimi/workpack/warning_review.py`: sorted imports (`I001`).
 
 - **`config/default_config.json` & `src/mimi/config.py`**
   - Added portable `AgentWaveConfig` (`ops.agent_wave`), `WebSegmentConfig` (`ops.hybrid.web_segment`), and `HybridConfig` (`ops.hybrid`) with strict bounds validation (`hard >= soft`, `max_packs <= 495`, non-empty `lanes` subset of `agent/zip/github`, `"hybrid"` accepted in `pilot_verified_modes` and `auto_batch_packs`).
@@ -66,4 +73,5 @@
 - Run `py -3.12 -m ruff check src tests` and `py -3.12 -m pytest -q` (fix any lint/regression issues).
 - Run disposable live-copy smoke against a temp copy of `data/mimi.db` + `data/skill_effects/state.json` (verify `auto-start --mode hybrid`, nested 3-prompt HTML, incremental ZIP + Agent convergence, `reset --scope jobs --dry-run`).
 - Commit `feat/multi-worker-agent-hybrid-p7a`, merge to `main`, and push once 100% green.
-- **Unverified so far:** Only `py -3.12 -m py_compile` (all 13 modified `.py` files passed) and AST zero-`mimi`-import check on `src/mimi/ops/protocol.py` were run in this coding pass. `ruff`, `pytest`, and disposable live smoke have **not** been executed yet.
+- **Verified so far:** Scoped Ruff (`py -3.12 -m ruff check --no-cache tests src/mimi/cli.py src/mimi/config.py src/mimi/glossary src/mimi/ops src/mimi/skill src/mimi/workpack`) passed with **0 findings**, `py -3.12 -m py_compile` passed on all modified `.py` files, and AST check confirmed 0 `mimi.*` imports in `src/mimi/ops/protocol.py`.
+- **Unverified so far:** Full `pytest -q` and disposable live-copy smoke have **not** been executed yet.
