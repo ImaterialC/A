@@ -1,0 +1,1056 @@
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\dataminer.py:1:1
+   |
+ 1 | / from __future__ import annotations
+ 2 | |
+ 3 | | import gc
+ 4 | | import inspect
+ 5 | | import multiprocessing
+ 6 | | import os
+ 7 | | import threading
+ 8 | | from collections import deque
+ 9 | | from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
+10 | | from concurrent.futures.process import BrokenProcessPool
+11 | | from contextlib import nullcontext
+12 | | from dataclasses import dataclass, field, replace
+13 | | from datetime import datetime, timezone
+14 | | from pathlib import Path
+15 | | from typing import Any, Callable, Mapping, Sequence
+16 | |
+17 | | from . import version_finder
+18 | | from .raw_cleanup import RawCleanup, capture_outputs
+19 | | from .abc.abstract_manifest_file import AbstractManifestFile
+20 | | from .asset_bundle import AssetBundle
+21 | | from .asset_inventory import (
+22 | |     AssetInventory,
+23 | |     INVENTORY_FILENAME,
+24 | |     _local_file_integrity,
+25 | | )
+26 | | from .bundle_content_index import BundleContentIndex, BundleContentProfile, BundleContentSummary
+27 | | from .typetree_provider import load_typetree_provider
+28 | | from .config import (
+29 | |     Config,
+30 | |     DownloadMode,
+31 | |     HAS_UNITYPY,
+32 | |     MASTER_DB_SOURCE_OFFICIAL_CDB,
+33 | |     MAX_CONVERSION_WORKERS,
+34 | |     MAX_DOWNLOAD_WORKERS,
+35 | |     available_cpu_count,
+36 | |     RuntimeSettings,
+37 | |     get_master_db_path,
+38 | |     runtime_state_path,
+39 | | )
+40 | | from .cysp2skel import Cysp2Skel
+41 | | from .db_updater import DatabaseUpdater, MASTER_DB_PATH, bundled_database_candidates
+42 | | from .downloader import DownloadCancelledError, RobustDownloader, TransferTelemetryMailbox
+43 | | from .download_handoff import is_cdb_or_sig_path, queue_item_identity, validate_queue_match
+44 | | from .failed_task_store import (
+45 | |     FAILED_TASKS_LOCK as _FAILED_TASKS_LOCK,
+46 | |     clear_failed_records as _clear_failed_records_at_path,
+47 | |     failed_record_for_target as _failed_record_for_target,
+48 | |     failed_record_identity as _failed_record_identity,
+49 | |     failed_tasks_process_lock as _failed_tasks_process_lock,
+50 | |     load_failed_records as _load_failed_records_at_path,
+51 | |     save_failed_records as _save_failed_records_at_path,
+52 | | )
+53 | | from .files import CdbFile, MovieFile, SoundFile
+54 | | from .files.file_container import (
+55 | |     compile_filter,
+56 | |     filter_files_by_cdn_path,
+57 | |     exclude_files_by_terms,
+58 | |     parse_exclude_terms,
+59 | | )
+60 | | from .local_convert_planner import (
+61 | |     build_local_conversion_record,
+62 | |     conversion_enabled_for_kind as _conversion_enabled_for_kind,
+63 | |     discover_local_conversion_files as _discover_local_conversion_files,
+64 | |     prepare_local_conversion_plan,
+65 | | )
+66 | | from .manifests import AssetManifest, Manifest, MovieManifest, SoundManifest
+67 | | from .mdb import MDB
+68 | | from .metadata_catalog import MetadataCatalog
+69 | | from .metadata_asset_links import (
+70 | |     MetadataAssetMatch,
+71 | |     MetadataAssetQuery,
+72 | |     build_exact_regex,
+73 | |     iter_manifest_asset_matches,
+74 | | )
+75 | | from .metadata_asset_links import build_metadata_search_plan
+76 | | from .metadata_unity_links import (
+77 | |     build_metadata_unity_link_rows,
+78 | |     collect_metadata_japanese_texts,
+79 | | )
+80 | | from .process_control import ExternalProcessCancelledError
+81 | | from .progress_telemetry import (
+82 | |     canonical_telemetry_target_id,
+83 | |     compute_proc_eligible,
+84 | |     item_canonical_telemetry_id,
+85 | | )
+86 | | from .retry_planner import (
+87 | |     build_cdn_conversion_retry_jobs,
+88 | |     build_cdn_download_retry_batch,
+89 | |     build_retry_target as _build_retry_target,
+90 | |     build_retry_telemetry_plan,
+91 | |     plan_cdn_conversion_retry_group,
+92 | |     plan_retry_groups,
+93 | | )
+   | |_^
+help: Organize imports
+    |
+8   | from collections import deque
+    - from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
+9   + from concurrent.futures import (
+10  +     FIRST_COMPLETED,
+11  +     ProcessPoolExecutor,
+12  +     ThreadPoolExecutor,
+13  +     wait,
+14  + )
+15  | from concurrent.futures.process import BrokenProcessPool
+--------------------------------------------------------------------------------
+22  | from . import version_finder
+    - from .raw_cleanup import RawCleanup, capture_outputs
+23  | from .abc.abstract_manifest_file import AbstractManifestFile
+24  | from .asset_bundle import AssetBundle
+25  | from .asset_inventory import (
+    -     AssetInventory,
+26  |     INVENTORY_FILENAME,
+27  +     AssetInventory,
+28  |     _local_file_integrity,
+29  | )
+    - from .bundle_content_index import BundleContentIndex, BundleContentProfile, BundleContentSummary
+    - from .typetree_provider import load_typetree_provider
+30  + from .bundle_content_index import (
+31  +     BundleContentIndex,
+32  +     BundleContentProfile,
+33  +     BundleContentSummary,
+34  + )
+35  | from .config import (
+    -     Config,
+    -     DownloadMode,
+36  |     HAS_UNITYPY,
+37  |     MASTER_DB_SOURCE_OFFICIAL_CDB,
+38  |     MAX_CONVERSION_WORKERS,
+39  |     MAX_DOWNLOAD_WORKERS,
+    -     available_cpu_count,
+40  +     Config,
+41  +     DownloadMode,
+42  |     RuntimeSettings,
+43  +     available_cpu_count,
+44  |     get_master_db_path,
+45  |     runtime_state_path,
+46  | )
+47  | from .cysp2skel import Cysp2Skel
+    - from .db_updater import DatabaseUpdater, MASTER_DB_PATH, bundled_database_candidates
+    - from .downloader import DownloadCancelledError, RobustDownloader, TransferTelemetryMailbox
+    - from .download_handoff import is_cdb_or_sig_path, queue_item_identity, validate_queue_match
+48  + from .db_updater import MASTER_DB_PATH, DatabaseUpdater, bundled_database_candidates
+49  + from .download_handoff import (
+50  +     is_cdb_or_sig_path,
+51  +     queue_item_identity,
+52  +     validate_queue_match,
+53  + )
+54  + from .downloader import (
+55  +     DownloadCancelledError,
+56  +     RobustDownloader,
+57  +     TransferTelemetryMailbox,
+58  + )
+59  | from .failed_task_store import (
+60  |     FAILED_TASKS_LOCK as _FAILED_TASKS_LOCK,
+61  + )
+62  + from .failed_task_store import (
+63  |     clear_failed_records as _clear_failed_records_at_path,
+64  + )
+65  + from .failed_task_store import (
+66  |     failed_record_for_target as _failed_record_for_target,
+67  + )
+68  + from .failed_task_store import (
+69  |     failed_record_identity as _failed_record_identity,
+70  + )
+71  + from .failed_task_store import (
+72  |     failed_tasks_process_lock as _failed_tasks_process_lock,
+73  + )
+74  + from .failed_task_store import (
+75  |     load_failed_records as _load_failed_records_at_path,
+76  + )
+77  + from .failed_task_store import (
+78  |     save_failed_records as _save_failed_records_at_path,
+--------------------------------------------------------------------------------
+82  |     compile_filter,
+83  +     exclude_files_by_terms,
+84  |     filter_files_by_cdn_path,
+    -     exclude_files_by_terms,
+85  |     parse_exclude_terms,
+86  | )
+87  | from .local_convert_planner import (
+88  |     build_local_conversion_record,
+89  +     prepare_local_conversion_plan,
+90  + )
+91  + from .local_convert_planner import (
+92  |     conversion_enabled_for_kind as _conversion_enabled_for_kind,
+93  + )
+94  + from .local_convert_planner import (
+95  |     discover_local_conversion_files as _discover_local_conversion_files,
+    -     prepare_local_conversion_plan,
+96  | )
+97  | from .manifests import AssetManifest, Manifest, MovieManifest, SoundManifest
+98  | from .mdb import MDB
+    - from .metadata_catalog import MetadataCatalog
+99  | from .metadata_asset_links import (
+100 |     MetadataAssetMatch,
+101 |     MetadataAssetQuery,
+102 |     build_exact_regex,
+103 +     build_metadata_search_plan,
+104 |     iter_manifest_asset_matches,
+105 | )
+    - from .metadata_asset_links import build_metadata_search_plan
+106 + from .metadata_catalog import MetadataCatalog
+107 | from .metadata_unity_links import (
+--------------------------------------------------------------------------------
+116 | )
+117 + from .raw_cleanup import RawCleanup, capture_outputs
+118 | from .retry_planner import (
+119 |     build_cdn_conversion_retry_jobs,
+120 |     build_cdn_download_retry_batch,
+    -     build_retry_target as _build_retry_target,
+121 |     build_retry_telemetry_plan,
+122 |     plan_cdn_conversion_retry_group,
+123 |     plan_retry_groups,
+124 | )
+125 + from .retry_planner import (
+126 +     build_retry_target as _build_retry_target,
+127 + )
+128 + from .typetree_provider import load_typetree_provider
+129 |
+    |
+
+F401 [*] `os` imported but unused
+ --> src\dataminer.py:6:8
+  |
+4 | import inspect
+5 | import multiprocessing
+6 | import os
+  |        ^^
+7 | import threading
+8 | from collections import deque
+  |
+help: Remove unused import: `os`
+  |
+5 | import multiprocessing
+  - import os
+6 | import threading
+  |
+
+UP035 [*] Import from `collections.abc` instead: `Callable`, `Mapping`, `Sequence`
+  --> src\dataminer.py:15:1
+   |
+13 | from datetime import datetime, timezone
+14 | from pathlib import Path
+15 | from typing import Any, Callable, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+16 |
+17 | from . import version_finder
+   |
+help: Import from `collections.abc`
+   |
+14 | from pathlib import Path
+   - from typing import Any, Callable, Mapping, Sequence
+15 + from typing import Any
+16 + from collections.abc import Callable, Mapping, Sequence
+17 |
+   |
+
+F401 [*] `.failed_task_store.failed_record_identity` imported but unused
+  --> src\dataminer.py:48:31
+   |
+46 |     clear_failed_records as _clear_failed_records_at_path,
+47 |     failed_record_for_target as _failed_record_for_target,
+48 |     failed_record_identity as _failed_record_identity,
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^
+49 |     failed_tasks_process_lock as _failed_tasks_process_lock,
+50 |     load_failed_records as _load_failed_records_at_path,
+   |
+help: Remove unused import: `.failed_task_store.failed_record_identity`
+   |
+47 |     failed_record_for_target as _failed_record_for_target,
+   -     failed_record_identity as _failed_record_identity,
+48 |     failed_tasks_process_lock as _failed_tasks_process_lock,
+   |
+
+F401 [*] `.local_convert_planner.discover_local_conversion_files` imported but unused
+  --> src\dataminer.py:63:40
+   |
+61 |     build_local_conversion_record,
+62 |     conversion_enabled_for_kind as _conversion_enabled_for_kind,
+63 |     discover_local_conversion_files as _discover_local_conversion_files,
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+64 |     prepare_local_conversion_plan,
+65 | )
+   |
+help: Remove unused import: `.local_convert_planner.discover_local_conversion_files`
+   |
+62 |     conversion_enabled_for_kind as _conversion_enabled_for_kind,
+   -     discover_local_conversion_files as _discover_local_conversion_files,
+63 |     prepare_local_conversion_plan,
+   |
+
+F401 [*] `.retry_planner.build_retry_target` imported but unused
+  --> src\dataminer.py:89:27
+   |
+87 |     build_cdn_conversion_retry_jobs,
+88 |     build_cdn_download_retry_batch,
+89 |     build_retry_target as _build_retry_target,
+   |                           ^^^^^^^^^^^^^^^^^^^
+90 |     build_retry_telemetry_plan,
+91 |     plan_cdn_conversion_retry_group,
+   |
+help: Remove unused import: `.retry_planner.build_retry_target`
+   |
+88 |     build_cdn_download_retry_batch,
+   -     build_retry_target as _build_retry_target,
+89 |     build_retry_telemetry_plan,
+   |
+
+BLE001 Do not catch blind exception: `Exception`
+   --> src\dataminer.py:430:12
+    |
+428 |         else:
+429 |             raise ValueError(f"Unsupported conversion target kind: {kind}")
+430 |     except Exception as exc:
+    |            ^^^^^^^^^
+431 |         errors.append(f"Conversion failed for {path.name}: {type(exc).__name__}: {exc}")
+432 |     finally:
+    |
+
+BLE001 Do not catch blind exception: `Exception`
+   --> src\dataminer.py:503:20
+    |
+501 |                     result = worker(payload)
+502 |                 yield index, result, None
+503 |             except Exception as exc:
+    |                    ^^^^^^^^^
+504 |                 yield index, None, exc
+505 |         return
+    |
+
+BLE001 Do not catch blind exception: `Exception`
+   --> src\dataminer.py:550:24
+    |
+548 |                 try:
+549 |                     yield index, future.result(), None
+550 |                 except Exception as exc:
+    |                        ^^^^^^^^^
+551 |                     yield index, None, exc
+    |
+
+RUF023 [*] `Dataminer.__slots__` is not sorted
+   --> src\dataminer.py:740:17
+    |
+738 |       _cysp_base_dir: Path | None = None
+739 |
+740 |       __slots__ = (
+    |  _________________^
+741 | |         "_version",
+742 | |         "_settings",
+743 | |         "_on_log",
+744 | |         "_cancel_event",
+745 | |         "_asset_manifest",
+746 | |         "_sound_manifest",
+747 | |         "_movie_manifest",
+748 | |     )
+    | |_____^
+749 |
+750 |       def __init__(
+    |
+help: Apply a natural sort to `Dataminer.__slots__`
+    |
+740 |     __slots__ = (
+    -         "_version",
+741 +         "_asset_manifest",
+742 +         "_cancel_event",
+743 +         "_movie_manifest",
+744 +         "_on_log",
+745 |         "_settings",
+    -         "_on_log",
+    -         "_cancel_event",
+    -         "_asset_manifest",
+746 |         "_sound_manifest",
+    -         "_movie_manifest",
+747 +         "_version",
+748 |     )
+    |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1019:28
+     |
+1017 |                     except DownloadCancelledError:
+1018 |                         break
+1019 |                     except Exception as exc:
+     |                            ^^^^^^^^^
+1020 |                         _emit_log(
+1021 |                             callbacks,
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1143:16
+     |
+1141 |                     cancel_event=cancel_event,
+1142 |                 )
+1143 |         except Exception as exc:
+     |                ^^^^^^^^^
+1144 |             if cancel_event is not None and cancel_event.is_set():
+1145 |                 return {
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1205:20
+     |
+1203 |                         limit=max_object_identifier_matches,
+1204 |                     )
+1205 |             except Exception as exc:
+     |                    ^^^^^^^^^
+1206 |                 inventory_error = f"{type(exc).__name__}: {exc}"
+1207 |                 _emit_log(
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1743:20
+     |
+1741 |                     active.resolve_output_dir() / INVENTORY_FILENAME
+1742 |                 )
+1743 |             except Exception as inventory_exc:
+     |                    ^^^^^^^^^
+1744 |                 preview_inventory_error = (
+1745 |                     f"{type(inventory_exc).__name__}: {inventory_exc}"
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1842:44
+     |
+1840 | …                             expected_size=bundle.size,
+1841 | …                         )
+1842 | …                     except Exception as inventory_exc:
+     |                              ^^^^^^^^^
+1843 | …                         inventory_contains = False
+1844 | …                         preview.asset_inventory_failures += 1
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1865:44
+     |
+1863 | …                             typetree_fingerprint=preview_tt_fp,
+1864 | …                         )
+1865 | …                     except Exception as inventory_exc:
+     |                              ^^^^^^^^^
+1866 | …                         preview.asset_inventory_failures += 1
+1867 | …                         _emit_log(
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:1954:44
+     |
+1952 | …                             preview.indexed_local_bundles += 1
+1953 | …                         content = inspected_content
+1954 | …                     except Exception as exc:
+     |                              ^^^^^^^^^
+1955 | …                         if content is None:
+1956 | …                             preview.content_scan_failures += 1
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:2003:24
+     |
+2001 |                 except DownloadCancelledError:
+2002 |                     break
+2003 |                 except Exception as exc:
+     |                        ^^^^^^^^^
+2004 |                     _emit_log(
+2005 |                         callbacks,
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:2671:16
+     |
+2669 |                 settings.resolve_output_dir() / INVENTORY_FILENAME
+2670 |             )
+2671 |         except Exception as exc:
+     |                ^^^^^^^^^
+2672 |             summary.asset_inventory_failures += len(bundles)
+2673 |             _emit_log(
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:2717:20
+     |
+2715 |                     expected_size=bundle.size,
+2716 |                 )
+2717 |             except Exception as exc:
+     |                    ^^^^^^^^^
+2718 |                 summary.asset_inventory_failures += 1
+2719 |                 _emit_log(
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:2738:24
+     |
+2736 |                         typetree_fingerprint=meta_tt_fp,
+2737 |                     )
+2738 |                 except Exception as exc:
+     |                        ^^^^^^^^^
+2739 |                     summary.asset_inventory_failures += 1
+2740 |                     _emit_log(
+     |
+
+SIM113 Use `enumerate()` for index variable `completed` in `for` loop
+    --> src\dataminer.py:2800:13
+     |
+2798 |             cancel_event=cancel_event,
+2799 |         ):
+2800 |             completed += 1
+     |             ^^^^^^^^^^^^^^
+2801 |             bundle = scan_targets[index]
+2802 |             if cancel_event is not None and cancel_event.is_set():
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:2852:24
+     |
+2850 |                         f"from metadata-selected bundle {bundle.name}.",
+2851 |                     )
+2852 |                 except Exception as exc:
+     |                        ^^^^^^^^^
+2853 |                     summary.asset_inventory_failures += 1
+2854 |                     _emit_log(
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:2944:20
+     |
+2942 |             try:
+2943 |                 inventory = AssetInventory(output_dir / INVENTORY_FILENAME)
+2944 |             except Exception as inventory_exc:
+     |                    ^^^^^^^^^
+2945 |                 inventory_open_error = (
+2946 |                     f"{type(inventory_exc).__name__}: {inventory_exc}"
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3124:20
+     |
+3122 |             except DownloadCancelledError as exc:
+3123 |                 return kind, item, "cancelled", str(exc)
+3124 |             except Exception as exc:
+     |                    ^^^^^^^^^
+3125 |                 return kind, item, "failed", f"{type(exc).__name__}: {exc}"
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3247:24
+     |
+3245 |                         )
+3246 |                     item.path.unlink(missing_ok=True)
+3247 |                 except Exception as exc:
+     |                        ^^^^^^^^^
+3248 |                     summary.content_scan_failures += 1
+3249 |                     _emit_log(
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3359:24
+     |
+3357 |                     )
+3358 |                     inventory_missing = not (already_indexed and text_scan_current)
+3359 |                 except Exception as exc:
+     |                        ^^^^^^^^^
+3360 |                     summary.asset_inventory_failures += 1
+3361 |                     scan_failed_item_ids.add(id(item))
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3609:20
+     |
+3607 |                 elif content_filtering_active and inventory is None:
+3608 |                     summary.asset_inventory_failures += 1
+3609 |             except Exception as integrity_exc:
+     |                    ^^^^^^^^^
+3610 |                 inspect_done += 1
+3611 |                 scan_failed_item_ids.add(id(item))
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3849:32
+     |
+3847 |                             ):
+3848 |                                 _process_conversion_result(c_kind, c_item, res, err)
+3849 |                         except Exception as exc:
+     |                                ^^^^^^^^^
+3850 |                             _process_conversion_result(c_kind, c_item, None, exc)
+3851 |                     else:
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3888:32
+     |
+3886 |                             ):
+3887 |                                 _process_inspection_result(task, res, err)
+3888 |                         except Exception as exc:
+     |                                ^^^^^^^^^
+3889 |                             _process_inspection_result(task, None, exc)
+3890 |                     else:
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3943:28
+     |
+3941 |                         res = fut.result()
+3942 |                         _process_conversion_result(c_kind, c_item, res, None)
+3943 |                     except Exception as exc:
+     |                            ^^^^^^^^^
+3944 |                         _process_conversion_result(c_kind, c_item, None, exc)
+3945 |                     gc_counter += 1
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3955:28
+     |
+3953 |                         res = fut.result()
+3954 |                         _process_inspection_result(task, res, None)
+3955 |                     except Exception as exc:
+     |                            ^^^^^^^^^
+3956 |                         _process_inspection_result(task, None, exc)
+3957 |                     gc_counter += 1
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:3966:28
+     |
+3964 |                     try:
+3965 |                         k, obj, status, msg = fut.result()
+3966 |                     except Exception as exc:
+     |                            ^^^^^^^^^
+3967 |                         k, obj = orig_kind, orig_item
+3968 |                         status = "failed"
+     |
+
+UP017 [*] Use `datetime.UTC` alias
+    --> src\dataminer.py:3981:46
+     |
+3979 | …                         obj,
+3980 | …                         status,
+3981 | …                         datetime.now(timezone.utc).isoformat(timespec="seconds"),
+     |                                        ^^^^^^^^^^^^
+3982 | …                         msg,
+3983 | …                     )
+     |
+help: Convert to `datetime.UTC` alias
+     |
+12   | from dataclasses import dataclass, field, replace
+     - from datetime import datetime, timezone
+13   + from datetime import datetime, timezone, UTC
+14   | from pathlib import Path
+--------------------------------------------------------------------------------
+3980 |                                 status,
+     -                                 datetime.now(timezone.utc).isoformat(timespec="seconds"),
+3981 +                                 datetime.now(UTC).isoformat(timespec="seconds"),
+3982 |                                 msg,
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:4056:24
+     |
+4054 |                 try:
+4055 |                     pool.shutdown(wait=True, cancel_futures=True)
+4056 |                 except Exception as exc:
+     |                        ^^^^^^^^^
+4057 |                     cleanup = None
+4058 |                     _emit_log(callbacks, "warn", f"Worker shutdown failed: {exc}")
+     |
+
+BLE001 Do not catch blind exception: `Exception`
+    --> src\dataminer.py:4094:20
+     |
+4092 |                 else:
+4093 |                     summary.satisfied_target_keys.extend(cdb_satisfied_keys)
+4094 |             except Exception as exc:
+     |                    ^^^^^^^^^
+4095 |                 summary.failed_downloads += 1
+4096 |                 summary.errors.append(f"CDB provenance report failed: {type(exc).__name__}: {exc}")
+     |
+
+UP035 [*] Import from `collections.abc` instead: `Iterator`, `Mapping`, `Sequence`
+  --> src\failed_task_store.py:14:1
+   |
+12 | from contextlib import contextmanager
+13 | from pathlib import Path
+14 | from typing import TYPE_CHECKING, Any, Iterator, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+15 |
+16 | from .bundle_content_index import BundleContentProfile
+   |
+help: Import from `collections.abc`
+   |
+13 | from pathlib import Path
+   - from typing import TYPE_CHECKING, Any, Iterator, Mapping, Sequence
+14 + from typing import TYPE_CHECKING, Any
+15 + from collections.abc import Iterator, Mapping, Sequence
+16 |
+   |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\failed_task_store.py:124:13
+    |
+122 |               ) from exc
+123 |           if not isinstance(data, list):
+124 | /             raise RuntimeError(
+125 | |                 f"Failed-task queue has an invalid root value; refusing to overwrite the original file: {queue_path}"
+126 | |             )
+    | |_____________^
+127 |           for index, item in enumerate(data):
+128 |               if not isinstance(item, dict):
+    |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\failed_task_store.py:129:17
+    |
+127 |           for index, item in enumerate(data):
+128 |               if not isinstance(item, dict):
+129 | /                 raise RuntimeError(
+130 | |                     f"Failed-task queue contains a malformed record at index {index}; "
+131 | |                     f"refusing to overwrite the original file: {queue_path}"
+132 | |                 )
+    | |_________________^
+133 |               size_value = item.get("size", 0)
+134 |               # Older queue snapshots may omit size or store it as a numeric
+    |
+
+TRY004 Prefer `TypeError` exception for invalid type
+   --> src\failed_task_store.py:138:17
+    |
+136 |               # particular, bool and float must not pass Python's int checks.
+137 |               if isinstance(size_value, bool) or not isinstance(size_value, (int, str)):
+138 | /                 raise RuntimeError(
+139 | |                     f"Failed-task queue record {index} has an invalid size field; "
+140 | |                     f"refusing to overwrite the original file: {queue_path}"
+141 | |                 )
+    | |_________________^
+142 |               try:
+143 |                   size = int(size_value)
+    |
+
+SIM117 [*] Use a single `with` statement with multiple contexts instead of nested `with` statements
+   --> src\failed_task_store.py:165:5
+    |
+163 |       """Merge failures under thread and cross-process locks with atomic replace."""
+164 |       queue_path = Path(path)
+165 | /     with FAILED_TASKS_LOCK:
+166 | |         with failed_tasks_process_lock(queue_path):
+    | |___________________________________________________^
+167 |               existing = load_failed_records(queue_path)
+168 |               resolved_keys = {
+    |
+help: Combine `with` statements
+    |
+164 |     queue_path = Path(path)
+    -     with FAILED_TASKS_LOCK:
+    -         with failed_tasks_process_lock(queue_path):
+    -             existing = load_failed_records(queue_path)
+    -             resolved_keys = {
+    -                 failed_record_identity(record) for record in resolved_records
+    -             }
+    -             merged = {
+    -                 failed_record_identity(record): record
+    -                 for record in existing
+    -                 if failed_record_identity(record) not in resolved_keys
+    -             }
+    -             for record in records:
+    -                 merged[failed_record_identity(record)] = dict(record)
+165 +     with FAILED_TASKS_LOCK, failed_tasks_process_lock(queue_path):
+166 +         existing = load_failed_records(queue_path)
+167 +         resolved_keys = {
+168 +             failed_record_identity(record) for record in resolved_records
+169 +         }
+170 +         merged = {
+171 +             failed_record_identity(record): record
+172 +             for record in existing
+173 +             if failed_record_identity(record) not in resolved_keys
+174 +         }
+175 +         for record in records:
+176 +             merged[failed_record_identity(record)] = dict(record)
+177 |
+    -             if merged:
+    -                 queue_path.parent.mkdir(parents=True, exist_ok=True)
+    -                 temporary = queue_path.with_name(
+    -                     f".{queue_path.name}.{threading.get_ident()}.tmp"
+178 +         if merged:
+179 +             queue_path.parent.mkdir(parents=True, exist_ok=True)
+180 +             temporary = queue_path.with_name(
+181 +                 f".{queue_path.name}.{threading.get_ident()}.tmp"
+182 +             )
+183 +             try:
+184 +                 temporary.write_text(
+185 +                     json.dumps(list(merged.values()), indent=2, ensure_ascii=False),
+186 +                     encoding="utf-8",
+187 |                 )
+    -                 try:
+    -                     temporary.write_text(
+    -                         json.dumps(list(merged.values()), indent=2, ensure_ascii=False),
+    -                         encoding="utf-8",
+    -                     )
+    -                     temporary.replace(queue_path)
+    -                 finally:
+    -                     temporary.unlink(missing_ok=True)
+    -             elif queue_path.exists():
+    -                 queue_path.unlink()
+188 +                 temporary.replace(queue_path)
+189 +             finally:
+190 +                 temporary.unlink(missing_ok=True)
+191 +         elif queue_path.exists():
+192 +             queue_path.unlink()
+193 |
+    |
+
+SIM117 [*] Use a single `with` statement with multiple contexts instead of nested `with` statements
+   --> src\failed_task_store.py:199:5
+    |
+197 |       """Delete a failed-task queue file under thread and cross-process locks."""
+198 |       queue_path = Path(path)
+199 | /     with FAILED_TASKS_LOCK:
+200 | |         with failed_tasks_process_lock(queue_path):
+    | |___________________________________________________^
+201 |               if queue_path.exists():
+202 |                   queue_path.unlink()
+    |
+help: Combine `with` statements
+    |
+198 |     queue_path = Path(path)
+    -     with FAILED_TASKS_LOCK:
+    -         with failed_tasks_process_lock(queue_path):
+    -             if queue_path.exists():
+    -                 queue_path.unlink()
+199 +     with FAILED_TASKS_LOCK, failed_tasks_process_lock(queue_path):
+200 +         if queue_path.exists():
+201 +             queue_path.unlink()
+    |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\local_convert_planner.py:8:1
+   |
+ 6 |   in Dataminer.
+ 7 |   """
+ 8 | / from __future__ import annotations
+ 9 | |
+10 | | from dataclasses import dataclass, replace
+11 | | from pathlib import Path
+12 | | from typing import Any, Sequence
+13 | |
+14 | | from .config import RuntimeSettings
+15 | | from .progress_telemetry import canonical_telemetry_target_id
+   | |_____________________________________________________________^
+help: Organize imports
+   |
+16 |
+   -
+17 | SUPPORTED_LOCAL_CONVERSION_SUFFIXES: frozenset[str] = frozenset(
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> src\local_convert_planner.py:12:1
+   |
+10 | from dataclasses import dataclass, replace
+11 | from pathlib import Path
+12 | from typing import Any, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+13 |
+14 | from .config import RuntimeSettings
+   |
+help: Import from `collections.abc`
+   |
+11 | from pathlib import Path
+   - from typing import Any, Sequence
+12 + from typing import Any
+13 + from collections.abc import Sequence
+14 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> src\retry_planner.py:8:1
+   |
+ 6 |   persistence remain in ``Dataminer``.
+ 7 |   """
+ 8 | / from __future__ import annotations
+ 9 | |
+10 | | from dataclasses import dataclass, field, replace
+11 | | from pathlib import Path
+12 | | from typing import Any, Mapping, Sequence
+13 | |
+14 | | from .asset_bundle import AssetBundle
+15 | | from .bundle_content_index import BundleContentProfile
+16 | | from .config import RuntimeSettings
+17 | | from .files import CdbFile, MovieFile, SoundFile
+18 | | from .local_convert_planner import (
+19 | |     conversion_enabled_for_kind,
+20 | |     discover_local_conversion_files,
+21 | |     local_asset_kind_for_path,
+22 | | )
+23 | | from .progress_telemetry import (
+24 | |     canonical_telemetry_target_id,
+25 | |     item_canonical_telemetry_id,
+26 | | )
+   | |_^
+help: Organize imports
+   |
+27 |
+   -
+28 | RetryScope = tuple[str, bool, str]
+   |
+
+UP035 [*] Import from `collections.abc` instead: `Mapping`, `Sequence`
+  --> src\retry_planner.py:12:1
+   |
+10 | from dataclasses import dataclass, field, replace
+11 | from pathlib import Path
+12 | from typing import Any, Mapping, Sequence
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+13 |
+14 | from .asset_bundle import AssetBundle
+   |
+help: Import from `collections.abc`
+   |
+11 | from pathlib import Path
+   - from typing import Any, Mapping, Sequence
+12 + from typing import Any
+13 + from collections.abc import Mapping, Sequence
+14 |
+   |
+
+ISC004 Unparenthesized implicit string concatenation in collection
+   --> src\retry_planner.py:384:21
+    |
+382 |                   (
+383 |                       "info",
+384 | /                     f"[RETRY] {record.get('name') or record.get('raw_path')}: "
+385 | |                     "conversion remains pending because its per-type conversion option is disabled.",
+    | |____________________________________________________________________________________________________^
+386 |                   )
+387 |               )
+    |
+help: Did you forget a comma?
+help: Wrap implicitly concatenated strings in parentheses
+    |
+383 |                     "info",
+    -                     f"[RETRY] {record.get('name') or record.get('raw_path')}: "
+    -                     "conversion remains pending because its per-type conversion option is disabled.",
+384 +                     (f"[RETRY] {record.get('name') or record.get('raw_path')}: "
+385 +                     "conversion remains pending because its per-type conversion option is disabled."),
+386 |                 )
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+ISC004 Unparenthesized implicit string concatenation in collection
+   --> src\retry_planner.py:416:21
+    |
+414 |                   (
+415 |                       "warn",
+416 | /                     f"[RETRY] Skipping unretryable CDN conversion record "
+417 | |                     f"{record.get('name') or raw_path}: {exc}",
+    | |______________________________________________________________^
+418 |                   )
+419 |               )
+    |
+help: Did you forget a comma?
+help: Wrap implicitly concatenated strings in parentheses
+    |
+415 |                     "warn",
+    -                     f"[RETRY] Skipping unretryable CDN conversion record "
+    -                     f"{record.get('name') or raw_path}: {exc}",
+416 +                     (f"[RETRY] Skipping unretryable CDN conversion record "
+417 +                     f"{record.get('name') or raw_path}: {exc}"),
+418 |                 )
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+ISC004 Unparenthesized implicit string concatenation in collection
+   --> src\retry_planner.py:440:21
+    |
+438 |                   (
+439 |                       "warn",
+440 | /                     f"[RETRY] {item.name}: raw file is still missing or does not match "
+441 | |                     "the manifest size after the download retry; conversion remains queued.",
+    | |____________________________________________________________________________________________^
+442 |                   )
+443 |               )
+    |
+help: Did you forget a comma?
+help: Wrap implicitly concatenated strings in parentheses
+    |
+439 |                     "warn",
+    -                     f"[RETRY] {item.name}: raw file is still missing or does not match "
+    -                     "the manifest size after the download retry; conversion remains queued.",
+440 +                     (f"[RETRY] {item.name}: raw file is still missing or does not match "
+441 +                     "the manifest size after the download retry; conversion remains queued."),
+442 |                 )
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_dataminer_planners.py:2:1
+   |
+ 1 |   """Direct unit tests for M-09.9A extracted dataminer modules."""
+ 2 | / from __future__ import annotations
+ 3 | |
+ 4 | | import ast
+ 5 | | import json
+ 6 | | import re
+ 7 | | import tempfile
+ 8 | | import unittest
+ 9 | | from pathlib import Path
+10 | | from unittest.mock import patch
+11 | |
+12 | | from src.asset_bundle import AssetBundle
+13 | | from src.bundle_content_index import BundleContentProfile
+14 | | from src.config import RuntimeSettings
+15 | | from src.dataminer import (
+16 | |     Dataminer,
+17 | |     _FAILED_TASKS_LOCK,
+18 | |     _build_retry_target,
+19 | |     _discover_local_conversion_files,
+20 | |     _failed_record_for_target,
+21 | |     _failed_record_identity,
+22 | |     _failed_tasks_process_lock,
+23 | | )
+24 | | from src.failed_task_store import (
+25 | |     FAILED_TASKS_LOCK,
+26 | |     clear_failed_records,
+27 | |     failed_record_for_target,
+28 | |     failed_record_identity,
+29 | |     failed_tasks_process_lock,
+30 | |     load_failed_records,
+31 | |     save_failed_records,
+32 | | )
+33 | | from src.files import CdbFile, MovieFile, SoundFile
+34 | | from src.local_convert_planner import (
+35 | |     build_local_conversion_record,
+36 | |     discover_local_conversion_files,
+37 | |     prepare_local_conversion_plan,
+38 | | )
+39 | | from src.retry_planner import (
+40 | |     build_cdn_conversion_retry_jobs,
+41 | |     build_cdn_download_retry_batch,
+42 | |     build_retry_target,
+43 | |     build_retry_telemetry_plan,
+44 | |     plan_cdn_conversion_retry_group,
+45 | |     plan_retry_groups,
+46 | |     retry_scope,
+47 | |     retry_task_key,
+48 | | )
+   | |_^
+help: Organize imports
+   |
+15 | from src.dataminer import (
+16 +     _FAILED_TASKS_LOCK,
+17 |     Dataminer,
+   -     _FAILED_TASKS_LOCK,
+18 |     _build_retry_target,
+   |
+
+Found 50 errors.
+[*] 16 fixable with `--fix` (3 unsafe fixes available with `--fix --unsafe-fixes`).
