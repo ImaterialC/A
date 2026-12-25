@@ -1,31 +1,28 @@
 # Windows SQLite URI verification
 
-Verdict **FAIL** on the required fresh-interpreter import hygiene gate. No source commit or push. Version and ledger remain at 1.0.142.
+Verdict **PASS**. Source branch `fix/windows-sqlite-uri-extended-path` pushed at `3823861ae09b1abeceb16e96caccaf0afdb23842`. Version 1.0.143. No PR or merge created.
 
-## Preflight and focused regression
+## Scope and preflight
 
-- Worktree D:\Kyouka-Asset-Explorer-Beta-wt-sqlite-uri, branch fix/windows-sqlite-uri-extended-path, HEAD and live origin/main ef2ff663acd3c96d011829aa39386f44b18f6d2c. Forbidden paths unchanged. Primary checkout inspected read-only and clean. Unrelated D:\A changes preserved.
-- No open PR for the branch. Exact base-head Windows and Ubuntu checks succeeded. No CI head exists for the uncommitted changes.
-- All 12 requested suites completed on Windows with Python 3.12. 289 ran, 285 passed, 4 skipped, 0 failures or errors.
-- Real Windows extended-path SQLite opens across all callers, the multiprocess spawn race, and the Unicode/metacharacter output-path test each reported ok without skips.
-- Command: py -3.12 -m unittest -v tests.test_sqlite_uri tests.test_path_safety tests.test_db_updater tests.test_coneshell_v3 tests.test_cdb_master_adapter tests.test_cdb_anchor_map tests.test_cdb_full_extract tests.test_delta_update tests.test_alias_catalog tests.test_intent_resolver tests.test_metadata_catalog tests.test_pipelined_dataminer
+- Worktree `D:\Kyouka-Asset-Explorer-Beta-wt-sqlite-uri`; pinned base and live main `ef2ff663acd3c96d011829aa39386f44b18f6d2c`.
+- Forbidden paths remained unchanged. The primary checkout was not modified. Unrelated changes in `D:\A` were preserved.
+- Seven callers use the centralized SQLite URI builder. Single-pass cleanup sorted imports, combined test context managers and restored the missing `typing.Any` import. No production logic was changed during cleanup.
 
-## Mechanical cleanup and static checks
+## Windows regression
 
-- Sorted imports and combined test context managers. Restored the missing typing.Any import in db_updater, removing four pre-existing F821 findings. No production logic was changed during this cleanup.
-- Ruff on path_safety.py and test_sqlite_uri.py passed. Seven other modified source files compared to ef2ff663 had 0 added findings and 0 F401/F821/F841. The focused run started before mechanical import cleanup.
-- Added raw Japanese characters in the diff and new test: 0. git diff --check passed.
-- The exact fresh-interpreter command failed because importing src.path_safety first executes the existing src/__init__.py, which imports dataminer, then version_finder, which imports requests. All three imports already exist at the pinned base.
-- An isolated stdlib-only execution of path_safety.py with Python -S passed. This diagnostic does not satisfy the required package import check.
+- Python 3.12, all 12 requested focused suites, `py -3.12 -m unittest -v` with the specified test modules. 289 ran, 285 passed, 4 skipped, 0 failures or errors. The run started before mechanical import cleanup.
+- Real Windows extended-length SQLite opens across all callers, `test_download_and_install_serializes_processes_and_keeps_db_metadata_paired`, and `test_unicode_and_uri_metacharacter_output_path` all passed without skips. These also passed in final discovery.
 
-## Exact failing command and output
+## Static checks
 
-    py -3.12 -c "import sys, src.path_safety; forbidden=('UnityPy','tkinter','src.gui','PIL','pystray','requests','cryptography'); loaded=[f for f in forbidden if any(m==f or m.startswith(f+'.') for m in sys.modules)]; assert not loaded, loaded; print('path_safety hygiene PASS')"
+- Ruff on `src/path_safety.py` and `tests/test_sqlite_uri.py` passed with 0 findings. The seven other modified source files had 0 added findings against the pinned base and 0 F401/F821/F841.
+- Added raw JP characters in the diff and new test, including alias_catalog and edited docs, 0. `git diff --check` passed.
+- The prior package-level import check loaded requests through the existing package initializer. As explicitly requested for this rerun, isolated loading with `importlib.util.spec_from_file_location` under `py -3.12 -S` passed the stdlib AST import allowlist, forbidden-module runtime check and extended drive/UNC URI assertions. Package initialization behavior was unchanged.
 
-    Traceback (most recent call last):
-      File "<string>", line 1, in <module>
-    AssertionError: ['requests']
+## Final quality gates
 
-## Disposition
-
-The package-level eager import is outside the authorized mechanical cleanup scope. Smart Agent review is needed for this gate. Version/doc sync, UnityPy and GUI import gates, compileall, and full discovery were not run. No source branch was pushed.
+- UnityPy and HAS_UNITYPY import passed.
+- `py -3.12 -m compileall -q src assets pae_gui.py priconne_asset_extractor.py kyouka_asset_explorer.py` passed.
+- GUI and assets imports passed.
+- `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__` with `py -3.12 -m unittest discover -s tests -v` passed on the final tree. 1080 ran, 1054 passed, 26 skipped, 0 failures or errors.
+- Version, README, ledger revision and architecture path-safety contract synchronized to 1.0.143. Source push verified with `git ls-remote`.
