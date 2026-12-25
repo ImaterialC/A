@@ -124,3 +124,15 @@ FAILED ( failures=1, skipped=26)
 ```
 
 The worker traceback and SQLite error are recorded in the preceding section. The affected test was also rerun locally on the same HEAD and passed (`Ran 1 test in 2.631s; OK`). The successful CI retry confirms the failure is intermittent; it does not disprove the recorded Windows extended-path SQLite URI defect. **No source/test changes were made and no commit was pushed to the PR branch.** Root cause remains classified as a pre-existing `src/db_updater.py` defect for a dedicated follow-up fix; rerun outcome is **PASSED**.
+
+### Final PR and post-merge outcome
+
+After the Windows rerun and the PR checks passed, PR #195 was squash-merged to `main`:
+
+- PR: https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/pull/195
+- Merge commit: [`8483ee68112a36f24abc4d7b301a3bc6cf303053`](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/commit/8483ee68112a36f24abc4d7b301a3bc6cf303053)
+- Post-merge Python quality workflow: [run 51783931877](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/51783931877) — **passed** on the merge commit.
+- Publish AI Code Slices Mirror on the push to `main`: [run 51783932326](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/51783932326) — **passed**.
+- Publish AI Code Slices Mirror on the PR-close event: [run 51783932208](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/51783932208) — **failed** after PR closure. The corresponding push-to-`main` mirror run passed; this PR-close workflow failure is separate from Python quality validation.
+
+Final disposition: PR #195 is merged, and the rerun plus post-merge Python quality validation passed. No source/test fix was made for the intermittent SQLite Windows extended-path issue; retain it for a dedicated follow-up fix in `src/db_updater.py`.
