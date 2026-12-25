@@ -25,7 +25,7 @@ Every open point from Section 6 of the Lead draft plan was verified directly aga
 
 | # | Draft Open Point | Live Codebase Verdict & Action |
 |---|---|---|
-| **1** | Track 1 CI guard (`select_active_editor_text`) on `main@2cd61331` | **Already resolved on `main@66a91bfd`.** Commit `a4b002b0` added `hasattr(widget, "tag_remove")` and `not hasattr(widget, "compare") or widget.compare(...)` in [ui/pa01_layout.py](file:///D:/Misora-Editor/ui/pa01_layout.py#L462-L470); `66a91bfd` regenerated `MISORA_SYMBOL_INDEX.md`. Verified read-only: `py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_pa01_layout_helpers` -> **15 tests in 0.013s — OK**. Branch Track 2 from `66a91bfd` and omit redundant guard work. |
+| **1** | Track 1 CI guard (`select_active_editor_text`) on `main@2cd61331` | **Already resolved on `main@66a91bfd`.** Commit `a4b002b0` added `hasattr(widget, "tag_remove")` and `not hasattr(widget, "compare") or widget.compare(...)` in `ui/pa01_layout.py`; `66a91bfd` regenerated `MISORA_SYMBOL_INDEX.md`. Verified read-only: `py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_pa01_layout_helpers` -> **15 tests in 0.013s — OK**. Branch Track 2 from `66a91bfd` and omit redundant guard work. |
 | **2** | Cross-session artificial-box identity (Option A vs Option B) | **Lock Option A (Hardened SHA-256 + Exact Descriptor App-Local Registry next to `CONFIG_PATH`).** See User Review Required §2 below. Gives cryptographic zero false positives, zero binary mutation, zero game-folder clutter, automatic test isolation via `CONFIG_PATH`, and byte-exact `Insert -> Save -> Reopen -> Delete`. |
 | **3** | Delete UI placement (`WISH-08`) | **Lock `Edit -> Delete Inserted Box` (`Ctrl+Alt+Backspace`) + conditional Row 2 `[Inserted]` pill & compact `Delete Box` button + All Script `[Inserted]` badge on existing `card.lbl_segs`.** Zero Row 3 button addition (preserves `768px` narrow reachability & `T-08b`), zero `PanelsMixin`/`ChromeMixin`/`AllScriptViewMixin` callable or `tk.*Var` lock breaks. |
 | **4** | Ruler label & overflow test pins (`WISH-01`) | **Audited verbatim across 4 suites.** Both `test_v15_s02_fonts_ruler_metrics.py:175-189` and `test_v15_s09_core_fixes_54d.py:456-464` explicitly assert `">54d"`, AND `test_t04_overflow_line4_numerator.py:98-130` + `test_v15_s02:216-231` assert `#c9184a`/`#ff5c7c` fg and legacy 6-key `_measure_dialogue_metrics()` mock dicts. Full intentional pin update table included in Section 5. |
@@ -36,10 +36,10 @@ Every open point from Section 6 of the Lead draft plan was verified directly aga
 ### 9 Additional Engineering Catches Surfaced During Audit
 
 1. **Windows OS Shortcut Trap (`Ctrl+Alt+Delete`):** The draft mentioned optional `Ctrl+Alt+Delete`. On Windows, `Ctrl+Alt+Delete` is the kernel-intercepted Secure Attention Sequence (SAS) and never reaches Tk! Replaced with **`Ctrl+Alt+Backspace`** (`<Control-Alt-BackSpace>`), which matches Misora's `Ctrl+Alt+X/C/V/A` box-action chord and avoids both OS interception and `Text` widget `Ctrl+Shift+Delete` line-deletion habits.
-2. **Return Dict Key Name Mismatch:** Draft Section 3.2 wrote `still_over_3_lines`, but live [misora.py](file:///D:/Misora-Editor/misora.py#L15707-L15835) uses **`still_over_3`** and **`total_targets`**. Keep existing keys exact; add `"inserted_boxes"`, `"skipped_tolerance"`, `"skipped_multiseg_split"`.
+2. **Return Dict Key Name Mismatch:** Draft Section 3.2 wrote `still_over_3_lines`, but live `misora.py` uses **`still_over_3`** and **`total_targets`**. Keep existing keys exact; add `"inserted_boxes"`, `"skipped_tolerance"`, `"skipped_multiseg_split"`.
 3. **4-Line Short-Text Split Bug:** When `auto_insert_boxes=True` runs on a 4-line box whose lines are already `<=54d`, `wrap_text()` returns `changed=False` with `new_lines=4`. Splitting MUST trigger on `res.changed or (effective_auto_insert and res.new_lines > DIALOGUE_MAX_LINES)`, not only `if res.changed`.
 4. **Synthetic Breaker Ownership (`_pa04_owner_uid`):** Stamping `_pa04_owner_uid = new_rec.uid` on synthetic leading/trailing `touch#10` records in `insert_continuation_box()` (and transferring trailing ownership when inserting a second continuation box right before an existing synthetic trailing breaker) guarantees **byte-exact** `Insert -> Delete` AND nested `Insert C1 -> Insert C2 -> Delete C1 -> Delete C2` with zero global scanning.
-5. **Cross-Session Reopen JP-Key Exclusion (`DEC-19`):** In [misora.py:open_file()](file:///D:/Misora-Editor/misora.py#L5204-L5208), re-tagged persisted artificial boxes MUST be applied **before** building `_original_jp_by_uid` and excluded from it, so reopened artificial boxes never acquire fake JP keys and stay excluded from Glossary v4 armed targets.
+5. **Cross-Session Reopen JP-Key Exclusion (`DEC-19`):** In `misora.py:open_file()`, re-tagged persisted artificial boxes MUST be applied **before** building `_original_jp_by_uid` and excluded from it, so reopened artificial boxes never acquire fake JP keys and stay excluded from Glossary v4 armed targets.
 6. **Legacy 6-Key Metrics Mock Safety (`test_t04` Probe 3):** `_update_char_overflow_indicator()` must compute tier via `compute_dialogue_tier()` fallback whenever a mocked `_measure_dialogue_metrics()` dict omits `"tier"`.
 7. **Ruler Decade-Label Collision Suppression:** Old `_draw_single_pixel_ruler()` drew `"60"` and `"70"` decade labels, which would collide with `"59"` and `"74"`. Suppress generic decade labels for `50, 60, 70`, anchor `"54d"`, `"59"`, `"66"`, `"74"` `"ne"` and `"75+"` `"nw"`, and enforce a dynamic `last_right_x` bbox collision guard for all font sizes `8..24`.
 8. **Dynamic Ruler Active-Tier Coupling:** `WISH-01` explicitly requests that the ruler dynamically reflect active tier coupling when a box reaches 4L (`66d`) or 5L (`75+d`). Add `active_tier` / `active_line_count` highlighting to `_draw_single_pixel_ruler()` on `ruler_clean`, redrawn only when `(effective_tier, vert_tier)` changes (zero typing overhead).
@@ -108,7 +108,7 @@ flowchart TD
 
 ### Track 2A — `WISH-08`: `PA-04` Graduation & Delete Artificial / Inserted Box Only
 
-#### [MODIFY] [core/continuation_box.py](file:///D:/Misora-Editor/core/continuation_box.py)
+#### [MODIFY] `core/continuation_box.py`
 
 1. **Synthetic Breaker Ownership Tracking (`_PA04_OWNER_UID_ATTR = "_pa04_owner_uid"`):**
    - In `insert_continuation_box()`:
@@ -166,7 +166,7 @@ flowchart TD
 
 ---
 
-#### [MODIFY] [ui/pa01_layout.py](file:///D:/Misora-Editor/ui/pa01_layout.py)
+#### [MODIFY] `ui/pa01_layout.py`
 
 1. Update `_CONTINUATION_PREFIX = "Insert Continuation Box — "` (removes `(Experimental)`).
 2. Add pure helper `delete_artificial_action_state(app: Any) -> Tuple[Optional[str], bool, bool]` returning `(disabled_reason, is_artificial, can_delete)`:
@@ -183,7 +183,7 @@ flowchart TD
 
 ---
 
-#### [MODIFY] [ui/mixins/chrome.py](file:///D:/Misora-Editor/ui/mixins/chrome.py)
+#### [MODIFY] `ui/mixins/chrome.py`
 
 - Preserve exact `ChromeMixin` 16 callables and 16 `tk.*Var`s (`test_mod_06`).
 - Lines 304–316 (`Edit` menu inside `_build_menus()`):
@@ -201,7 +201,7 @@ flowchart TD
 
 ---
 
-#### [MODIFY] [ui/mixins/panels.py](file:///D:/Misora-Editor/ui/mixins/panels.py)
+#### [MODIFY] `ui/mixins/panels.py`
 
 - Preserve exact `PanelsMixin` 13 callables, exact 2 `tk.*Var`, and unmapped `btn_dash` (`test_mod_07`).
 - Inside `_build_editor_panels()` on Row 2 (`self.speaker_view_row`, right next to `self.lbl_voice_cue`):
@@ -212,7 +212,7 @@ flowchart TD
 
 ---
 
-#### [MODIFY] [ui/mixins/all_script_view.py](file:///D:/Misora-Editor/ui/mixins/all_script_view.py)
+#### [MODIFY] `ui/mixins/all_script_view.py`
 
 - Preserve exact `AllScriptViewMixin` 55 callables (`test_mod_10`) and zero new card pool widgets.
 - In `_patch_as_card_header(self, card, box_idx)` (around line 1116):
@@ -222,7 +222,7 @@ flowchart TD
 
 ---
 
-#### [MODIFY] [misora.py](file:///D:/Misora-Editor/misora.py)
+#### [MODIFY] `misora.py`
 
 1. **Exports & Imports:** Import `is_artificial_box`, `delete_artificial_box`, `save_artificial_box_registry_entry`, `restore_artificial_box_tags` from `core.continuation_box`. Keep `ContinuationWarningDialog` & `ask_continuation_box_confirmation` imports intact (`DEC-20`).
 2. **Graduate `on_insert_continuation_box(self) -> bool`:**
@@ -251,15 +251,15 @@ flowchart TD
 ---
 
 #### [MODIFY] Track 2A Governance Docs
-- [docs/project/MANUAL_QA.md](file:///D:/Misora-Editor/docs/project/MANUAL_QA.md): Record Project Lead live *Princess Connect! Re:Dive* sign-off (2026-12-25 — smooth playback, zero freeze) and graduate `PA-04` out of open `EXPERIMENTAL` gate.
-- [docs/specs/TECHNICAL_SPEC.md](file:///D:/Misora-Editor/docs/specs/TECHNICAL_SPEC.md): Update `Continuation Box (PA-04)` contract (graduated modal-free insert, `delete_artificial_box`, `_pa04_owner_uid` breaker symmetry, SHA-256 fail-closed cross-session registry).
-- [docs/project/FEATURES.md](file:///D:/Misora-Editor/docs/project/FEATURES.md), [docs/project/MILESTONES.md](file:///D:/Misora-Editor/docs/project/MILESTONES.md), [PROJECT_STATE.md](file:///D:/Misora-Editor/PROJECT_STATE.md): Sync `PA-04` graduated status (noting `PA-05c` remains parked/frozen under Issue #40 pending separate Project Lead GO).
+- `docs/project/MANUAL_QA.md`: Record Project Lead live *Princess Connect! Re:Dive* sign-off (2026-12-25 — smooth playback, zero freeze) and graduate `PA-04` out of open `EXPERIMENTAL` gate.
+- `docs/specs/TECHNICAL_SPEC.md`: Update `Continuation Box (PA-04)` contract (graduated modal-free insert, `delete_artificial_box`, `_pa04_owner_uid` breaker symmetry, SHA-256 fail-closed cross-session registry).
+- `docs/project/FEATURES.md`, `docs/project/MILESTONES.md`, `PROJECT_STATE.md`: Sync `PA-04` graduated status (noting `PA-05c` remains parked/frozen under Issue #40 pending separate Project Lead GO).
 
 ---
 
 ### Track 2B — `WISH-01` Multi-Tier Auto-Resize Ruler (`DEC-08`) & `WISH-07` Smart Auto Word Wrap
 
-#### [NEW] [core/ruler_tiers.py](file:///D:/Misora-Editor/core/ruler_tiers.py)
+#### [NEW] `core/ruler_tiers.py`
 
 Pure-Python stdlib-only module (zero `tkinter`, zero `UnityPy`, zero `misora` — Rule 22 compliant; automatically discovered by `tools/generate_symbol_index.py` via `core/*.py`).
 
@@ -310,7 +310,7 @@ def get_tier_palette(is_light: bool) -> Dict[int, Dict[str, str]]:
 
 ---
 
-#### [MODIFY] [core/word_wrap.py](file:///D:/Misora-Editor/core/word_wrap.py)
+#### [MODIFY] `core/word_wrap.py`
 
 1. **Extend `WrapResult` (backward-compatible default):**
    - Add `skipped_tolerance: bool = False` at the end of `WrapResult` dataclass (all existing positional/keyword constructions remain valid).
@@ -348,13 +348,13 @@ def get_tier_palette(is_light: bool) -> Dict[int, Dict[str, str]]:
 
 ---
 
-#### [MODIFY] [core/__init__.py](file:///D:/Misora-Editor/core/__init__.py)
+#### [MODIFY] `core/__init__.py`
 
 - Re-export `DialogueTierResult`, `TIER_BOUNDARY_DIGITS`, `compute_tier_reference_widths`, `compute_dialogue_tier`, `get_tier_palette` from `.ruler_tiers` and `split_wrapped_lines_into_boxes` from `.word_wrap` (Rule 22: zero Tk/UnityPy).
 
 ---
 
-#### [MODIFY] [misora.py](file:///D:/Misora-Editor/misora.py)
+#### [MODIFY] `misora.py`
 
 1. **Multi-Tier Calibration & Metrics (`_get_tier_reference_widths`, `_measure_dialogue_metrics`):**
    - Add `_get_tier_reference_widths(self) -> Dict[int, int]` calling `compute_tier_reference_widths(self._get_ruler_measure_font().measure)`.
@@ -425,7 +425,7 @@ def get_tier_palette(is_light: bool) -> Dict[int, Dict[str, str]]:
 
 ---
 
-#### [MODIFY] [ui/dialogs/common.py](file:///D:/Misora-Editor/ui/dialogs/common.py)
+#### [MODIFY] `ui/dialogs/common.py`
 
 - Preserve `AutoWordWrapDialog` export identity (`test_mod_03`) and zero module-scope `import misora`.
 - Add `Smart Options` `LabelFrame` below `Line Break Handling` with two opt-in checkboxes (session-remembered on `self.app`, defaulting to `False` on fresh launch):
@@ -441,12 +441,12 @@ def get_tier_palette(is_light: bool) -> Dict[int, Dict[str, str]]:
 
 ---
 
-#### [MODIFY] [ui/mixins/panels.py](file:///D:/Misora-Editor/ui/mixins/panels.py) & Track 2B Governance Docs
+#### [MODIFY] `ui/mixins/panels.py` & Track 2B Governance Docs
 
 - `ui/mixins/panels.py:514`: Keep `"Advisory dialogue box ruler marker:"` prefix (`test_pa01_layout_contract.py:237` lock) and append concise empirical tier guide:
   `"Tiers: T1 ≤54d | T2 55–59d | T3 60–66d (or 4L) | T4 67–74d | T5 ≥75d (or 5L+)."`
-- [docs/project/DECISIONS.md](file:///D:/Misora-Editor/docs/project/DECISIONS.md): Amend `DEC-08` to record the 2026-12-25 empirical multi-tier auto-resize measurements (`54 / 59 / 66 / 74 / 75+`, `4L -> Tier 3 / 66d`, `5L+ -> Tier 5 / 75+d`) and active-font calibration.
-- [docs/specs/TECHNICAL_SPEC.md](file:///D:/Misora-Editor/docs/specs/TECHNICAL_SPEC.md): Document `core/ruler_tiers.py`, multi-tier ruler/pill/highlight contracts, and Smart Auto Word Wrap (`55..59` tolerance + Auto Insert Box + NGUI tag balancing).
+- `docs/project/DECISIONS.md`: Amend `DEC-08` to record the 2026-12-25 empirical multi-tier auto-resize measurements (`54 / 59 / 66 / 74 / 75+`, `4L -> Tier 3 / 66d`, `5L+ -> Tier 5 / 75+d`) and active-font calibration.
+- `docs/specs/TECHNICAL_SPEC.md`: Document `core/ruler_tiers.py`, multi-tier ruler/pill/highlight contracts, and Smart Auto Word Wrap (`55..59` tolerance + Auto Insert Box + NGUI tag balancing).
 
 ---
 
