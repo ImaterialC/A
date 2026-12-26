@@ -17,14 +17,16 @@ The GUI action and proposed `quria jp sync` command share a single workflow.
 
 1. **Preflight.** Keep the Kyouka launcher and working directory in a separate Quria `kyouka_sync` section. Use the configured interpreter and `shell=False`. Confirm the official CDB provider and matching DB path. Read `kyouka_config.json` without saving it. Verify image conversion, default or PNG format, no flattening and no filename prefix. Explain any conflict before changing files.
 2. **Update only if needed.** Pause conflicting work, close all Quria SQLite handles and prevent new readers during replacement. Invoke `--update-master-db --json` only when required. After Kyouka exits, check the active DB, including on failure. Validate status, path and actual TruthVersion before selecting textures.
-3. **Fetch only gaps.** Use the official inventory for the active version. Select exact escaped bundle names for missing `chara_name_*` and `chara_serif_*` PNGs. Skip the texture command if the set is empty. Use Kyouka's `--mode skip` with conversion and `images_only` directly in `sources.jp_textures`. Reuse good cached bundles. Check the expected PNGs actually exist and decode.
+3. **Fetch only gaps.** Use the official inventory for the active version. Select exact escaped bundle names for missing `chara_name_*` and `chara_serif_*` PNGs. Skip the texture command if the set is empty. Use Kyouka's `--mode skip` with conversion and `images_only` directly in `sources.jp_textures`. Reuse good cached bundles. Check existence and decoding only for outputs from this job.
 4. **Refresh.** Rescan both JP folders and refresh source checks and previews. Preserve drafts, QC files and the four English folders. The proposed UI shows a short result such as **1 Name and 3 Serif textures added**. Keep Run Pipeline available without restarting.
 
 For example, if only one published Serif variant is missing and the DB is current, fetch just that variant. A second sync with the same files should perform zero DB replacements, bundle downloads and conversions.
 
-## Local verification and repair
+## File presence and repair
 
-**Verify existing files once.** The earlier proposal compared every PNG with a fresh extraction. With stable published assets, the simpler proposal is to decode existing PNGs locally once on the first approved sync. This catches unreadable files without downloading or re-extracting healthy assets. It cannot detect a valid PNG with incorrect artwork.
+**Check file presence only.** On the first check and all later checks, compare expected PNG paths with files in the active JP folders. Skip existing files without opening, hashing or re-extracting them. Complete coverage means every expected file is present. It does not certify image integrity.
+
+**Handle corruption when encountered.** If normal use reveals a corrupt PNG, identify the file and offer a targeted repair even though it exists. A permissions error or a locked file calls for an access warning. Never delete or replace a file based on an access error.
 
 **Keep hybrid extraction for repairs only.** A missing file goes directly into the JP folder. If an existing PNG is known to be corrupt, [skip mode](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/files/bundle_file.py#L361-L375) would preserve it. Extract that item into a clean temporary folder, verify the output and replace only the damaged file. Reuse a valid bundle or download it again if it fails integrity checks.
 
@@ -40,9 +42,13 @@ The [combined request](../Comms/2026-12-26_Lead_Quria_Request_To_Lead_Kyouka_Tex
 
 Quria fills the [translation table](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/gui/main_window.py#L1423-L1432) from pipeline decisions. Both [Name](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/modules/name/module.py#L512-L520) and [Serif](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/modules/serif/module.py#L658-L665) clear draft directories on a run. The proposed refresh marks old results stale and leaves that step under the user's control.
 
-## Open questions
+## How to verify the result
 
-- For the initial local check, should Quria decode all existing PNGs once, or check file presence and repair unreadable files when encountered?
+- With a complete JP folder, the first and subsequent checks open no PNGs and start no texture jobs. Startup remains responsive while Kyouka checks the remote version.
+- Delete one test variant at the current version. One approved sync restores it without replacing the DB or touching its siblings. The next check reports no missing files.
+- With a newer version, confirm that all SQLite handles close before replacement and that new units are available to the next Run Pipeline without a restart. Preserve drafts and English folders during sync.
+- A damaged but present PNG passes the presence check. Opening it reveals the problem and offers repair for that file alone. A failed repair leaves the original in place.
+- With no connection, missing JSON support or incompatible PNG settings, explain what could be checked and keep local translation usable. Leave Kyouka settings unchanged.
 
 ## References
 
