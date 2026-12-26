@@ -7,11 +7,20 @@ Translators can check for JP updates, fill gaps in Name and Serif textures, and 
 -  Check the JP TruthVersion in the background at startup with `--update-master-db --check-only --json`. Offer the same check in Quria’s CLI.
 - Check both `chara_name_*` and `chara_serif_*` against the active Master DB and recorded TruthVersion. Report missing files even when the DB is current.
 - Offer one GUI action and an explicit CLI command when an update or repair is needed. Update `master_cdb_derived.db` as needed and extract only the required JP textures into `sources.jp_textures`. Refresh Quria so new units appear without a restart.
+- **Automatically refresh confirmed changes.** After the user opts in, replace existing JP PNGs whose source bundles have changed. Leave unrelated textures alone.
 - Close SQLite handles before DB replacement. Read `kyouka_config.json` to check canonical PNG settings before extraction. Keep Quria’s sync settings separate and preserve local work when offline.
+
+## How to detect changes
+
+**Proposed approach.** Track each Name and Serif variant by JP root, TruthVersion, bundle fingerprint and PNG fingerprint. Compare the previous bundle with the one Kyouka validates for the active DB version. Keep a changed item pending until its PNG refresh succeeds, even if the raw bundle is already up to date on retry.
+
+Kyouka’s [skip mode](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/files/bundle_file.py#L361-L375) preserves existing PNGs. A targeted `--mode redownload` can replace the affected files, at the cost of a second download for changed bundles.
+
+**First sync.** A read-only scan found matching bundle names for all 356 Name and 1,289 Serif PNGs in the local CDN sample. A match by name cannot prove that the PNG came from the current bundle. A previous Kyouka run could already have updated the bundle alone.
 
 ## Open questions
 
--  If an existing unit’s bundle changes, should the same action replace its stale JP PNG, or should replacement require a separate repair action?
+-  On the first sync, should Quria adopt existing PNGs as a baseline or verify them against a fresh extraction?
 - What should Quria report as complete when it has no previous sync record or cannot verify which variants exist?
 - If the DB updates but some textures fail, which units should Quria make available immediately?
 
