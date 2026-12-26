@@ -1,105 +1,90 @@
-# Precia Plan 02 — Home Pop-Out Prize Gacha Banner (`banner_10xxx`, Direct Overlay Workflow)
+# Precia Plan 02 — Home Pop-Out Prize Gacha Banner (`banner_10xxx`) Draft Implementation Plan (v1)
 
-- **Status:** Ready for user review (designed for bounded direct execution — skip open-ended Agent Plan mode)
-- **Target repo:** `ImaterialC/Precia-banner-printer` (building on local Milestone 1 handoff in `Precia/Reports/01_prize_gacha_30484.md`)
+- **Status:** Draft v1 (Lead AI proposal — ready for Smart Agent local inspection, critique, blocker check, and refinement)
+- **Target repo:** `ImaterialC/Precia-banner-printer` (remote `main` @ `7361935a55a432444a9a5c9ff3daf940bf3a3df9`, plus local Milestone 1 work documented in `Precia/Reports/01_prize_gacha_30484.md` @ `129c8f728befce0e178a80f629ddd4723203e184`)
 - **Primary sample input:** `banner_10426 [BC96EE5895-0FEFE415BC].png`
 - **Visual reference (manual EN edit):** `banner_10423 [BBEF97AA02-CB5B57957C].png`
-- **Template assets (3 layers):**
+- **Template assets (3 layers in `Template/`):**
   - `Template/Prize_canChose_3.png` (`Can Choose` inner bubble fill)
   - `Template/Prize_Text_3.png` (`✨Prize Gacha✨` middle title)
   - `Template/Prize_Text_2.png` (`CHOOSE YOUR FOCUS CHARACTER!` bottom subtitle)
-- **Target deployment directory:** `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Texture\BannerGacha\PrizeGacha` *(confirm if `BannerGacha\` root is preferred for `banner_10xxx`)*
+- **Confirmed deployment destination:** `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Texture\BannerGacha\PrizeGacha`
+
+> **Note to Senior AI (Smart Agent):** This is Lead AI's initial draft prepared without direct pixel inspection of the new local PNGs. Feel free to challenge, simplify, or reshape module boundaries, cleanup heuristics, or CLI wiring based on what you observe in the local checkout and PNG files.
 
 ---
 
-## 1. Core Insight: Direct Overlay-First (No `still_unit` Alignment Required)
+## 1. Core Design Principle: Direct Overlay-First (No `still_unit` Alignment)
 
-Unlike `gacha_banner_30484` (which required aligning `still_unit_129531.png` to reconstruct a clean background), the Home Pop-Out Prize Gacha banner (`banner_10426` / `banner_10423`) is **fundamentally a fixed-layout direct text overlay**:
+Unlike `gacha_banner_30484` (which required aligning `still_unit_129531.png` to rebuild the background behind JP text), the Home Pop-Out Prize Gacha banner (`banner_10426`, matching the manual EN example `banner_10423`) is designed as a **fixed-layout direct text overlay**:
 
-1. The character art, pop-out silhouette, rounded purple-gold frame, yellow speech bubble ring, and background sparkles stay intact from the original JP banner.
-2. Three English PNG layers sit directly over the three fixed Japanese text regions:
-   - **Layer 1 (Top-Left Bubble):** `Prize_canChose_3.png` covers `選べる` inside the original yellow speech bubble.
-   - **Layer 2 (Middle Title):** `Prize_Text_3.png` covers `✨プライズガチャ✨` across the upper-middle frame.
-   - **Layer 3 (Bottom Subtitle):** `Prize_Text_2.png` covers `ピックアップキャラを選択できる！` across the lower frame.
-3. **`still_unit` is NOT required.** Because the layout is fixed and direct overlay covers virtually the entire JP text footprint, artwork alignment/warping is omitted from this banner recipe by default.
-
----
-
-## 2. Hard Scope & Anti-Improvisation Guardrails
-
-To prevent wasted quota and unrequested detours (lessons from `01_prize_gacha_30484`):
-
-- **Strictly local inputs only:** Read ONLY the supplied banner PNG and the 3 template PNGs from `Template/` inside the Precia checkout (or explicit `--banner` CLI argument).
-- **DO NOT** inspect `D:\CDN`, `Kyouka-Asset-Explorer-Beta`, `master.db`, `master_cdb_derived.db`, or external caches.
-- **DO NOT** add auto-detection, Kyouka search, drag-and-drop UI, or `still_unit` fallback machinery in this milestone.
-- **Keep every module under `250` lines** (hard CI cap `350` lines via `scripts/check_modularity.py`).
-- **Do NOT touch `src/precia/version.py`** (handled automatically post-merge).
+1. Keep the original JP character artwork, pop-out transparency, purple-gold rounded frame, background sparkles, and outer yellow speech-bubble ring untouched.
+2. Composite 3 English PNG layers directly over the 3 fixed Japanese text slots:
+   - **Top-Left Bubble (`選べる`)** -> `Template/Prize_canChose_3.png`
+   - **Middle Title (`✨プライズガチャ✨`)** -> `Template/Prize_Text_3.png`
+   - **Bottom Subtitle (`ピックアップキャラを選択できる！`)** -> `Template/Prize_Text_2.png`
+3. **`still_unit` artwork is intentionally unused** for this banner type unless local pixel inspection reveals an unavoidable leak that cannot be handled cleanly by minimal local masking/halo around the overlay sprites.
 
 ---
 
-## 3. Proposed Modular Design (Zero Refactor of Existing `30484` Flow)
+## 2. Scope & Resource Boundaries
 
-Keep the existing `gacha_banner_30484` flow untouched and add a dedicated, lightweight module for this banner type:
+### In Scope
+- Support the Home Pop-Out Prize Gacha banner type (`banner_10426` default sample, plus explicit `--banner <path>` for other banners of the same layout) using **only files already inside the local Precia checkout** (`banner_10426`, `Template/Prize_*.png`, and optional visual reference `banner_10423`).
+- Keep the existing `gacha_banner_30484` workflow working without regressions.
+- Reuse the standalone HTML comparison preview (**Left: Original JP** | **Right: Generated EN**) and human-approved deployment gate (`review.json` + SHA-256 verification + interactive `APPLY`) targeting:
+  `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Texture\BannerGacha\PrizeGacha`
+- Preserve exact hashed output filename (`banner_10426 [BC96EE5895-0FEFE415BC].png`).
+- Comply with `AGENTS.md`: English-only codebase/docs, `< 250` lines soft / `< 350` lines hard cap per module (`scripts/check_modularity.py`), Windows non-UTF-8 console safety, and leave `src/precia/version.py` untouched.
+
+### Out of Scope (Save Quota — Stay Local)
+- No scanning or querying `D:\CDN`, `Kyouka-Asset-Explorer-Beta`, `master.db`, `master_cdb_derived.db`, or external caches.
+- No `still_unit` alignment or visual search.
+- No automatic banner-type detection across families, drag-and-drop UI, or live downloads.
+
+---
+
+## 3. Proposed Modular Layout (Draft)
 
 ```text
 src/precia/
 ├── core/
-│   ├── prize_gacha.py           # Existing 256x128 gacha_banner_* reconstruction (untouched)
-│   └── prize_home_banner.py     # NEW (~100-150 lines): direct 3-layer overlay for 256x256 banner_10xxx
-├── build.py                     # Add banner-type routing (e.g., `prize-gacha` vs `prize-home`)
+│   ├── prize_gacha.py           # Existing 256x128 gacha_banner_* reconstruction
+│   └── prize_home_banner.py     # NEW: direct 3-layer overlay for 256x256 banner_10xxx
+├── build.py                     # Route between banner types (`prize-gacha` vs `prize-home`)
 ├── cli/
-│   └── main.py                  # Add `--type` / sub-option (keep existing default working)
+│   └── main.py                  # Expose banner-type selection (keep existing 30484 default intact)
 ├── preview/
-│   └── comparison.py            # Reuse existing side-by-side HTML preview (Left: JP | Right: EN)
+│   └── comparison.py            # Shared side-by-side HTML comparison (Left: JP | Right: EN)
 └── integrations/
-    └── retl_deployer.py         # Reuse existing SHA-256 verified approval & copy gate
+    └── retl_deployer.py         # Shared SHA-256 verified approval & install to BannerGacha\PrizeGacha
 ```
 
-### Module Responsibilities (`src/precia/core/prize_home_banner.py`)
+---
 
-1. **Input Validation:**
-   - Verify the JP banner is RGBA and matches expected dimensions (check exact dimensions of `banner_10426` on disk, expected `256 x 256`).
-   - Load `Prize_canChose_3.png`, `Prize_Text_3.png`, and `Prize_Text_2.png` from `Template/`.
-2. **Declarative Fixed Placement Spec:**
-   - Define a clean dataclass/dict holding exact `(x, y)` coordinates (and optional resize dimensions if template sprites are higher-res than target slots) calibrated once against `banner_10426` and visually verified against manual reference `banner_10423`.
-3. **Minimal Edge-Leak Check & Cleanup (Only If Needed):**
-   - On disk, inspect whether any JP stroke pixels from `選べる`, `✨プライズガチャ✨`, or `ピックアップキャラを選択できる！` peek out beyond the opaque pixels of the 3 EN sprites:
-     - **Bubble (`選べる`):** If tiny brown pixels remain inside the yellow ring, fill a tight inner oval mask with matching cream-white (`#FFFFF5` / sampled bubble interior color) before pasting `Prize_canChose_3.png`.
-     - **Middle (`✨プライズガチャ✨`):** Check whether `Prize_Text_3.png` already has a thick white outer border (as seen in `banner_10423`). If not, generate a clean soft white outer stroke/glow halo around `Prize_Text_3.png` (or subtle local mask) so no JP outline peeks through—without touching the character face on the right.
-     - **Bottom (`ピックアップキャラを選択できる！`):** Verify `Prize_Text_2.png` fully covers the JP subtitle width/height; adjust placement/scale cleanly if any edge peeks out.
+## 4. Proposed Processing Pipeline (`prize_home_banner.py`)
+
+1. **Validate & Load Local Assets:**
+   - Load JP banner in RGBA (verify expected canvas size on disk, e.g., `256 x 256`).
+   - Load `Template/Prize_canChose_3.png`, `Template/Prize_Text_3.png`, and `Template/Prize_Text_2.png` in RGBA.
+2. **Declarative Placement Specification:**
+   - Centralize `(x, y)` coordinates and target sizes (if any sprite requires clean resampling) in a typed spec inside `prize_home_banner.py`, calibrated against `banner_10426` and visually cross-checked with manual reference `banner_10423`.
+3. **Minimal Leak-Check & Micro-Cleanup (Only Where Verified Necessary on Disk):**
+   - Inspect real overlay coverage on `banner_10426` pixels first:
+     - **Bubble (`選べる`):** If any JP brown stroke peeks inside the yellow speech bubble ring around `Prize_canChose_3.png`, fill a tight inner oval inside the ring with matching cream-white before compositing.
+     - **Middle Title (`✨プライズガチャ✨`):** Check whether `Prize_Text_3.png` already carries a thick white outer halo like `banner_10423`. If JP strokes peek behind it, add a clean soft white outer stroke/glow behind `Prize_Text_3.png` without encroaching on the character face.
+     - **Bottom Subtitle (`ピックアップキャラを選択できる！`):** Check whether `Prize_Text_2.png` fully covers the JP subtitle horizontally and vertically; tune scale/position cleanly if edges peek out.
 4. **Alpha Preservation:**
-   - Preserve the original JP banner's alpha channel outside the pasted sprite bounds (keep transparent pop-out background intact; never introduce opaque bounding boxes).
-5. **Output & Review Artifacts:**
-   - Stage outputs under `output/PrizeHome/` (or `output/PrizeGacha/`):
-     - Hashed EN PNG preserving the exact original filename (`banner_10426 [BC96EE5895-0FEFE415BC].png`).
-     - Standalone `preview.html` (Left: Original JP | Right: Generated EN) via existing `preview/comparison.py`.
-     - `review.json` with SHA-256 digest and destination path for safe `precia apply`.
+   - Preserve the JP banner's exact alpha silhouette outside pasted sprites so pop-out transparency remains crisp with zero opaque box artifacts.
+5. **Staging, HTML Preview & Safe Apply:**
+   - Stage the generated EN PNG, standalone `preview.html`, and `review.json` locally under `output/` (keeping `30484` and `10426` review artifacts cleanly separated or clearly scoped).
+   - Require human review of `preview.html` before `precia apply` copies the reviewed PNG to `C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Texture\BannerGacha\PrizeGacha\banner_10426 [BC96EE5895-0FEFE415BC].png`.
 
 ---
 
-## 4. CLI UX (Simple & Explicit)
+## 5. Open Questions & Items for Smart Agent to Verify Locally
 
-- **Default run for this banner type:**
-  - `precia build --type prize-home` (uses default `banner_10426 [BC96EE5895-0FEFE415BC].png` + `Template/`).
-  - Or with another home Prize Gacha banner later: `precia build --type prize-home --banner <path_to_jp_banner.png>`.
-- **Optional fine-tuning flags (only if needed during calibration):**
-  - Keep layout constants centralized in `prize_home_banner.py` so adjustments are a 1-line edit; avoid bloating CLI flags prematurely.
-- **Approval & Apply:**
-  - Inspect `preview.html` (Left: JP | Right: EN).
-  - Run `precia apply` (typing `APPLY`) to copy the exact hashed PNG into the confirmed `PriconneRe-TL` destination.
-
----
-
-## 5. Implementation Steps & Verification Checklist
-
-### Prerequisites (Local Checkout)
-1. Place `banner_10426 [BC96EE5895-0FEFE415BC].png` (and optionally `banner_10423 [BBEF97AA02-CB5B57957C].png` as visual reference) in the Precia checkout, and add `Prize_canChose_3.png`, `Prize_Text_2.png`, `Prize_Text_3.png` to `Template/`.
-2. Confirm exact `PriconneRe-TL` destination folder (`BannerGacha\PrizeGacha` vs `BannerGacha`).
-
-### Execution Steps (Bounded Coding — No Plan Mode Needed)
-1. Inspect exact pixel sizes and alpha bounds of `banner_10426`, `banner_10423`, and the 3 `Template/` PNGs in one quick local script.
-2. Implement `src/precia/core/prize_home_banner.py` with calibrated coordinates and any minimal inner-bubble / white-halo cleanup only where actual pixel leaks exist.
-3. Wire `--type prize-home` into `build.py` and `cli/main.py` without breaking existing `gacha_banner_30484` behavior.
-4. Run `precia build --type prize-home` on `banner_10426` to generate the EN PNG and `preview.html`.
-5. Visually verify `preview.html` (no peeking JP strokes, intact character/sparkles/alpha, visual parity with manual reference `banner_10423`).
-6. Run `python scripts/check_modularity.py` and syntax/smoke checks; stop before installing into `PriconneRe-TL` until human approval.
+1. **Exact local file state & dimensions:** Verify whether `banner_10426`, `banner_10423`, and the 3 new `Template/` PNGs are already placed in the local checkout, and measure their exact pixel dimensions, alpha bounding boxes, and whether any sprite has fringe/compression artifacts.
+2. **Real pixel-leak check:** Determine by inspecting actual pixels whether pure 3-layer pasting is already 100% clean or which specific region(s) need minimal inner-bubble fill / white outer stroke.
+3. **Integration with existing local Milestone 1 code:** Check the exact current structure of `build.py`, `cli/main.py`, `preview/comparison.py`, `integrations/retl_deployer.py`, and `Precia.bat` (created locally in `01_prize_gacha_30484.md`, not yet pushed to GitHub) and propose the cleanest way to share preview + review/apply without breaking `30484` or exceeding line limits.
+4. **Verification plan:** Confirm lean real-program verification steps (running the actual CLI on `banner_10426`, visually inspecting `preview.html` against `banner_10423`, checking `scripts/check_modularity.py`, and dry-run/protected apply checks—no bloated synthetic test churn).
