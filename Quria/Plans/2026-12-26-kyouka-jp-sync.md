@@ -25,13 +25,15 @@ Keep the originals in place until each replacement passes validation. Recheck th
 
 The [Master DB reader](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/core/database.py#L193-L224) identifies units. The local Serif sample has 243 units with only base, `_03` and `_04`, and 18 with base and all five numbered variants. Those counts describe local files. The DB alone cannot confirm the published variants.
 
-**Option A — use Kyouka v1.0.146.** Compare against the last verified extraction for this JP root and TruthVersion. Report known gaps, distinguish unverified coverage and use DB changes to trigger a check. A [successful texture command](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L969-L975) alone cannot prove that every published bundle was selected.
+**Option A — use Kyouka’s versioned manifest and verified outputs.** Read the [cached manifest](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/manifests/abstract_manifest.py#L79-L85) for the active TruthVersion. Match candidate bundles to actual extracted PNGs and record the verified inventory. This works with v1.0.146 but depends on a cache format outside the CLI contract. If the cache is missing, invalid or for another version, report unverified coverage and still report known gaps.
+
+The local `10071920` manifest has 356 Name and 1,290 Serif entries. One Serif bundle, `unit_chara_serif_108401png.unity3d`, has an unusual name. Flag it separately until its contents are known. Guessing a PNG from its name could trigger repeated repair prompts.
 
 **Option B — request a Kyouka inventory.** A read-only CLI result listing the published Name and Serif bundles and content digests for a TruthVersion would let Quria check coverage before downloading. Map each bundle to its actual extracted PNGs. This adds a Kyouka release dependency.
 
 ## Open questions
 
--  Should the first release use the verified local inventory or require a machine-readable list of published bundles from Kyouka?
+-  Should Quria use Kyouka’s versioned manifest cache with verified outputs or require an official CLI inventory of published bundles?
 - If the DB updates but some textures fail, which units should Quria make available immediately?
 
 ## References
