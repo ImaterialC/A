@@ -4,7 +4,7 @@ Help translators see why a line may shrink and which script command they would c
 
 ## In scope
 
-- Show native `36 TEXT_SIZE` and `85 CHANGE_WINDOW` in story Dialogue. Make editing opt-in through config. Show the lock, source, affected text and unsaved changes.
+- Show native `36 TEXT_SIZE` and `85 CHANGE_WINDOW` in story Dialogue. Keep editing locked by default. Let translators inspect either field directly. Step 2 proposes a Settings checkbox backed by the same config key. Show the lock, source, affected text and unsaved changes.
 - Keep horizontal and vertical warnings independent. Show when the Normal sizing estimate applies.
 - Make native size the primary choice. Keep NGUI size tags available under “Inline size (Legacy)” for formatting part of a line.
 - Design a common editor with two scopes. A shared edit changes a source command. A local override changes one verified dialogue unit and restores the previous setting.
@@ -37,26 +37,44 @@ Use the same rule independently for window type. Show `Default (~Normal)` in gra
 
 ## Proposed translator experience
 
-Place one compact row immediately above the clean target ruler, outside its canvas. Keep Prev/Next, the overflow counter and Select Box stationary. These are illustrative states of the same control.
+Place Size and Window immediately above the clean target ruler, outside its canvas. Keep Prev/Next, the overflow counter and Select Box in their existing controls. These sketches show the proposed interaction. Widths are illustrative.
 
 ```text
-Dialogue   #13                                    [Prev] [Next]
-Native     Size Default (~23)   Window Default (~Normal)   Locked  [Details]
-           57d     60    67    72 …                    3 lines
+Dialogue   #13                                      [Prev] [Next]
+Size Default (~23)    Window Default (~Normal)     [ADV locked ▾]
+           57d     60    67    72 …                     3 lines
 
-Example with a shared command
-Unlocked   Size 23 · Inherited    Window Normal          [Edit…]
-Editing    Size [38 ▾]   23 → 38 · Normal reference only
-           (●) This box only #13 · Restore 23 before #14
-           ( ) Shared        #12–14 · Source row 42
-                                 [Cancel] [Apply to box 13]
-Applied    Size 38*   Window Normal   * Unsaved · Reference only
+Narrow Dual View, Step 2
+Size 23 · Inherited      [ADV unlocked ▾]
+Window Default (~Normal) · View only
+
+Double-click Size in Step 2
+Size [38 ▾]   23 → 38 · Normal reference only
+Source row 42 · Includes earlier box 12
+( ) Shared #12–14                    [Cancel] [Change 3 boxes]
 ```
 
-- **Locked.** Use a slate lock label and a neutral border. Keep default values gray and script values in the normal foreground. Details works by click and keyboard. Show each field’s own row, raw value, projected range and reason for any restriction. Narrow layouts may shorten `Size Default (~23)` to `Default ~23`. Keep Details reachable.
-- **Unlocked.** A blue outlined Edit button opens an inline editor on click or Enter. Keep values as labels until then. This avoids a hidden double-click gesture and accidental wheel edits. Choose one field at a time. Show the old and new values, earlier and later affected boxes and forecast confidence before Apply. Escape, Cancel or navigation discards the draft. Restore focus on close. No confirmation dialog.
-- **Scope.** Use radio buttons with an affected range beside each. The action reads “Apply to box 13” or “Change 3 boxes”. Preview the chosen operation without touching live records. Switching field or source refreshes the impact and clears stale choices. Never promote a failed local edit to a shared change. When the source covers just this box, offer one action that edits it in place.
-- **Availability.** Ship the shared action with its range label first. Omit unreleased actions. Once both ship, show an unavailable scope with its reason. If neither works, show Details. An inherited value can have a source earlier in the file. An assumed default has none.
+**Make the fields the direct targets.** A single click focuses the whole field, including its label and origin. Double-click the same field or press Enter or Space while focused to open it once. Keep both fields in the Tab order with a visible focus ring, even in Step 1. A locked field still supports inspection.
+
+| Effective state of the chosen field | What opens |
+|---|---|
+| Step 1, or editing off in Step 2+ | Details for that field, with the value, source row, raw arguments, projected range and reason for read-only access. Step 1 offers no unlock. |
+| Editing on, but no safe operation | Details explaining the specific block, such as “No size command before this box” or “Box 12 is protected”. The other field may still be editable. |
+| Editing on and a safe operation exists | The inline editor focused on that field’s current value. Keep the source and reach visible. No other field changes. |
+
+**Keep one visible way in.** Drop the separate Details and Edit buttons. A lock shows permission but does little to teach double-click, and the Size ribbon leaves Window without a single-click route. Use one compact, text-labelled menu button as the status cue. Slate “ADV locked” and blue “ADV unlocked” describe the app preference. The arrow opens a menu, never toggles permission.
+
+**Show exceptions beside the field.** With editing unlocked, append “View only” to a field that cannot be edited. In the narrow example, Size has a source but Window has none. Opening Window explains why. Keep the origin visible and let the label wrap.
+
+- Offer “Size details…” and “Window details…” in that menu, plus “Edit size…” or “Edit window…” where eligible. In Step 2 add “ADV editing settings…” to focus the checkbox in Options & Settings. Keep the menu usable with one click or the keyboard for people who cannot double-click reliably.
+- On hover **and keyboard focus**, show the actual action, e.g. “Double-click or press Enter/Space for Window details”. Give each field a readable name including its value, origin, change state and action. Keep the action available without hover, color or an icon font. Use a normal keyboard-operable menu button as the fallback if assistive technology cannot announce a custom field.
+
+**Prevent unintended edits.** Dispatch all routes through the same field and eligibility check. Ignore a second click aimed at another field, box or revision. Consume the activation event so it cannot select a value, apply a draft or insert text. Leave text-widget key bindings alone. Route wheel input over the row or a closed picker to [Game Display scrolling](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L4451-L4471). In an open list, scrolling alone never commits.
+
+**Keep the draft local.** Choose one field at a time. Show old and new values, forecast confidence and all affected boxes before Apply. Escape or Cancel discards the draft and returns focus to the invoker. Navigation discards it and keeps focus at the destination. Preserve the translation selection and caret. No confirmation dialog.
+
+- **Scope.** In the Step 2 example “Change 3 boxes” stays disabled until the translator selects the named range and a different value. If the source covers only this box, offer “Apply to box 13” directly. Step 3 adds “This box only #13 · Restore 23 before #14” as the default where safe. Switching fields or sources clears stale choices. Never promote a failed local edit to a shared change.
+- **Availability.** Omit unreleased actions. Once both scopes ship, show an unavailable scope with its reason when the other works. Preview changes without touching live records. An inherited value can have a source earlier in the file. An assumed default has none.
 - **Changed.** Use an asterisk and amber “Unsaved” on the changed field wherever inherited. Details shows the saved value and source. Keep this separate from ruler warnings and from a story’s original non-default values. Recompute after Undo/Redo. Clear on return to baseline or successful primary save. A failed save keeps the marker. When an override restores 23 before Box 14, mark 13 as changed and list the restoration in Details. Do not mark 14 as resized just because its source UID changed.
 
 ### Native size first, inline formatting under Legacy
@@ -74,7 +92,7 @@ Size ▾
                                Close size tag
 ```
 
-- **Native.** Open the same inspector, focused on size. Show “Edit native size…” only when editing is available. Never change text, wrap a selection or insert a command simply by opening the menu. Outside eligible Dialogue views, preserve existing text tools without offering a native action for a different box.
+- **Native.** Use the same action as double-clicking Size. Show “Edit native size…” only when editing is available. Never change text, wrap a selection or insert a command simply by opening the menu. Outside eligible Dialogue views, preserve existing text tools without offering a native action for a different box.
 - **Legacy.** Preserve [the existing insertion handler](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L8581-L8627). A percentage wraps selected text or inserts paired tags with the caret inside. “Close size tag” inserts `</size>`. The old “Normal (100% / Reset)” label could imply a native reset. Preserve box locks and normal text undo. The native edit lock alone does not disable Legacy.
 - **Feedback.** For `Please <size=130%>wait</size> here.`, only “wait” carries the tag. Keep the native size reading and show “Inline size · Normal reference only”. Treat this as a text edit. Never set the native change marker, convert a percentage to a command, or offer Legacy as an automatic fallback. Preserve both `<size>` and `[size]` syntax families, preview and round trips. Re-evaluate confidence when tags are removed. Editor font preferences stay independent.
 
@@ -84,6 +102,8 @@ Size ▾
 
 Adopt [66c7ebb1, phases 1–2](https://github.com/ImaterialC/A/blob/66c7ebb1631c610dddc25c7049a3ad8c7e4bc847/Misora/Plans/2026-12-26_V153_Ruler_Formula_And_ADV_Command_Foundation_Final_Plan.md) with the visible locked row, native-first Size menu and inline-size caveat above. Keep its DEC-08 review, compatibility guards and verification gates. Target v1.5.3 only if [main at 13038ba3, v1.5.2](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/__init__.py) remains the base. No new write path or preference in this merge. Build the row in [PanelsMixin](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/mixins/panels.py#L1377-L1410) with a small UI helper. Keep the existing root and mixin order. Hide it in Box 0, continuous and non-story views.
 
+- **Layout.** Keep the row visible with the ruler off. Hide it with the clean editor in compiled preview and restore it once on return. Use measured target width and theme fonts. At narrow widths drop decorative spacing, then stack the two fields as shown. If necessary, give the menu its own line. Preserve field names, origins, lock text and unsaved markers. Allow the draft controls to wrap without covering the translation.
+- **Dual View.** Today [the source spacer](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/dual_view.py#L296-L337) measures the ruler or [Select Box fallback](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/pa01_layout.py#L369-L404). A new target row alone would push the translation below the source. Extend the existing geometry sync to measure the full visible header including padding, the expanded editor or Details, and any visible strips exactly once. Recompute on show, hide, resize, theme and DPI changes. Keep the focused control in view.
 - **One projection.** Pure `core/adv_commands.py` walks active records in file order. Snapshot source UID, raw arguments and uncertainty per PRINT. Index consumers of each setter until the next setter of that ID. This is a script estimate of reach. [36 breaks boxes, 85 and 123 can occur mid-box](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/core/story_ast.py#L349-L405). Preserve mixed segments. Cache per document and revision, invalidate on command or structural changes including Raw Apply, undo and reload. Append official labels only to disabled Raw rows. Preserve aliases and the editable v2 dialect.
 - **One estimate.** In `core/ruler_tiers.py` choose the first [fitted Normal step](https://github.com/ImaterialC/A/blob/fca16da990b8b18873bb0b5477c085b7806dc761/Misora/Research/2026-12-26_Dialogue_Resize_Formula_And_Command_Design.md) fitting both measured width and line count. The steps in digit widths × lines are 57×3, 60×3, 67×4, 72×4, 96×5, 115×5 and 144×6. Use `~23` and `~Normal` only for unset fields. Never treat those assumptions as records. Outside the table show no cap. Keep 54d wrap, optional 59d tolerance and fixed views unchanged.
 - **Confidence.** Explicit 23 and Normal qualify absent other concerns. With an unset field, keep the same estimate visibly marked as assumed if all other conditions qualify. Any other size, Feeling, Emphasis, active 123 including zero, inline size, malformed state, branches, mixed or unresolved provenance means “Normal reference only”. Give all reasons. Track 41 as visibility only, without inferring resets. Keep actual line counts and reference marks. Suppress predicted size, capacity and active bar. Changing 38 to 23 while still in Emphasis cannot restore confidence.
@@ -97,7 +117,24 @@ Let the host validate the proposal again at Apply against the live document and 
 
 ### 2. Ship existing command edits independently
 
-Propose `"adv_command_editing": true` in `misora_config.json` at startup. Only JSON true enables the new controls. Default missing or invalid values to locked. Round-trip through both preference load and save. Existing whole-file Raw Edit retains its separate safeguards. This is a CAT control lock.
+#### One editing preference
+
+**Proposed location.** Add a separate “Native ADV commands” group in Options & Settings → Appearance & Customize. This keeps the [five existing categories](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/tests/test_pa02b_headless_contract.py#L397-L410). Put it outside the typography and Live Preview controls. The ADV menu shortcut makes it findable even for translators who would not look under Appearance. Reuse the [existing modal](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/mixins/side_drawer.py#L349-L374). Keep the footer reachable at 125% scaling by allowing the settings body to scroll if needed.
+
+```text
+Native ADV commands
+[ ] Allow editing Size and Window in story dialogue
+    Applies to all open stories. A command can affect several boxes.
+    Box locks still apply.
+                                      [Cancel] [Apply & Save]
+```
+
+- **One value.** Initialize the host flag to false. Load the top-level `adv_command_editing` key in `misora_config.json` at startup. Only JSON `true` unlocks. Missing, invalid, numeric or string values stay locked. The checkbox edits the same preference. Preserve it on unrelated saves. Raw Edit, story box locks, Legacy and ruler confidence stay independent.
+- **Stage the checkbox.** Keep it outside the appearance traces. The current [Live Preview updates app preferences](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/dialogs/options_modal.py#L865-L914), so saving on toggle could persist a preview. Preview, theme presets and appearance Reset Defaults leave permission unchanged. Cancel, closing the window or leaving the page discards the pending checkbox change.
+- **Save once.** The current [theme save path](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L2823-L2824) drops the success result. On Apply & Save, pass the candidate flag with the appearance changes to one [atomic host preference save](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L2055-L2182). Publish the flag, report success and close only on success. On failure keep the prior permission, leave the dialog open with an inline error and allow retry or Cancel. A failed relock must clearly say editing remains enabled.
+- **Refresh immediately.** Update both fields and all menus without restart. Recheck current permission when opening or applying an edit. Relocking invalidates outstanding native drafts. Preserve applied changes, unsaved badges, Undo/Redo and normal Save. Changing permission alone creates no story edit, undo entry or XUAT work.
+
+#### Apply an existing command edit
 
 1. Offer only proven single-argument replacements. Window candidates are 1 Normal, 2 Feeling and 3 Emphasis. Size candidates observed were 23, 28, 30, 32, 38, 40, 45, 50 and 60. Verify ordering, lifetime and acceptable values in client fixtures before enabling each case. Calibration and writability are independent. For episode 2102099, changing row 858 from 50 to 23 must leave row 857’s Emphasis and the later restores intact. The ruler stays reference-only.
 2. Have the host flush pending text and recheck permission, document revision, source UID, ID, original arguments and full impact at Apply. Block stale drafts, Raw editing, protected boxes anywhere in the range, ambiguous paths and unverified continuation groups. Give the reason inline. No-op edits create no history.
@@ -121,6 +158,10 @@ Local     36(23)   Box 12   36(38)   Box 13   36(23)   Box 14
 5. **Qualify each operation.** Capture the same preceding, target and following lines in the client before and after the edit. Check 36 and 85 separately, including visibility transitions, voice playback and explicit resets. Proving that state is restored does not calibrate the new layout.
 
 ## Review checks and rollback
+
+- **Activation.** For each field, try single click, double-click, Tab/Shift+Tab, Enter, Space and the menu with the mouse and keyboard. Test a locked story box and a writable Size beside an unavailable Window. Confirm one opening, correct focus and no changes on wheel, key repeat, rapid field switch, Escape or navigation. Check focus return, caret, screen reader output and accessible menu names on Windows.
+- **Layout.** At 768p and native 125% scaling, narrow the Dual View target with long origins and unsaved values. Open Details and the draft, toggle ruler and line numbers independently, then enter and leave preview. Verify matching text tops, stable navigation, one Select Box control, no clipping and a reachable settings footer.
+- **Permission.** Step 1 ignores even a true flag. In Step 2 exercise missing, false, true, 1 and `"true"`, then test both toggle directions, Cancel, preview, reset, category change, save failure, retry, unrelated preference writes and restart. Relock with an open draft and an earlier unsaved command. Verify stale Apply fails and the earlier change remains undoable and savable.
 
 - Exercise the Size menu with keyboard and mouse. Check open/cancel preserves selection, Legacy wraps only selected text or inserts at the caret, Close inserts one closing tag, and Undo restores the text. Verify no ADV record changes and no automatic conversion on paste, import or reopen. Retain [locked-box protection](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/tests/test_p3_s13_ribbon_shortcuts.py#L171-L195) and [AI prompt isolation](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/tests/test_pa03_live_tk.py#L286-L290).
 - Step through unset → explicit 23 → inherited 38 → invalid → undo. Check the wording in both lock states, contrast of gray text in every theme and no silent switch to a shared edit. Verify no synthetic 36 or 85 appears on an unrelated save.
