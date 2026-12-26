@@ -121,6 +121,15 @@ Traceback (most recent call last):
 RecursionError: maximum recursion depth exceeded
 ```
 
+## Follow-up: the two test-fixture errors
+
+After the full-suite stop, the test setup was corrected to pass a `BoxSnapshot` to `StoryDocument.insert_box()` and to call teardown on a lightweight `SimpleNamespace` host (avoiding Tk `__getattr__` recursion). The two affected test methods were rerun once with:
+
+```text
+py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_bugfix_w1b_replace_undo_save_kernel.TestBugfixW1BReplaceUndoSaveKernel.test_17_aud03_selection_uid_remap_and_subtitle_structural_guards tests.test_bugfix_w1b_replace_undo_save_kernel.TestBugfixW1BReplaceUndoSaveKernel.test_18_aud23d_teardown_cancels_pending_dnd_after_job
+```
+
+Result: **2 tests, 0 failures, 0 errors** (0.007 seconds). This focused retry does not change the failed full-suite result above or authorize resuming the stopped release gates.
 ## Remaining work and conditional delivery state
 
 - Live Windows Tk suites: **NOT RUN**.
