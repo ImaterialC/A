@@ -31,11 +31,21 @@ The local `10071920` manifest has 356 Name and 1,290 Serif entries. One Serif bu
 
 **Proposed checks.** Compare the verified inventory and actual files against the active DB version. Report remote availability separately. If the DB advances, obtain the inventory for the version actually activated before extracting files. A missing capability, unavailable inventory or partial result leaves coverage unverified. Keep local translation and the independent DB check available.
 
-**Proposed recovery.** If the DB advances and one texture fails, keep the new DB and verified JP files. List failed or stale items separately and offer a retry for just those items. Refresh Quria’s source checks and clear stale previews. Show newly available assets without triggering a pipeline run that could clear existing drafts.
+## Recovery by cause
+
+**Retry transient failures and report lost connectivity.** Let [Kyouka’s downloader](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/downloader.py#L571-L615) handle bounded retries. If the connection drops, tell the user what was interrupted and offer to resume pending work. If only CDN reachability is known, report that. Keep local translation available.
+
+**Replace corrupt data selectively.** If the bundle fails the expected size or available content hash check, discard the invalid working copy and fetch that bundle again. If only the PNG is corrupt or conversion failed, retry extraction from the verified bundle in a clean folder. Keep any usable original until its replacement passes validation.
+
+**Check the request before repeating it.** A selection that should match but returns no files calls for checking the applied TruthVersion, manifest, exact bundle names and expected outputs. [Zero matches](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/dataminer.py#L2519-L2523) can produce exit code 0. Stop on an invalid request or cancellation.
+
+**Diagnosis limit.** Kyouka v1.0.146 [returns 1 for either failed downloads or failed conversions](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L969-L976). Its [JSON option](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L1478-L1483) covers the Master DB only. If the cause is unclear, show what remains unverified and provide the diagnostic log. Never infer corruption or delete files from an exit code alone.
+
+**Proposed refresh.** Keep the active DB and verified files available. Track unresolved variants separately, retry only pending items, refresh source checks and clear stale previews. Show newly available assets without starting a pipeline run that could clear existing drafts.
 
 ## Open questions
 
--  If the DB updates but some textures fail, which units should Quria make available immediately?
+- Should the Kyouka request also cover per-bundle JSON results for downloads and conversions, so Quria can explain failures reliably?
 
 ## References
 
