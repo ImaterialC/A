@@ -89,23 +89,27 @@ The local `a\bg\still_unit_bundleroot` tree contains 670 PNGs. Of these, 433 mat
 
 Measure search time with and without a saved index. Check whether all three known stills reach the shortlist without hints and whether an incorrect hint can recover. These are future checks. No ranking or speed measurements are available yet.
 
-## Proposed deployment workflow
+## Final output in PriconneRe-TL
 
-Keep the candidate PNG, standalone HTML and a record of the inputs, title side, fit, warnings and output digest in a separate `output/<run>/` directory for each build. Embed the original and candidate in the HTML. A new build creates a new run.
+The approved sample goes to this exact path.
 
-Use `precia apply <run>` to display the exact target, warnings and filename, verify the preview and PNG still match the run, and obtain explicit confirmation of visual review. Copy only the reviewed PNG. A changed candidate or preview requires a fresh review. Missing confirmation leaves the destination unchanged.
+```text
+C:\[Gacha]\PriconneRe-TL\src\BepInEx\Translation\en\Texture\BannerGacha\PrizeGacha\gacha_banner_30484 [5E6036A78A-7F37E127BA].png
+```
 
-The local `BannerGacha/PrizeGacha/` directory was empty at inspection. The parent contains 30476 and 30479. No 30484 PNG was found under `BannerGacha/`. If the exact hashed filename exists elsewhere in that tree, report its path and avoid silently creating a second copy or moving an existing translation.
+The destination directory exists and was empty at inspection. The older 30476 and 30479 translations in the parent directory are visual references only. Leave them in place. Neither file conflicts with the sample. Only the exact destination path inside `PrizeGacha` can be overwritten.
 
-| File in the requested destination | Proposed result |
-| --- | --- |
-| Absent | Create the approved file after confirmation. |
-| Identical bytes | Report that the result is already installed. Leave it untouched. |
-| Different bytes under the same filename | Require explicit replacement approval. Save the old file outside the translation tree in the run directory, then replace it atomically. Cancel if backup fails or the destination changes during review. |
+### Proposed review flow
+
+1. `precia build` stages the candidate, standalone HTML and review record under Precia's `_work/<run>/`. Embed the original and candidate in the HTML. The record identifies the inputs, title side, fit, warnings and file digests.
+2. `precia apply <run>` checks that the preview and candidate still match the record. Show the full PriconneRe-TL destination and warnings. Obtain explicit confirmation of visual review. If the files change, require a fresh review.
+3. After approval, write the reviewed PNG directly to the final path above. Keep review files out of the translation tree. Construct the path from the configured TL root, the existing gacha subdirectory, the single `PrizeGacha` segment and the complete original basename. No manual copy is needed.
+
+For a repeat run, leave identical bytes untouched. If a different PNG exists at that exact path, the proposed apply prompt explicitly names the replacement. Reject or cancel without changing the file. If the destination changes during review, ask for a new review before replacing it.
 
 ## Open questions
 
-- What should apply do if the destination already contains a different PNG with the same name?
+- On a repeat run with different content at the exact final path, is explicit replacement approval in the apply prompt sufficient?
 
 ## Out of scope
 
