@@ -137,3 +137,73 @@ Result: **2 tests, 0 failures, 0 errors** (0.007 seconds). This focused retry do
 - Post-run bytecode state: `POST_PYC=106` (`PRE_PYC=106`, delta 0); `git ls-files '*.pyc'` returned 0. No cleanup was performed.
 - Commits, merge to `main`, push to `origin main`, and Hosted GitHub Actions on an exact pushed HEAD: **NOT RUN**.
 - Read-only Smart Agent diagnosis: regex rejection failure is in quantified `BRANCH` overlap classification (case-insensitive literals and `CATEGORY_WORD` signatures); contrast fallback output needs a post-resolver ratio check and compliant fallback. No source edits or tests were performed by the agent. Resume only after resolving these defects and repairing the two added fixtures. Re-run the full prescribed verification sequence from the pinned baseline/worktree state; this report does not claim a passing release.
+
+## Resumed verification run: Live Windows Tk stop
+
+This addendum supersedes the earlier “Live Windows Tk suites: NOT RUN” status above. Verification resumed from the requested dirty worktree at `D:\Misora-Editor`, with HEAD `add947e1f0e2bfce991225615bcb275967094cca` on `main`, 17 expected modified tracked files, 0 untracked files, `PRE_PYC=106`, 0 tracked `.pyc`, and empty diffs for `assets/icons/**` and `ui/mixins/shell_integration.py`.
+
+### Step A and B
+
+Executed with `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning`:
+
+- BOM-safe in-memory compile of all tracked Python files: **235 passed**.
+- Rule 22 check (core imports neither `tkinter` nor `UnityPy`): **PASS**.
+- Runtime version parity across `misora.__version__`, `misora._get_app_version()`, `core.mtl_engine.APP_VERSION`, `assets.splash._VERSION`, and `ui.widgets.__version__`: **5/5 = 1.5.2**.
+- Size caps: `AGENTS.md` **5125/6144 bytes**; `PROJECT_STATE.md` **7032/15360 bytes**. Icon diff remained empty.
+
+### Hosted CI Step D headless suites
+
+Ran the exact 43 suite modules extracted from `.github/workflows/ci-headless.yml`:
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'; py -3.12 -B -W error::SyntaxWarning -m unittest -v @modules
+```
+
+Result: **43/43 suites; 486 tests; 0 failures; 0 errors; 2 skipped; OK** (78.329s). Captured log: `%TEMP%\misora-v152-step-d-headless-resume.log`.
+
+### Live Windows Tk suites — STOP
+
+Ran the ten requested modules in one batch:
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'; py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_v15_track4_live_tk tests.test_v15_track5_live_tk tests.test_stab_w2_01_t03_all_script_highlight tests.test_v15_s11d_import_ux_productivity tests.test_v15_s10_all_script_quick_edit tests.test_p3_s15_selection_drawer_open tests.test_pa02b_live_tk tests.test_s8a_dialog_grab_safety tests.test_stab_w0_02_teardown_lifecycle tests.test_sub02_subtitle_workspace_ui
+```
+
+Result: **74 tests; 2 failures; 0 errors; 1 skipped** (359.270s). Captured log: `%TEMP%\misora-v152-live-tk-resume.log`.
+
+Complete failure tracebacks:
+
+```text
+FAIL: test_workspace_drop_choices_and_replace_undo (tests.test_v15_track4_live_tk.Track4LiveTk.test_workspace_drop_choices_and_replace_undo)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Misora-Editor\tests\test_v15_track4_live_tk.py", line 190, in test_workspace_drop_choices_and_replace_undo
+    self.assertTrue(app._is_point_in_editor_workspace(center(app.v_paned)))
+AssertionError: False is not true
+
+FAIL: test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor (tests.test_v15_track5_live_tk.Track5LiveTk.test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Misora-Editor\tests\test_v15_track5_live_tk.py", line 250, in test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor
+    self.assertEqual(app._selected_boxes, {3, 4})
+AssertionError: Items in the first set but not the second:
+0
+1
+2
+5
+
+----------------------------------------------------------------------
+Ran 74 tests in 359.270s
+
+FAILED (failures=2, skipped=1)
+```
+
+Read-only triage classified the first failure as a likely production regression in `misora.py::_is_point_in_editor_workspace`: the normal `v_paned` center coordinate is rejected because the new `saw_v_paned` ancestry requirement is too strict for the actual Tk hit result. The exact hit widget chain was not captured, so this remains a likely diagnosis rather than a proven root cause. This is a genuine-logic gate failure under the task’s mismatch rule; stop conditional source delivery.
+
+The second failure is an added test expectation beyond the approved AUD-13 behavior. The test focuses card 3 and expects a new `{3,4}` selection without re-anchoring or clearing the existing selection. `focus_force()` does not move the logical pointer or clear `_selected_boxes`; the implementation preserves selected items outside the shift range. Triage recommends removing that extra assertion or specifying the scenario separately. No changes were made after the failed batch.
+
+Post-run state: `POST_PYC=106` (delta 0); `git ls-files '*.pyc'` returned 0. No `.pyc` files were deleted.
+
+### Delivery status
+
+N-4 index generation/check, source commits, merge, push to `origin main`, and Hosted GitHub Actions on the pushed source HEAD were **NOT RUN**. No Misora source commit, branch creation, merge, or push was made. Resume only after the workspace hit-test production failure is repaired and the out-of-contract test expectation is corrected, then rerun the full prescribed sequence from the pinned baseline.
