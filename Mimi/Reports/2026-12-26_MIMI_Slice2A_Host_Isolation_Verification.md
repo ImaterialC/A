@@ -2,6 +2,8 @@
 
 **Verdict: PASS.** All gates green — disposable real-program CLI smoke 6/6, new regression files 16/16, full suite 372/372, scoped Ruff 0 errors, `git diff --check` clean, and post-run SHA-256 recheck confirms **zero mutation** of every live read-only input. Feature commit `a141ee08a72d3a8bce9bb3cc6c666bf2112e9786` was merged `--no-ff` into `main` as `89b3b74e02f948d7ea5eb7a5097f4e6eb9c80d68` and pushed to `origin/main` (and `origin feat/slice2a-host-isolation-export`).
 
+**Supersedes:** the earlier same-path report committed in `31a4757` ("BLOCKED — all-isolated apply failure"), which correctly diagnosed the `NameError: name 'json' is not defined` in `exporter.py` `persist()` and stopped before merge. That defect was a missing stdlib import (F821-class mechanical fix, applied and disclosed below); with it resolved plus two further trivial mechanical fixes, every gate passes.
+
 - Repo: `ImaterialC/Leave-it-to-Mimi`
 - Branch: `feat/slice2a-host-isolation-export`, base `df3d27d08c2ab8c49d22fa0f7f270428d941af09`
 - Feature commit: `a141ee08a72d3a8bce9bb3cc6c666bf2112e9786` — 23 files, +1904/−385 (20 `src/mimi/` files incl. new `src/mimi/ops/isolation.py`, 2 new test files, 1 stale-assertion update)
