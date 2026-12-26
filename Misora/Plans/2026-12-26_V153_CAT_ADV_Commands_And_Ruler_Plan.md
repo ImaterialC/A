@@ -1,21 +1,27 @@
 # Misora CAT controls for ADV dialogue and the ruler
 
-Help translators see why a line may shrink and which script command they would change. **Ship the ruler and inspection together, then enable edits to existing commands in a separate change.** The main product choice is how to handle a box with no command of its own.
+Help translators see why a line may shrink and which script command they would change. **Agreed direction.** Design shared command edits and local overrides together. Ship them independently so that the evidence needed for safe insertion does not hold up editing an existing record.
 
 ## In scope
 
 - Show native `36 TEXT_SIZE` and `85 CHANGE_WINDOW` in story Dialogue. Make editing opt-in through config. Show the lock, source, affected text and unsaved changes.
 - Keep horizontal and vertical warnings independent. Show when the Normal sizing estimate applies.
 - Give translators a clear path from the existing inline Size control to native layout.
+- Design a common editor with two scopes. A shared edit changes a source command. A local override changes one verified dialogue unit and restores the previous setting.
+
+## Proposed scope choices
+
+The [93-bundle study](https://github.com/ImaterialC/A/blob/8fbd32fe78d5429fa698b7fb70eaaa2da31f4d9d/Misora/Research/2026-12-26_ADV_Commands_And_Resize_Formula_Research.md) found no 36 in 33 of 36 matched episode pairs. Even with both scopes available, some fields must stay read-only. Inserting a command can change box grouping or detach a pending voice cue. An assumed size of 23 cannot safely restore an unknown previous value.
+
+| Example • Box 13 selected | Change shared command | Override this box |
+|---|---|---|
+| Boxes 12–14 share size 23 | Change the existing 36 once. Preview Boxes 12–14, including earlier Box 12. | Set size before 13 and restore 23 before 14, only where both placements are proven safe. |
+| Boxes 12–14 share Normal | Change the existing 85 once. Recalculate the range independently of 36. | Switch to Feeling for 13, then restore Normal. Suppress the fit prediction for 13. |
+| No earlier size command | Show `~23 · assumed · no source`. | Show “Previous size unknown”. Revisit after proof of the prior state or a safe reset. |
 
 ## Open questions
 
-**Should the first editor also create one-box overrides?** The [93-bundle study](https://github.com/ImaterialC/A/blob/8fbd32fe78d5429fa698b7fb70eaaa2da31f4d9d/Misora/Research/2026-12-26_ADV_Commands_And_Resize_Formula_Research.md) found no 36 in 33 of 36 matched episode pairs. Editing existing commands alone leaves many stories inspect-only. Inserting a command can change box grouping or detach a pending voice cue. An assumed size of 23 cannot safely restore an unknown previous value.
-
-| Example • Box 13 selected | Edit existing source first (recommended) | Include local overrides |
-|---|---|---|
-| Boxes 12–14 share size 23 | Show all three before changing the source. | Set size before 13 and restore 23 before 14, only where both placements are proven safe. |
-| No earlier size command | Show `~23 · assumed · no source`. | Still blocked until the prior state or a safe reset is proven. |
+**Which scope should Edit select when the source is shared?** Prefer a local override when safe. If only a shared edit is possible, ask for an explicit selection within the editor. The alternatives are to start with neither selected or to preselect the shared command. The last option saves a click for scene-wide work but can change earlier dialogue.
 
 ## Proposed translator experience
 
@@ -27,14 +33,18 @@ Native     Size 23    Window Normal    Locked        [Details]
            57d     60    67    72 …                    3 lines
 
 Unlocked   Size 23    Window Normal                  [Edit…]
-Editing    Size [38 ▾]  Source row 42 · Boxes 12–14 · 3 boxes
-           23 → 38 · Normal reference only    [Cancel] [Apply]
+Editing    Size [38 ▾]   23 → 38 · Normal reference only
+           (●) This box      #13 · Restore 23 before #14
+           ( ) Shared        #12–14 · Source row 42
+                                 [Cancel] [Apply to box 13]
 Applied    Size 38*   Window Normal   * Unsaved · Reference only
 ```
 
 - **Locked.** Use readable slate text and a lock label. Details works by click and keyboard. Show each field’s own row, raw value, projected range and reason for any restriction. Narrow layouts shorten the row to `S23 · Normal · Locked` with Details still reachable.
 - **Unlocked.** A blue outlined Edit button opens an inline editor on click or Enter. Keep values as labels until then. This avoids a hidden double-click gesture and accidental wheel edits. Choose one field at a time. Show the old and new values, earlier and later affected boxes and forecast confidence before Apply. Escape, Cancel or navigation discards the draft. Restore focus on close. No confirmation dialog.
-- **Changed.** Use an asterisk and amber “Unsaved” on the changed field wherever inherited. Details shows the saved value and source. Keep this separate from ruler warnings and from a story’s original non-default values. Recompute after Undo/Redo. Clear on return to baseline or successful primary save. A failed save keeps the marker.
+- **Scope.** Use radio buttons with an affected range beside each. The action reads “Apply to box 13” or “Change 3 boxes”. Preview the chosen operation without touching live records. Switching field or source refreshes the impact and clears stale choices. Never promote a failed local edit to a shared change. When the source covers just this box, offer one action that edits it in place.
+- **Availability.** Ship the shared action with its range label first. Omit unreleased actions. Once both ship, show an unavailable scope with its reason. If neither works, show Details. An inherited value can have a source earlier in the file. An assumed default has none.
+- **Changed.** Use an asterisk and amber “Unsaved” on the changed field wherever inherited. Details shows the saved value and source. Keep this separate from ruler warnings and from a story’s original non-default values. Recompute after Undo/Redo. Clear on return to baseline or successful primary save. A failed save keeps the marker. When an override restores 23 before Box 14, mark 13 as changed and list the restoration in Details. Do not mark 14 as resized just because its source UID changed.
 - **Inline size.** Rename the NGUI action “Inline size” and lead its menu with “Inspect native size”. Keep legacy formatting under a separate heading and relabel Reset as “Close size tag”. [The current handler](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L8584-L8628) inserts a closing tag. Percent spans cannot be converted reliably into a native size for several lines. Preserve both tag syntaxes, editing, preview and round trips. Flag inline sizing as reference-only. Keep editor font preferences independent.
 
 ## Proposed architecture and delivery
@@ -48,7 +58,13 @@ Adopt [66c7ebb1, phases 1–2](https://github.com/ImaterialC/A/blob/66c7ebb1631c
 - **Confidence.** Explicit 23 and Normal qualify absent other concerns. Any other size, Feeling, Emphasis, active 123 including zero, inline size, malformed state, branches, mixed or unresolved provenance means “Normal reference only”. Give all reasons. Track 41 as visibility only, without inferring resets. Keep actual line counts and reference marks. Suppress predicted size, capacity and active bar. Changing 38 to 23 while still in Emphasis cannot restore confidence.
 - **Paint.** In `MisoraApp` measure visible units with the active font and map back to raw indices. Amber starts past 57d and red past 60d on every line. Underline lines 4+ independently and mark blank lines in the gutter. Paint the safe band explicitly. Clip the extension to a separate bottom lane starting at 57d. Preserve search, selection and NGUI priority.
 
-### 2. Add editing behind a separate gate
+### Shared design for both edits
+
+A pure planner in `core/adv_edits.py` accepts the active record snapshot, selected segment UIDs, field, value and scope. It returns an immutable proposal or a specific reason why the action is unavailable. Include the document revision, expected old arguments, affected segments, ordered replacements or insertions, anchor UIDs and predicted state after the operation. Display row numbers only as navigation aids.
+
+Let the host validate the proposal again at Apply against the live document and current locks. If text flushing or any other change invalidates the reviewed impact, refresh the draft and require a fresh Apply. Use the same resolver for the draft and committed view. Keep all mutation, journaling and saving in the existing host and core owners.
+
+### 2. Ship existing command edits independently
 
 Propose `"adv_command_editing": true` in `misora_config.json` at startup. Only JSON true enables the new controls. Default missing or invalid values to locked. Round-trip through both preference load and save. Existing whole-file Raw Edit retains its separate safeguards. This is a CAT control lock.
 
@@ -57,12 +73,25 @@ Propose `"adv_command_editing": true` in `misora_config.json` at startup. Only J
 3. Change only argument zero in one host transaction. Reuse [DocumentRecordsDelta](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/core/undo_journal.py#L102-L119) with identities, locks and JP keys intact. Leave optional modified-text snapshots unset. Roll back failures. Use normal dirty/save paths. Attach per-source comparisons to [saved checkpoints](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L7138-L7160). If Raw replaces identities, show comparison unavailable until rebased. Refresh the projection, row, Raw display and ruler together.
 4. **Guard command-only saves.** [Active Save falls back to syncing the current box](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L11595-L11628) even with no modified text. Before advancing the checkpoint, determine whether only native arguments changed. Skip that fallback for those saves in both bundle and v2 paths. Preserve pending text retries, mixed edits, ordinary saves, inactive documents and Inject.
 
-### 3. Prove local overrides separately
+### 3. Ship local overrides when proven safe
 
-Require known prior values, verified insertion and restoration order, branch and voice safety, and intact PA-04 continuation groups through save/reopen. Restore after the last linked PRINT. Treat insertion and restoration as one undoable operation. Keeping this gate separate lets translators use the ruler while those questions remain open.
+Treat local placement as a separate capability for each command. The config unlock cannot enable an unverified operation. This example shows intended effects only. Actual placement relative to voice, visibility and staging commands needs client evidence.
+
+```text
+Before    36(23)   Box 12            Box 13            Box 14
+Shared    36(38)   Box 12            Box 13            Box 14
+Local     36(23)   Box 12   36(38)   Box 13   36(23)   Box 14
+```
+
+1. **Find the unit.** Require an unambiguous prior value and two verified boundaries for the chosen field. Include all segments of the target. Block mixed states, unresolved branches, missing anchors, unsafe staging and unproven end-of-file behavior. Never add a redundant restore if a proven existing command already does the job. Leave unrelated commands in place.
+2. **Protect continuations.** Run [the PA-04 hazard scan](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/core/continuation_box.py#L59-L97) alongside the official command analysis. Its legacy IDs and local scan alone cannot establish reach. [Stored descriptors](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/core/continuation_box.py#L382-L437) track artificial boxes and their synthetic breakers. Do not infer the original parent from adjacency. Block a group until its full extent can be verified through reopen. Then label it “Linked boxes 13–15” and restore only after the last linked segment.
+3. **Simulate before committing.** On a detached copy, place the setter and restoration using approved anchors. Rebuild and compare segment membership, voice ownership, ordering, continuation descriptors and effective values outside the unit. Reject any unintended difference. A restored value may legitimately have a new source. Recompute future shared ranges from the new projection.
+4. **Commit once.** Reuse the host transaction, save guard and checkpoint rules above. Give inserted records fresh identities and verified serialization fields. Failure of either placement leaves both absent. Undo and redo cover the entire pair. Subsequent edits reuse a dedicated setter when its scope matches. After reopen, never delete a presumed pair based only on matching values.
+5. **Qualify each operation.** Capture the same preceding, target and following lines in the client before and after the edit. Check 36 and 85 separately, including visibility transitions, voice playback and explicit resets. Proving that state is restored does not calibrate the new layout.
 
 ## Review checks and rollback
 
 - Exercise 3→4→5→3 lines with a 60d first line, a long fourth and a blank fourth. Verify tag ranges, clipped labels, dark/light themes, keyboard access and narrow 125% DPI layouts. Retain legacy preview and wrap assertions.
-- Check locked inspection against unchanged exports and history. For edits, compare with an unchanged serialization, require only the chosen argument to differ, then reopen. Test separate 36/85 ranges, failed save, stale Apply and text edit → command edit → save → undo command with no new XUAT work.
-- Disable editing to retain inspection. Restore the legacy ruler independently. Neither action undoes saved story edits. This 26 December 2026 proposal is based on source review and the linked studies. No fresh Tk, game or suite results are claimed.
+- Check locked inspection against unchanged exports and history. For shared edits, compare with an unchanged serialization, require only the chosen argument to differ, then reopen. Test separate 36/85 ranges, failed save, stale Apply and text edit → command edit → save → undo command with no new XUAT work.
+- For overrides, verify only the planned records were inserted in v2 and bundle round trips. Exercise nested continuations, protected neighbors, a failed second insertion, an existing reset, undo/redo and reload. Confirm neither outer box changes appearance or acquires a false change badge.
+- Withdraw local insertion independently if its checks fail. Disable editing to retain inspection. Restore the legacy ruler independently. Neither action undoes saved story edits. This 26 December 2026 proposal is based on source review and the linked studies. No fresh Tk, game or suite results are claimed.
