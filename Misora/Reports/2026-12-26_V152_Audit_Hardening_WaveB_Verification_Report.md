@@ -16,10 +16,10 @@
 
 ## Step D result
 
-Executed the 43 suites pinned in `.github/workflows/ci-headless.yml` using:
+Executed the 43 suites pinned in `.github/workflows/ci-headless.yml` using `py -3.12 -B -W error::SyntaxWarning -m unittest -v` with these exact 43 module arguments:
 
 ```text
-py -3.12 -B -W error::SyntaxWarning -m unittest -v [the workflow's exact 43 module arguments]
+tests.test_bugfix_w1a_core_data_safety tests.test_bugfix_w1b_replace_undo_save_kernel tests.test_bugfix_w2a_search_engine_mixin tests.test_bugfix_w2b_mtl_concurrency_drawer tests.test_bugfix_w3a_ui_shell_codec tests.test_mod_01_ui_foundation_extract tests.test_mod_02_ui_widgets_extract tests.test_mod_03_ui_dialogs_common_extract tests.test_mod_04_ui_dialogs_mtl_extract tests.test_mod_05_ui_dialogs_xuat_extract tests.test_mod_06_ui_mixins_chrome_extract tests.test_mod_07_ui_mixins_panels_extract tests.test_mod_08_ui_mixins_side_drawer_extract tests.test_mod_09_ui_mixins_speaker_autocomplete_extract tests.test_mod_10_ui_mixins_all_script_view_extract tests.test_mod_11_ui_mixins_shell_integration_extract tests.test_mod_12_ui_mixins_mtl_drawer_extract tests.test_mod_13_ui_mixins_search_replace_extract tests.test_glossary_v4_core tests.test_script_codec tests.test_s9a_search_unicode tests.test_stab_w1_04_v2_empty_and_inject_contract tests.test_stab_w1_05_ast_voice_span tests.test_stab_w1_06_xuat_mixed_eol_safety tests.test_stab_w1_07_xuat_norm_escape_index tests.test_stab_w1_10_batch_rawbytes_mock_deepcopy tests.test_stab_w1_11_bundle_external_fingerprint tests.test_bugfix_w3b_audit_hardening tests.test_pa01_layout_helpers tests.test_pa01_layout_contract tests.test_pa02a_headless_contract tests.test_pa02b_headless_contract tests.test_pa03_headless_contract tests.test_pa04_headless_contract tests.test_pa05a_headless_contract tests.test_pa05b_headless_contract tests.test_mecab_ruby_headless_contract tests.test_glossary_desktop tests.test_glossary_desktop_preferences tests.test_story_family tests.test_story_workflow_headless_contract tests.test_sub01_subtitle_model_and_codecs tests.test_sub01_subtitle_io_and_search
 ```
 
 Result: **486 tests, 7 failures, 2 errors, 2 skipped** (32.248 seconds). Since the run exposed production defects, subsequent gates were stopped. The complete captured console log was `$env:TEMP\misora-v152-step-d-headless.log` on the workstation; the relevant full tracebacks follow.
@@ -125,6 +125,7 @@ RecursionError: maximum recursion depth exceeded
 
 - Live Windows Tk suites: **NOT RUN**.
 - N-4 symbol-index regeneration and parity: **NOT RUN**.
-- PRE/POST `.pyc` comparison: post-run count and tracked state have not yet been recorded; no cleanup was performed.
+- Post-run bytecode state: `POST_PYC=106` (`PRE_PYC=106`, delta 0); `git ls-files '*.pyc'` returned 0. No cleanup was performed.
 - Commits, merge to `main`, push to `origin main`, and Hosted GitHub Actions on an exact pushed HEAD: **NOT RUN**.
 - Resume only after resolving the regex and contrast defects and repairing the two added fixtures. Re-run the full prescribed verification sequence from the pinned baseline/worktree state; this report does not claim a passing release.
+
