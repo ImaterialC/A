@@ -20,11 +20,12 @@ Exercise disguised and extensionless bundles, deep JSON with a valid sibling, li
 Modified modules under `tests/` are `test_asset_inventory.py`, `test_cdb_master_adapter.py`, `test_coneshell_v3.py`, `test_cysp2skel.py`, `test_db_updater.py`, `test_monobehaviour_extractors.py`, `test_story_deserializer.py`, `test_typetree_provider.py` and `test_unity_text_export.py`.
 
 - `py -3.12 -m py_compile` passed for all 22 touched files. No raw Han, Hiragana or Katakana matches.
-- `py -3.12 -m unittest -v` on the nine modules above **failed (exit 1)**. The captured output shows at least 19 adapter errors including synthetic projection/reuse, official updater rollback and real 0003 parity. At least five skips include FIFO and symlink limitations (WinError 1314). Filtering and truncation lost the tracebacks and aggregate totals. No retry. No claim of real-file parity or a green gate.
+- Adapter-only reproduction ran 29 tests with two failures and 22 errors. Full tracebacks are in `D:\kyouka-pr2-adapter.log`.
+- Windows path and descriptor stats can report different ctime values for the same file. SQLite validation now checks ctime within each stat view and verifies identity, size and mtime across both views. The UIAtlas naming fixture places both outputs in the bundle directory to preserve the collision test under CAB isolation.
+- Final `py -3.12 -m unittest -v` run across all nine modified modules passed with six skips across 216 tests, including a pass for real 0003 CDB parity. The skips were for FIFO or symlink availability. Full output is in `D:\kyouka-pr2-nine-final.log`.
 
 ## Remaining Chores and Verification
 
-- [ ] **Blocker** — capture full tracebacks for the adapter suite first. Check the shared SQLite validation path, including Windows descriptor versus path stat comparisons. This is a diagnostic lead only. Resolve failures before promotion.
 - [ ] Run the nine modules plus `test_bundle_content_filter`, `test_cdb_anchor_map`, `test_cdb_acquisition` and `test_manifest_integrity`. Confirm all 380 adapter contracts, single-file UIAtlas and exact-limit behavior.
 - [ ] Run Ruff, zero-JP, compileall, imports and full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`. Record skips and separate real-file evidence.
 - [ ] Recheck main before allocating 1.0.146. Sync `src/__init__.py`, `README.md`, `LEDGER.md`, `docs/ledger/UNITY_PIPELINE.md` and `docs/ledger/MASTER_DB.md`.
