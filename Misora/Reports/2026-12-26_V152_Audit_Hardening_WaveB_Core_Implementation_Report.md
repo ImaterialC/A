@@ -67,3 +67,26 @@
 - Run full 43-suite headless CI + live Windows Tk suites and confirm 0 failures and 0 `.pyc` files.
 - Update `CHANGELOG.md`, `PROJECT_STATE.md`, and `docs/project/MILESTONES.md` for `v1.5.1`/`v1.5.2` within byte caps.
 - Regenerate N-4 symbol index (`python -B -W error::SyntaxWarning tools/generate_symbol_index.py` + `--check`).
+
+---
+
+## Repair Handoff Note (2026-12-26 — Step D Blockers Resolved)
+
+Resolved the 2 production defects and 2 test-fixture errors reported in `2026-12-26_V152_Audit_Hardening_WaveB_Verification_Report.md` (`58568d79c8656885c6180423a35b8ac9dd003c5c`) in `D:\Misora-Editor` (uncommitted worktree on `main@add947e1f0e2bfce991225615bcb275967094cca`):
+
+1. **`core/search_engine.py` (`AUD-21`):**
+   - Root cause: Python 3.12's `re._parser.parse()` folds single-character alternations into `IN` charsets (`(a|A)+$` with `re.IGNORECASE` -> `(IN, [(LITERAL, 97), (LITERAL, 65)])`, `(\w|[a-z])+$` -> `(IN, [(CATEGORY, CATEGORY_WORD), (RANGE, (97, 122))])`), bypassing the AST `BRANCH` check.
+   - Fix: Extracted `_check_branch_list_overlap(branches, ignorecase)` and added `_quantifier_is_repeated()` + `_check_raw_folded_alternations(pattern, flags, root_ic)` to inspect raw `|` alternations (respecting escapes, char classes, inline flags, atomic groups, and lookarounds) before CPython folds them into `IN`, leaving `[0-9A-Fa-f]{6}` and all translator patterns accepted.
+2. **`ui/theme_utils.py` (`AUD-07`):**
+   - Fix: In `_ensure_wcag_fg()`, validate the color returned by `resolver(bg_hex, dark_fg, light_fg)`. When `bg_hex` is valid `#RRGGBB` and the returned color is invalid or still `< min_ratio` (e.g. `#777777` with `#14141a` / `#ffffff`), fall back to `best_contrast_fg(bg_hex, "#000000", "#ffffff")` (`#000000` yields `4.69:1` on `#777777`). Preserves preset identity and `fallback_fn` monkey-patch semantics.
+3. **`tests/test_bugfix_w1b_replace_undo_save_kernel.py` (2 fixture errors):**
+   - `test_17_aud03_selection_uid_remap_and_subtitle_structural_guards`: Imported `BoxSnapshot`, passed `BoxSnapshot(speaker="Inserted", voice_cue="", kind="print", seg_texts=["new"])` to `insert_box(0, ...)`, and built a 3-box `StoryDocument` (since `V2_PASTE_BOXES` merges the two `Pecorine` records into 1 box, giving only 2 boxes total).
+   - `test_18_aud23d_teardown_cancels_pending_dnd_after_job`: Replaced `MisoraApp.__new__` (which triggered `tk.Misc.__getattr__` `RecursionError`) with a `SimpleNamespace` stub providing `_TK_VAR_ATTRS` and `_cleanup_drag_and_drop`, calling `MisoraApp._teardown_app_resources(app)` directly, and asserting `_dnd_after_job` is cleared and `_cleanup_drag_and_drop` is called.
+
+### Verification Run
+- Environment: Windows, `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning`
+- BOM-safe compile (`utf-8-sig` + `compile()`) on `core/search_engine.py`, `ui/theme_utils.py`, `tests/test_bugfix_w1b_replace_undo_save_kernel.py`: **PASS**
+- Targeted unittest (`tests.test_s9a_search_unicode`, `tests.test_pa02b_headless_contract`, `tests.test_bugfix_w1b_replace_undo_save_kernel`): **48 tests run in 1.508s — OK (0 failures, 0 errors)**
+- `.pyc` count: **106** (0 new `.pyc` files created)
+- Unverified / deferred to Chores Agent: full 43-suite CI, live Tk suites, N-4 symbol index regeneration, and release/commit/push in `D:\Misora-Editor`.
+
