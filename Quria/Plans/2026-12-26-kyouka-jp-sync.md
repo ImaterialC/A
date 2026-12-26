@@ -7,6 +7,7 @@ Translators can check for JP updates, fill gaps in Name and Serif textures, and 
 -  Check the JP TruthVersion in the background at startup with `--update-master-db --check-only --json`. Offer the same check in Quria’s CLI.
 - Check both `chara_name_*` and `chara_serif_*` against the active Master DB and recorded TruthVersion. Report missing files even when the DB is current.
 - Offer one GUI action and an explicit CLI command when an update or repair is needed. Update `master_cdb_derived.db` as needed and extract only the required JP textures into `sources.jp_textures`. Refresh Quria so new units appear without a restart.
+- **Verify existing JP textures once.** On the first approved sync, have Kyouka re-extract Name and Serif images, reusing validated local bundles where possible. Compare each PNG with the fresh extraction before recording it as verified. Use incremental checks thereafter.
 - **Automatically refresh confirmed changes.** After the user opts in, replace existing JP PNGs whose source bundles have changed. Leave unrelated textures alone.
 - Close SQLite handles before DB replacement. Read `kyouka_config.json` to check canonical PNG settings before extraction. Keep Quria’s sync settings separate and preserve local work when offline.
 
@@ -14,14 +15,23 @@ Translators can check for JP updates, fill gaps in Name and Serif textures, and 
 
 **Proposed approach.** Track each Name and Serif variant by JP root, TruthVersion, bundle fingerprint and PNG fingerprint. Compare the previous bundle with the one Kyouka validates for the active DB version. Keep a changed item pending until its PNG refresh succeeds, even if the raw bundle is already up to date on retry.
 
-Kyouka’s [skip mode](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/files/bundle_file.py#L361-L375) preserves existing PNGs. A targeted `--mode redownload` can replace the affected files, at the cost of a second download for changed bundles.
+Kyouka’s [skip mode](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/files/bundle_file.py#L361-L375) preserves existing PNGs. For later changes, a targeted `--mode redownload` can replace the affected files, at the cost of a second download for changed bundles.
 
-**First sync.** A read-only scan found matching bundle names for all 356 Name and 1,289 Serif PNGs in the local CDN sample. A match by name cannot prove that the PNG came from the current bundle. A previous Kyouka run could already have updated the bundle alone.
+**First verification proposal.** The sample has matching bundle names for all 356 Name and 1,289 Serif PNGs. Copy the selected raw bundles into an empty temporary folder outside Quria’s JP scan paths. Keep their canonical directory layout. Pin Kyouka to the active DB’s TruthVersion and use `--mode skip` to validate the cache and extract fresh images. Compare dimensions and decoded RGBA pixels so a change in PNG compression alone causes no rewrite.
+
+Keep the originals in place until each replacement passes validation. Recheck that the originals have not changed, then install verified PNGs and refreshed raw bundles in the canonical JP folders. On interruption, keep unfinished items pending. Check temporary space and cache reuse on Windows before relying on this flow.
+
+## Which textures exist
+
+The [Master DB reader](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/core/database.py#L193-L224) identifies units. The local Serif sample has 243 units with only base, `_03` and `_04`, and 18 with base and all five numbered variants. Those counts describe local files. The DB alone cannot confirm the published variants.
+
+**Option A — use Kyouka v1.0.146.** Compare against the last verified extraction for this JP root and TruthVersion. Report known gaps, distinguish unverified coverage and use DB changes to trigger a check. A [successful texture command](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L969-L975) alone cannot prove that every published bundle was selected.
+
+**Option B — request a Kyouka inventory.** A read-only CLI result listing the published Name and Serif bundles and content digests for a TruthVersion would let Quria check coverage before downloading. Map each bundle to its actual extracted PNGs. This adds a Kyouka release dependency.
 
 ## Open questions
 
--  On the first sync, should Quria adopt existing PNGs as a baseline or verify them against a fresh extraction?
-- What should Quria report as complete when it has no previous sync record or cannot verify which variants exist?
+-  Should the first release use the verified local inventory or require a machine-readable list of published bundles from Kyouka?
 - If the DB updates but some textures fail, which units should Quria make available immediately?
 
 ## References
