@@ -1,12 +1,12 @@
 # Misora v1.5.4 · CAT ADV Step 2 implementation plan
 
-27 December 2026 · Final audit of the [Lead proposal](2026-12-27_V154_CAT_ADV_Step2_Editing_Lead_Plan.md) · For Project Lead review
+27 December 2026 · Final audit of the [Lead proposal](2026-12-27_V154_CAT_ADV_Step2_Editing_Lead_Plan.md) · Plan approved on 27 December 2026
 
 Translators should be able to change an existing story Size or Window once, see exactly which boxes depend on it, undo it as one edit and save without touching an unrelated translation. **Keep editing off by default.** The decisive safety property is that the program can account for every consumer of the original command before offering Apply.
 
-**Decision requested.** Approve the bounded design below and a narrow [DEC-08 amendment][dec]. The current decision still authorizes inspection only. This document grants no coding or release authority. The [approved blueprint](2026-12-26_V153_CAT_ADV_Commands_And_Ruler_Plan.md#2-ship-existing-command-edits-independently) requires client qualification before enabling each case. Keep unqualified cases view-only even when the preference is true.
+**Approval scope.** The user approved the [final plan at 428bc61](https://github.com/ImaterialC/A/blob/428bc6137fb8f4927be7b9e27967508fcc783bb9/Misora/Plans/2026-12-27_V154_CAT_ADV_Step2_Editing_Final_Plan.md), including the narrow amendment below. The source [DEC-08][dec] still authorizes inspection only. Implementation and release remain separate decisions. The [approved blueprint](2026-12-26_V153_CAT_ADV_Commands_And_Ruler_Plan.md#2-ship-existing-command-edits-independently) requires client qualification before enabling each case. Keep unqualified cases view-only even when the preference is true.
 
-> **Proposed DEC-08 addition for approval**
+> **DEC-08 addition approved in this plan**
 > In clean story Dialogue page view, an explicit, persisted opt-in may enable replacement of argument zero on one existing, qualified, single-argument 36 or 85 source. Require proven full reach, all box locks respected, explicit consent for shared changes and one reversible operation. Preserve the Step 1 measurement model and all other mode restrictions. No native insertion, deletion or automatic restoration is authorized.
 
 ## Executive review
