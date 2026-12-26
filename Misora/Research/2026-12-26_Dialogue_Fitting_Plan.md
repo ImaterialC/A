@@ -7,9 +7,11 @@ Help translators predict when the client will shrink a dialogue box. Publish the
 - Use [prior research](2026-12-26_ADV_Commands_And_Resize_Formula_Research.md) and Misora v1.5.2 at 13038ba3. Keep Misora, PriconneRe-TL, bundles and images read-only. Use Pillow with `py -3.12 -B` and verify zero new Misora bytecode files.
 - For all 30 images record digit and line counts, first-line width, glyph height, pitch and span. Separate visible Normal and Emphasis frame bounds from inferred text limits.
 - Compare integer font steps, continuous scaling and width scaling against all 27 sweeps. Report prediction errors and identify the smallest captures needed to distinguish remaining models across sizes, windows and spacing. The prior study left native defaults and geometry open.
-- Compare the old 54/59/66/74 tiers and four/five-line rules with measurements. Propose shared sizing for both rulers and Smart Auto Word Wrap. Cover Tier 1 overlay loss and Tier 2 highlighting separately.
+- Compare the old 54/59/66/74 tiers and four/five-line rules with measurements. Use the measured thresholds for visual ruler predictions only. Preserve all existing line breaks. Cover Tier 1 overlay loss and Tier 2 highlighting separately.
 - Assess phased command naming and editing for IDs 36, 85, 41, 113 and 121–123. Preserve AST contracts, .v2.txt round-trips and PA-04 continuations. Deliver design only.
 
-## Open questions
+## Visual calibration
 
-- When a command combination lacks calibration, should Smart Auto Word Wrap preserve breaks, offer an estimated wrap on request, or apply an estimate automatically?
+Compare 57 versus 58 digits and 67 versus 68 at fixed line count, then compare three, four and five lines at matched widths where available. Treat these breakpoints and the proposed 72 and 95–96 digit equivalents as hypotheses.
+
+Measure frame edges independently of text ink. Record changes in digit advance, glyph height and pitch across each boundary. Give an interval when adjacent samples are missing and flag any cases where several mechanisms predict the same pixels. Exclude automatic line breaking from this investigation.
