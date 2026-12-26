@@ -6,7 +6,7 @@ Help translators see why a line may shrink and which script command they would c
 
 - Show native `36 TEXT_SIZE` and `85 CHANGE_WINDOW` in story Dialogue. Make editing opt-in through config. Show the lock, source, affected text and unsaved changes.
 - Keep horizontal and vertical warnings independent. Show when the Normal sizing estimate applies.
-- Give translators a clear path from the existing inline Size control to native layout.
+- Make native size the primary choice. Keep NGUI size tags available under “Inline size (Legacy)” for formatting part of a line.
 - Design a common editor with two scopes. A shared edit changes a source command. A local override changes one verified dialogue unit and restores the previous setting.
 
 ## What the translator sees
@@ -35,10 +35,6 @@ Use the same rule independently for window type. Show `Default (~Normal)` in gra
 | Boxes 12–14 share Normal | Change the existing 85 once. Recalculate the range independently of 36. | Switch to Feeling for 13, then restore Normal. Suppress the fit prediction for 13. |
 | No earlier size command | Show `Default (~23)` with no source to edit. | Show “Previous size unknown”. Revisit after proof of the prior state or a safe reset. |
 
-## Open questions
-
-**Should the ribbon still insert inline size tags?** The proposed menu below keeps insertion available as a secondary action for selected text. The alternative is to retire insertion from the ribbon while preserving existing markup. This matters most when native size is unavailable.
-
 ## Proposed translator experience
 
 Place one compact row immediately above the clean target ruler, outside its canvas. Keep Prev/Next, the overflow counter and Select Box stationary. These are illustrative states of the same control.
@@ -48,7 +44,7 @@ Dialogue   #13                                    [Prev] [Next]
 Native     Size Default (~23)   Window Default (~Normal)   Locked  [Details]
            57d     60    67    72 …                    3 lines
 
-Another box with a shared command
+Example with a shared command
 Unlocked   Size 23 · Inherited    Window Normal          [Edit…]
 Editing    Size [38 ▾]   23 → 38 · Normal reference only
            (●) This box only #13 · Restore 23 before #14
@@ -62,13 +58,31 @@ Applied    Size 38*   Window Normal   * Unsaved · Reference only
 - **Scope.** Use radio buttons with an affected range beside each. The action reads “Apply to box 13” or “Change 3 boxes”. Preview the chosen operation without touching live records. Switching field or source refreshes the impact and clears stale choices. Never promote a failed local edit to a shared change. When the source covers just this box, offer one action that edits it in place.
 - **Availability.** Ship the shared action with its range label first. Omit unreleased actions. Once both ship, show an unavailable scope with its reason. If neither works, show Details. An inherited value can have a source earlier in the file. An assumed default has none.
 - **Changed.** Use an asterisk and amber “Unsaved” on the changed field wherever inherited. Details shows the saved value and source. Keep this separate from ruler warnings and from a story’s original non-default values. Recompute after Undo/Redo. Clear on return to baseline or successful primary save. A failed save keeps the marker. When an override restores 23 before Box 14, mark 13 as changed and list the restoration in Details. Do not mark 14 as resized just because its source UID changed.
-- **Inline size.** Rename the NGUI action “Inline size” and lead its menu with “Inspect native size”. Keep legacy formatting under a separate heading and relabel Reset as “Close size tag”. [The current handler](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L8584-L8628) inserts a closing tag. Percent spans cannot be converted reliably into a native size for several lines. Preserve both tag syntaxes, editing, preview and round trips. Flag inline sizing as reference-only. Keep editor font preferences independent.
+
+### Native size first, inline formatting under Legacy
+
+**Decision.** Keep inline size insertion as a secondary action. The proposed menu reuses the existing [Size / Sz ribbon button](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/mixins/panels.py#L934-L965) to preserve space in narrow layouts. Its tooltip should explain the two scopes. The native row above the ruler remains the direct route to both ADV fields.
+
+```text
+Size ▾
+  Inspect native size…         Default (~23) · Locked
+  ───────────────────────────────────────────────────
+  Inline size (Legacy)      ▸  Small (80%)
+                               Large (130%)
+                               Extra Large / Roar (160%)
+                               Huge (200%)
+                               Close size tag
+```
+
+- **Native.** Open the same inspector, focused on size. Show “Edit native size…” only when editing is available. Never change text, wrap a selection or insert a command simply by opening the menu. Outside eligible Dialogue views, preserve existing text tools without offering a native action for a different box.
+- **Legacy.** Preserve [the existing insertion handler](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/misora.py#L8581-L8627). A percentage wraps selected text or inserts paired tags with the caret inside. “Close size tag” inserts `</size>`. The old “Normal (100% / Reset)” label could imply a native reset. Preserve box locks and normal text undo. The native edit lock alone does not disable Legacy.
+- **Feedback.** For `Please <size=130%>wait</size> here.`, only “wait” carries the tag. Keep the native size reading and show “Inline size · Normal reference only”. Treat this as a text edit. Never set the native change marker, convert a percentage to a command, or offer Legacy as an automatic fallback. Preserve both `<size>` and `[size]` syntax families, preview and round trips. Re-evaluate confidence when tags are removed. Editor font preferences stay independent.
 
 ## Proposed architecture and delivery
 
 ### 1. Keep the read-only foundation intact
 
-Adopt [66c7ebb1, phases 1–2](https://github.com/ImaterialC/A/blob/66c7ebb1631c610dddc25c7049a3ad8c7e4bc847/Misora/Plans/2026-12-26_V153_Ruler_Formula_And_ADV_Command_Foundation_Final_Plan.md) with the visible locked row and inline-size caveat above. Keep its DEC-08 review, compatibility guards and verification gates. Target v1.5.3 only if [main at 13038ba3, v1.5.2](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/__init__.py) remains the base. No new write path or preference in this merge. Build the row in [PanelsMixin](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/mixins/panels.py#L1377-L1410) with a small UI helper. Keep the existing root and mixin order. Hide it in Box 0, continuous and non-story views.
+Adopt [66c7ebb1, phases 1–2](https://github.com/ImaterialC/A/blob/66c7ebb1631c610dddc25c7049a3ad8c7e4bc847/Misora/Plans/2026-12-26_V153_Ruler_Formula_And_ADV_Command_Foundation_Final_Plan.md) with the visible locked row, native-first Size menu and inline-size caveat above. Keep its DEC-08 review, compatibility guards and verification gates. Target v1.5.3 only if [main at 13038ba3, v1.5.2](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/__init__.py) remains the base. No new write path or preference in this merge. Build the row in [PanelsMixin](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/ui/mixins/panels.py#L1377-L1410) with a small UI helper. Keep the existing root and mixin order. Hide it in Box 0, continuous and non-story views.
 
 - **One projection.** Pure `core/adv_commands.py` walks active records in file order. Snapshot source UID, raw arguments and uncertainty per PRINT. Index consumers of each setter until the next setter of that ID. This is a script estimate of reach. [36 breaks boxes, 85 and 123 can occur mid-box](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/core/story_ast.py#L349-L405). Preserve mixed segments. Cache per document and revision, invalidate on command or structural changes including Raw Apply, undo and reload. Append official labels only to disabled Raw rows. Preserve aliases and the editable v2 dialect.
 - **One estimate.** In `core/ruler_tiers.py` choose the first [fitted Normal step](https://github.com/ImaterialC/A/blob/fca16da990b8b18873bb0b5477c085b7806dc761/Misora/Research/2026-12-26_Dialogue_Resize_Formula_And_Command_Design.md) fitting both measured width and line count. The steps in digit widths × lines are 57×3, 60×3, 67×4, 72×4, 96×5, 115×5 and 144×6. Use `~23` and `~Normal` only for unset fields. Never treat those assumptions as records. Outside the table show no cap. Keep 54d wrap, optional 59d tolerance and fixed views unchanged.
@@ -108,6 +122,7 @@ Local     36(23)   Box 12   36(38)   Box 13   36(23)   Box 14
 
 ## Review checks and rollback
 
+- Exercise the Size menu with keyboard and mouse. Check open/cancel preserves selection, Legacy wraps only selected text or inserts at the caret, Close inserts one closing tag, and Undo restores the text. Verify no ADV record changes and no automatic conversion on paste, import or reopen. Retain [locked-box protection](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/tests/test_p3_s13_ribbon_shortcuts.py#L171-L195) and [AI prompt isolation](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/tests/test_pa03_live_tk.py#L286-L290).
 - Step through unset → explicit 23 → inherited 38 → invalid → undo. Check the wording in both lock states, contrast of gray text in every theme and no silent switch to a shared edit. Verify no synthetic 36 or 85 appears on an unrelated save.
 - Exercise 3→4→5→3 lines with a 60d first line, a long fourth and a blank fourth. Verify tag ranges, clipped labels, dark/light themes, keyboard access and narrow 125% DPI layouts. Retain legacy preview and wrap assertions.
 - Check locked inspection against unchanged exports and history. For shared edits, compare with an unchanged serialization, require only the chosen argument to differ, then reopen. Test separate 36/85 ranges, failed save, stale Apply and text edit → command edit → save → undo command with no new XUAT work.
