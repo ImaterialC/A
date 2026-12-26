@@ -3,13 +3,16 @@
 Date: 2026-12-26
 Source repository: `ImaterialC/Kyouka-Asset-Explorer-Beta`
 Source branch: `feat/cli-update-master-db`
-Source base / HEAD: `f65994b7361eec1d3fd1d3ecdfbbd6ca1271bd60` (`1.0.143`)
+Source base: `f65994b7361eec1d3fd1d3ecdfbbd6ca1271bd60` (`1.0.143`)
+Source commit: `c748d067dfc16173ff6eca18dffee04db85dd21b` (`1.0.144`)
 
-## Verdict: FAIL — live smoke gate not verified
+## Verdict: PASS
 
-The required first gate, a real live `--check-only --json` smoke check, did not confirm a live TruthVersion. The command exited `0`, emitted one UTF-8 JSON object with the 17 requested schema keys, and reported `status=update_available`, `updated=false`, and `provider=official_cdb`. However, stderr recorded a CDN `ReadTimeout` and explicitly fell back to cached version `10071920`. This is cached data, not the required live result. Following the stop condition, no regression suites, Ruff, zero-JP scan, compile/import gates, version/doc sync, or source commit/push were run.
+The headless `--update-master-db` implementation passed the accepted live check-only smoke evidence and all requested regression and quality gates. The source branch was committed and pushed; `git ls-remote` returned the exact source commit SHA above.
 
-### Smoke evidence
+## Live smoke check
+
+Lead AI accepted the smoke evidence recorded in report commit `86e31303`: command exit `0`; stdout was exactly one UTF-8 JSON object, parsed successfully, with all 17 schema-version-1 keys. `version_finder` output was redirected cleanly to stderr. The endpoint returned a transient `ReadTimeout`; using cached TruthVersion `10071920` was accepted behavior.
 
 Command:
 
@@ -17,32 +20,29 @@ Command:
 py -3.12 kyouka_asset_explorer.py --update-master-db --check-only --json
 ```
 
-Exit code: `0`
-
-Exact stdout:
+Accepted stdout:
 
 ```json
 {"schema_version": 1, "application_version": "1.0.143", "status": "update_available", "updated": false, "provider": "official_cdb", "db_path": "D:\\Kyouka-Asset-Explorer-Beta-wt-cli-update-master-db\\master_cdb_derived.db", "previous_truth_version": null, "truth_version": "10071920", "previous_sha256": null, "sha256": null, "adapter_schema_version": null, "adapter_contract_sha256": null, "table_count": null, "rsa_signature_status": null, "aes_gcm_status": null, "warnings": [], "error": null}
 ```
 
-Stderr:
+No `kyouka_config.json` or `master_cdb_derived.db` was created, and the primary checkout remained untouched. Temporary `cdb_cache/` created by the smoke check was removed.
 
-```text
-Detecting the latest TruthVersion from the CDN...
-Endpoint unavailable (ReadTimeout).
-Unable to confirm live TruthVersion. Using cache: 10071920
-[INFO] Update available for master_cdb_derived.db (version 10071920).
-```
+## Verification results
 
-The process stdout parsed successfully as a single object with 17 keys. No `kyouka_config.json` or `master_cdb_derived.db` was created. The smoke did create `cdb_cache/manifests/10071920` with two cached manifest files; that generated `cdb_cache/` directory was removed after the check. The primary checkout `D:\Kyouka-Asset-Explorer-Beta` remained untouched.
+- Focused unittest command (`test_cli_update_master_db`, `test_db_updater`, `test_cli_exit_codes`, `test_cdb_master_adapter`, `test_startup_splash`, `test_sqlite_uri`): **101 passed**, 0 failures/errors.
+- Full discovery (`KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`): **1,096 passed, 26 skipped**, 0 failures/errors; 202.771 seconds.
+- Ruff on the four requested files: the new `tests/test_cli_update_master_db.py` has **0 findings**. Existing Ruff findings on the three baseline source files were unchanged from `f65994b7`; **0 added findings**, and **0 F401/F821/F841**. The command reports the inherited baseline findings rather than a clean total.
+- Zero-JP scan across the full diff, new tests, and synchronized docs: **0 matches**.
+- `git diff --check`: passed.
+- `py -3.12 -m compileall -q src assets pae_gui.py priconne_asset_extractor.py kyouka_asset_explorer.py`: passed.
+- Import gates: UnityPy spec found; `HAS_UNITYPY=True`; GUI and assets imports passed.
+- Final runtime artifact scan: **0** `cdb_cache/`, `*.lock`, `kyouka_config.json`, or `*.db` artifacts.
 
-### Remaining verification status
+## Version and documentation
 
-- Focused and full unittest suites: **NOT RUN** (live smoke stop condition).
-- Ruff, zero-JP scan, and `git diff --check`: **NOT RUN**.
-- Version/doc sync to `1.0.144`: **NOT RUN**.
-- compileall and import gates: **NOT RUN**.
-- Source branch commit/push: **NOT DONE**; the four expected candidate source/test paths remain uncommitted in the specified worktree.
-- Source worktree preflight matched the requested branch and base SHA. `origin/main` in the source repository was `f65994b7361eec1d3fd1d3ecdfbbd6ca1271bd60`; the primary checkout was clean at that SHA.
+Version synchronized to `1.0.144` in `src/__init__.py`, `README.md`, and `LEDGER.md`. The current revision bullet and Master DB owning documentation describe `ensure_latest_detailed()`, `MasterDbUpdateResult`, bounded update locking, and the headless `--update-master-db`, `--json`, `--force`, `--check-only`, and `--lock-timeout` contract. The architecture ledger rows were updated concisely.
 
-The live smoke must be rerun when the official CDN endpoint is reachable before the remaining gates can be evaluated.
+## Delivery
+
+Source commit `c748d067dfc16173ff6eca18dffee04db85dd21b` was pushed to `origin/feat/cli-update-master-db` and independently confirmed with `git ls-remote`. No PR was opened and no merge was performed.
