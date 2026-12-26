@@ -46,7 +46,7 @@ AssertionError: error not raised
 
 ### Production defect: WCAG fallback misses the required ratio on `#777777`
 
-All five preferred foreground values fail on this background because the fallback is `#14141a` (reported ratio 4.478089453577214).
+All five preferred foreground values fail on this background. `_ensure_wcag_fg` returns the `best_contrast_fg` resolver result without validating that result; the selected candidate (likely white, with `#14141a` as the other candidate) has reported ratio 4.478089453577214.
 
 ```text
 FAIL: test_aud07_custom_theme_foregrounds_meet_wcag_and_presets_keep_identity (tests.test_pa02b_headless_contract.TestPA02BHeadlessContract.test_aud07_custom_theme_foregrounds_meet_wcag_and_presets_keep_identity) (preferred='#888888', background='#777777')
@@ -127,5 +127,4 @@ RecursionError: maximum recursion depth exceeded
 - N-4 symbol-index regeneration and parity: **NOT RUN**.
 - Post-run bytecode state: `POST_PYC=106` (`PRE_PYC=106`, delta 0); `git ls-files '*.pyc'` returned 0. No cleanup was performed.
 - Commits, merge to `main`, push to `origin main`, and Hosted GitHub Actions on an exact pushed HEAD: **NOT RUN**.
-- Resume only after resolving the regex and contrast defects and repairing the two added fixtures. Re-run the full prescribed verification sequence from the pinned baseline/worktree state; this report does not claim a passing release.
-
+- Read-only Smart Agent diagnosis: regex rejection failure is in quantified `BRANCH` overlap classification (case-insensitive literals and `CATEGORY_WORD` signatures); contrast fallback output needs a post-resolver ratio check and compliant fallback. No source edits or tests were performed by the agent. Resume only after resolving these defects and repairing the two added fixtures. Re-run the full prescribed verification sequence from the pinned baseline/worktree state; this report does not claim a passing release.
