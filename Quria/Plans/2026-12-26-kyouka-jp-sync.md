@@ -4,7 +4,7 @@ Translators can check for JP updates, fill gaps in Name and Serif textures, and 
 
 ## In scope
 
--  Check the JP TruthVersion in the background at startup with `--update-master-db --check-only --json`. Offer the same check in Quria’s CLI.
+- Check the JP TruthVersion in the background at startup with `--update-master-db --check-only --json`. Offer the same check in Quria’s CLI.
 - Check both `chara_name_*` and `chara_serif_*` against the active Master DB and recorded TruthVersion. Report missing files even when the DB is current.
 - Offer one GUI action and an explicit CLI command when an update or repair is needed. Update `master_cdb_derived.db` as needed and extract only the required JP textures into `sources.jp_textures`. Refresh Quria so new units appear without a restart.
 - **Verify existing JP textures once.** On the first approved sync, have Kyouka re-extract Name and Serif images, reusing validated local bundles where possible. Compare each PNG with the fresh extraction before recording it as verified. Use incremental checks thereafter.
@@ -39,13 +39,25 @@ The local `10071920` manifest has 356 Name and 1,290 Serif entries. One Serif bu
 
 **Check the request before repeating it.** A selection that should match but returns no files calls for checking the applied TruthVersion, manifest, exact bundle names and expected outputs. [Zero matches](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/dataminer.py#L2519-L2523) can produce exit code 0. Stop on an invalid request or cancellation.
 
+**Request structured sync results alongside the inventory.** The [combined Kyouka request](https://github.com/ImaterialC/A/blob/main/Quria/Comms/2026-12-26_Lead_Quria_Request_To_Lead_Kyouka_Texture_Inventory_JSON.md#proposed-sync-result-for-review) asks for download, cache reuse and conversion outcomes, actual PNG paths, error cause and retryability per bundle. The interface and minimum release await Kyouka’s confirmation. Match returned items to the requested set and validate files on disk before marking them current.
+
 **Diagnosis limit.** Kyouka v1.0.146 [returns 1 for either failed downloads or failed conversions](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L969-L976). Its [JSON option](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L1478-L1483) covers the Master DB only. If the cause is unclear, show what remains unverified and provide the diagnostic log. Never infer corruption or delete files from an exit code alone.
 
 **Proposed refresh.** Keep the active DB and verified files available. Track unresolved variants separately, retry only pending items, refresh source checks and clear stale previews. Show newly available assets without starting a pipeline run that could clear existing drafts.
 
+## Proposed Quria workflow
+
+**Check.** Use a shared service for a background GUI check and a proposed `quria jp check` command. Run Kyouka with its configured interpreter, Kyouka working directory and `shell=False`. Keep launcher settings in a separate Quria `kyouka_sync` section. Discard late results if the user switches sources. Respect offline fallback, an unknown DB version or a saved Kyouka version pin without claiming the latest version was verified.
+
+**Update.** Show the local and remote TruthVersions, pending Name and Serif counts and one **Update JP sources** action. The proposed CLI equivalent is `quria jp sync`. Check the supported interfaces, official CDB provider and matching DB path. Read the effective Kyouka settings without saving them. Require image conversion, default or PNG format, no flattening and no filename prefix. Report any conflicting setting before changing files.
+
+**Protect the active DB.** Pause conflicting work and prevent new SQLite readers while all Quria handles close. Run `--update-master-db --json` only when necessary. Validate the returned status, path and active TruthVersion before selecting bundles. Reopen the current DB after the process exits, including on failure. Refresh checks and previews without running the translation pipeline or writing to Global, Manual, Re_Color or Re_Image.
+
+**Repair example.** If the DB is current and a single published Serif variant is missing, omit the DB update. Select the exact escaped bundle basename from the inventory, pin the active TruthVersion and reuse a valid local bundle. Verify the resulting image and update its record. A second check should show no outstanding work for that variant.
+
 ## Open questions
 
-- Should the Kyouka request also cover per-bundle JSON results for downloads and conversions, so Quria can explain failures reliably?
+- When replacing an existing JP texture, should Kyouka extract into a temporary folder for validation before installation, or write directly into the JP tree with a backup for rollback?
 
 ## References
 
