@@ -15,3 +15,7 @@ Help translators predict when the client will shrink a dialogue box. Publish the
 Compare 57 versus 58 digits and 67 versus 68 at fixed line count, then compare three, four and five lines at matched widths where available. Treat these breakpoints and the proposed 72 and 95–96 digit equivalents as hypotheses.
 
 Measure frame edges independently of text ink. Record changes in digit advance, glyph height and pitch across each boundary. Give an interval when adjacent samples are missing and flag any cases where several mechanisms predict the same pixels. Exclude automatic line breaking from this investigation.
+
+## Font size as an input
+
+Derive the formula from observed pixels and the requested size S in command 36. Track the requested size, final rendered size and measured ink height separately. The prior study documents explicit returns to 23 in 3012001 and 2102099. Verify the sweep baseline before assigning S = 23. Compare identical text at known sizes without overflow to isolate the size conversion from shrinking.
