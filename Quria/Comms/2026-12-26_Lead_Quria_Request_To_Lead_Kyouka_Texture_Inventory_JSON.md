@@ -10,7 +10,7 @@
 
 Quria will rely on an official Kyouka CLI inventory to decide which JP textures to sync. Quria also requests machine-readable download and conversion results for each selected bundle. Please review both proposed interfaces and confirm a supported interface, version and release sequence. This is a planning request. Implementation remains subject to separate approval.
 
-Quria needs to detect missing variants and changed bundles even if the Master DB is current. The DB gives unit IDs, while the JP manifest gives published bundles. Quria will keep its own verified mapping from bundles to actual extracted PNGs and will leave Kyouka’s private caches alone.
+Quria treats published textures as stable. It needs to discover new units, newly published variants and gaps in the local files, including when the Master DB is current. Kyouka owns bundle integrity checks. Quria needs no upstream content change tracking or private cache access.
 
 ## Proposed inventory for review
 
@@ -22,8 +22,8 @@ py -3.12 kyouka_asset_explorer.py --list-bundles --version 10071920 --manifest "
 
 1. **Version and selection.** Honor the explicit JP TruthVersion even when the GUI has a saved version. Use the same manifest and bundle name filters as extraction. List all matching published candidates regardless of local files, conversion settings, content indexes or GUI exclusions. Echo the resolved version.
 2. **Read-only behavior.** Allow network reads for manifest metadata. Avoid bundle downloads, conversion, DB updates and writes to user config, output trees, persistent caches, Delta state or failed tasks. Confirm any unavoidable side effects.
-3. **Output.** Emit one UTF-8 JSON object on stdout with diagnostics on stderr. Propose schema version, application version, status, TruthVersion, manifest name, completeness, count, entries, warnings and nullable error. For each entry return the literal name accepted by the bundle filter, manifest-relative path, size in bytes and nullable manifest content MD5. Use the [manifest content field](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/manifests/manifest.py#L61-L77). Omit pool tokens and signed URLs.
-4. **Failure semantics.** Distinguish a valid empty filter result from a missing manifest, partial parse, ambiguous duplicate, unavailable version, network failure or cancellation. Report unavailable hashes explicitly. Please confirm exit codes and how a caller detects support on older builds. The existing Master DB JSON contract should stay compatible.
+3. **Output.** Emit one UTF-8 JSON object on stdout with diagnostics on stderr. Propose schema version, application version, status, TruthVersion, manifest name, completeness, count, entries, warnings and nullable error. For each entry return the literal name accepted by the bundle filter, manifest-relative path and, if already known, the expected PNG paths. Size and digest fields are optional. Omit pool tokens and signed URLs.
+4. **Failure semantics.** Distinguish a valid empty filter result from a missing manifest, partial parse, ambiguous duplicate, unavailable version, network failure or cancellation. Please confirm exit codes and how a caller detects support on older builds. The existing Master DB JSON contract should stay compatible.
 
 ## Proposed sync result for review
 
@@ -34,7 +34,7 @@ py -3.12 kyouka_asset_explorer.py --version 10071920 --manifest "^unit2_assetman
 ```
 
 1. **Job result.** Emit one versioned UTF-8 JSON object on stdout, with human logs on stderr. Include the resolved TruthVersion, manifest, overall status, match count, whether reporting is complete, warnings and any job error. Distinguish no matches, unavailable manifest, partial success, failure and cancellation. Confirm exit codes and behavior if the process stops before it can emit a report.
-2. **Per-bundle result.** Use the same literal bundle identity as the inventory. Report download or cache reuse, integrity checks performed, conversion outcome and actual PNG paths relative to the output root. Distinguish written, skipped existing, skipped by policy, no matching images and failed. A skipped existing PNG may still be stale.
+2. **Per-bundle result.** Use the same literal bundle identity as the inventory. Report download or cache reuse, integrity checks performed, conversion outcome and actual PNG paths relative to the output root. Distinguish written, skipped existing, skipped by policy, no matching images and failed. Quria can verify a skipped file locally.
 3. **Recovery.** Report the failed stage, stable cause code, retryability (including unknown), and a short safe diagnostic. Distinguish transport failure, integrity mismatch, bad request, conversion error, output I/O error and cancellation where known. Support job-level errors before bundle selection. Omit secrets, signed URLs and pool tokens.
 4. **Compatibility.** Please confirm how to detect both JSON capabilities without starting a download. Describe any changes to normal CLI side effects, including content indexes and failed tasks. Keep existing Master DB JSON, normal non-JSON behavior and GUI settings intact.
 
@@ -42,7 +42,7 @@ Quria will compare the requested set with the actual results, validate the PNGs 
 
 ## Cases to confirm
 
-- A version change adds one Serif variant and changes another bundle without changing its name. The caller can select both exactly without matching their siblings.
+- A new version adds one Serif variant to an existing unit. The caller can select just that variant and leave the other files alone. At the same version, a missing local PNG can be recovered the same way.
 - A cached sample for `10071920` includes `a/unit_chara_serif_108401png.unity3d`. Preserve the literal record. A bundle name alone cannot establish a PNG path. The sync result should show the actual PNG paths, or explain why none were written.
 - A saved version pin, skipped unindexed content or incompatible PNG settings must not silently remove published entries. Please describe how callers can distinguish a complete inventory from uncertain results.
 
