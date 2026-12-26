@@ -9,19 +9,35 @@ Help translators see why a line may shrink and which script command they would c
 - Give translators a clear path from the existing inline Size control to native layout.
 - Design a common editor with two scopes. A shared edit changes a source command. A local override changes one verified dialogue unit and restores the previous setting.
 
-## Proposed scope choices
+## What the translator sees
 
-The [93-bundle study](https://github.com/ImaterialC/A/blob/8fbd32fe78d5429fa698b7fb70eaaa2da31f4d9d/Misora/Research/2026-12-26_ADV_Commands_And_Resize_Formula_Research.md) found no 36 in 33 of 36 matched episode pairs. Even with both scopes available, some fields must stay read-only. Inserting a command can change box grouping or detach a pending voice cue. An assumed size of 23 cannot safely restore an unknown previous value.
+The [93-bundle study](https://github.com/ImaterialC/A/blob/8fbd32fe78d5429fa698b7fb70eaaa2da31f4d9d/Misora/Research/2026-12-26_ADV_Commands_And_Resize_Formula_Research.md) found no `TEXT_SIZE` in either version of 33 of 36 matched JP/Global episodes. Every observed 36 had one argument. Usually the command was absent from the story altogether. The count is per episode, not per box. Scripts sometimes explicitly restore 23. The client’s initial value and how long overrides last remain unverified.
+
+**Show the origin beside the value.** Use readable gray for default assumptions, regular text for script values, and a separate lock label for edit permission. Keep this distinction even when editing is locked. The following are proposed English labels.
+
+| At the selected box | Size shown | What Details explains |
+|---|---|---|
+| No earlier 36 on a clear path | `Default (~23)` in gray | No size command found before this box. The ruler assumes 23. The game’s starting size is unverified. |
+| A 36 explicitly sets 23 for this box | `23 · Script` | Show the command row and its projected reach. Even a written 23 counts as explicit. |
+| An earlier 36 sets 38 and no later 36 replaces it | `38 · Inherited` | Show the earlier row and projected range. Use the Normal reference scale only. |
+| A 36 exists with an empty or invalid argument | `Invalid` | Show the raw arguments and row. Do not substitute 23. |
+| Different segments or uncertain control flow | `Mixed` or `Unknown` | List affected segments or uncertainty. Suppress the fit prediction. |
+
+Use the same rule independently for window type. Show `Default (~Normal)` in gray when unset. Retain “Default” in compact layouts. Never insert a command when inspecting, opening the editor or saving unrelated text. An assumed 23 cannot restore an unknown previous value.
+
+## Editing scope
+
+**Default to “This box only” when safe.** This describes editing intent. The game script can use one command for multiple boxes. Use an existing command in place if it affects only this box. Otherwise offer a verified local override. When only shared editing is available, require a deliberate choice of the named range. Never preselect a multi-box change, including linked continuations.
 
 | Example • Box 13 selected | Change shared command | Override this box |
 |---|---|---|
 | Boxes 12–14 share size 23 | Change the existing 36 once. Preview Boxes 12–14, including earlier Box 12. | Set size before 13 and restore 23 before 14, only where both placements are proven safe. |
 | Boxes 12–14 share Normal | Change the existing 85 once. Recalculate the range independently of 36. | Switch to Feeling for 13, then restore Normal. Suppress the fit prediction for 13. |
-| No earlier size command | Show `~23 · assumed · no source`. | Show “Previous size unknown”. Revisit after proof of the prior state or a safe reset. |
+| No earlier size command | Show `Default (~23)` with no source to edit. | Show “Previous size unknown”. Revisit after proof of the prior state or a safe reset. |
 
 ## Open questions
 
-**Which scope should Edit select when the source is shared?** Prefer a local override when safe. If only a shared edit is possible, ask for an explicit selection within the editor. The alternatives are to start with neither selected or to preselect the shared command. The last option saves a click for scene-wide work but can change earlier dialogue.
+**Should the ribbon still insert inline size tags?** The proposed menu below keeps insertion available as a secondary action for selected text. The alternative is to retire insertion from the ribbon while preserving existing markup. This matters most when native size is unavailable.
 
 ## Proposed translator experience
 
@@ -29,18 +45,19 @@ Place one compact row immediately above the clean target ruler, outside its canv
 
 ```text
 Dialogue   #13                                    [Prev] [Next]
-Native     Size 23    Window Normal    Locked        [Details]
+Native     Size Default (~23)   Window Default (~Normal)   Locked  [Details]
            57d     60    67    72 …                    3 lines
 
-Unlocked   Size 23    Window Normal                  [Edit…]
+Another box with a shared command
+Unlocked   Size 23 · Inherited    Window Normal          [Edit…]
 Editing    Size [38 ▾]   23 → 38 · Normal reference only
-           (●) This box      #13 · Restore 23 before #14
+           (●) This box only #13 · Restore 23 before #14
            ( ) Shared        #12–14 · Source row 42
                                  [Cancel] [Apply to box 13]
 Applied    Size 38*   Window Normal   * Unsaved · Reference only
 ```
 
-- **Locked.** Use readable slate text and a lock label. Details works by click and keyboard. Show each field’s own row, raw value, projected range and reason for any restriction. Narrow layouts shorten the row to `S23 · Normal · Locked` with Details still reachable.
+- **Locked.** Use a slate lock label and a neutral border. Keep default values gray and script values in the normal foreground. Details works by click and keyboard. Show each field’s own row, raw value, projected range and reason for any restriction. Narrow layouts may shorten `Size Default (~23)` to `Default ~23`. Keep Details reachable.
 - **Unlocked.** A blue outlined Edit button opens an inline editor on click or Enter. Keep values as labels until then. This avoids a hidden double-click gesture and accidental wheel edits. Choose one field at a time. Show the old and new values, earlier and later affected boxes and forecast confidence before Apply. Escape, Cancel or navigation discards the draft. Restore focus on close. No confirmation dialog.
 - **Scope.** Use radio buttons with an affected range beside each. The action reads “Apply to box 13” or “Change 3 boxes”. Preview the chosen operation without touching live records. Switching field or source refreshes the impact and clears stale choices. Never promote a failed local edit to a shared change. When the source covers just this box, offer one action that edits it in place.
 - **Availability.** Ship the shared action with its range label first. Omit unreleased actions. Once both ship, show an unavailable scope with its reason. If neither works, show Details. An inherited value can have a source earlier in the file. An assumed default has none.
@@ -55,7 +72,7 @@ Adopt [66c7ebb1, phases 1–2](https://github.com/ImaterialC/A/blob/66c7ebb1631c
 
 - **One projection.** Pure `core/adv_commands.py` walks active records in file order. Snapshot source UID, raw arguments and uncertainty per PRINT. Index consumers of each setter until the next setter of that ID. This is a script estimate of reach. [36 breaks boxes, 85 and 123 can occur mid-box](https://github.com/ImaterialC/Misora-Editor/blob/13038ba3ebdb009d03dd098677d65d59857742c8/core/story_ast.py#L349-L405). Preserve mixed segments. Cache per document and revision, invalidate on command or structural changes including Raw Apply, undo and reload. Append official labels only to disabled Raw rows. Preserve aliases and the editable v2 dialect.
 - **One estimate.** In `core/ruler_tiers.py` choose the first [fitted Normal step](https://github.com/ImaterialC/A/blob/fca16da990b8b18873bb0b5477c085b7806dc761/Misora/Research/2026-12-26_Dialogue_Resize_Formula_And_Command_Design.md) fitting both measured width and line count. The steps in digit widths × lines are 57×3, 60×3, 67×4, 72×4, 96×5, 115×5 and 144×6. Use `~23` and `~Normal` only for unset fields. Never treat those assumptions as records. Outside the table show no cap. Keep 54d wrap, optional 59d tolerance and fixed views unchanged.
-- **Confidence.** Explicit 23 and Normal qualify absent other concerns. Any other size, Feeling, Emphasis, active 123 including zero, inline size, malformed state, branches, mixed or unresolved provenance means “Normal reference only”. Give all reasons. Track 41 as visibility only, without inferring resets. Keep actual line counts and reference marks. Suppress predicted size, capacity and active bar. Changing 38 to 23 while still in Emphasis cannot restore confidence.
+- **Confidence.** Explicit 23 and Normal qualify absent other concerns. With an unset field, keep the same estimate visibly marked as assumed if all other conditions qualify. Any other size, Feeling, Emphasis, active 123 including zero, inline size, malformed state, branches, mixed or unresolved provenance means “Normal reference only”. Give all reasons. Track 41 as visibility only, without inferring resets. Keep actual line counts and reference marks. Suppress predicted size, capacity and active bar. Changing 38 to 23 while still in Emphasis cannot restore confidence.
 - **Paint.** In `MisoraApp` measure visible units with the active font and map back to raw indices. Amber starts past 57d and red past 60d on every line. Underline lines 4+ independently and mark blank lines in the gutter. Paint the safe band explicitly. Clip the extension to a separate bottom lane starting at 57d. Preserve search, selection and NGUI priority.
 
 ### Shared design for both edits
@@ -91,6 +108,7 @@ Local     36(23)   Box 12   36(38)   Box 13   36(23)   Box 14
 
 ## Review checks and rollback
 
+- Step through unset → explicit 23 → inherited 38 → invalid → undo. Check the wording in both lock states, contrast of gray text in every theme and no silent switch to a shared edit. Verify no synthetic 36 or 85 appears on an unrelated save.
 - Exercise 3→4→5→3 lines with a 60d first line, a long fourth and a blank fourth. Verify tag ranges, clipped labels, dark/light themes, keyboard access and narrow 125% DPI layouts. Retain legacy preview and wrap assertions.
 - Check locked inspection against unchanged exports and history. For shared edits, compare with an unchanged serialization, require only the chosen argument to differ, then reopen. Test separate 36/85 ranges, failed save, stale Apply and text edit → command edit → save → undo command with no new XUAT work.
 - For overrides, verify only the planned records were inserted in v2 and bundle round trips. Exercise nested continuations, protected neighbors, a failed second insertion, an existing reset, undo/redo and reload. Confirm neither outer box changes appearance or acquires a false change badge.
