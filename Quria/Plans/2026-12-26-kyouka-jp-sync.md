@@ -8,18 +8,26 @@ Translators can check for JP updates, fill gaps in Name and Serif textures, and 
 - Check both `chara_name_*` and `chara_serif_*` against the active Master DB and recorded TruthVersion. Report missing files even when the DB is current.
 - Offer one GUI action and an explicit CLI command when an update or repair is needed. Update `master_cdb_derived.db` as needed and extract only the required JP textures into `sources.jp_textures`. Refresh Quria so new units appear without a restart.
 - **Verify existing JP textures once.** On the first approved sync, have Kyouka re-extract Name and Serif images, reusing validated local bundles where possible. Compare each PNG with the fresh extraction before recording it as verified. Use incremental checks thereafter.
-- **Automatically refresh confirmed changes.** After the user opts in, replace existing JP PNGs whose source bundles have changed. Leave unrelated textures alone.
+- **Automatically refresh confirmed changes.** After the user opts in, replace existing JP PNGs whose source bundles have changed. Extract new files directly and verify replacements in a temporary folder first. Leave unrelated textures alone.
 - Close SQLite handles before DB replacement. Read `kyouka_config.json` to check canonical PNG settings before extraction. Keep Quria’s sync settings separate and preserve local work when offline.
 
 ## How to detect changes
 
 **Proposed approach.** Track each Name and Serif variant by JP root, TruthVersion, bundle fingerprint and PNG fingerprint. Compare the previous bundle with the one Kyouka validates for the active DB version. Keep a changed item pending until its PNG refresh succeeds, even if the raw bundle is already up to date on retry.
 
-Kyouka’s [skip mode](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/files/bundle_file.py#L361-L375) preserves existing PNGs. For later changes, a targeted `--mode redownload` can replace the affected files, at the cost of a second download for changed bundles.
+## How to install JP textures
 
-**First verification proposal.** The sample has matching bundle names for all 356 Name and 1,289 Serif PNGs. Copy the selected raw bundles into an empty temporary folder outside Quria’s JP scan paths. Keep their canonical directory layout. Pin Kyouka to the active DB’s TruthVersion and use `--mode skip` to validate the cache and extract fresh images. Compare dimensions and decoded RGBA pixels so a change in PNG compression alone causes no rewrite.
+**Use a hybrid approach.** Pin every job to the active DB's TruthVersion and pass exact bundle names. Kyouka's [skip mode](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/files/bundle_file.py#L361-L375) preserves existing PNGs even if the raw bundle changes.
 
-Keep the originals in place until each replacement passes validation. Recheck that the originals have not changed, then install verified PNGs and refreshed raw bundles in the canonical JP folders. On interruption, keep unfinished items pending. Check temporary space and cache reuse on Windows before relying on this flow.
+- **New texture.** Extract directly into `sources.jp_textures` with `--mode skip`. Check the actual output and decode the PNG before listing it as ready. Keep interrupted or invalid output pending for repair.
+- **Existing texture.** For first verification, confirmed changes and repairs, extract to a clean temporary folder outside the scanned JP tree. Keep the old PNG available until the replacement passes validation. Leave it in place on failure and retry only pending work.
+- **Verified and unchanged.** Skip download, extraction and rewriting. A newer DB version alone does not invalidate matching content.
+
+**Proposed handling for ambiguous output.** If a bundle might also write to an existing path, use the temporary folder. Verify the actual output paths against the intended JP root and family. Keep unexpected files out of the live tree. If a direct extraction skips an existing file, verify it through the replacement path before recording it as current.
+
+**First verification.** The sample has matching bundle names for all 356 Name and 1,289 Serif PNGs. Reuse eligible local raw bundles by copying them into the temporary folder with their canonical directory layout. Let Kyouka validate them with `--mode skip` and extract fresh PNGs. Compare dimensions and decoded RGBA pixels so a change in PNG compression alone causes no rewrite.
+
+**Proposed installation checks.** Recheck that the original file has not changed. Use a validated replacement on the same volume for atomic file replacement. Record success only after the canonical PNG and raw bundle match the verified result. Check temporary space, cache reuse and recovery from an interruption between writes on Windows.
 
 ## Which textures exist
 
@@ -43,8 +51,6 @@ The local `10071920` manifest has 356 Name and 1,290 Serif entries. One Serif bu
 
 **Diagnosis limit.** Kyouka v1.0.146 [returns 1 for either failed downloads or failed conversions](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L969-L976). Its [JSON option](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/3100820932960811a950fcf30c9d30c01f6bf813/src/cli.py#L1478-L1483) covers the Master DB only. If the cause is unclear, show what remains unverified and provide the diagnostic log. Never infer corruption or delete files from an exit code alone.
 
-**Proposed refresh.** Keep the active DB and verified files available. Track unresolved variants separately, retry only pending items, refresh source checks and clear stale previews. Show newly available assets without starting a pipeline run that could clear existing drafts.
-
 ## Proposed Quria workflow
 
 **Check.** Use a shared service for a background GUI check and a proposed `quria jp check` command. Run Kyouka with its configured interpreter, Kyouka working directory and `shell=False`. Keep launcher settings in a separate Quria `kyouka_sync` section. Discard late results if the user switches sources. Respect offline fallback, an unknown DB version or a saved Kyouka version pin without claiming the latest version was verified.
@@ -55,9 +61,17 @@ The local `10071920` manifest has 356 Name and 1,290 Serif entries. One Serif bu
 
 **Repair example.** If the DB is current and a single published Serif variant is missing, omit the DB update. Select the exact escaped bundle basename from the inventory, pin the active TruthVersion and reuse a valid local bundle. Verify the resulting image and update its record. A second check should show no outstanding work for that variant.
 
+## What translators see after sync
+
+Quria fills the [translation table](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/gui/main_window.py#L1423-L1432) from pipeline decisions. Refreshing source paths alone will not add new rows. Both the [Name pipeline](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/modules/name/module.py#L512-L520) and the [Serif pipeline](https://github.com/ImaterialC/Quria-Texture-Studio/blob/8411ccadfb84252b05953605571a544a0129b753/src/quria/modules/serif/module.py#L658-L665) clear draft directories during a run.
+
+**Proposed refresh.** Reopen the active DB, rescan both JP folders, rerun source checks and mark prior results and previews stale. Preserve drafts and QC files on disk. Keep unresolved variants visible separately. Leave Run Pipeline under the user's control.
+
+**Two options.** A read-only list could show each affected unit, family, variant and outcome immediately, with Run Pipeline available for the selected module. A shorter summary could show just the counts and let the user run the pipeline to see individual units.
+
 ## Open questions
 
-- When replacing an existing JP texture, should Kyouka extract into a temporary folder for validation before installation, or write directly into the JP tree with a backup for rollback?
+- Should the sync result show the affected units and variants immediately, or just totals with details available after Run Pipeline?
 
 ## References
 
