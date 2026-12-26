@@ -1,90 +1,92 @@
-# Implementation Plan — Rotation-Resilient MasterDB De-Obfuscation & `master_tables.json` Overlay
+# Implementation Plan — Track A: Rotation-Resilient MasterDB De-Obfuscation & `master_tables.json` Overlay
 
-- **Date:** 2026-12-25
-- **Target Repo:** `ImaterialC/Eris` (`main` @ `98eeddefe2bc4de9022504d8267b488aedfb2a1a`)
+- **Revision:** **Rev 2 (Lead-Audited Baseline)** (2026-12-26 — Builds on empirical Rev 1 `76940844`, resolving 5 structural/architectural blind spots found during Lead audit and framing open trade-offs for Senior AI critique & refinement before implementation)
+- **Target Repository / Baseline:** `ImaterialC/Eris` (`main` @ `98eeddefe2bc4de9022504d8267b488aedfb2a1a`)
+- **Prior Draft:** Rev 1 @ `ImaterialC/A` `76940844836c1f603ee8b9fe385a31cde32a104c`
 - **Triggering Run:** Pack CI `51815039567` (`hashed=0, plain=0, total_sqlite_tables=2025`)
 - **Prior Report:** [`2026-12-25_Smoke327-Green-and-MasterDB-Hash-Finding.md`](https://github.com/ImaterialC/A/blob/2faadf6e88eea78774bb8943a78d414158fb39ab/Eris/Reports/2026-12-25_Smoke327-Green-and-MasterDB-Hash-Finding.md)
 
 ---
 
-## 1. Root-Cause Findings (Verified Empirically)
+## 1. Goal & Scope
 
-Direct inspection of `Expugn/priconne-database` commits (`efdb77b0`, `bf142690`, `6203db99`, `7e7640cb`) and `esterTion/redive_master_db_diff` confirms four coupled causes:
+Make Project Eris's MasterDB localization pipeline (`compiler/` + `translations/master_tables.json` + `runtime/` SQL parser) **resilient to Cygames' ~30–45 day `v1_<sha256>` table/column hash rotations** and **2-generation rolling overlap windows** without requiring manual `dump.cs` / `global-metadata.dat` extraction or NDK recompilation on every rotation:
+
+1. **Rotation-Resilient Compiler De-Obfuscation (`compiler/`):** Recover logical table names, exact logical column indices (including `unit_data` col `2` kana exclusion and non-PK `col0`/`col1` tables), and **all active generation hashes** (`Gen N` + `Gen N+1`) from live obfuscated `Expugn/priconne-database` `master_jp.db`.
+2. **Multi-Generation `translations/master_tables.json` Overlay & Strict Validation:** Emit every active rotated table hash outside `liberis.so`'s 1,000-table baseline into `translations/master_tables.json` and validate it in `eris-compile validate-pack` + `contract_fixture.py` 3-way CI parity.
+3. **Host-Testable Runtime SQL Parser Hardening (`runtime/`):** Move SQL table-name extraction into `eris_core` (`text_utils.{h,cpp}` -> consumed by `db_hook.cpp`) so `liberis.so` survives prefix rotations (`v1_`/`v2_`/`t_`) and logs bounded warnings for unmapped obfuscated hashes, while remaining 100% testable in host ASan/UBSan CTest.
+
+---
+
+## 2. Verified Root-Cause Findings (Empirical Baseline from Rev 1)
+
+Directly verified against `Expugn/priconne-database` (`efdb77b0`, `bf142690`, `6203db99`, `7e7640cb`) and `ImaterialC/Eris@98eeddef`:
 
 1. **2-Generation Rolling Hash Rotation (~30–45 Days):**
-   - `2026-11-05` (`efdb77b0`) & `2026-11-13` (`bf142690`, `2,023` tables): `Gen N-1` (`v1_72eed142…`) + `Gen N` (`v1_bbc4b012…`) — `compiler/data/master_queries.json` matched **`1,000 / 1,000`**.
-   - `2026-11-16` (`6203db99`, `1,012` tables, `55.8 MB`): `Gen N` only (`Gen N-1` retired) — `master_queries.json` dropped to **`0 / 1,000`**.
-   - `2026-12-24` (`7e7640cb`, `105.5 MB`, `2,025` tables = `1,012 × 2` `v1_*` + `sqlite_stat1`): `Gen N` (`v1_bbc4b012…`, `12.9.x` incl. `327`) + `Gen N+1` (`v1_1e83e7e5…`, `v12.10.0`) — `master_queries.json` matches **`0 / 1,000`**.
+   - `2026-11-05` (`efdb77b0`) & `2026-11-13` (`bf142690`, `2,023` tables): `Gen N-1` (`v1_72eed142…`) + `Gen N` (`v1_bbc4b012…`) — `master_queries.json` matched `1,000 / 1,000`.
+   - `2026-11-16` (`6203db99`, `1,012` tables, `55.8 MB`): `Gen N` only (`Gen N-1` retired) — `master_queries.json` dropped to `0 / 1,000`.
+   - `2026-12-24` (`7e7640cb`, `105.5 MB`, `2,025` tables = `1,012 × 2` `v1_*` + `sqlite_stat1`): `Gen N` (`v1_bbc4b012…`, `12.9.x` incl. `327`) + `Gen N+1` (`v1_1e83e7e5…`, `v12.10.0`) — `master_queries.json` matches `0 / 1,000`.
 2. **Physical Column Order Is Randomly Permuted Per Generation:**
-   - Example (`unit_data`, row `105801`): runtime `MasterDataManager` `SELECT` projects `(unit_id, unit_name, kana, comment)` to logical indices `(0, 1, 2, 20)`, whereas physical SQLite columns sit at `(6, 18, 17, 21)` in `Gen N` and `(6, 8, 19, 12)` in `Gen N+1`. Any de-obfuscator **must** recover exact logical column indices (not `SELECT *`) so `master.json` indices and `unit_data` col `2` (`kana`) exclusion stay accurate.
+   - Example (`unit_data`, row `105801`): runtime `MasterDataManager` `SELECT` projects `(unit_id, unit_name, kana, comment)` to logical indices `(0, 1, 2, 20)`, whereas physical SQLite columns sit at `(6, 18, 17, 21)` in `Gen N` and `(6, 8, 19, 12)` in `Gen N+1`. De-obfuscation **must** recover exact logical column indices (never `SELECT *`).
 3. **Single-Hash Bottleneck in `compiler/eris_compiler/builders/master.py`:**
-   - Currently emits `translations/master_tables.json` from `queries[tbl_name]["hash"]` (max 1 hash per logical table), so it cannot emit both `Gen N` and `Gen N+1` hashes during 2-generation overlap windows.
+   - Currently emits `translations/master_tables.json` solely from `queries[tbl_name]["hash"]` (at most 1 hash per logical table), preventing simultaneous `Gen N` + `Gen N+1` coverage during 2-generation overlap windows.
 4. **Runtime Impact (`runtime/src/il2cpp/master_tables.inl` & `db_hook.cpp`):**
-   - `master_tables.inl` embeds the same retired `Gen N-1` hashes, so stock `12.9.7` (`327`) and `12.10.0` (`328`) match `0` tables without `translations/master_tables.json`.
-   - Verified in `runtime/src/android/entry.cpp:89-93`: `TranslationStore::WaitForLoad()` finishes before `hooks::db::Install()`, so existing `smoke-327` `liberis.so` immediately works on both `12.9.7` and `12.10.0` once Pack CI emits multi-generation `master_tables.json`.
+   - `master_tables.inl` embeds the retired `Gen N-1` hashes, so `12.9.7` (`327`) and `12.10.0` (`328`) match `0` MasterDB tables without `translations/master_tables.json`.
+   - Verified in `runtime/src/android/entry.cpp`: `TranslationStore::WaitForLoad()` completes before `hooks::db::Install()`, so even the already-built `smoke-327` `liberis.so` immediately restores MasterDB translation once `translations/master_tables.json` emits active `v1_*` hashes.
+
+### Prototype Benchmark Summary (Rev 1 Against Live `7e7640cb`)
+- **Strategy Chosen:** Twin-grouped anchor-fingerprint de-obfuscation + multi-generation `master_tables.json` (pure Python stdlib `sqlite3`, zero external dependencies beyond `master_jp.db`).
+- **Observed Results (2 rotations later, `0` hash overlap with `Gen N+1`):**
+  - Table recall: `376 / 376` (`100.0%`) JP-bearing logical tables (`752` twin hashes covering both `Gen N` & `Gen N+1`).
+  - Independent `Gen N` precision: `372 / 372` (`100.0%`, `0` misclassifications).
+  - Exact logical column recovery (incl. all 8 non-PK `col0`/`col1` tables): `376 / 376` (`100.0%`).
+  - Runtime: `~1.30s` on `105.5 MB` DB; live yield vs `ImaterialC/PriconneRe-TL`: `337` tables / `122,416` translated cells.
+  - Known gap: `~10` new logical tables (`20` live `v1_*` tables) added post-Nov 2026 remain unmatched until refreshed via `refresh-master-anchors` or `--extra-master-queries` (explicitly reported in `build-report.json`).
 
 ---
 
-## 2. Alternatives Evaluated & Critique
+## 3. Lead Audit Findings & Architectural Refinements (Rev 1 -> Rev 2)
 
-| Approach | Verdict | Evidence / Critique |
-| :--- | :--- | :--- |
-| **A. Periodically refresh `master_queries.json` & `master_tables.inl` from APK `dump.cs`** | Rejected as primary | Breaks every ~30–45 days; stock JP APK encrypts metadata inside `assets/1b40/data1.dat` (no plaintext `global-metadata.dat`), forcing manual Senbei/PC extraction per cycle. |
-| **B. Switch upstream DB to `wthee.xyz/db/redive_jp.db.br` or `esterTion`** | Rejected | Verified live: `esterTion` is still `v1_*` obfuscated (`2,030` `.sql` files). `wthee.xyz` only has `80` tables (missing ~296 JP-bearing tables), keeps **shuffled physical column order** (`unit_data`: `unit_id=6, unit_name=8, kana=19`), and lacks `v1_*` hashes for `master_tables.json`. |
-| **C. Parse `global-metadata.dat` in Pack CI (`pcr-masterdb-dehash` pattern)** | Offline maintainer helper only | Unavailable in Pack CI (JP APK metadata is encrypted in `assets/1b40/data1.dat`; proprietary APKs are not in Pack CI). |
-| **D. Twin-Grouped Anchor-Fingerprint De-Obfuscation + Multi-Gen `master_tables.json`** | **Recommended** | Pure Python stdlib `sqlite3`, zero external dependencies beyond `Expugn` `master_jp.db`, compact `~370 KB` packaged `compiler/data/master_anchors.json`, survives multi-rotation jumps, works on both 1-gen and 2-gen DBs, and emits all active `v1_*` hashes into `master_tables.json`. |
+Auditing Rev 1 directly against `runtime/CMakeLists.txt`, `runtime/src/hooks/db_hook.cpp`, `compiler/eris_compiler/validator.py`, and `compiler/eris_compiler/contract_fixture.py` surfaced **five structural gaps** that Rev 2 addresses:
 
-### Prototype Benchmark Against Live `master_jp.db` (`7e7640cb`)
-
-Anchors derived from `bf142690` (`master_queries.json`) tested against live `7e7640cb` (2 rotations later, `0` hash overlap with `Gen N+1`):
-- **Table recall:** **`376 / 376` (`100.0%`)** JP-bearing logical tables, **`{2: 376}`** (`752` twin hashes covering both `Gen N` & `Gen N+1`).
-- **Independent Gen N ground-truth precision:** **`372 / 372` (`100.0%`, `0` wrong)**.
-- **Exact logical column recovery (incl. all 8 non-PK `col0`/`col1` tables):** **`376 / 376` (`100.0%`)**.
-- **Speed & size:** **`1.30s`** on `105.5 MB` DB (faster with twin pre-grouping); `~370 KB` compact JSON.
-- **Live yield vs `ImaterialC/PriconneRe-TL`:** **`337` tables / `122,416` translated cells**.
-- **Known limitation:** `20` live JP-bearing `v1_*` tables (`~10` logical tables added post-Nov 2026 / absent from the original `1,000`-table `master_queries.json`, e.g., `unique_equipment_data2`) remain unmatched until refreshed via `refresh-master-anchors` or `--extra-master-queries`; tracked explicitly in `build-report.json`.
+| # | Area | Gap in Rev 1 (`76940844`) | Rev 2 Refinement / Direction |
+| :--- | :--- | :--- | :--- |
+| **1** | **Host CTest Linking Trap (`runtime/CMakeLists.txt`)** | Rev 1 placed `ExtractTableNameFromSql()` in `runtime/src/hooks/db_hook.cpp` while proposing to unit-test it in host `runtime/tests/test_translation_store.cpp`. However, `db_hook.cpp` is compiled **only** inside `if(ANDROID)` (not in `eris_core`), so host CTest cannot link it. | Place `ExtractTableNameFromSql()` in **`eris_core`** (`runtime/src/core/text_utils.{h,cpp}`), call it from `db_hook.cpp`, and test it directly in `runtime/tests/test_utf_and_text.cpp` (or `test_translation_store.cpp`) with ASan/UBSan. |
+| **2** | **Copyright / Repo Cleanliness of `compiler/data/master_anchors.json`** | Rev 1 planned committing `~370 KB` of raw Japanese Cygames game text strings into `compiler/data/master_anchors.json` inside `ImaterialC/Eris` (which is designed to be releasable publicly). | **Prefer hashed fingerprints (e.g., 16-hex truncated SHA-256 of exact UTF-8 cell text)** instead of storing raw Cygames game text in Git! Since both IDF voting and PK B-tree probes use exact string equality, hashed fingerprints should preserve 100% accuracy while eliminating raw copyrighted game text from the repository and shrinking the catalog size. *(Invite Senior AI to verify whether any step actually needs raw text.)* |
+| **3** | **Divergent Twin Columns Across Major Client Bumps** | During a major client bump (`12.9.x` -> `12.10.0`), `Gen N+1` can add a new column or row relative to `Gen N` inside the same 2-gen DB. If `group_twin_tables()` requires strict identical `ncols`/full-table hash to group twins, `Gen N` and `Gen N+1` split into separate groups and strict 1-to-1 greedy assignment would silently drop one generation's hash! | Design twin-grouping / post-match propagation to handle **both** exact twins AND schema-evolved sibling generations (e.g., allowing up to 2 matched candidate tables per logical table when they represent distinct generations with high anchor agreement and no conflict with another logical table). |
+| **4** | **`validator.py` & 3-Way Contract Coverage for `master_tables.json`** | `compiler/eris_compiler/validator.py` does not validate `master_tables.json`, and `contract_fixture.py` only constructs a baseline-hash `unit_data` table (`delta_master_tables == 0`), so `master_tables.json` is never exercised by `validate-pack` or 3-way Pack/Patcher/C++ CI! | Add `master_tables.json` validation in `validator.py` (JSON object, non-empty identifier keys, valid `table_name` + bool `is_composite_pk`), and add a rotated synthetic table fixture to `contract_fixture.py` / `test_translation_store.cpp` so 3-way CI proves `master_tables.json` end-to-end. |
+| **5** | **SQL `FROM` Parser Edge Cases & Same-PR Ship Decision** | `ExtractTableNameFromSql()` must avoid matching column names containing `from` (e.g., `valid_from`) and handle backticks/quotes/brackets/mixed-case/newlines cleanly. Also resolves Rev 1 §5 Open Decision #1. | **Ship `text_utils` + `db_hook.cpp` hardening in the same PR** (small ~35-line additive change automatically gated by `Runtime CI`, while `master_tables.json` stays 100% backward-compatible with already-built `smoke-327` `liberis.so`). |
 
 ---
 
-## 3. Proposed Changes
+## 4. Proposed Component Plan
 
-### 3.1 Compiler (`compiler/`)
-1. **`compiler/data/master_anchors.json` [NEW]:** Compact (~370 KB) schema + anchor fingerprint catalog for all 376 JP-bearing tables (including `phys_ncols`, `pk_arity`, `pk_logical`, `jp_cols`, per-JP-column anchor `(pk_vals, jp_str)` probes, `key_anchors` for the 8 non-PK `col0`/`col1` tables, and compact corroboration `sample_rows`). Keep `compiler/data/master_queries.json` intact so `baseline_hashes` continues matching `runtime/src/il2cpp/master_tables.inl` (`1,000` baseline entries) verbatim.
-2. **`compiler/eris_compiler/master_deobfuscator.py` [NEW]:**
-   - `is_obfuscated_table_name()` matching `^[A-Za-z][A-Za-z0-9]*_[0-9a-f]{64}$` (`v1_`, `v2_`, `t_`).
-   - `group_twin_tables()` pre-grouping exact-data twin tables via column-order-independent signatures — prevents twin-stealing on 1-gen DBs (`1,012` tables) and propagates a single 1-to-1 logical match to all active generations (`1..N`).
-   - `match_obfuscated_tables()` running one streaming TEXT scan for IDF-weighted votes (`1 / sharing_tables`), schema filtering (`pk_arity`, `phys_ncols` growth tolerance `[-2, +12]`, `len(text_cols) >= len(jp_cols)`), SQLite PK B-tree probes, majority-vote logical column recovery (`col0`/`col1` + `jp_cols`), and strict 1-to-1 greedy assignment.
-   - `generate_master_anchors()` deterministic generator backing `eris-compile refresh-master-anchors`.
-3. **`compiler/eris_compiler/extractors.py` [MODIFY]:**
-   - Add `MasterExtractionResult` (`dumped_master`, `resolved_hashes`, `hashed_matches`, `anchor_matches`, `plain_matches`, `total_sqlite_tables`, `unmatched_live_jp_tables`) and 3-tier resolution:
-     - **Tier 1:** Exact hash match (`--extra-master-queries` / `master_queries.json`).
-     - **Tier 2:** Twin-grouped anchor-fingerprint de-obfuscation (`master_anchors.json` + optional `--extra-master-anchors`), emitting logical column indices, excluding `unit_data` logical col `2`, and collecting all active twin hashes into `resolved_hashes`.
-     - **Tier 3:** Plaintext fallback with warning (un-obfuscated DBs only).
-4. **`compiler/eris_compiler/builders/master.py` [MODIFY]:**
-   - Accept `resolved_hashes: Optional[dict[str, dict[str, Any]]]` and emit every active hash not in `baseline_hashes` into `translations/master_tables.json` (sorted keys for deterministic ZIP SHA-256).
-5. **`compiler/eris_compiler/packager.py`, `config.py`, `cli.py` [MODIFY]:**
-   - Wire `--extra-master-anchors`, propagate `resolved_hashes` to `build_master()`, add `master_extraction` metrics (`anchor_matches`, `resolved_table_hashes`, `unmatched_live_jp_tables`) to `build-report.json`, and add `eris-compile refresh-master-anchors`.
+### 4.1 Compiler (`compiler/`)
+- `[NEW] compiler/data/master_anchors.json`: Compact schema + hashed-anchor fingerprint catalog for all 376 JP-bearing tables (`phys_ncols`, `pk_arity`, `pk_logical`, `jp_cols`, per-JP-column `(pk_vals, text_sha256_16)` anchors, `key_anchors` for the 8 non-PK `col0`/`col1` tables, and compact corroboration hashes). `compiler/data/master_queries.json` remains intact as the `1,000`-hash runtime baseline reference.
+- `[NEW] compiler/eris_compiler/master_deobfuscator.py`:
+  - `is_obfuscated_table_name()` matching `^[A-Za-z][A-Za-z0-9]*_[0-9a-f]{64}$` (`v1_`, `v2_`, `t_`).
+  - `group_twin_tables()` + schema-evolved sibling handling (prevents twin-stealing on 1-gen DBs AND preserves both `Gen N` and `Gen N+1` even if `Gen N+1` appends a column/row).
+  - `match_obfuscated_tables()` (streaming TEXT hash scan for IDF-weighted votes, schema filtering, PK B-tree probes, majority-vote logical column index recovery, strict conflict-free assignment).
+  - `generate_master_anchors()` backing `eris-compile refresh-master-anchors`.
+- `[MODIFY] compiler/eris_compiler/extractors.py`: `MasterExtractionResult` + 3-tier resolution (Tier 1 exact hash -> Tier 2 anchor-fingerprint de-obfuscation -> Tier 3 plaintext fallback with warning).
+- `[MODIFY] compiler/eris_compiler/builders/master.py`: Accept `resolved_hashes` (multi-gen dict) and emit all active hashes not in `baseline_hashes` into `translations/master_tables.json` (sorted keys for deterministic ZIP SHA-256).
+- `[MODIFY] compiler/eris_compiler/{packager,config,cli,validator,contract_fixture}.py`: Wire `--extra-master-anchors`, `refresh-master-anchors`, `build-report.json` `master_extraction` metrics, `master_tables.json` validation in `validator.py`, and rotated-table coverage in `contract_fixture.py`.
 
-### 3.2 Runtime Companion Hardening (`runtime/` — Optional / Recommended)
-- **`runtime/src/hooks/db_hook.cpp` [MODIFY]:**
-  1. Replace hardcoded `sqlStr.find("v1_")` + length `67` in `RegisterQueryFromSql()` with a pure-C++ `ExtractTableNameFromSql()` scanning the identifier after `FROM` (survives `v2_`/`t_` prefix rotations and avoids literal false positives).
-  2. Add bounded `Warn` logging for the first 8 unique unmapped obfuscated hashes so future rotation drift is immediately visible in `eris.log`.
-- **Defer** dynamic IL2CPP `Master*.TABLE_NAME` reflection (`il2cpp_field_static_get_value` on `FIELD_ATTRIBUTE_LITERAL`) to Phase 4 hardware validation (untested on Unity `6000.0.75f1`; `master_tables.json` gives zero-crash-risk coverage today).
+### 4.2 Runtime Companion Hardening (`runtime/`)
+- `[MODIFY] runtime/src/core/text_utils.{h,cpp}`: Add pure-C++ `ExtractTableNameFromSql(std::string_view sql)` scanning the SQL identifier after word-bounded `FROM` (supporting unquoted, `` ` ``, `"`, and `[...]`, case-insensitive `FROM`, arbitrary whitespace/newlines).
+- `[MODIFY] runtime/src/hooks/db_hook.cpp`: Replace `sqlStr.find("v1_")` + fixed length `67` with `text::ExtractTableNameFromSql(sqlStr)`, plus bounded warning logging (first 8 unique unmapped obfuscated hashes) to surface future rotation drift in `eris.log`.
 
-### 3.3 Docs & Tests
-- **`docs/specs/translation-pack-format.md` [MODIFY]:** Document multi-generation rolling hashes in `master_tables.json`.
-- **`compiler/tests/test_master_db_extractor.py` & `runtime/tests/test_translation_store.cpp` [MODIFY]:** Cover 1-gen & 2-gen rotated DBs with permuted + appended columns, `unit_data` col `2` exclusion, non-PK `col0`/`col1` tables, `v2_`/`t_` prefixes, anchor generator round-trip, and `ExtractTableNameFromSql()`.
+### 4.3 Docs & Lean Verification
+- `[MODIFY] docs/specs/translation-pack-format.md`: Document multi-generation rolling hashes in `master_tables.json`.
+- `[MODIFY] compiler/tests/test_master_db_extractor.py`, `runtime/tests/test_utf_and_text.cpp`, `runtime/tests/test_translation_store.cpp`: Lean targeted unit tests covering 1-gen, 2-gen exact twins, 2-gen column-evolved twins, permuted columns, `unit_data` col `2` exclusion, non-PK `col0`/`col1` tables, `v2_`/`t_` prefixes, anchor generator round-trip, `master_tables.json` validation, and `ExtractTableNameFromSql()` edge cases.
 
 ---
 
-## 4. Verification Plan
+## 5. Open Points Inviting Senior AI Critique & Pushback
 
-1. Branch from `ImaterialC/Eris` `main` (`98eeddefe2bc4de9022504d8267b488aedfb2a1a`).
-2. Local/PR CI: `pytest compiler/tests -v`, `python3 -m eris_compiler.contract_fixture`, and CMake `test_translation_store` + `ctest`.
-3. Live Pack CI (`workflow_dispatch`): verify against live `Expugn/priconne-database` `master_jp.db` (`2,025` tables) that `counts.master_tables > 300`, `counts.master_entries > 100,000`, `delta_master_tables >= 700`, `translations/master_tables.json` maps both `v1_bbc4b012…` and `v1_1e83e7e5…` to `unit_data`, and `eris-compile validate-pack --verify-font-objects` passes.
+Before finalizing Rev 3 and starting implementation, please critically evaluate and push back where you see a cleaner or safer design:
 
----
-
-## 5. Open Decisions for Owner
-
-1. Should the low-risk `runtime/src/hooks/db_hook.cpp` hardening (`FROM` parser + unmapped-hash logging) ship in the same PR as the `compiler/` change, or in a separate PR so `liberis.so` stays untouched for the `smoke-327` Pack CI rollout?
+1. **Hashed vs Raw Anchors (`compiler/data/master_anchors.json`):** Confirm whether truncated SHA-256 (`16` hex chars) preserves `376 / 376` recall and `372 / 372` precision on live `7e7640cb` with zero accuracy loss (or flag any edge case where raw text is genuinely needed, e.g., normalization or substring matching).
+2. **Schema-Evolved Sibling Generations (`Gen N` vs `Gen N+1`):** Check live `7e7640cb` to see whether any of the `1,012` twin pairs actually differ in column count or row count between `Gen N` and `Gen N+1`, and design the cleanest twin/multi-gen assignment rule that neither steals a different logical table nor drops an evolved `Gen N+1` sibling.
+3. **`contract_fixture.py` & `three-way-pack-contract` Compatibility:** Confirm whether adding a rotated table hash to `contract_fixture.py` cleanly verifies `master_tables.json` across Pack CI and Patcher CI (`three-way-pack-contract`) without breaking existing `test_translation_store.cpp` expectations.
+4. **Refresh Workflow ergonomics:** Confirm whether `refresh-master-anchors` needs any extra inputs to also capture the `~10` post-Nov-2026 JP-bearing tables later (once `dump.cs` / `extra-master-queries` is available), without complicating Track A's lean scope.
