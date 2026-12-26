@@ -18,4 +18,4 @@ Measure frame edges independently of text ink. Record changes in digit advance, 
 
 ## Font size as an input
 
-Derive the formula from observed pixels and the requested size S in command 36. Track the requested size, final rendered size and measured ink height separately. The prior study documents explicit returns to 23 in 3012001 and 2102099. Verify the sweep baseline before assigning S = 23. Compare identical text at known sizes without overflow to isolate the size conversion from shrinking.
+Derive the formula from observed pixels and the requested size S in command 36. Track the requested size, final rendered size and measured ink height separately. The prior study documents explicit returns to 23 in 3012001 and 2102099. The operator confirmed S = 23 for every digit sweep image. Use the shortest unshrunk sample as a relative reference after checking for a stable plateau. Predictions for other requested sizes remain extrapolations until independently tested. Compare identical text at known sizes without overflow to isolate the size conversion from shrinking.
