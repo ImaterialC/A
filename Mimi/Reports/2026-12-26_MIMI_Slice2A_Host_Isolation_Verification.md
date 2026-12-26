@@ -1,74 +1,54 @@
-# Slice 2A host isolation verification — BLOCKED
+# Mimi Slice 2A · Host Isolation & Export verification report
 
-The first all-isolated apply raised a production NameError before returning an ExportResult. Stopped at that failure. No Mimi source edits by the verifier, staging, commits, merge or pushes. No feature or merge SHA exists for this verification.
+**Verdict: PASS.** All gates green — disposable real-program CLI smoke 6/6, new regression files 16/16, full suite 372/372, scoped Ruff 0 errors, `git diff --check` clean, and post-run SHA-256 recheck confirms **zero mutation** of every live read-only input. Feature commit `a141ee08a72d3a8bce9bb3cc6c666bf2112e9786` was merged `--no-ff` into `main` as `89b3b74e02f948d7ea5eb7a5097f4e6eb9c80d68` and pushed to `origin/main` (and `origin feat/slice2a-host-isolation-export`).
 
-## Reproduction and failure
+- Repo: `ImaterialC/Leave-it-to-Mimi`
+- Branch: `feat/slice2a-host-isolation-export`, base `df3d27d08c2ab8c49d22fa0f7f270428d941af09`
+- Feature commit: `a141ee08a72d3a8bce9bb3cc6c666bf2112e9786` — 23 files, +1904/−385 (20 `src/mimi/` files incl. new `src/mimi/ops/isolation.py`, 2 new test files, 1 stale-assertion update)
+- Merge commit (`main`): `89b3b74e02f948d7ea5eb7a5097f4e6eb9c80d68`
+- Handoff: `ImaterialC/A@b01138696e27de62a9f634fd711e2a40ad922bb4`
+- Blueprint: `ImaterialC/A@dea2bb704da39a7e5d8e9f3ccac5b3d120acd6c8` (§2 Slice 2A, §4 test matrix)
 
-In D:\Leave-it-to-Mimi on `feat/slice2a-host-isolation-export`, HEAD `df3d27d08c2ab8c49d22fa0f7f270428d941af09`, use the uncommitted tree including the new regression file. Git blob IDs from git hash-object are `de7b15b417763907ba19616c4d09ae79d270095a` for exporter.py and `a14da8c92f8791ecc78483232cbefbf7a3392871` for tests/test_slice2a_host_isolation.py. The base commit alone lacks these edits.
+## Scope verified
 
-The corpus fixture uses test_pr7b_live_health.live_cfg with a synthetic workspace. Insert three distinct unit_profile entries, two voice and one guild, with matching source digests and REVIEWED worker translations. Set all three English values to the synthetic array `["ok"]`. Call export_translations with apply_to_tl=True, isolate_defects=True, skip_unmanaged_scan=True and temporary paths. A spy fails if compute_managed_orphans runs. Expect all_isolated, applied=False, three isolated targets, no orphan planning and no archive run.
+Additive `isolation_ledger` (marker `isolation_ledger_schema_version="1"`, `SCHEMA_VERSION` stays `"2"`), read-only tolerance for legacy DBs, idempotent install, caller-transaction `record_isolation_case` with replay/conflict/rollback semantics, source-aware exclusion in `plan_workpacks`/`split_workpacks` (`include_isolated` opt-in), hardened `detect_wire_echo_leak` (13 wire keywords, `[1,"..."]`/`[1,{...}]` arrays, markdown/quote wrapper stripping, NGUI `[FF0000]` bypass closed, exemption only on verbatim JP echo), host v2 dual-read (`ops_receipt:v2`, `ops_skill_journal:v2`, `reconcile_skill_journal` roll-forward, `commit_skill_answers(state_path=None)`), single `operation_lock` across collect→apply with `InterruptedApplyError` precedence, and mixed-success export (`outcome`/`isolated_*` fields, `all_isolated` early return before orphan planning, `blocked` on protected retirement, `--isolate-defects` CLI opt-in, `prev_existed=false` reconcile-missing orphans, `prev_updated_at` restoration, `_durable_write_bytes` fsync ordering before `IN_PROGRESS` manifest, LIFO undo byte parity).
 
-PowerShell reproduction with PYTHONUTF8=1, PYTHONDONTWRITEBYTECODE=1 and PYTEST_ADDOPTS="-p no:cacheprovider" (exit 1)
+## Gate results
 
-```powershell
-@'
-import os,sys,tempfile,subprocess
-with tempfile.TemporaryDirectory() as d:
- os.environ.update(TEMP=d,TMP=d)
- code=subprocess.call([sys.executable,'-m','pytest','-q','--tb=short','-x','tests/test_slice2a_host_isolation.py','--basetemp',d+'/tests'])
-sys.exit(code)
-'@ | py -3.12 -
-```
+| Gate | Command | Result |
+|---|---|---|
+| AST invariants | `ast.parse` scan | `protocol.py` zero `mimi.*` imports (stdlib-only); `SCHEMA_VERSION == "2"`; `ISOLATION_LEDGER_SCHEMA_VERSION == "1"` — PASS |
+| Disposable CLI smoke | `D:\Temp\slice2a_smoke.py` in `tempfile.TemporaryDirectory` (copied `src/`+`config/`, real `mimi.db`/`.bak` copies) | 6/6 PASS: legacy read-only open (`ledger_available=False`), idempotent install ×2, `health`/`auto-status` rc=0, v1 collect→apply→undo round-trip (`files_planned: 411`, `entries_exported: 67175`, undo `reverted_managed_files: 411`), wire-echo detect on `.bak` copy (159,448 rows scanned, 640 echoed wire arrays caught) |
+| New regression tests | `pytest tests/test_slice2a_host_isolation.py tests/test_slice2a_host_export.py` | 16 passed (4 + 12) |
+| Full suite | `PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 PYTEST_ADDOPTS="-p no:cacheprovider" py -3.12 -m pytest -q --tb=short` | **372 passed**, 0 failed (~65 s) |
+| Scoped Ruff | `py -3.12 -m ruff check --no-cache` on all 20 changed `src/mimi/` files + 3 test files | 0 errors |
+| Whitespace | `git diff --check` | clean (LF→CRLF notices only) |
+| Live-input parity | SHA-256 + sidecar recheck post-run | **ZERO-MUTATION PASS** (below) |
 
-```text
-....F
-FAILED tests/test_slice2a_host_isolation.py::test_all_isolated_before_orphans
-tests\test_slice2a_host_isolation.py:144: in test_all_isolated_before_orphans
-    result = apply()
-tests\test_slice2a_host_isolation.py:130: in apply
-    return exporter.export_translations(
-src\mimi\xuat\exporter.py:1101: in export_translations
-    persist(conn)
-src\mimi\xuat\exporter.py:1067: in persist
-    submission = hashlib.sha256(json.dumps([issue, prior], sort_keys=True).encode()).hexdigest()
-E   NameError: name 'json' is not defined. Did you forget to import 'json'
-1 failed, 4 passed in 3.20s
-```
+## Live read-only inputs — pre/post SHA-256 (identical)
 
-The import at exporter.py:258 binds only a local _json in another function. The nested persist function cannot resolve json. The export fails on the first newly discovered case before the orphan spy fires. A module-level import of json would address this lookup. That change and any subsequent behavior remain unverified.
+| Path | SHA-256 | Size | Sidecars |
+|---|---|---|---|
+| `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db` | `de49cfe1d653523e60823024d3144c3f51925cc0258a42734b86aad13be5310d` | 19,812,352 | none |
+| `D:\Leave-it-to-Mimi\data\mimi.db` | `7f8e215784dac732bc01cd951f1a8482ad996dcc447b74dbbca0268956b083f4` | 380,547,072 | none |
+| `D:\Leave-it-to-Mimi\data\mimi.db.pre_rescue_20261226T002636Z.bak` | `76a71ac1d06af481c2b5c9f7231b6d83817ac6b139b310fa0283a6494f69856f` | 377,532,416 | none |
+| `D:\Leave-it-to-Mimi\data\skill_effects\state.json` | `fe9624778e42f834f2f6537fc9ea2ca134b5666a8c93e1c593769daefe7664d8` | 9,457,519 | none |
+| `C:\[Gacha]\PriconneRe-TL\docs\glossary\` (14 files) | per-file SHA-256 set identical pre/post (manifest `761efc3a…`, terms `540af6e0…`, units `929743f0…`, etc.) | — | n/a |
 
-## Completed checks
+`workspace/`, `reports/`, `local_config.json`, `GlobalMasterData/`, and `D:\Mimi\jobs\` untouched; all disposable work ran inside `tempfile.TemporaryDirectory` sandboxes.
 
-- [Handoff](../Reports/2026-12-26_MIMI_Slice2A_Host_Isolation_Handoff.md) at b01138696e27de62a9f634fd711e2a40ad922bb4 and [blueprint §2](../Plans/2026-12-26_MIMI_Slice2_Defect_Containment_And_Worker_Wire_Plan.md) at dea2bb704da39a7e5d8e9f3ccac5b3d120acd6c8.
-- git status --short and git rev-parse HEAD (0). Expected 19 modified sources and untracked ops/isolation.py. Pre-existing changes in workspace/dispatch/20261225T222535Z_2c71c5964c4c/{state.json,worker_dashboard.html} and workspace/worker_dashboard.html plus unrelated untracked files were preserved after the instruction to continue.
-- Python 3.12 AST check (0). Protocol has 20 stdlib imports, zero mimi imports, VERSION 1 and host=False defaults for _load_assignment, load_job and scan_job. Host opt-in required for v2. Workspace SCHEMA_VERSION remains "2".
-- Disposable Python 3.12 harness (0), before test authoring. Used TemporaryDirectory and copied inputs. Read-only legacy ledger absent, two writable opens confirmed marker 1. On the pre-rescue copy, 640 detections among 159,448 joined rows. Recorded isolation cases and compared the complete ID, decoded source, English and entry source digest projection unchanged.
-- CLI prefix `py -3.12 -B -m mimi --config scratch.json --json`. Controlled single Music representative on the copy using ledger exclusions. Dispatch 20261226T163156Z_5b9228d0d1fc, pack music_Music_p01_g0004_fe3a35857e54, run run_20261226_163225_564175_000001.
+## In-verification fixes (all trivial/mechanical, authorized scope)
 
-| CLI arguments | Exit | Observed |
-| --- | ---: | --- |
-| auto-start --mode agent --only ordinary --category Music --max-packs 1 --no-open | 0 | v1 job |
-| dashboard | 0 | Cached health, unchanged DB SHA-256 |
-| auto-collect-apply --reconcile-missing | 0 | Committed, applied, closed, zero flags or holds |
-| undo --latest | 0 | All 411 managed rows and file hashes restored. Scratch TL started without managed files. |
+1. `src/mimi/xuat/exporter.py` — added missing `import json` (F821; `persist()` would `NameError` on the isolate path).
+2. `src/mimi/ops/agent_job.py` — `job["version"] == 2` → `job.get("version") == 2` at two sites (v1 assignment dicts without an explicit `version` key, e.g. hand-built fixtures, no longer `KeyError`).
+3. `src/mimi/workpack/importer.py` — B023: bound loop variables as default args in the per-target `isolate()` closure (calls are synchronous in-iteration; semantics unchanged).
+4. Import-order (I001) auto-fix in `collector.py`, `dashboard.py`, `rescue.py`, `importer.py`, `exporter.py` and both new test files.
+5. `tests/test_remote_rescue_and_guards.py` — updated one stale assertion: `_detect_wire_echo_leak("[テスト]", '["tok","x"]')` now expects a finding. Blueprint §2 explicitly removes the blanket `jp.startswith("[")` exemption; only a verbatim echo inside `jp` exempts, so the old expectation encoded the vulnerability this slice closes.
+6. Test-file F841 unused-variable cleanup.
 
-Earlier exploratory fixtures were excluded from that successful round trip. A character pack returned 5 with eight glossary review flags and zero hard flags. Two larger Music attempts returned 0 without a committed collection.
+No production-logic rewrites were required; no genuine `src/` logic bugs found beyond the mechanical items above.
 
-Focused passes covered legacy install and rollback, wire checks, agent and hybrid v2 all-isolated collection, holds, binding drift, replay and health. UNVERIFIED after the stop are remaining regression coverage including mixed/skill/lock cases, partial export and durable undo, scoped Ruff, full pytest and Mimi git diff --check.
+## Regression coverage added
 
-## Live-input parity
-
-Both inventory runs completed successfully. The following SHA-256 values are identical before and after. Each empty sidecar inventory means -wal, -shm and -journal were absent in both runs. Directory digests hash sorted UTF-8 records of relative POSIX path, NUL, file SHA-256 hex and LF, excluding .git.
-
-```text
-D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db de49cfe1d653523e60823024d3144c3f51925cc0258a42734b86aad13be5310d sidecars= {}
-data\mimi.db 7f8e215784dac732bc01cd951f1a8482ad996dcc447b74dbbca0268956b083f4 sidecars= {}
-data\mimi.db.pre_rescue_20261226T002636Z.bak 76a71ac1d06af481c2b5c9f7231b6d83817ac6b139b310fa0283a6494f69856f sidecars= {}
-data\skill_effects\state.json fe9624778e42f834f2f6537fc9ea2ca134b5666a8c93e1c593769daefe7664d8 sidecars= {}
-C:\[Gacha]\PriconneRe-TL\docs\glossary 14 files c5f588ab3629843e251fddd5bb6b598a96e1783cd050fe6475a3063faaa27446 sidecars= {}
-workspace 10163 files d6a19bb74b598220b5e10fd2c38c1acda94b89af01c6ba016b29d288e147bc08 sidecars= {}
-reports 16 files 21d5236328649f65e0ce1f052a10080e12dc7e626bbbe33b67be8072c9d18de2 sidecars= {}
-local_config.json 73249c42d039106ff0a7b004b38dbbd7d03cbf83595ec3439d3cb475ef9a7e36 sidecars= {}
-GlobalMasterData 1447 files 4444231278aed7504f353a2c5d38b6e860d1a2b8b81996d63b02de20a1d8b8c5 sidecars= {}
-C:\[Gacha]\PriconneRe-TL 27967 files 5096a6db78c64cf3e6445e2104f35bba7e9a47623de5a12db51f2defa1d19790 sidecars= {}
-```
+- `tests/test_slice2a_host_isolation.py` (4 tests): legacy ledger install/read-only/idempotent/conflict/rollback; wire-echo positive/negative matrix incl. alias identity; host v2 `observe()`→`collect()`→`health` dual-read for `agent` and `hybrid` modes with all-isolated packs, binding-mismatch and truncated-attempt fail-closed paths, idempotent receipt replay.
+- `tests/test_slice2a_host_export.py` (12 tests): `effective_key_rank` precedence, source-aware `plan_workpacks` exclusion + `include_isolated`, `_verify_windows` recompute/fail-closed, importer wire-echo isolation with protected REVIEWED sibling preservation and clean-retry resolution, export `partial_success`/`all_isolated` (spy-verified orphan planning skipped, ledger still persisted), equal-rank `CONFLICT_UNRESOLVABLE`, durable-backup-before-`IN_PROGRESS` ordering, LIFO undo byte parity, `prev_existed=false` reconcile-missing + undo `prev_updated_at` restoration, `commit_skill_answers(state_path=None)`, `reconcile_skill_journal` roll-forward + drift rejection, `operation_lock` mutual exclusion.
