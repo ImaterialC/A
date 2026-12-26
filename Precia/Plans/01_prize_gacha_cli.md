@@ -46,14 +46,25 @@ Keep the hashed root 30484 as the reference for its preview, frame, alpha and de
 
 The additional JP files lack XUnity suffixes. Use them for local alignment and preview checks only. Never borrow hashes from an English translation. The pairs were identified visually. Alignment accuracy remains unmeasured.
 
-### Proposed handling of uncertain matches
+## Review and approval
 
-If a plausible crop has weak evidence, show the candidate in the comparison with a warning and explain the weak evidence. The choice of whether to allow approval remains open. If no usable crop exists, report the failure without presenting a deployable result.
+**Plausible crop with low confidence.** Show the generated EN beside the original JP. Explain the uncertainty in the HTML and repeat the warning during `precia apply`. Allow the reviewer to explicitly accept that flagged result after visual inspection. Declining or cancelling leaves the destination untouched.
+
+**Failed alignment.** If no usable crop exists, explain the failure and block deployment. A title override only changes the layout. Approval of a warning cannot supply missing artwork, an incomplete crop or a missing filename suffix.
+
+**Proposed evidence.** Report how much visible artwork supports the match, how well details line up outside the search region, and whether a competing crop scored almost as well. Calibrate warnings with real pairs and deliberately mismatched examples before choosing thresholds. A close second match can justify a warning. A crop that leaves part of the repair area uncovered cannot produce a complete result.
+
+## Proposed input workflow
+
+The [CLI](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a432444a9a5c9ff3daf940bf3a3df9/src/precia/cli/main.py) currently prints a success message for every command. The [config loader](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a432444a9a5c9ff3daf940bf3a3df9/src/precia/config.py) requires Kyouka and truth state keys even for local work. The [example](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a432444a9a5c9ff3daf940bf3a3df9/config.example.json) points to `templates` and a sibling TL checkout. Neither path matches this setup.
+
+- Let `precia build` use the root pair and `Template/` from the editable checkout. For a different pair, accept `--banner` and `--art` together. Never combine one supplied path with half of the sample.
+- Resolve relative settings from the local config file. Store this machine's TL root in ignored `config.json` and require it only for deployment. Keep local generation independent of network availability.
+- Keep Kyouka truth refresh, discovery and candidate downloads behind a separate sync operation. A local build can consume files already on disk. A live integration would also need to handle missing assets, multiple candidates and the mismatch between banner and unit IDs.
 
 ## Open questions
 
-- Should a plausible but low-confidence crop be preview-only or eligible for approval after an explicit warning?
-- How should the default local inputs fit with Kyouka sync and discovery?
+- Should the first release take supplied local files only, find candidates in the local Kyouka cache, or include live sync and downloads?
 - What should apply do if the destination already contains a different PNG with the same name?
 
 ## Out of scope
