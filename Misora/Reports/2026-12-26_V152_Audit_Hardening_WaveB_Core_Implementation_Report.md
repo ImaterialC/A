@@ -90,3 +90,25 @@ Resolved the 2 production defects and 2 test-fixture errors reported in `2026-12
 - `.pyc` count: **106** (0 new `.pyc` files created)
 - Unverified / deferred to Chores Agent: full 43-suite CI, live Tk suites, N-4 symbol index regeneration, and release/commit/push in `D:\Misora-Editor`.
 
+---
+
+## Repair Handoff Note #2 (2026-12-26 — Live Windows Tk Blockers Resolved)
+
+Resolved the 2 remaining Live Windows Tk failures reported in `2026-12-26_V152_Audit_Hardening_WaveB_Verification_Report.md` (`b769ed0f45c352c618b4fa5ed16cd1a8c434c19e`) in `D:\Misora-Editor` (uncommitted worktree on `main@add947e1f0e2bfce991225615bcb275967094cca`):
+
+1. **`misora.py::_is_point_in_editor_workspace()` (`test_workspace_drop_choices_and_replace_undo` line 190):**
+   - **Observed live root cause:** On Windows, when unobstructed, `app.winfo_containing(center(app.v_paned))` hits `.!panedwindow.!frame2.!panedwindow.!frame.!frame6.!canvas.!frame.!frame.!panedwindow.!frame.!frame2.!text2` (whose `.master` chain passes through `app.v_paned`; sash hits return `app.v_paned` directly). When another OS window covers the drop point (reproduced directly via `root.lower(); root.update(); root.winfo_containing(cx, cy)` -> `None`), `winfo_containing()` returns `None`. Wave B's `saw_v_paned` default of `False` caused `hit is None` to return `False`, whereas `HEAD` returned `True`. Overlapping Tk `Toplevel`s return the `Toplevel` widget (`hit.winfo_toplevel() is not self`), not `None`.
+   - **Fix:** Kept the strict `saw_v_paned` ancestry walk (plus explicit `hit.winfo_toplevel() is not self` check) whenever `hit is not None`. When `hit is None`, reject `(sx, sy)` if it falls inside any mapped excluded dock (`left_frame`, `left_rail`, `right_rail`, `side_drawer`) or any mapped, non-withdrawn/non-iconic child `tk.Toplevel` (including nested `Toplevel`s), and otherwise return `True` based on the verified `v_paned` bounds.
+   - **Optional further hardening note:** If future WinDND tests run behind non-Tk windows while a real `Toplevel` overlaps inside a different monitor/DPI scale, comparing HWND z-order or calling `tk.call('winfo', 'containing', '-displayof', self, sx, sy)` wouldn't help for non-Tk occlusion; the explicit `hit is None` mapped-dock + nested-`Toplevel` rectangle check stays pure-Tk and cross-platform.
+2. **`tests/test_v15_track5_live_tk.py` (`test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor` line 250):**
+   - **Root cause:** After `Shift+Down` (`pointer=3`, `_selected_boxes={0, 1, 2, 3}`), plain `<Down>` moves the logical pointer to `4`, clears `_as_shift_cursor` and `_as_shift_range`, sets `_as_selection_anchor=4`, and preserves `{0, 1, 2, 3}` per `WISH-09`. Calling `focus_force()` on card 3 does not move the logical pointer or clear selections, so the next `<Shift-Down>` extends from `4 -> 5`, producing `{0, 1, 2, 3, 4, 5}`.
+   - **Fix:** Removed the contradicting `focus_force()`/`{3, 4}` expectation and tightened assertions to cover the full `AUD-13` + `WISH-09` contract: `Shift+Click` checkbox on card 2 while pointer=0 (`(0, {0, 1, 2})`, `_as_shift_cursor=2`), `<Shift-Down>` (`(3, {0, 1, 2, 3})`, `_as_shift_cursor=3`), plain `<Down>` (`pointer=4`, `_as_shift_cursor=None`, `_as_shift_range=None`, `_as_selection_anchor=4`, `_selected_boxes={0, 1, 2, 3}`), and subsequent `<Shift-Down>` (`(5, {0, 1, 2, 3, 4, 5})`, `_as_shift_range={4, 5}`, `_as_shift_cursor=5`).
+
+### Verification Run
+- Environment: Windows, `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning`
+- BOM-safe compile (`utf-8-sig` + `compile()`) on `misora.py` and `tests/test_v15_track5_live_tk.py`: **PASS**
+- Targeted Live Tk unittest (`tests.test_v15_track4_live_tk`, `tests.test_v15_track5_live_tk`): **16 tests run in 77.149s — OK (0 failures, 0 errors)**
+- `.pyc` count: **106** (0 new `.pyc` files created)
+- `assets/icons/**` and `ui/mixins/shell_integration.py`: untouched
+- Unverified / deferred to Chores Agent: full 10-module Live Tk batch re-run (or remaining 8 modules), N-4 symbol index regeneration, and release/commit/push in `D:\Misora-Editor`.
+
