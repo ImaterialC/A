@@ -5,7 +5,7 @@ Give translators a default CLI workflow to rebuild a Japanese PrizeGacha banner 
 ## In scope
 
 - Use the root sample `gacha_banner_30484 [5E6036A78A-7F37E127BA].png` and `still_unit_129531.png` through default paths. The banner and unit IDs differ.
-- Accept supplied local files and discover clean artwork in existing Kyouka downloads without network access.
+- Accept local files. Given a JP banner alone, search downloaded Kyouka artwork visually and offline. A character name, alias or artwork ID can narrow the search. All hints are optional.
 - Automatically find the crop and scale for each supplied PrizeGacha banner and matching clean artwork. Use 30484 as the first acceptance case. A fixed crop for that pair would miss the requirement.
 - Detect whether the PrizeGacha title belongs on the left or right. Let the operator override that choice while keeping artwork alignment automatic.
 - Match the JP framing with clean art and composite the English PrizeGacha layers from `Template/`. Check for visible Japanese lettering, seams, and misplaced overlays.
@@ -65,9 +65,11 @@ The [CLI](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a43
 | --- | --- |
 | `precia build` | Use the root 30484 and 129531 pair and `Template/` from the editable checkout. No cache needed. |
 | `precia build --banner <jp> --art <still>` | Use both files as supplied. Never silently substitute a cached copy. |
-| `precia build --banner <jp>` | Search downloaded Kyouka artwork. Keep the supplied JP pixels and filename. |
+| `precia build --banner <jp>` | Search downloaded Kyouka artwork visually. Keep the supplied JP pixels and filename. |
+| `precia build --banner <jp> --character "<name or alias>"` | Prioritize stills for matching characters and costume variants. |
+| `precia build --banner <jp> --art-id 129531` | Look for that artwork ID and verify the image fit. |
 
-Resolve relative Precia settings from the local config file. Store this machine's TL root in ignored `config.json` and require that root only for deployment. If discovery fails, show how to set the cache location or pass `--art`. Never fall back to the sample for a different banner.
+Resolve relative Precia settings from the local config file. Store this machine's TL root in ignored `config.json` and require that root for deployment. Name hints may also use its glossary when available. If discovery fails, show how to set the cache location or pass `--art`. Never fall back to the sample for a different banner.
 
 ### Finding clean artwork offline
 
@@ -75,15 +77,34 @@ Resolve relative Precia settings from the local config file. Store this machine'
 
 The local `a\bg\still_unit_bundleroot` tree contains 670 PNGs. Of these, 433 match `still_unit_<digits>.png` across 430 distinct filenames. Other files include masks and effects. Two copies of `still_unit_100761.png` have different sizes. The cached 129531 and the supplied still have identical SHA-256 digests.
 
-**Proposed search.** Let a Precia cache path override the Kyouka setting. Read only local files. Retain distinct files with the same basename and collapse identical copies by content. Do not infer the artwork ID from the banner number, unit ID or parent directory.
+**Automatic visual search with optional hints.** A banner alone is sufficient to start discovery. An explicit artwork file bypasses search and still goes through alignment.
 
-Compare visible JP artwork with small versions of candidate stills, then run full alignment on the strongest matches. Keep any reusable search data in Precia's `_work/`. Show the chosen source and ask for a selection when different candidates are close. A weak source match needs a choice before the reviewer judges crop quality. Search speed and ranking accuracy need measurement.
+**Proposed cache adapter.** Let a Precia cache path override the Kyouka setting. Read only local files. Retain distinct files with the same basename and collapse identical copies by content. Do not infer the artwork ID from the banner number, unit ID or parent directory.
 
-An exact artwork ID such as 129531 can narrow the search. [Kyouka's alias resolver](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/d3edce99ada37aa03d697eb14b4b87b9a8fe2535/src/cli.py#L1255-L1286) could also narrow candidates by character, but a name can refer to several variants and depends on local catalog coverage.
+**Proposed ranking.** Start with `still_unit_<digits>.png` files. The cache also has `unit_plate_129531.png`. Treat it as a separate asset family. A shared number does not establish that two files have the same crop. Exclude masks and effects.
+
+1. Use optional hints to prioritize candidates. For names and aliases, consult the local Canonical Glossary v4 manifest and relevant domains together with [Kyouka's offline alias resolver](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/d3edce99ada37aa03d697eb14b4b87b9a8fe2535/src/cli.py#L1255-L1286). Keep all plausible variants. If a hint cannot be resolved or yields no plausible fit, explain why and expand to the full local search.
+2. Compare visible JP details against reduced images at several scales and positions for both title sides. A whole-image comparison could miss a small crop. Keep reusable data under Precia's `_work/` and refresh entries when source files change.
+3. Run full alignment on the strongest candidates. Show a clear winner with its source path. If distinct files tie, show ranked choices and let the operator select one. Without an interactive terminal, report the choices and accept a rerun with `--art`. If no match is usable, request the matching still.
+
+Measure search time with and without a saved index. Check whether all three known stills reach the shortlist without hints and whether an incorrect hint can recover. These are future checks. No ranking or speed measurements are available yet.
+
+## Proposed deployment workflow
+
+Keep the candidate PNG, standalone HTML and a record of the inputs, title side, fit, warnings and output digest in a separate `output/<run>/` directory for each build. Embed the original and candidate in the HTML. A new build creates a new run.
+
+Use `precia apply <run>` to display the exact target, warnings and filename, verify the preview and PNG still match the run, and obtain explicit confirmation of visual review. Copy only the reviewed PNG. A changed candidate or preview requires a fresh review. Missing confirmation leaves the destination unchanged.
+
+The local `BannerGacha/PrizeGacha/` directory was empty at inspection. The parent contains 30476 and 30479. No 30484 PNG was found under `BannerGacha/`. If the exact hashed filename exists elsewhere in that tree, report its path and avoid silently creating a second copy or moving an existing translation.
+
+| File in the requested destination | Proposed result |
+| --- | --- |
+| Absent | Create the approved file after confirmation. |
+| Identical bytes | Report that the result is already installed. Leave it untouched. |
+| Different bytes under the same filename | Require explicit replacement approval. Save the old file outside the translation tree in the run directory, then replace it atomically. Cancel if backup fails or the destination changes during review. |
 
 ## Open questions
 
-- Should a banner alone trigger visual search, or should the operator supply an artwork ID or character hint first?
 - What should apply do if the destination already contains a different PNG with the same name?
 
 ## Out of scope
