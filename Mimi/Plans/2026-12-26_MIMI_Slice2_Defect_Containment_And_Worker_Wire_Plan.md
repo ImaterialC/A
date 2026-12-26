@@ -1,125 +1,83 @@
-# Mimi Slice 2 Implementation Plan — Defect Containment (#5) & Worker Wire Cleanup (#7)
+# Mimi Slice 2 — Tempered Technical Brief & Open Design Questions (`#5` Defect Containment + `#7` Worker Wire)
 
-- **Date:** 2026-12-26
-- **Status:** Ready for Execution (Derived directly from Approved Baseline v3.1 `ImaterialC/A@77a93c83` + Dual-AI Critique `ImaterialC/A@74066290`)
-- **Baseline Repo:** `ImaterialC/Leave-it-to-Mimi` `main` @ `df3d27d08c2ab8c49d22fa0f7f270428d941af09` (PR #35 `#6`, PR #36/#37 `#8`, PR #38 Slice 1 `#4` all merged)
-- **Frozen Slice 1 Control Baseline (`ImaterialC/A@4b68aacb`):** 4,525 ordinary slots (`275,198` JP chars) → **201 windows**, `1,169,692` wire bytes, `0` oversized singles; skill lane `0` pending.
-- **Delivery Policy (Zero Gatekeeping):** Once Chores Agent (Devin) confirms real-program smoke + `ruff` + full `pytest` + `git diff --check` are **100% GREEN**, Chores Agent commits, merges directly into `main`, and pushes `origin/main` in the same pass.
-
----
-
-## 1. Execution Split (Per Baseline v3.1: Host Readers First, Then Worker v2 + Wire + Retry)
-
-Slice 2 touches both the host DB/exporter/receipt pipeline and the standalone zero-import `ops/protocol.py` worker. Per Baseline v3.1 (*"Prove #5 host receipt and export recovery with fixtures, then enable worker v2 and #7 together. Land those readers first."*), Slice 2 executes in **two crisp, self-contained sub-waves**, each exiting 100% green on `main`:
-
-| Sub-Wave | Branch | Scope | Outcome on `main` |
-|---|---|---|---|
-| **Slice 2A** | `feat/slice2a-host-isolation-and-export` | Host Foundation: SQLite additive isolation ledger (`SCHEMA_VERSION = "2"`), Stage 1 provenance resolution + importer monotonic write guard, disposition-aware `importer.py` + `ops_receipt:v2` dual-read (`collector.py`, `agent_job.py`, `health.py`, `dashboard.py`, `reset.py`), hardened `validator.py` echo/collapse checks, single `operation_lock` in `auto_collect_apply`, and mixed-success `exporter.py`/`archiver.py` (pre-orphan `all_isolated`, blocked retirement, `prev_existed=false` metadata-only orphan, durable backups before manifest flush). | Host cleanly ingests both legacy v1 jobs and v2 mixed/all-isolated fixtures, never downgrades valid rows, never wipes `0_MasterDB/` on all-isolated exports, and proves exact undo/recovery. |
-| **Slice 2B** | `feat/slice2b-worker-v2-wire-and-retry` | Worker v2 & `#7` Wire + Stage 3 Retry: Single atomic `results/<hash>.json` slot namespace (`answer` / `hold` / `isolated`), `VALIDATOR_UNAVAILABLE` vs `VALIDATOR_REJECTED`, frozen-window collapse binding, mandatory pure `pending_batch` replay, `["rule",...]` suppression on same-type `step` + re-emit on `ptype` transition, compact `["sec",...]`, `#N` errors, mirrored standalone echo checks, `py -3.12 worker.py finish` + shorter `PROMPT.txt`/`AGENTS.md`, and `mimi retry-isolated` + launcher shortcut. | End-to-end live mixed-window & all-isolated execution, uninterrupted worker progression, compact wire savings, and 1-command targeted retry (`mimi retry-isolated`) verified on the 6-answer pre-rescue fixture (sparing all 549 resolved targets). |
+- **Date:** 2026-12-26 (Rev 2 — Re-tempered directly against `df3d27d0` source; pre-baked schemas/filenames removed so Smart Agent owns the cleanest implementation design in `/plan`)
+- **Status:** Tempered Lead Brief — ready for **Smart Agent `/plan`** to inspect local source/DBs, challenge assumptions, finalize the concrete Slice 2 implementation plan, and decide exact module/schema layout before coding.
+- **Baseline Repo:** `ImaterialC/Leave-it-to-Mimi` `main` @ `df3d27d08c2ab8c49d22fa0f7f270428d941af09` (PR #34 `#rescue`, PR #35 `#6`, PR #36/#37 `#8`, PR #38 Slice 1 `#4` all merged)
+- **Authoritative Upstream Contracts:**
+  - Approved Planning Baseline v3.1: `ImaterialC/A@77a93c83` (`Mimi/Plans/2026-12-26_MIMI_Overhaul_Implementation_Plan_Draft_v1.md`)
+  - Dual-AI Critique Synthesis: `ImaterialC/A@74066290` (`Mimi/Reviews/2026-12-26_MIMI_Overhaul_Baseline_v3_Dual_AI_Critique_Synthesis.md`)
+  - Frozen Slice 1 Control Baseline (`ImaterialC/A@4b68aacb`): 4,525 ordinary slots (`275,198` JP chars) → **201 windows**, `1,169,692` wire bytes, `0` oversized singles; skill lane `0` pending.
+- **Delivery Policy (Locked by Owner):**
+  - Chores Agent verification prompt is **NEVER** drafted before Smart Agent finishes coding and publishes its handoff report.
+  - Once Chores Agent confirms all verification gates are **100% GREEN**, Chores Agent commits, merges directly into `main`, and pushes `origin/main` (zero unnecessary PR gatekeeping).
 
 ---
 
-## 2. Sub-Wave 2A — Host Isolation, Receipts v2 & Mixed-Success Export
+## 1. Verified Current Code Surface at `df3d27d0` (Do Not Duplicate Existing Machinery)
 
-### 2A.1 Additive SQLite Isolation Ledger (`src/mimi/db/store.py`, `src/mimi/db/schema.sql`, `src/mimi/ops/isolation.py`)
-- **Keep `SCHEMA_VERSION = "2"` unchanged.**
-- Add an additive indexed table (`isolation_ledger`) plus a separately versioned `meta` marker (`isolation_ledger_schema_version = "1"`) installed transactionally on guarded writable `WorkspaceStore` init (validating expected columns/constraints if marker exists; treating marker-present + missing/incompatible table as corruption; pre-extension read-only DBs safely report empty/no ledger).
-- **Columns & uniqueness:**
-  - `case_id` (PK), `dispatch_id`, `workpack_id`, `target_type` (`ordinary` | `skill_group`), `target_id`, `source_sha256`, `effective_key_sha`, `submission_sha256`, `attempt_no`, `state` (`OPEN` | `RESERVED` | `RESOLVED` | `REVIEW`), `reason_code`, `reason_detail`, `prior_attempt_excerpt` (bounded, escaped untrusted data), `prior_attempt_sha256`, `prior_attempt_truncated` (0/1), `provenance_json`, `dependencies_json` (parent/rule/linked IDs), `retry_count`, `reserved_dispatch_id`, `resolution_note`, `created_at`, `updated_at`, `resolved_at`.
-  - Unique binding on `(dispatch_id, workpack_id, target_type, target_id, source_sha256, submission_sha256)` — reject duplicate identity with different content (never silent `INSERT OR IGNORE`).
-  - Indexes on `(state, target_type, target_id)`, `(state, effective_key_sha)`, and `(target_type, target_id, source_sha256)`.
-- **Selection exclusion (`src/mimi/workpack/splitter.py`, `src/mimi/db/store.py`):**
-  - Open ledger cases (`state IN ('OPEN', 'RESERVED', 'REVIEW')`) for current `source_sha256` are excluded from ordinary `auto-start` / `split_workpacks` selection even if the entry is `FLAGGED` or has no `translations` row, and exposed as a separate `open_isolations` count in delta/banner/dashboard.
+Directly verified against `ImaterialC/Leave-it-to-Mimi` (`9d5baefa`, `35655eef`, `e485bd2f`, `eec252f5`, `df3d27d0`):
 
-### 2A.2 Stage 1 Precedence & Monotonic Guard (`src/mimi/workpack/importer.py`, `src/mimi/ops/rescue.py`, `src/mimi/workpack/validator.py`)
-- **Hardened `_detect_wire_echo_leak()` (`src/mimi/workpack/validator.py`):**
-  - Match actual JSON array protocol grammar (wrapped, indented, escaped, or truncated prefixes): `"batch"`, `"rule"`, `"speakers"`, `"tok"`, `"glossary"`, `"section"`, `"sec"`, `"status"`, `"partial"`, `"ok"`, `"err"`, `"end"`, `"item"`, plus positive integer slot arrays `[1,"..."]`, `[1,"...",{}]`, `[1,{"jp":...}]`.
-  - **Remove the blanket `not jp.strip().startswith("[")` bypass** (so NGUI `[FF0000]...[-]` sources cannot sneak wire echoes through). Keep legitimate `[1]`, `[1, 2]`, `[Poison]`, NGUI color tags, and English brackets passing.
-- **Explicit Effective-Key Precedence Ladder (Highest First):**
-  1. Protected `APPROVED` or `origin='human'` (current `source_sha256`)
-  2. Reserved Glossary v4 binding in declared scope
-  3. Verified `global_masterdb`
-  4. Verified deterministic rendering (`ALL_DETERMINISTIC_ORIGINS`)
-  5. Other validated current-source `REVIEWED` translation
-  6. Validated fresh worker answer
-  7. Weaker `DRAFT`/`SEEDED` (guidance only, never wins export)
-- **Monotonic Per-Target Write Guard Inside `importer.py` Fan-Out:**
-  - Before EVERY target write (both normal upsert AND `FLAGGED` path inside linked-entry fan-out), check the live row under the same `BEGIN IMMEDIATE` transaction.
-  - **NEVER overwrite or downgrade any existing valid current-source `REVIEWED` or `APPROVED` row** (human OR machine). Record the failed/conflicting attempt in `isolation_ledger` without mutating the valid row; apply fresh answers/flags only to mutable targets (`UNTRANSLATED`, `STALE`, `DRAFT`, `FLAGGED`, or absent).
-- **Disposition-Aware v2 Import Path:**
-  - Accept v2 replies carrying both `translations` and `isolated` dispositions (allowing `translations == []` ONLY when a proven complete non-empty v2 pack accounts for every target via `isolated` / independent resolution; preserve legacy v1 empty-reply rejection).
-  - Run `isolation_ledger`, translation updates, and `ops_receipt:v2` writes inside **one `BEGIN IMMEDIATE` transaction** on the same SQLite connection (no nested transactions, no standalone committing `set_meta()` calls mid-commit).
-
-### 2A.3 Dual-Read `ops_receipt:v2` & Single `operation_lock` (`src/mimi/ops/{collector,agent_job,manifest,health,dashboard,reset,auto_flow}.py`)
-- **Single Per-Slot Worker Checkpoint Format (`agent_job.py`):**
-  - Recognize 3 mutually exclusive variants in `results/<hash>.json`: valid answer (`"en"`), explicit `"hold"`, and v2 `"isolated"` (`{"reason_code": ..., "reason": ..., "prior_attempt": ..., "prior_attempt_sha256": ..., "truncated": bool}`).
-  - A pack is **complete** for v2 collection when every frozen entry is accounted for as `answer` or `isolated` (with `0` holds and `0` missing slots). `hold` still blocks normal completion.
-- **`ops_receipt:v2` & `ops_partial_receipt:v2` (`collector.py`, `health.py`, `dashboard.py`, `reset.py`):**
-  - Dual-read v1 and v2 receipts by assignment/manifest version (`protocol_version`).
-  - v2 full receipt records versioned bindings, submission digest, and disjoint exhaustive per-target final outcomes (`accepted`, `isolated`, `independently_resolved`). Counts toward `all_done` so 1 isolated slot never traps a pack in permanent `PARTIAL`.
-  - Skill path: allow 0 `VERIFIED` groups when all groups in a v2 skill pack are cleanly isolated (no fake `VERIFIED` state, no blanket `skill_errors` abort); preserve skill journal before/after digest reconciliation.
-  - Reject `VALIDATOR_UNAVAILABLE` tooling failures cleanly without isolating entries.
-- **Single `operation_lock` & Recovery Order (`auto_flow.py:auto_collect_apply`):**
-  - Hold `manifest.operation_lock(cfg)` continuously across: `IN_PROGRESS` apply scan (block until `recover_interrupted_apply` finishes if pending) → skill journal reconciliation → collection → final materialization (permitting same closing run while pointer stays active) → `export_translations()` → final pointer release. (Eliminates the lock gap and removes the need for a separate pending-export-receipt file.)
-
-### 2A.4 Mixed-Success Export, Protected Single-Entry Files & Durable Undo (`src/mimi/xuat/{ownership,exporter,archiver}.py`)
-1. **Partition Attributable Failures Before Aggregate Validation:**
-   - Resolve `ownership.py` effective keys after expansion; isolate attributable conflicts/invalid rules/invalid entries into `isolation_ledger` and omit unresolved effective keys from the new export — **unless** an `APPROVED`/human or higher-rank valid authoritative sibling cleanly resolves the effective key. Recompute literal coverage after dropping any invalid runtime regex.
-2. **Pre-Orphan `all_isolated` Guard (`exporter.py`):**
-   - Check `all_isolated` (`plans == []` because all candidates were lost to isolation) **BEFORE** calling `compute_managed_orphans()`. Return `outcome="all_isolated"`, `applied=False`, stale-tree warning, zero disk writes, zero orphan pruning.
-   - Distinguish `clean_empty`, `ok`, `partial_success`, `all_isolated`, `blocked`, and `fatal` explicitly in `ExportResult.to_dict()`, CLI, JSON, and launcher.
-3. **Blocked Retirement & `prev_existed=false` Metadata-Only Orphans (`exporter.py`, `archiver.py`):**
-   - Compute intended removals independently of `compute_managed_orphans()`. If stricter `--min-status`, manual edit, or ownership guard prevents removing a previously published managed file whose sole key was isolated, **block the apply before any mutation** (`applied=False`, explicit paths/reasons; never silently return `applied=True`).
-   - If an orphan managed file is already missing on disk: block by default; under `--reconcile-missing`, emit a versioned metadata-only removal record (`prev_existed=false`, full prior DB metadata incl. `prev_updated_at`) so `managed_files` deletes cleanly during DB commit and `undo_run` restores only the DB row without fabricating a disk file.
-4. **Power-Loss Backup Durability (`exporter.py`, `archiver.py`):**
-   - Write all `prev_managed` and `removed_managed` backups via `_durable_write_bytes()` (flush + `os.fsync`) and verify backup digests **before** flushing the durable `IN_PROGRESS` manifest. Save `prev_updated_at` across updated, removed, and recreated records for exact undo DB parity.
-5. **Explicit Reporting:**
-   - Emit `Exported X | Auto-repaired Y | Isolated/Skipped Z` with separate target, unique-key, held, and file counts.
+1. **Partial Receipt & Local Assignment Infrastructure Already Exists (`manifest.py`, `collector.py`, `health.py`, `importer.py`):**
+   - PR 8B (`9d5baefa`) already implemented `PARTIAL_RECEIPT_PREFIX = "ops_partial_receipt:v1:"`, `validate_partial_receipt()`, `target_state(..., partial_target_states=...)`, `load_partial_receipts()`, and `.collected_packs.json` validation (`cleanup_pending`).
+   - PR 8C (`35655eef`) already implemented fail-closed Phase 2 `Assignment.from_local_state(..., verify_canonical=True)` + `assignment_sha256` verification in `importer.py` and `manifest.freeze()`.
+   - **Verified gap:** `importer.py` Phase 3 still computes `detect_batch_collapse()` over the submitted pack subset, rejects empty `translations`, and its failed-validation `FLAGGED` path uses `allow_overwrite_protected=False` (which protects `APPROVED`/`human` via `is_protected_translation()`, NOT non-human current-source `REVIEWED` rows). Meanwhile `agent_job.py` / `collector.py` only treat a pack as complete when `len(answers) == len(entries)`, so 1 auto-isolated slot would never close under v1 receipts.
+2. **Write-Ahead Apply & Crash-Resumable Undo Already Exists (`archiver.py`, `exporter.py`):**
+   - PR 8C (`35655eef`) already implemented `_plan_undo_actions()`, `_execute_undo_actions()`, `_apply_undo_db_updates()`, `UNDO_IN_PROGRESS`, and `recreated_managed_files` (with `prev_updated_at`).
+   - PR #35 (`eec252f5`) already added `_durable_write_bytes()` (`flush + os.fsync + os.replace + POSIX _fsync_dir`) used by `_atomic_write_json()`.
+   - **Verified gaps:**
+     - `exporter.py` writes `prev_managed`/`removed_managed` backups via non-fsyncing `_atomic_write_bytes()` before flushing the durable `IN_PROGRESS` manifest, and omits `prev_updated_at` on `updated_managed_files`/`removed_managed_files` (`_apply_undo_db_updates` substitutes `now`).
+     - `exporter.py` runs `compute_managed_orphans()` before checking an empty-due-to-isolation plan (`plans == []`), silently emits warnings instead of blocking when stricter `--min-status` preserves an unplanned single-entry file, and skips `removed_managed_files` when `--reconcile-missing` hits an already-absent orphan (leaving a stale `managed_files` DB row).
+3. **Wire-Echo Guard Already Exists (`validator.py` @ `e485bd2f`):**
+   - `_WIRE_ECHO_RE` currently only matches `tok|rule|batch|speakers|section|ok|err|end|item` and skips whenever `jp.strip().startswith("[")` — missing `"glossary"`, `"status"`, `"partial"`, `"sec"`, numeric slot rows `[1, ...]`, and allowing echoes on NGUI `[FF0000]...` sources.
+4. **Operation Locking in `auto_flow.py` (`auto_collect_apply`):**
+   - Currently acquires `manifest.operation_lock(cfg)` for collection + pointer release, releases the lock, and re-acquires it for final materialization + `export_translations()`.
 
 ---
 
-## 3. Sub-Wave 2B — Worker v2 Per-Slot Isolation, `#7` Wire Cleanup & `mimi retry-isolated`
+## 2. Settled Owner Decisions & Non-Negotiable Invariants
 
-### 3B.1 Worker Protocol v2 (`src/mimi/ops/protocol.py` — Strictly Zero `mimi.*` Imports)
-- **Single Atomic Per-Slot `results/<hash>.json` Writes:**
-  - In `_step_agent()`, validate the envelope/binding first (malformed envelope, wrong batch token, missing/duplicate/foreign slot IDs → exit `5`, zero writes).
-  - Split tooling errors (`VALIDATOR_UNAVAILABLE`: missing PowerShell/.NET, non-zero script crash, timeout, missing/duplicate case IDs) from entry rejections (`VALIDATOR_REJECTED`: attributable mismatch). On `VALIDATOR_UNAVAILABLE`, fail closed with exit `5` and zero slot writes.
-  - **Frozen-Window Collapse:** Run `detect_batch_collapse()` **once** on the original frozen window's eligible pairs (`>= 6` JP chars after markup removal) before filtering defective siblings; isolate the union of implicated slots; record collapse evidence in `pending_batch` and never re-run collapse on shrunk survivor subsets or replay.
-  - **Pure Mandatory `pending_batch` Replay:** Inspect `pending_batch` BEFORE `last_batch`, `batch`, `status`, `step`, `finish`, and collection. Persist payload digest, frozen membership, per-slot verdicts, canonical checkpoint hashes, collapse evidence, prior cursor, prior `ptype`, and count/byte deltas first; write valid + isolated + hold checkpoints atomically into `results/<hash>.json`; verify digests; then atomically advance cursor/ack and clear intent. On identical replay, reconstruct/complete missing files from recorded verdicts without ever re-running timed `.NET` checks. Reject altered payload bytes or foreign tokens while pending.
-  - On valid well-bound submission, return **exit `0`** with `valid`, `isolated`, `held`, `rem` counts + next batch (or completion), even when 100% of slots were isolated.
+### Owner Decisions (Locked)
+1. **Worker automatic isolation:** In a well-bound `worker.py step` submission, save all valid entries, isolate independently attributable defective slot(s) with bounded untrusted prior-attempt evidence and reason, and continue uninterrupted (exit `0`, returning counts + next batch or completion, even if all slots in the window were isolated). Explicit `@hold` stays held and blocks normal completion until resolved.
+2. **Mixed-success export omission:** Omit an unresolved/isolated effective key from the new export even if it was previously published — **strictly after resolving the full effective key first**, so a defective worker attempt against a valid current-source `APPROVED`/human (or valid current-source `REVIEWED`) row leaves the valid row intact and never unpublishes it.
+3. **Targeted retry:** `mimi retry-isolated` targets only genuinely open unresolved cases (including cases whose `translations` row is absent, per the 91-row finding on `data/mimi.db.pre_rescue_20261226T002636Z.bak`).
 
-### 3B.2 `#7` Wire & Prompt Bloat Cleanup (`src/mimi/ops/protocol.py`, `src/mimi/ops/agent_job.py`)
-- **Conditional `["rule", ...]` Emission:**
-  - Emit `["rule", ...]` ONLY on explicit `worker.py batch`, recovery, unknown prior `ptype`, or when `ptype` transitions (`ordinary` ↔ `skill_effects`). Suppress on steady-state same-type `step` turns (reserving byte budget so rule-bearing recovery of the identical frozen window still fits).
-- **Compact Wire Labels & Errors:**
-  - Replace verbose `["section", ...]` strings with allowlisted compact `["sec", "<tag>"]` labels and stderr item errors with `#N:` local slot aliases (retaining full entry IDs in host diagnostics).
-- **Mirrored Standalone Echo Detection:**
-  - Mirror `validator.py`'s hardened `_detect_wire_echo_leak()` (no `mimi.*` imports) before checkpoint persistence and after mechanical normalization, sharing parity fixtures with host tests.
-- **Local `py -3.12 worker.py finish` & Shortened `PROMPT.txt` / `AGENTS.md`:**
-  - Add `worker.py finish` resolving trusted assignment metadata (`run_id`, `worker_id`, `lane`, `project_root`), releasing `.worker.lock`, and invoking the bound host's `auto-collect-apply --dispatch-id <run> [--worker <id>] [--lane <lane>]` (never inferring latest job, never silently enabling `--finalize-partial`). Shorten `PROMPT.txt` and `AGENTS.md` around relative commands.
-
-### 3B.3 Stage 3 — `mimi retry-isolated` & Launcher Shortcut (`src/mimi/ops/retry_isolated.py`, `src/mimi/ops/auto_flow.py`, `src/mimi/cli.py`)
-- Add `mimi retry-isolated [--mode agent|zip|github|hybrid] [--category ...] [--max-packs N] [--dry-run] [--no-open]` plus a launcher menu shortcut when `open_isolations > 0`.
-- Under `operation_lock`:
-  1. Resolve `OPEN` ledger cases against live snapshot.
-  2. Auto-close cases already resolved independently (valid current-source `REVIEWED`/`APPROVED`).
-  3. Skip in-flight `RESERVED` cases; route protected conflicts and changed-source cases to explicit review / fresh selection.
-  4. Attempt safe Stage 1 mechanical repair first (zero AI tokens).
-  5. If zero eligible cases remain, return **exit `0`** with exact counts and create no job.
-  6. Otherwise atomically mark eligible cases `RESERVED`, pack ONLY those targets with their `reason_code` + bounded escaped `prior_attempt` (labeled untrusted data) + minimal context, deduplicating compatible linked requests. Never auto-loop on repeat failure.
-- Verify on a disposable copy of the 6-answer pre-rescue fixture (`data/mimi.db.pre_rescue_20261226T002636Z.bak`) that all 549 resolved targets are spared and at most the remaining open targets are queued.
+### Hard Invariants
+- **Python 3.12 stdlib-only runtime**; **`src/mimi/ops/protocol.py` MUST retain zero `mimi.*` imports**.
+- **`SCHEMA_VERSION = "2"` preserved** (any SQLite ledger extension must be strictly additive with its own compatibility/extension guard so pre-extension read-only inspection does not break and corruption fails closed).
+- **Backward compatibility:** Existing v1 dispatches/assignments/receipts must remain readable and replayable unchanged.
+- **Failure-boundary separation:**
+  - `VALIDATOR_UNAVAILABLE` (missing PowerShell/.NET, process failure, timeout, malformed/incomplete validator output) MUST fail closed (exit `5`, batch stays pending, zero isolations).
+  - Malformed envelope, wrong/stale batch token, missing/duplicate/foreign slot ID MUST reject the submission before any write (exit `5`).
+  - `VALIDATOR_REJECTED` / attributable bad English / wire echo / frozen-window collapse → isolate ONLY attributable slot(s) and continue.
+- **Pure crash-recovery replay:** Crash between `pending_batch` intent, `k`-of-`N` slot writes, and cursor advance MUST recover purely from recorded verdicts without re-running timed validators (e.g. 250ms `.NET` checks) or mutating verdicts on identical replay.
+- **Frozen-window collapse:** `detect_batch_collapse()` runs once on the original frozen window's eligible pairs before filtering defective siblings — never re-judged on a shrunk survivor subset.
+- **Zero-empty-wipe & durable undo:** An all-isolated export MUST return `applied=False` (`all_isolated`) BEFORE orphan pruning (never deleting existing `0_MasterDB/` files); blocked single-entry file retirement MUST fail closed before mutation; backups MUST be durably flushed before the `IN_PROGRESS` manifest.
+- **Wire cleanup (`#7`):** Suppress `["rule", ...]` ONLY on uninterrupted same-type `step` turns (always emit on `batch`, recovery, unknown prior type, and any `ordinary` ↔ `skill_effects` transition); mirror hardened wire-echo detection in both `validator.py` and standalone `protocol.py`; shorten `PROMPT.txt`/`AGENTS.md` around `py -3.12 worker.py finish` (bound to trusted assignment metadata, releasing `.worker.lock` before invoking `auto-collect-apply`).
 
 ---
 
-## 4. Verification & Auto-Merge Gates (Chores / Devin)
+## 3. Open Design Questions for Smart Agent `/plan` (Your Judgment & Pushback Wanted)
 
-For BOTH **Slice 2A** and **Slice 2B**, Chores Agent runs:
-1. Real-program / fault-injection verification on disposable DBs (zero mutations to live `data/mimi.db`, `master_cdb_derived.db`, or `PriconneRe-TL`):
-   - **2A:** Mixed 99+1 & 0+N v2 collection; 1 bad rep linked to `APPROVED` human + `REVIEWED` machine + `DRAFT` + absent row; all-isolated export returns `applied=False` with all 411 managed files untouched; single-entry managed file omission + protected-file block + `--reconcile-missing` absent-orphan metadata cleanup + exact `undo_run` / `recover_interrupted_apply` DB+disk parity; durable backup fsync before `IN_PROGRESS` manifest; v1 legacy job replay unchanged.
-   - **2B:** Live worker `batch`/`step` mixed 29+1 & 0+N isolation (exit 0), `VALIDATOR_UNAVAILABLE` (exit 5, 0 writes), frozen 3-of-10 vs 3-of-6 collapse stability, crash-after-intent / crash-after-k-writes pure replay without re-running `.NET`, `["rule",...]` suppression & `ptype` switch re-emit, mirrored wire-echo rejection (incl. NGUI `[FF0000]` source), `worker.py finish`, and `mimi retry-isolated` on disposable 6-answer fixture.
-2. Static & full regression gates:
-   - `py -3.12 -m ruff check --no-cache <changed src & test files>` (exit 0)
-   - `py -3.12 -m pytest -q --tb=short` (full suite PASS)
-   - `git diff --check` (exit 0)
-   - Verify `src/mimi/ops/protocol.py` retains zero `mimi.*` imports and `SCHEMA_VERSION == "2"`.
-3. **Auto-Merge on GREEN:** Stage intended files → commit on feature branch → fast-forward/merge into `main` → push `origin/main` → publish verification report to `ImaterialC/A` `main`.
+Rather than pre-baking internal schemas or module splits, evaluate these concrete design choices against the real local codebase and propose the cleanest, leanest plan:
+
+1. **Single PR vs. Two-Step Split (2A Host First → 2B Worker v2 + `#7` Wire + `retry-isolated`):**
+   - Baseline v3.1 recommends landing host readers/receipts/ledger/export recovery before enabling worker v2 isolation + `#7` wire. Confirm whether a 2-step split (2A → 2B) is the cleanest boundary or if any tight coupling (e.g., `protocol.py` checkpoint schema constants shared with `agent_job.py` / `collector.py` / `health.py`) argues for a slightly different split.
+2. **Additive SQLite Ledger Layout vs. `meta` + Extension Table:**
+   - What is the minimal, cleanest schema and extension-marker design under `SCHEMA_VERSION = "2"` so `importer.py`, `rescue.py`, `splitter.py`, `exporter.py`, `retry-isolated`, and read-only `health.py`/`mine-patterns` all share one authoritative transaction boundary without bloating `store.py` or breaking older read-only paths?
+3. **Worker `results/<hash>.json` Single-Namespace Contract & `pending_batch` Pure Replay:**
+   - Check `protocol.py`'s existing `_step_agent()`, `_scan_agent_index()`, `pending_batch`, `last_batch`, `.worker.counts.json`, and 256 KiB cache / 512 KiB checkpoint limits. What is the cleanest minimal v2 slot payload (`answer` | `hold` | `isolated`) and `pending_batch` intent structure that guarantees pure crash-recovery replay without risking oversized intents?
+4. **Host Collapse Verification Without Re-Running on Subsets:**
+   - When `worker.py step` spans multiple packs in one turn window and records frozen-window collapse evidence, what is the lightest way for `collector.py` / `importer.py` to independently verify it without breaking pack-level receipts (`ops_receipt:v2`) or ZIP/GitHub lanes?
+5. **Single `operation_lock` Scope in `auto_collect_apply` + Interrupted-Apply Recovery Order:**
+   - Trace `auto_flow.py:auto_collect_apply` -> `collector.collect()` -> `materialize_literals()` -> `export_translations()` -> `wizard.release()` to confirm there are no recursive lock acquisitions or unintended side effects on scoped (`--worker`/`--lane`) vs. full collections.
+6. **Mixed-Success Export vs. Existing `export_translations()` Preflight & `undo_run`:**
+   - Confirm how `exporter.py` and `archiver.py` should represent `prev_existed=false` metadata-only orphan removals (`--reconcile-missing`) and blocked single-entry retirements (stricter `--min-status` or manual edits) with minimal diff while keeping legacy manifests 100% recoverable.
+7. **`mimi retry-isolated` & Stage 1 Auto-Repair Boundary:**
+   - Confirm exact shared helpers with `ops/rescue.py`, how `retry-isolated` handles ordinary vs. skill targets (and absent `translations` rows like the 91 targets in the pre-rescue backup), and how reservation cleanup works if a retry dispatch is closed/abandoned.
+
+---
+
+## 4. Expected Verification Evidence (To Be Scoped After Implementation Handoff)
+
+- Smart Agent stops after finalizing the Slice 2 plan in `/plan` (read-only) — no coding until approved.
+- During subsequent implementation, Smart Agent stops after coding + `py_compile` + its concise handoff report; **Chores Agent's verification prompt will be drafted strictly from Smart Agent's actual handoff report** (with auto-merge to `main` on GREEN).
