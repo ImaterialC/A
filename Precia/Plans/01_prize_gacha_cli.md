@@ -5,6 +5,7 @@ Give translators a default CLI workflow to rebuild a Japanese PrizeGacha banner 
 ## In scope
 
 - Use the root sample `gacha_banner_30484 [5E6036A78A-7F37E127BA].png` and `still_unit_129531.png` through default paths. The banner and unit IDs differ.
+- Accept supplied local files and discover clean artwork in existing Kyouka downloads without network access.
 - Automatically find the crop and scale for each supplied PrizeGacha banner and matching clean artwork. Use 30484 as the first acceptance case. A fixed crop for that pair would miss the requirement.
 - Detect whether the PrizeGacha title belongs on the left or right. Let the operator override that choice while keeping artwork alignment automatic.
 - Match the JP framing with clean art and composite the English PrizeGacha layers from `Template/`. Check for visible Japanese lettering, seams, and misplaced overlays.
@@ -58,15 +59,33 @@ The additional JP files lack XUnity suffixes. Use them for local alignment and p
 
 The [CLI](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a432444a9a5c9ff3daf940bf3a3df9/src/precia/cli/main.py) currently prints a success message for every command. The [config loader](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a432444a9a5c9ff3daf940bf3a3df9/src/precia/config.py) requires Kyouka and truth state keys even for local work. The [example](https://github.com/ImaterialC/Precia-banner-printer/blob/7361935a55a432444a9a5c9ff3daf940bf3a3df9/config.example.json) points to `templates` and a sibling TL checkout. Neither path matches this setup.
 
-- Let `precia build` use the root pair and `Template/` from the editable checkout. For a different pair, accept `--banner` and `--art` together. Never combine one supplied path with half of the sample.
-- Resolve relative settings from the local config file. Store this machine's TL root in ignored `config.json` and require it only for deployment. Keep local generation independent of network availability.
-- Keep Kyouka truth refresh, discovery and candidate downloads behind a separate sync operation. A local build can consume files already on disk. A live integration would also need to handle missing assets, multiple candidates and the mismatch between banner and unit IDs.
+### Default paths and explicit files
+
+| Proposed input | Source of artwork |
+| --- | --- |
+| `precia build` | Use the root 30484 and 129531 pair and `Template/` from the editable checkout. No cache needed. |
+| `precia build --banner <jp> --art <still>` | Use both files as supplied. Never silently substitute a cached copy. |
+| `precia build --banner <jp>` | Search downloaded Kyouka artwork. Keep the supplied JP pixels and filename. |
+
+Resolve relative Precia settings from the local config file. Store this machine's TL root in ignored `config.json` and require that root only for deployment. If discovery fails, show how to set the cache location or pass `--art`. Never fall back to the sample for a different banner.
+
+### Finding clean artwork offline
+
+**Local evidence.** The installed Kyouka checkout at `d3edce9` uses `kyouka_config.json` with `output_dir` set to `D:\CDN` and nested extraction enabled. [Kyouka's path resolver](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/d3edce99ada37aa03d697eb14b4b87b9a8fe2535/src/config.py#L341-L347) anchors relative output paths at its application directory.
+
+The local `a\bg\still_unit_bundleroot` tree contains 670 PNGs. Of these, 433 match `still_unit_<digits>.png` across 430 distinct filenames. Other files include masks and effects. Two copies of `still_unit_100761.png` have different sizes. The cached 129531 and the supplied still have identical SHA-256 digests.
+
+**Proposed search.** Let a Precia cache path override the Kyouka setting. Read only local files. Retain distinct files with the same basename and collapse identical copies by content. Do not infer the artwork ID from the banner number, unit ID or parent directory.
+
+Compare visible JP artwork with small versions of candidate stills, then run full alignment on the strongest matches. Keep any reusable search data in Precia's `_work/`. Show the chosen source and ask for a selection when different candidates are close. A weak source match needs a choice before the reviewer judges crop quality. Search speed and ranking accuracy need measurement.
+
+An exact artwork ID such as 129531 can narrow the search. [Kyouka's alias resolver](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/d3edce99ada37aa03d697eb14b4b87b9a8fe2535/src/cli.py#L1255-L1286) could also narrow candidates by character, but a name can refer to several variants and depends on local catalog coverage.
 
 ## Open questions
 
-- Should the first release take supplied local files only, find candidates in the local Kyouka cache, or include live sync and downloads?
+- Should a banner alone trigger visual search, or should the operator supply an artwork ID or character hint first?
 - What should apply do if the destination already contains a different PNG with the same name?
 
 ## Out of scope
 
-Drag-and-drop, additional banner types, and automatic banner type detection are for later releases.
+Live Kyouka truth refresh, network discovery and downloads belong to a later sync workflow. Drag-and-drop, additional banner types and automatic banner type detection are also for later releases.
