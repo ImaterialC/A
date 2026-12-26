@@ -2,7 +2,7 @@
 
 Mimi should send only unresolved language to translators and publish every valid translation even when a few entries fail. Boss text is the largest measured part of the remaining queue. Two enemy comment fields account for **61% of the projected ordinary source characters** after existing deferrals.
 
-**Owner decision.** When one translation fails in an otherwise valid submission, `worker.py step` saves the valid entries, isolates the defective one and continues. Corrections belong in `mimi retry-isolated`. The implementation choices below are proposals for review.
+**Owner decisions.** In a valid submission, `worker.py step` saves good entries, isolates defects and continues. A mixed-success export omits isolated keys even if they were published before. `mimi retry-isolated` targets the unresolved cases. The remaining design is proposed for review.
 
 ## In scope
 
@@ -31,7 +31,7 @@ Use these slices as review boundaries. Assign PR numbers when branches exist. Ru
 | 2. Contain defects | Define #5 outcomes, receipt version, isolation ledger and export policy before changing worker success. Add #7 echo prevention and compact presentation against that contract. | Replay old jobs unchanged. Prove a mixed window survives collection, export, failure and retry without duplicate work. |
 | 3. Prove generation | Share the #1 validation envelope and #2 atom reader. Port existing rules without expanding coverage, then add one measured family at a time. Feed the same recognizers back into #4. | Diff every changed key, prove zero unexplained regressions, evaluate misses and negative scope. |
 | 4. Reduce boss traffic | Shadow-run #3 on frozen parents, then enable exact reuse. Admit typed slots only after a separate review. Requires slices 2 and 3. | Full parents alone reach export. Show net byte and turn savings after all overhead and verify Rev 4. |
-| 5. Tune and release | Replay #7 window sizes on the resulting mix, finish cross-lane recovery and compare against slice 1. | Demonstrate less residual work, no lost valid keys, successful rollback and independently reviewed gates before a paid run. |
+| 5. Tune and release | Replay #7 window sizes on the resulting mix, finish cross-lane recovery and compare against slice 1. | Demonstrate less residual work, no lost unrelated valid keys, successful rollback and independently reviewed gates before a paid run. |
 
 Putting recovery last, as in v2, leaves new generators exposed to global export failure. Putting all five classes into a new framework first delays the highest-value experiment. Keep existing functions and add a shared contract around them. The miner can start with raw counts and a small mask vocabulary before the lexicon is complete.
 
@@ -125,6 +125,21 @@ Detect wire echoes before and after normalization. Permit only reversible, valid
 - Make the isolation ledger authoritative. Include stable target type/ID, source and effective key hashes, parent or rule dependencies, scope, provenance, reason, prior attempt, retry count, timestamps and state. Use FLAGGED only on eligible mutable rows. Retain history across retries. Exclude open cases from ordinary auto-selection even if FLAGGED or absent. Promote to resolved only after validated replacement or verified independent resolution.
 - Change `xuat/ownership.py` conflict handling and `xuat/exporter.py` aggregate validation to partition candidates before publication. Recompute coverage after removing invalid rules, so a rejected regex cannot hide valid literals. Resolve final key collisions across files after expansion. Publish a complete staged managed tree with checked manifest, diff, recoverable swap and rollback. Recheck the dispatch generation when `auto_flow.py` releases the pointer before export. Save a pending export receipt so publication can resume without another import or paid job.
 - Report `Exported X | Auto-repaired Y | Isolated/Skipped Z` with separate target, unique-key, held and file counts. Distinguish clean empty, partial success, all isolated and fatal outcomes in CLI, JSON and launcher. With all candidates isolated, propose a warning, zero new writes to the output tree and no orphan pruning. Flag the prior tree as unchanged and potentially stale. Never claim it represents the new snapshot.
+
+### Mixed-success export and recovery
+
+**Owner decision.** Omit the isolated effective key from the new export even when a previously published translation exists. Record the prior file, key, reason and removal in the export diff. Keep the case open for `mimi retry-isolated`. Preserve all unrelated valid keys.
+
+Apply this rule to the full managed rebuild. An all-isolated worker window can still feed a mixed export if other valid keys exist. Evaluate the output after resolving shared ownership and expanding templates. Check the staged files and effective map for accidental reintroduction from a sibling, prior manifest or cached translation.
+
+| Case | Required result |
+|---|---|
+| One of two keys fails | Publish the valid key. Omit the isolated key, including its previous English. Count one removal if it was published. |
+| The only key in one file fails, other files have valid keys | Remove the now-empty file from the new managed manifest and retire its verified prior copy under the usual safeguards. Report the file and key separately. |
+| A local edit, stricter status threshold or ownership guard prevents retirement | Preserve the protected file. Surface a blocked publication and leave a recoverable receipt. Never claim the old key was removed. |
+| Retry succeeds | Restore only the validated replacement in the next export. Verify one effective key and no duplicate work on replay. |
+
+Two of the 411 managed files each contain a single entry. Exercise both file shapes against `xuat/exporter.py:compute_managed_orphans` and the effective map. The proposed no-write policy above applies only when the entire export has zero valid candidates because of isolation.
 
 ### Stage 3 · Retry only what is still open
 
@@ -246,8 +261,4 @@ The seven HEAD blobs total **382,841,987 bytes**. Removing them from 585,543,662
 
 **Fault injection on disposable copies** must cover ordinary and skill workers, agent, ZIP and GitHub collection, mixed and all-bad windows, explicit holds, lost acknowledgments, duplicate submissions, crash between file and DB writes, stale source, concurrent human edit, invalid rule, occupied output and interrupted apply. Verify deep checks, backup restore and exact undo. No hidden retries, lost targets, silent drops or changed protected files.
 
-**Release by family.** Compare against frozen outputs with generation off, then shadow-run and canary one family. Account for every added, changed, retained and removed effective key. Require zero leaks, no lost valid coverage and measured net benefit. On regression disable the affected generator, invalidate its coverage, return unresolved work to its proper queue and restore the last verified manifest if needed. Keep readers for outstanding job versions until those jobs close. Re-run the full census after source, schema or glossary drift.
-
-## Open questions
-
-**Previously published literals in a mixed-success export.** Two of the 411 managed files each contain a single entry. If that entry is isolated, normal orphan pruning can remove the entire file. The proposed default is to omit the isolated key from a successful mixed rebuild, record the removal explicitly and apply the normal managed-file safeguards. An alternative retains the previous English only if the same source, ownership, current rules and final validation independently pass. Both choices keep the defect visible and forbid carrying forward stale or conflicting output. Preserve unrelated valid entries in either case.
+**Release by family.** Compare against frozen outputs with generation off, then shadow-run and canary one family. Account for every added, changed, retained and removed effective key. Require zero leaks, no lost unrelated valid coverage and measured net benefit. On regression disable the affected generator, invalidate its coverage, return unresolved work to its proper queue and restore the last verified manifest if needed. Keep readers for outstanding job versions until those jobs close. Re-run the full census after source, schema or glossary drift.
