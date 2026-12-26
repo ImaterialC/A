@@ -1,8 +1,10 @@
-# Mimi Master Overhaul — Implementation blueprint, draft v3
+# Mimi Master Overhaul — Approved implementation planning baseline v3
 
 Mimi should send only unresolved language to translators and publish every valid translation even when a few entries fail. Boss text is the largest measured part of the remaining queue. Two enemy comment fields account for **61% of the projected ordinary source characters** after existing deferrals.
 
-**Owner decisions.** In a valid submission, `worker.py step` saves good entries, isolates defects and continues. A mixed-success export omits isolated keys even if they were published before. `mimi retry-isolated` targets the unresolved cases. The remaining design is proposed for review.
+**Approval.** The owner approved [Draft v3](https://github.com/ImaterialC/A/blob/d36dd8f6d654286a04369ee2f3e06f775899d162/Mimi/Plans/2026-12-26_MIMI_Overhaul_Implementation_Plan_Draft_v1.md) as the planning baseline only. Implementation requires a separate request. The reviews and verification gates below remain outstanding.
+
+**Owner decisions.** In a valid submission, `worker.py step` saves good entries, isolates defects and continues. A mixed-success export omits isolated keys even if they were published before. `mimi retry-isolated` targets the unresolved cases.
 
 ## In scope
 
@@ -21,7 +23,7 @@ Mimi should send only unresolved language to translators and publish every valid
 
 PR #34 already added rescue, host wire detection, shared literal skips and Shadow chain rules. PR #35 closed #6, including scoped finalize protection, deep cache bypass, strict decoding, durable archive writes and schema fingerprinting. Keep those regressions covered. No reopening #6, automatic production dispatch, edits to upstream data or Git history rewrite are included.
 
-## Proposed sequence and release gates
+## Planned sequence and release gates
 
 Use these slices as review boundaries. Assign PR numbers when branches exist. Run the high and critical planning reviews below before coding the affected slices.
 
@@ -251,7 +253,7 @@ The seven HEAD blobs total **382,841,987 bytes**. Removing them from 585,543,662
 
 ## Slice 5 · Evidence required to release
 
-**Planning status.** This draft records read-only corpus measurements, code tracing and adversarial design checks. It does not establish actual token savings, production safety, independent cross-model sign-off or client compatibility. No pipeline, updater, live write, .NET suite or client test ran for this plan.
+**Evidence limits.** This plan records read-only corpus measurements, code tracing and adversarial design checks. It does not establish actual token savings, production safety, independent cross-model sign-off or client compatibility. No pipeline, updater, live write, .NET suite or client test ran for this plan.
 
 | Review | Required evidence |
 |---|---|
