@@ -23,3 +23,9 @@ One `py -3.12 -m py_compile` invocation across all six files passed (exit 0). Ru
 ## Remaining Chores
 
 Run the checklist, existing suites and scoped lint. Update GUI usage docs, include all six source files in the reviewed change, open the PR and verify CI on its head. Leave the version and bump ledger to automation.
+
+## SourcePickerRow follow-up
+
+- **Changes** — In the same uncommitted worktree, `gui/widgets.py` routes local and CDN edits through `_on_text_changed(str)`, which emits the zero-argument `changed()`. Programmatic population still blocks signals. In `gui/main_window.py`, settings edits now explicitly mark JP sources unchecked while preserving a relevant repair.
+- **Test Focus** — Recheck the [reported failure](2026-12-27-jp-sync-pr3-verification-merge.md) in `test_jp_sync_gui_lifecycle_and_recovery` offscreen. Confirm A→B→A discards the delayed result, then check local, CDN and launcher edits. If call counts race, wait for entry into the mock before asserting counts. Worker allocation precedes thread execution.
+- **Remaining Chores** — Python 3.12 py_compile passed once for both edited modules. Runtime remains unverified after this fix. Preserve the existing README and smoke test edits, rerun targeted and full verification, review lint and docs, then resume PR and CI work.
