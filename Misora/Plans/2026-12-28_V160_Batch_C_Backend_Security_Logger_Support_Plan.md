@@ -1,80 +1,73 @@
-# Implementation Plan — `v1.6.0` Batch C: Backend Security, XUAT Cleanup, MTL, ATLAS, Search, Logger & Support (Segments 8 & 10)
+# Tempered Execution Plan — `v1.6.0` Batch C: Backend Security, XUAT Cleanup, MTL, ATLAS, Search, Logger & Support (Segments 8 & 10)
 
-- **Branch / Worktree:** Continue on existing `release/v160-audit-remediation` (`D:\Misora-Editor-v160`) immediately on top of Batch B's local checkpoint commit.
-- **Testing Mode:** **NO test authoring, NO full test run, NO push, NO N-4 index regen in this batch.** Run ONLY BOM-safe UTF-8-SIG compile on touched files + fresh-process Rule 22 check, then create **1 local checkpoint commit** (`fix(v1.6.0): batch C — Backend security, XUAT cleanup, MTL, ATLAS, search & logger`).
-
----
-
-## 1. Exact File Scope (10 Files Only)
-
-1. `core/xuat_cleanup.py`
-2. `core/mtl_engine.py`
-3. `core/ngui_tags.py` *(strict marker validation helper for `MTLEngine`)*
-4. `core/mtl_plugins/atlas_supervisor.py`
-5. `core/search_engine.py`
-6. `core/ai_prompt_presets.py`
-7. `core/logger.py`
-8. `core/win_clipboard.py`
-9. `core/boot_guard.py`
-10. `tools/generate_symbol_index.py` & `misora_console.bat`
-
-*(DO NOT touch `core/xunity_sync.py` `escape_xuat_value` / `core/xuat_index.py` `unescape_xuat_value` — Qwen Seg 8 P1-1 was a confirmed false positive; `MAP-063` parity is intentional and verified!)*
+- **Status:** TEMPERED & EXECUTION-READY (v2 — Incorporates Full Qwen Seg 10 Audit + `MAP-063` Protection)
+- **Branch / Worktree:** Continue on `release/v160-audit-remediation` (`D:\Misora-Editor-v160`) right on top of Batch B's local checkpoint commit.
+- **Batch Rules:** Production fixes ONLY. NO test authoring, NO full test run, NO `__init__.py` bump, NO `Audit_2026-12-27/` deletion, NO N-4 regen, NO push. End with BOM-safe compile + fresh-process Rule 22 + 1 local checkpoint commit `fix(v1.6.0): batch C — Backend security, XUAT cleanup, MTL, ATLAS, search & logger`.
 
 ---
 
-## 2. Detailed Line-Level Changes & Invariants
+## 1. Exact File Scope (11 Files)
+`core/xuat_cleanup.py`, `core/mtl_engine.py`, `core/ngui_tags.py`, `core/mtl_plugins/atlas_supervisor.py`, `core/search_engine.py`, `core/ai_prompt_presets.py`, `core/logger.py`, `core/win_clipboard.py`, `core/boot_guard.py`, `tools/generate_symbol_index.py`, `misora_console.bat`.
 
-### C1. XUAT Cleanup Security & Fidelity (`Seg 8` — `core/xuat_cleanup.py`)
-- **CRITICAL — Parent-directory symlink TOCTOU guard (`S8-XUAT-001` / `SEG8-01`, P1, `:704-738, 945-967, 1065-1097`):**
-  - Before reading the source file at preflight (`:945-967`) AND again immediately before replacement (`:1065-1097` and inside `_atomic_write_verified_bytes()`), call `assert_no_reparse_in_path(abs_path, must_exist=True)` (from `.story_files`) AND verify that `abs_path.resolve(strict=True)` stays inside one of the validated XUAT roots passed to `execute_cleanup()`!
-  - On POSIX, open the parent directory with `O_RDONLY | O_DIRECTORY | O_NOFOLLOW` (via `os.open`) and verify `os.path.samestat(os.fstat(dir_fd), os.lstat(target_path.parent))` and `os.lstat(target_path)` is a regular non-symlink file before writing/replacing (or perform `dir_fd`-anchored `os.replace(tmp_name, target_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)` on POSIX!). On Windows, re-verify `assert_no_reparse_in_path` + `resolve().is_relative_to(root)` + `st_ino`/`st_dev` immediately prior to `os.replace()`.
-- **Preserve per-line EOLs in per-source archive (`P2-7`, `:394` area):**
-  - Archive original `(line, eol)` pairs verbatim instead of joining bare bodies with single `src_nl` so mixed-EOL files preserve exact line endings in `.xuat.old` archives.
+**DO NOT TOUCH:** `core/xunity_sync.py` or `core/xuat_index.py` (`MAP-063` backslash parity is verified intentional and passing).
+
+---
+
+## 2. Surgical Line-by-Line Specifications & Existing-Test Guardrails
+
+### C1. XUAT Cleanup Security & Archive Fidelity (`Seg 8` — `core/xuat_cleanup.py`)
+1. **CRITICAL — Close parent-symlink TOCTOU (`S8-XUAT-001` / `SEG8-01`, P1, `:704-738, 945-967, 1065-1097`):**
+   - Pass validated `allowed_roots` (normalized absolute paths from `execute_cleanup` / preflight roots) into both preflight reads AND `_atomic_write_verified_bytes()`.
+   - Before reading at preflight (`:945-967`), verify `assert_no_reparse_in_path(abs_src, must_exist=True)` AND `abs_src.resolve(strict=True).is_relative_to(root_resolved)` for at least one allowed root.
+   - Inside `_atomic_write_verified_bytes()` (`:704-738`) and commit verification (`:1065-1097`):
+     - Re-run `assert_no_reparse_in_path(abs_src, must_exist=True)` and root-containment check right before staging AND right before replace.
+     - On POSIX (`hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW")`): open `dir_fd = os.open(abs_src.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)`, verify `os.path.samestat(os.fstat(dir_fd), os.lstat(abs_src.parent))`, verify `os.lstat(abs_src.name, dir_fd=dir_fd)` is a regular non-symlink file, create/fsync the temp file inside `dir_fd` (`os.open(..., dir_fd=dir_fd)`), and perform `os.replace(tmp_name, abs_src.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)`! This makes parent-directory symlink substitution **impossible** even between check and replace!
+     - On Windows (`os.name == "nt"`): re-verify `assert_no_reparse_in_path(abs_src, must_exist=True)`, `abs_src.resolve(strict=True).is_relative_to(root_resolved)`, and `(st_dev, st_ino)` identity immediately before `os.replace()`.
+2. **Preserve mixed per-line EOLs in per-source archive (`P2-7`, `:394` area):**
+   - Store original `(line, eol)` pairs in `_write_per_source_archive()` and re-emit verbatim `"".join(f"{line}{eol}" for line, eol in pairs)` instead of `src_nl.join(...)` so mixed-EOL files are archived byte-faithfully.
 
 ### C2. Generic MTL Tag Marker Integrity (`Seg 8` — `core/mtl_engine.py`, `core/ngui_tags.py`)
-- **CRITICAL — Fail closed on missing, duplicated, or reordered markers (`S8-MTL-001`, P1, `mtl_engine.py:399-403`, `ngui_tags.py:158-167`):**
-  - Add an opt-in strict check method or parameter `TagMasker.unmask(text, tag_map, *, strict: bool = False)` (default `False` so any legacy unit test calling `TagMasker.unmask` directly stays backward-compatible unless testing strict mode, OR raise a typed error inside `MTLEngine.translate()`):
-    - Verify every expected marker ID in `tag_map` appears **exact count == 1** in the provider output (and reject any unexpected/extra marker IDs or corrupted marker counts).
-    - Note on ordering: natural JP→EN translation CAN legitimately reorder two independent tags in a sentence (e.g. `[color=red]A[/color]` vs `[b]B[/b]` swapped by English word order), OR pair tags `[b]...[/b]` must stay balanced! Therefore:
-      - ALWAYS reject **missing** markers (`count == 0`) or **duplicated** markers (`count > 1`)!
-      - Reject inverted open/close tag pairs (e.g. `[/b]` appearing before `[b]`, or `[/color]` before `[color=...]`)!
-      - On failure inside `MTLEngine.translate()` (`protect_tags=True`), raise `MTLError("Provider output lost, duplicated, or broke protected NGUI tag markers")` instead of silently returning mangled markup!
+1. **CRITICAL — Fail closed on lost, duplicated, or structurally broken markers (`S8-MTL-001`, P1, `mtl_engine.py:399-403`, `ngui_tags.py:158-167`):**
+   - In `core/ngui_tags.py`: add `TagMasker.validate_markers(text: str, tag_map: Mapping[str, str]) -> Optional[str]` (or `unmask(..., strict: bool = False)`):
+     - Scan all marker tokens in `text` matching `__\s*[Mm]_\s*(\d+)\s*__` (only IDs belonging to `tag_map`).
+     - Reject if any expected ID in `tag_map` has `count == 0` (`"missing protected tag marker"`), or `count > 1` (`"duplicated protected tag marker"`).
+     - Check paired tag balance after substitution (e.g. if `tag_map` contains an opening tag `[b]`/`[i]`/`[color=...]`/`[size=...]`/`[rub:...]` and its matching closer `[/b]`/`[/i]`/`[/color]`/`[/size]`/`[/rub]`, verify the closer never precedes its opener!).
+   - In `core/mtl_engine.py:translate()` (`:399-403`, when `self.config.protect_tags` is True and `tag_map` is non-empty): call `TagMasker.unmask(raw_result, tag_map, strict=True)` and raise `RuntimeError` / `MTLError` (matching the existing error class expected by `test_bugfix_w2b_mtl_concurrency_drawer.py` & `test_phase5_mtl_security_preview.py` — check read-only first!) if marker validation fails!
+   - **Existing-test guardrail:** Keep default `TagMasker.unmask(text, tag_map)` with `strict=False` so any existing unit test testing partial unmask directly stays green, while `MTLEngine.translate()` enforces `strict=True`!
 
-### C3. ATLAS Supervisor Concurrency Hardening (`Seg 8` — `core/mtl_plugins/atlas_supervisor.py`)
-- **Port MeCab's proven thread-safe teardown (`S8-ATLAS-001` / `P2-3`, `P2-4`, `P2-5`, P2, `:400-413, 594-610, 722-729, 920-931`):**
-  - Add `self._close_lock = threading.Lock()` on `_WorkerHandle` so `_closed` check-and-set inside `terminate()` is strictly atomic (`with self._close_lock: if self._closed: return; self._closed = True`).
-  - Add `proc_lock = threading.Lock()` around `proc_ref` / `job_ref` snapshot-and-clear inside the Win32 `_kill()` closure so `TerminateProcess` and `CloseHandle` execute at most once.
-  - Adopt MeCab's reader-owned stream closure pattern: let `_read_stdout_loop` / `_read_stderr_loop` close their own stream in `finally` (avoiding cross-thread `BufferedReader.close()` while blocked in `readline`), while `terminate()` kills the process and closes `stdin`.
-  - Pass `65536` (`PIPE_BUFFER_SIZE`) instead of `0` to `CreatePipe` on Windows so full 64 KiB requests don't stall on tiny default pipe buffers.
+### C3. ATLAS Supervisor Thread-Safety & Pipe Hardening (`Seg 8` — `core/mtl_plugins/atlas_supervisor.py`)
+1. **Atomic termination & Win32 handle locks (`S8-ATLAS-001` / `P2-3`, P2, `:400-413, 594-610`):**
+   - Mirror `core/mecab/supervisor.py`'s proven pattern:
+     - Add `self._close_lock = threading.Lock()` in `_WorkerHandle.__init__`; guard `if self._closed: return; self._closed = True` inside `with self._close_lock:` in `terminate()`.
+     - Add `proc_lock = threading.Lock()` inside `_spawn_win32_atlas_worker()` protecting `proc_ref[0]` and `job_ref[0]` snapshot-and-clear inside `_kill()` so `TerminateProcess` and `CloseHandle` execute at most once even under concurrent `shutdown()`, idle timer, and request finalizer races.
+2. **Reader-owned stream closure & 64 KiB pipe buffer (`P2-4`, `P2-5`, `:340-450`):**
+   - Move `stdout_file.close()` and `stderr_file.close()` into the `finally:` blocks of `_read_stdout_loop` and `_read_stderr_loop` (matching MeCab; `terminate()` only kills the process and closes `stdin_file`), eliminating cross-thread `BufferedReader` close races.
+   - Change Windows `CreatePipe` buffer size from `0` to `65536` (`PIPE_BUFFER_SIZE`, matching MeCab and `MAX_REQUEST_BYTES`).
 
-### C4. Search Unicode & ReDoS + URL Wildcard Hardening (`Seg 8` — `core/search_engine.py`, `core/mtl_engine.py`, `core/ai_prompt_presets.py`)
-- **Unicode combining-mark parity (`SEG8-02`, P2, `core/search_engine.py:37-40, 612-629`):**
-  - Replace the narrow hardcoded combining-mark range in `_norm_search_with_spans()` with Unicode category `unicodedata.category(ch).startswith("M")` (plus halfwidth dakuten `U+FF9E`/`U+FF9F`) attached to the preceding base character so Arabic/Indic/Latin/Kana combining clusters match `norm_search()` consistently!
-- **Regex ReDoS mitigation (`P2-2` / `BLOCK-1`, P2, `core/search_engine.py`):**
-  - Add a bounded per-line input length guard for user regex searches (e.g., reject or cap pathological patterns / guard against `> 65536` char single-line regex match stalls) and reject unanchored-prefix + quantified-alternation + required-suffix traps where feasible without breaking valid user regexes in `test_s9a_search_unicode.py`!
-- **Drop `*.localhost` wildcard in HTTP loopback guards (`BLOCK-2`, `core/mtl_engine.py:154`, `core/ai_prompt_presets.py`):**
-  - Accept only exact `"localhost"` or numeric loopback literals (`127.0.0.1`, `[::1]`) for plaintext HTTP — remove `.endswith(".localhost")` / `labels[-1] == "localhost"` so `http://evil.localhost` cannot carry plaintext credentials.
+### C4. Search Unicode & ReDoS + Loopback URL Hardening (`Seg 8` — `core/search_engine.py`, `core/mtl_engine.py`, `core/ai_prompt_presets.py`)
+1. **Unicode combining-mark parity (`SEG8-02`, P2, `core/search_engine.py:37-40, 612-629`):**
+   - In `_norm_search_with_spans()`: instead of matching only hardcoded combining ranges (`U+0300–036F`, `U+3099–309A`, `U+FF9E–FF9F`), group any character with `unicodedata.category(ch).startswith("M")` (plus `U+FF9E`, `U+FF9F`) onto the preceding base character before NFKC-normalizing the cluster and mapping spans back to original indices. Guarantees parity with `core.story_ast.norm_search()` for Arabic, Latin, Indic, and Kana combining marks!
+2. **Regex ReDoS line cap & guard (`P2-2` / `BLOCK-1`, P2, `core/search_engine.py`):**
+   - Enforce a safe per-line cap (e.g. skip/flag lines `> 65536` chars during regex `finditer` or check `should_cancel()` cleanly) and reject obvious polynomial alternation+quantifier+suffix patterns only where safe without breaking any existing test in `tests/test_s9a_search_unicode.py` or `tests/test_bugfix_w2a_search_engine_mixin.py`!
+3. **Drop `*.localhost` wildcard (`BLOCK-2`, `core/mtl_engine.py:154`, `core/ai_prompt_presets.py`):**
+   - Allow plaintext HTTP loopback ONLY for exact `"localhost"`, `"127.0.0.1"`, or `"::1"` (reject `evil.localhost` / `*.localhost`). Check `tests/test_pa03_headless_contract.py` & `tests/test_bugfix_w3b_audit_hardening.py` read-only first to verify no test expects `foo.localhost` to be accepted!
 
-### C5. Logger Freeze & Clear Race + Support Utilities (`Seg 10` — `core/logger.py`, `core/win_clipboard.py`, `core/boot_guard.py`, `tools/generate_symbol_index.py`, `misora_console.bat`)
-- **CRITICAL — `core/logger.py` (`BL-01` P1, `B-02` P2, `S10-01` P2):**
-  - Move `print(entry.format_line(), file=sys.stdout, flush=True)` (`:253`) **OUTSIDE** `with self._lock:` (build `line = entry.format_line()` under lock or from the immutable `entry`, release `self._lock`, then print!). Eliminates the full-app freeze under Windows QuickEdit!
-  - In `_write_entry_to_file()` (`:282, 289`): acquire `self._lock` when setting `self.log_to_file = False` and appending/trimming `warn_entry` into `self._history`.
-  - Make `flush(timeout=1.0) -> bool` return `True` ONLY if the queue actually drained before timeout, `False` on timeout! Update `clear_log_file()` (`:333-339`) to return `False` without truncating if `not self.flush()` (so stale pre-clear records never reappear after a reported success!).
-- **`core/win_clipboard.py` (`B-08`, `BL-02`, P2):**
-  - In `win32_clipboard_get()`: when `IsClipboardFormatAvailable(CF_UNICODETEXT)` is false, if `IsClipboardFormatAvailable(CF_TEXT)` (`1`) is true, return `None` (so callers fall back to Tk's `CF_TEXT` conversion instead of pasting empty `""`!).
-  - Cap total wall-clock wait inside `win32_clipboard_set()` / `win32_clipboard_get()` retry loops to `<= 0.5s` (`time.monotonic()` deadline) while keeping `retries` signature backward-compatible (prevents 3.2s UI stalls).
-- **`core/boot_guard.py` (`B-09`, P3):**
-  - Add `faulthandler.enable(file=...)` when a writable crash log stream is opened, and fall back to `%LOCALAPPDATA%\Misora\misora_crash.log` (or `tempfile.gettempdir()`) when the app directory is read-only.
-- **`misora_console.bat` (`BL-04`, P2):**
-  - Add `set "PYTHONUTF8=1"` and `set "PYTHONIOENCODING=utf-8"` before invoking Python so redirected console logs never silently drop Japanese lines.
-- **`tools/generate_symbol_index.py` (`B-07`, P2):**
-  - Decode tracked `.py` files with `"utf-8-sig"` (`:121`) matching CI Step A's BOM policy.
-  - Strip surrounding quotes on Git porcelain output (`:63`) before checking `.endswith(".py")`.
-  - *(Note on `INDEXED_PATHSPECS`: keep `:(glob)core/*.py` unchanged if any existing test asserts exact file count 85; check `tests/` first — only widen to `core/**/*.py` if no test pins `85`!)*
-
----
-
-## 3. End-of-Batch Check (Fast Only — No Full Tests Yet)
-1. BOM-safe UTF-8-SIG in-memory compile on all modified `.py` files (`py -3.12 -B -W error::SyntaxWarning`).
-2. Fresh-process Rule 22 check (`import core` loads neither `tkinter` nor `UnityPy`).
-3. Verify `0` new `.pyc` files and create local checkpoint commit: `git commit -m "fix(v1.6.0): batch C — Backend security, XUAT cleanup, MTL, ATLAS, search & logger"` (DO NOT push).
+### C5. Logger Freeze/Race/Clear + Win32 Clipboard + Boot Guard + Console & Symbol Index (`Seg 10`)
+1. **CRITICAL — `core/logger.py` (`BL-01` P1, `B-02` P2, `S10-01` P2):**
+   - **Fix `BL-01` (Lock-held console print freeze, `:238-255`):** Format `console_line = entry.format_line()` inside (or from immutable `entry`), **EXIT `with self._lock:`**, and ONLY THEN run `try: print(console_line, file=sys.stdout, flush=True) except Exception: pass`! Never perform blocking console I/O while holding `self._lock`!
+   - **Fix `B-02` (Unlocked writer-thread mutation, `:282, 289`):** Inside `_write_entry_to_file()`, acquire `with self._lock:` when setting `self.log_to_file = False` and appending/trimming `warn_entry` into `self._history`.
+   - **Fix `S10-01` (`flush()` timeout & `clear_log_file()` race, `:109-121, 333-339`):**
+     - Make `MisoraLogWriter.flush(timeout=1.0) -> bool` and `MisoraLogger.flush(timeout=1.0) -> bool` return `True` ONLY when the queue actually drained before the deadline, and `False` on timeout!
+     - In `clear_log_file() -> bool`: if `not self.flush(timeout=1.0)`: log/emit diagnostic safely and `return False` **without** truncating the file!
+2. **`core/win_clipboard.py` (`B-08`, `BL-02`, P2, `:87-172`):**
+   - Cap total wall-clock wait inside `win32_clipboard_set()` and `win32_clipboard_get()` retry loops at `<= 0.5s` (`deadline = time.monotonic() + 0.5`) while preserving the `retries`/`delay` signature for backward compatibility.
+   - In `win32_clipboard_get()` (`:150-151`): when `IsClipboardFormatAvailable(CF_UNICODETEXT)` is false, check `IsClipboardFormatAvailable(1)` (`CF_TEXT`) — if `CF_TEXT` IS available, return `None` (signaling caller to fall back to Tk's ANSI->Unicode synthesis instead of silently pasting `""`!).
+3. **`core/boot_guard.py` (`B-09`, P3, `:22-24, 128-129`):**
+   - In `_open_crash_stream()` / `install_boot_guard()`: if the app directory is unwritable (`OSError`), fall back to `Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "Misora" / "misora_boot_crash.log"`.
+   - Enable `faulthandler.enable(file=stream)` (best-effort `try/except`) when a real file stream is opened so native Tk/ctypes access violations leave a traceback.
+4. **`misora_console.bat` (`BL-04`, P2):**
+   - Add `set "PYTHONUTF8=1"` and `set "PYTHONIOENCODING=utf-8"` right after `setlocal` so redirected console diagnostics never lose Japanese lines to `UnicodeEncodeError`.
+5. **`tools/generate_symbol_index.py` (`B-07`, P2, `:63, 121`):**
+   - Decode tracked `.py` files with `encoding="utf-8-sig"` (`:121`) matching CI Step A's BOM policy.
+   - Strip surrounding quotes on `git status --porcelain` lines (`:63`) before checking `.endswith(".py")`.
+   - **Existing-test guardrail:** Keep `INDEXED_PATHSPECS` unchanged unless verified no test asserts exact indexed file count `85`.

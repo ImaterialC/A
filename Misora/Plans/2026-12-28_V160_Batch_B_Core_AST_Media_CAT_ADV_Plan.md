@@ -1,101 +1,96 @@
-# Implementation Plan — `v1.6.0` Batch B: Core AST, Media, Wrap, Bundle IO & CAT ADV (Segments 6–7)
+# Tempered Execution Plan — `v1.6.0` Batch B: Core AST, Media, Wrap, Bundle IO & CAT ADV (Segments 6–7)
 
-- **Branch / Worktree:** Continue on existing `release/v160-audit-remediation` (`D:\Misora-Editor-v160`) immediately on top of Batch A's local checkpoint commit.
-- **Testing Mode:** **NO test authoring, NO full test run, NO push, NO N-4 index regen in this batch.** Run ONLY BOM-safe UTF-8-SIG compile on touched files + fresh-process Rule 22 check, then create **1 local checkpoint commit** (`fix(v1.6.0): batch B — Core AST, media, wrap, bundle IO & CAT ADV`).
-
----
-
-## 1. Exact File Scope (12 Files Only)
-
-1. `core/adv_edits.py`
-2. `core/adv_commands.py`
-3. `ui/adv_inspector.py`
-4. `ui/dialogue_ruler.py`
-5. `core/story_ast.py`
-6. `core/script_codec.py`
-7. `core/ngui_tags.py`
-8. `core/word_wrap.py`
-9. `core/bundle_io.py`
-10. `core/monobehaviour_io.py`
-11. `core/subtitle_codec.py`
-12. `core/text_encoding.py`
-
-*(Zero edits to `misora.py`, `core/xuat_*`, `core/mtl_*`, `core/search_engine.py`, `core/logger.py`, or `Audit_2026-12-27/`.)*
+- **Status:** TEMPERED & EXECUTION-READY (v2 — Contract-Checked Against `DEC-07`/`DEC-08`/`DEC-17`/`DEF-01` & Existing Test Suites)
+- **Branch / Worktree:** Continue on `release/v160-audit-remediation` (`D:\Misora-Editor-v160`) right on top of Batch A's local checkpoint commit.
+- **Batch Rules:** Production fixes ONLY. NO test authoring, NO full test run, NO `__init__.py` bump, NO `Audit_2026-12-27/` deletion, NO N-4 regen, NO push. End with BOM-safe compile + fresh-process Rule 22 + 1 local checkpoint commit `fix(v1.6.0): batch B — Core AST, media, wrap, bundle IO & CAT ADV`.
 
 ---
 
-## 2. Detailed Line-Level Changes & Invariants
+## 1. Exact File Scope (12 Files)
+`core/adv_edits.py`, `core/adv_commands.py`, `ui/adv_inspector.py`, `ui/dialogue_ruler.py`, `core/story_ast.py`, `core/script_codec.py`, `core/ngui_tags.py`, `core/word_wrap.py`, `core/bundle_io.py`, `core/monobehaviour_io.py`, `core/subtitle_codec.py`, `core/text_encoding.py`.
+
+---
+
+## 2. Surgical Line-by-Line Specifications & Existing-Test Guardrails
 
 ### B1. CAT ADV Track (`Seg 6` — `core/adv_edits.py`, `core/adv_commands.py`, `ui/adv_inspector.py`, `ui/dialogue_ruler.py`)
-- **`core/adv_edits.py:_ownership()` (`F-01` / `B4`, P2/BLOCK, `:154-173`):**
-  - `build_artificial_box_descriptors()` emits `record_idx` in physical `doc.records` coordinates, whereas `active` is compacted (tombstones removed).
-  - Resolve each descriptor record via `rec = doc.records[d["record_idx"]]` (bounds-checked), then resolve its active position via `pos = positions.get(rec.uid)`. Verify `pos is not None` and check predecessor/adjacency via `active[pos - 1]` (NOT `active[d["record_idx"]]`!). Apply the exact same physical-to-UID-to-active translation for `breakers`.
-- **`core/adv_edits.py:prepare_local_override()` (`B3`, P2, `:563-566`):**
-  - Assert that the live neighbors of each inserted record UID match the planned `spec[6]` / `spec[7]` neighbors (fail closed with `ValueError` on stale gaps so un-undoable deltas can never be emitted).
-- **`core/adv_commands.py` (`B8`, P3, `:302`):**
-  - Sort snapshot rows in script order (`tuple(sorted(current.values()))` by row index) when constructing `SegmentAdvState` so details panes always list active setters chronologically.
-- **`ui/adv_inspector.py` (`B1`, `B5`, `L3`, `O4`, P2):**
-  - `ruler_help()` (`:70`): check parsed boolean value `(v is not None and v.value is True)` instead of dataclass truthiness `s.get(WINDOW_VISIBLE)` so `41 WINDOW_VISIBLE false` does NOT claim visibility is known! (Optionally note `"Window hidden"` when explicitly `False`.)
-  - `_context()` (`:413`): guard `None` path identically to `refresh()` (`Path(p).resolve() if p else None`), avoiding `TypeError` on unsaved documents.
-  - `_apply()` (`:556-559`): re-check `self._context() == self.edit_context` before delegating to host `_apply_native_adv`.
-  - `_on_destroy()` (`:233-238`): wrap `trace_remove` in `try/except tk.TclError: pass`.
-- **`ui/dialogue_ruler.py` (`B6`, `L5`, P2/P3):**
-  - Guard `draw_calibrated_ruler()` (`:28, 58-59`) with early return if `result.profile_id != "s23-normal"` or `cap not in positions` (never `KeyError` on foreign profiles).
-  - Add vertical overlap check (`box[1] < b[3] + 2 and box[3] + 2 > b[1]`) at `:68-69` so top-anchored decade labels are not hidden by vertically disjoint cursors.
+1. **`core/adv_edits.py:_ownership()` (`F-01` / `B4`, P2/BLOCK, `:154-173`):**
+   - `build_artificial_box_descriptors()` outputs `d["record_idx"]` and `b["record_idx"]` in **physical `doc.records` coordinates**, while `active = [r for r in doc.records if r.uid not in doc.removed_records]` is compacted.
+   - Replace `active[d["record_idx"]] is not doc.records[d["record_idx"]]` with:
+     1. Bounds-check `0 <= idx < len(doc.records)`.
+     2. Fetch `rec = doc.records[idx]`, resolve active position `pos = positions.get(rec.uid)`.
+     3. Require `pos is not None` and `active[pos] is rec`.
+     4. For predecessor/adjacency checks, index `active[pos - 1]` (using `pos`, NEVER physical `idx`!).
+     5. Apply the identical physical -> `rec` -> `positions[rec.uid]` translation for `breakers`.
+2. **`core/adv_edits.py:prepare_local_override()` (`B3`, P2, `:563-566`):**
+   - After splicing and proving, assert that for every `(pos, uid, ..., prev_uid, next_uid)` spec in `specs`, the live neighbors of `uid` in the resulting record sequence match `prev_uid` and `next_uid`; raise `ValueError("Stale local override gap")` if mutated between plan and commit.
+3. **`core/adv_commands.py` (`B8`, P3, `:302`):**
+   - Order snapshot entries in script order (`tuple(sorted(current.values(), key=lambda s: s.row_index))` or equivalent sort field on `AdvSetting`) when building `SegmentAdvState`.
+4. **`ui/adv_inspector.py` (`B1`, `B5`, `L3`, `O4`, P2):**
+   - `ruler_help()` (`:70`): replace `if not any(s.get(WINDOW_VISIBLE) for s in state.segments):` with:
+     ```python
+     vis_settings = [s.get(WINDOW_VISIBLE) for s in state.segments]
+     if any(v is not None and v.value is False for v in vis_settings):
+         rows.append("Window hidden")
+     elif not any(v is not None and v.value is True for v in vis_settings):
+         rows.append("Visibility unknown")
+     ```
+   - `_context()` (`:413`): guard `None` path identically to `refresh()` (`raw_p = self.app.current_file_path; path = Path(raw_p).resolve() if raw_p else None`), caching resolved path on `(raw_p)` if appropriate to reduce syscalls.
+   - `_apply()` (`:556-559`): add `and self._context() == self.edit_context` before delegating to host `_apply_native_adv`.
+   - `_on_destroy()` (`:233-238`): wrap `trace_remove` in `try/except tk.TclError: pass`.
+5. **`ui/dialogue_ruler.py` (`B6`, `L5`, P2/P3):**
+   - At top of `draw_calibrated_ruler()`: early-return if `getattr(result, "profile_id", None) != "s23-normal"` or `cap not in positions` (guard `positions.get(digits)` / `tiers.get(digits)`).
+   - At `:68-69` label-overlap check: include vertical overlap `(box[0] < b[2] + 2 and box[2] + 2 > b[0] and box[1] < b[3] + 2 and box[3] + 2 > b[1])`.
 
 ### B2. Core AST (`Seg 7` — `core/story_ast.py`)
-- **Fix mid-box voice cue ownership (`S7-02`, P1, `:361-398, 478-496, 958-959`):**
-  - Add `extra_voice_records: List[Record] = field(default_factory=list)` on `DialogueBox` (default empty so all existing constructors/tests stay 100% compatible).
-  - In `_rebuild_boxes()`: when a `voice` cue (`cmd_name == "voice"` / `cmd_id == 9`) arrives while `cur` is an active box and is followed by another segment of the same box (no breaker in between), attach that voice record to `cur.extra_voice_records` (and clear `cur_voice_rec` once consumed) instead of letting it sit orphaned in the stream.
-  - Include `extra_voice_records` in `_get_box_owned_record_indices()` / `_get_box_record_span()` so `delete_boxes()` and `move_box()` own and move/remove mid-box voice cues cleanly instead of re-attributing them to the next speaker!
-- **Fix `break_char` election (`S7-03`, P1, `:370-376`):**
-  - Restrict the physical-break counter (`BREAK_RE`) to text commands (`rec.cmd_name in DEFAULT_TEXT_CMDS`) instead of scanning all arguments of all metadata/filename records (`log#1`, paths, etc.) so metadata newlines cannot outvote literal-`\n` dialogue scripts!
-- **Protect PA-04 synthetic breakers from `_collapse_duplicate_breakers` (`S7-23`, P2, `:522-538`):**
-  - Never collapse/drop any breaker record carrying `getattr(rec, "_pa04_owner_uid", None) is not None` or an original breaker immediately adjacent to a PA-04-owned synthetic breaker!
-- **Fix `BoxSnapshot.raw_breaks` silent edit drop (`S7-06`, P2, `:767-772`):**
-  - In `_records_from_snapshot()`: use `rb` ONLY to extract break style (trailing/internal break delimiter), NEVER to substitute old raw text over `seg_texts[k]`! (Wait: carefully preserve exact round-trip when `seg_texts[k]` equals `rb` stripped of breaks; if `seg_texts[k]` changed, inject the new text with the break style rather than ignoring `seg_texts[k]`!)
-- **Fix `insert_box` on box-less doc with `end#125` (`S7-07`, P2, `:817-819`):**
-  - When `not self.boxes`, insert before the first active `cmd_id == 125` record if present (append only if none).
-- **Fix `move_box` half-move data loss (`S7-08`, P2, `:1021-1033`):**
-  - Snapshot `records` and `removed_records` at entry to `move_box()`; if `not dest_box_in_doc`, restore the snapshot, rebuild boxes, and `raise RuntimeError("move_box destination lost after rebuild")` instead of silently returning with deleted records.
-- **Fix v2 parser unknown header & `\b64:` (`S7-09`, `S7-10`, P2, `:188-189, 1163-1169`):**
-  - Wrap `base64.b64decode(s[5:], validate=True)` in `try/except (binascii.Error, ValueError)` and raise `ValueError("Invalid \\b64 arg")`.
-  - Keep existing `from_v2_text` valid-command handling intact; for unknown non-numeric command names that are NOT in `_INV_CMD_MAP`, do NOT silently coerce to `cmd_id == 0` (`fade`, which is both a breaker and title metadata!) — raise `ValueError(f"Unknown v2 command: {cmd_name!r}")` (verify no existing v2 test relies on arbitrary unknown command names mapping to 0; if any test constructs synthetic unknown names, map to non-breaker sentinel `-1` or check tests first in Batch B before choosing).
+1. **Mid-box voice cue ownership (`S7-02`, P1, `:361-398, 478-496, 958-959`):**
+   - Add `extra_voice_records: List[Record] = field(default_factory=list)` to `Box` (default empty -> 100% backward compatible).
+   - In `_rebuild_boxes()`: when a `voice` record (`cmd_id == 9` / `cmd_name == "voice"`) appears while `cur` is already an active box, hold it as `pending_mid_voice`; if the next printable segment extends `cur` (same speaker, no breaker), append `pending_mid_voice` to `cur.extra_voice_records` (and clear `cur_voice_rec` so it does NOT leak to the next box!). If a breaker or speaker-change arrives instead, let it remain `cur_voice_rec` for the next box as before!
+   - Update `_get_box_owned_record_indices()` (and `_get_box_record_span()` if applicable) to include `id(v)` / `v.uid` for every `v in box.extra_voice_records` so `delete_boxes()` removes and `move_box()` moves mid-box voice cues cleanly!
+2. **`break_char` election (`S7-03`, P1, `:370-376`):**
+   - Count physical breaks (`BREAK_RE`) ONLY inside `rec.cmd_name in DEFAULT_TEXT_CMDS` (matching how literal `\\n` is counted for dialogue text, NOT scanning metadata `log#1`, bg/voice filenames, etc.) so metadata newlines never flip a literal-`\n` script into physical LF!
+   - **Existing-test guardrail:** Check `tests/test_stab_w1_04_v2_empty_and_inject_contract.py` & `tests/test_p3_s03_binary_v2.py` to make sure empty/metadata-only docs still default `break_char` to `"\\n"` or `"\n"` as expected when both counts are 0!
+3. **Protect PA-04 synthetic breakers from `_collapse_duplicate_breakers` (`S7-23`, P2, `:522-538`):**
+   - In `_collapse_duplicate_breakers()`: skip dropping any record where `getattr(rec, "_pa04_owner_uid", None) is not None`, AND skip dropping an original breaker when the adjacent duplicate carries `_pa04_owner_uid`.
+4. **Fix `BoxSnapshot.raw_breaks` silent edit drop (`S7-06`, P2, `:767-772`):**
+   - In `_records_from_snapshot()`: if `rb` is a pure break token (or matches `seg_texts[k]` after stripping breaks), preserve exact raw round-trip; if `seg_texts[k]` differs from `rb`'s clean text, apply `seg_texts[k]` using the break style derived from `rb` (or `self.break_char`) instead of silently overwriting `seg_texts[k]` with stale `rb`!
+5. **Fix `insert_box` on box-less doc with `end#125` (`S7-07`, P2, `:817-819`):**
+   - When `not self.boxes`: find the first active record with `cmd_id == 125`; if found, insert before it, else append.
+6. **Fix `move_box` half-move loss (`S7-08`, P2, `:1021-1033`):**
+   - Snapshot `prev_records = list(self.records)` and `prev_removed = set(self.removed_records)` before mutating; if `not dest_box_in_doc`, restore both, call `self._rebuild_boxes()`, and `raise RuntimeError("move_box destination lost after rebuild")`.
+7. **Fix v2 `\b64:` crash & unknown header coercion (`S7-09`, `S7-10`, P2, `:188-189, 1163-1169`):**
+   - Wrap `base64.b64decode(s[5:], validate=True)` in `try/except (binascii.Error, ValueError) as exc: raise ValueError("Invalid \\b64 arg") from exc`.
+   - **Existing-test guardrail for `S7-09`:** Check `tests/` read-only for `from_v2_text` unknown-command tests (`unknown_cmd`, `cmd_999`, etc.) before changing `:1169`! Known numeric syntax (`cmd_999` or `foo#999`) MUST keep working. Only bare non-numeric typos not in `_INV_CMD_MAP` should avoid silently mapping to `cmd_id == 0` (`fade` breaker/title) — either map to `-1` (non-breaker, non-metadata) or raise `ValueError` if no test expects bare unknown names to succeed.
 
 ### B3. Script Codec (`Seg 7` — `core/script_codec.py`)
-- **CRITICAL — Sparse CSIF fail-closed on vanished UID (`S7-01` Qwen, P1, `:536-545`):**
-  - When applying a sparse CSIF block whose captured primary `uid` is no longer any box's first segment (e.g. merged by an earlier speaker change), do NOT silently fall back to `curr_idx = orig_idx`! Raise `ValueError("Sparse target box UID vanished after earlier edit; aborting apply")` so the existing snapshot rollback (`:624-631`) restores the document cleanly instead of overwriting the wrong box!
-- **Allow CSIF metadata creation on metadata-free ADV docs (`S7-01` GPT / `S7-B2`, P2, `:512-518`):**
-  - Gate on `apply_metadata and not result.metadata.is_empty() and callable(getattr(doc, "set_metadata", None))` (and `getattr(doc, "supports_metadata", True)` if non-ADV docs set it `False`) instead of requiring `doc.has_metadata()` to already be True.
-- **Reject typo'd `@@!` metadata headers (`S7-B3`, BLOCK, `:237-290`):**
-  - In `_parse_csif()`: if a header line starts with `@@!` and does NOT match `META_HEADER_RE`, raise `ValueError(f"Unknown metadata header: {line!r}")` instead of silently turning `!titel` into a dialogue speaker!
+1. **CRITICAL — Sparse CSIF fail-closed on vanished UID (`S7-01` Qwen, P1, `:536-545`):**
+   - When applying sparse blocks (`result.is_sparse` / explicit `#N`), if captured primary `uid` is no longer matched by any box's primary UID (e.g. merged by an earlier block's speaker change):
+     - First check if `uid` still exists inside a box's segments; if vanished/merged, **raise `ValueError(f"Sparse target block #{block.index} UID vanished (box merged); aborting apply")`** so the outer deepcopy rollback (`:624-631`) restores the untouched document cleanly! NEVER silently fall back to `curr_idx = orig_idx`!
+2. **CSIF metadata creation on metadata-free ADV docs (`S7-01` GPT / `S7-B2`, P2, `:512-518`):**
+   - Replace `and doc.has_metadata()` with `and callable(getattr(doc, "set_metadata", None)) and getattr(doc, "supports_metadata", True)` so importing `@@!title` / `@@!subtitle` / `@@!summary` into a metadata-free `StoryDocument` creates the records cleanly (while non-ADV docs with `supports_metadata=False` remain skipped).
+3. **Reject typo'd `@@!` metadata headers (`S7-B3`, BLOCK, `:237-290`):**
+   - In `_parse_csif()`: if a header starts with `@@!` and does NOT match `META_HEADER_RE`, raise `ValueError(f"Unknown metadata header: {line!r}")` instead of treating `!titel` as a dialogue speaker.
 
 ### B4. NGUI Tags & Word Wrap (`Seg 7` — `core/ngui_tags.py`, `core/word_wrap.py`)
-- **Make `[color=...]`/`[/color]` and `[c]RRGGBB[/c]` atomic zero-width tokens (`S7-04` GPT, `S7-12` Qwen, P2):**
-  - Add `\[color=[^\]\r\n]*\]|\[/color\]` and `\[c\][0-9a-fA-F]{6,8}\[/c\]` to `NGUI_TAG_RE` and `NGUI_TOKEN_RE` in `core/ngui_tags.py` (single source of truth), and handle `[color=...]` / `[/color]` in `_advance_tag_stack()` (`core/word_wrap.py:378-397`).
-  - In `core/word_wrap.py`: emit unmatched `[rub:[^\]]*]` / `[/rub]` as atomic zero-width tokens so multi-line ruby spans (`S7-13`) can never be split mid-tag!
-- **UAX #29 regional-indicator flag emoji pairing (`S7-05` GPT, P2, `core/word_wrap.py:49-85`):**
-  - In `iter_graphemes()`: pair consecutive regional indicators (`0x1F1E6 <= cp <= 0x1F1FF`) in 2-codepoint pairs so `🇯🇵` stays a single grapheme cluster instead of splitting into `['🇯', '🇵']`.
-- **`TagMasker` adjacent-marker ID scan (`S7-14` Qwen, P2, `core/ngui_tags.py:135-140`):**
-  - Scan existing marker IDs with a lookahead pattern `(?=(__\s*[Mm]_\s*(\d+)\s*__))` so adjacent `__M_0__M_1__` registers BOTH ID `0` and ID `1`! *(Note: generic MTL `unmask()` strict marker-count/order verification will be added in Batch C alongside `core/mtl_engine.py`.)*
+1. **Atomic `[color=...]`/`[/color]` & `[c]RRGGBB[/c]` (`S7-04` GPT, `S7-12` Qwen, P2):**
+   - Add `\[color=[^\]\r\n]*\]|\[/color\]` and `\[c\][0-9a-fA-F]{6,8}\[/c\]` to `NGUI_TAG_RE` and `NGUI_TOKEN_RE` in `core/ngui_tags.py`.
+   - Update `_advance_tag_stack()` (`core/word_wrap.py:378-397`) to push/pop `[color=...]` / `[/color]` cleanly.
+   - Emit unmatched `[rub:[^\]\r\n]*]` and `[/rub]` as atomic zero-width tokens in `_tokenize_line()` so multi-line ruby markup (`S7-13`) is never split mid-tag!
+2. **UAX #29 regional-indicator flag emoji pairing (`S7-05` GPT, P2, `core/word_wrap.py:49-85`):**
+   - In `iter_graphemes()`: track consecutive regional indicators (`0x1F1E6 <= ord(ch) <= 0x1F1FF`); pair odd-count preceding RI with the next RI so `🇯🇵` stays 1 grapheme cluster (and `🇯🇵🇺🇸` splits cleanly into `['🇯🇵', '🇺🇸']`).
+3. **`TagMasker` adjacent-marker ID scan (`S7-14` Qwen, P2, `core/ngui_tags.py:135-140`):**
+   - Use lookahead `re.compile(r"(?=(__\s*[Mm]_\s*(\d+)\s*__))")` when collecting existing marker IDs so `__M_0__M_1__` reserves both `0` and `1`!
 
-### B5. Bundle IO, Subtitle Codec & Text Encoding (`Seg 7` — `core/bundle_io.py`, `core/monobehaviour_io.py`, `core/subtitle_codec.py`, `core/text_encoding.py`)
-- **External deletion fingerprint guard (`S7-03` GPT, P2, `core/bundle_io.py:115-121`):**
-  - When `source_fingerprint` is provided to `replace_file_with_retry()`, require `out_path.is_file()` on every attempt — if the original file was deleted externally, raise `BundleIOError("Target bundle was deleted externally before save")` instead of silently recreating it!
-- **Collision-safe backup filenames (`S7-07` GPT / `S7-19` Qwen, P2, `core/bundle_io.py:524-530` & `core/monobehaviour_io.py:424-430`):**
-  - Include microsecond + counter/hex uniqueness (or `make_collision_resistant_backup_path`) and never overwrite an existing `.bak` file during rapid saves within 1 second.
-- **Poison flag on failed rollback (`S7-17`, P2, `bundle_io.py:534-540`, `monobehaviour_io.py:245-257`) & strict `verify_tree_fn` (`S7-20`, `monobehaviour_io.py:394-395`):**
-  - Log/append `"in-memory rollback failed; reload required"` if rollback itself raises, and treat any non-`True` verifier return (`verdict is not True` when verifier returns a value, or `if verdict is False or (verdict is not None and not verdict)`) cleanly without breaking existing verifiers that return `None` on success! *(Check existing `verify_tree_fn` callers — some may return `None` or `True`! Keep `None` accepted if callers return `None`, while rejecting `0`/`""`/`False`.)*
-- **Subtitle codec fixes (`S7-02`, `S7-04`, `S7-06`, P2, `core/subtitle_codec.py`):**
-  - `parse_subtitle_json()` (`:230-231`): enforce `type(schema_ver) is int and schema_ver == SUBTITLE_SCHEMA_VERSION` (reject `True`/`False`).
-  - `parse_srt()` (`:151`): split SRT blocks anchored on timecode lines (`\d{2}:\d{2}:\d{2}[,\.]\d{3}\s*-->\s*...`) instead of `re.split(r"\n{2,}", ...)` so cues containing blank lines round-trip cleanly!
-  - `parse_subtitle_prompt_script()` (`:324-336`): strip only the exact single separator blank line emitted between cues (not *all* trailing newlines!) so `row.text = "x\n"` round-trips losslessly, and require the `[... -> ...]` timecode bracket on cue headers when parsing multi-line cues so literal `#2` inside cue text doesn't split cues (preserve existing backward compatibility if any test uses bare `#1` headers — check `tests/test_sub01_subtitle_model_and_codecs.py` before tightening header regex!).
-- **Double-BOM fix (`S7-22`, P2, `core/text_encoding.py:encode_with_metadata`):**
-  - Exclude `"utf-8-sig"` from the manual UTF-8 BOM prepend branch so `encoding="utf-8-sig", has_bom=True` emits exactly ONE BOM (`b"\xef\xbb\xbf"`), never two!
-
----
-
-## 3. End-of-Batch Check (Fast Only — No Full Tests Yet)
-1. BOM-safe UTF-8-SIG in-memory compile on all 12 modified `.py` files (`py -3.12 -B -W error::SyntaxWarning`).
-2. Fresh-process Rule 22 check (`import core` loads neither `tkinter` nor `UnityPy`).
-3. Verify `0` new `.pyc` files and create local checkpoint commit: `git commit -m "fix(v1.6.0): batch B — Core AST, media, wrap, bundle IO & CAT ADV"` (DO NOT push).
+### B5. Bundle IO, Subtitle Codec & Text Encoding (`Seg 7`)
+1. **`core/bundle_io.py` (`S7-03`, `S7-07`, `S7-17`, P2):**
+   - In `replace_file_with_retry()` (`:115-121`): when `source_fingerprint` is provided, if `not out_path.is_file()`, raise `BundleIOError(f"Target bundle '{out_path.name}' was deleted externally before save")` instead of silently recreating the deleted file!
+   - Collision-safe backups (`:524-530` & `core/monobehaviour_io.py:424-430`): format timestamp with `%Y%m%d_%H%M%S_%f` + monotonic counter loop checking `not candidate.exists()` (never overwrite an existing `.bak` within 1 second!).
+   - On rollback failure inside `save_bundle_story` (`:534-540`) and `_rollback_target` (`core/monobehaviour_io.py:245-257`): mark `env._misora_poisoned = True` (best-effort `setattr`) and include `"in-memory rollback failed; reload required"` in the raised `BundleIOError`.
+   - In `core/monobehaviour_io.py:394-395`: reject any falsy non-`None` return from `verify_tree_fn` (`if verdict is not None and not verdict:`) so `0`/`""`/`False` fail closed while verifiers returning `None` or `True` keep working.
+2. **`core/subtitle_codec.py` (`S7-02`, `S7-04`, `S7-06`, P2):**
+   - `parse_subtitle_json()` (`:230-231`): require `type(schema_ver) is int and schema_ver == SUBTITLE_SCHEMA_VERSION` (reject `True`/`False`).
+   - `parse_srt()` (`:151`): parse blocks anchored on timecode lines (`-->`) instead of splitting blindly on `\n{2,}`, so cues containing blank lines (`"a\n\nb"`) round-trip losslessly!
+   - `parse_subtitle_prompt_script()` (`:324-336`):
+     - **Existing-test guardrail:** Read `tests/test_sub01_subtitle_model_and_codecs.py` first! Preserve acceptance of any bare `#1` header format already tested, while fixing trailing-newline loss by stripping at most ONE inter-cue blank separator line between consecutive cues (not `while lines and lines[-1] == "": lines.pop()`) so `"x\n"` round-trips!
+3. **`core/text_encoding.py` (`S7-22`, P2):**
+   - In `encode_with_metadata()`: exclude `"utf-8-sig"` from the manual `b"\xef\xbb\xbf"` prepend check (`if has_bom and norm_enc == "utf-8":`, NOT `in ("utf-8", "utf-8-sig")`) so `encoding="utf-8-sig", has_bom=True` never emits a double BOM!
