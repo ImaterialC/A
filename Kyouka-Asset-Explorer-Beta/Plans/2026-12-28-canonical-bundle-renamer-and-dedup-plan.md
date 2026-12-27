@@ -1,173 +1,174 @@
-# Canonical bundle renamer and verified local reuse — proposed Rev 3
-
-Review of [Lead’s Rev 2 at 517fad41](https://github.com/ImaterialC/A/blob/517fad41df18e22b05cb84e4d094c18acbee78ef/Kyouka-Asset-Explorer-Beta/Plans/2026-12-28-canonical-bundle-renamer-and-dedup-plan.md) for the December 22 wishlist. See the [source audit](../Reviews/2026-12-28-bundle-renamer-rev2-audit.md) for evidence and the [brief](./2026-12-28-bundle-renamer-review-brief.md) for decisions. This is a design for review. Implementation and release are separate work.
+# Kyouka Implementation Plan (Rev 4 — Final Lean Blueprint) — Canonical Bundle Renamer, MD5-Verified Anti-Double-Download Reuse & Derivative-Prefix UI Clarity (`Wishlist 2026-12-22`)
 
 - **Date:** 2026-12-28
-- **Source baseline** — [v1.0.151 at b675ad00](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/tree/b675ad007ebdabd4d91d559647261c91936d10e9), after PR #204.
-- **Source Wishlist & Audited Commits:**
-  - Durable Wishlist Spec: `docs/plans/2026-12-22-canonical-bundle-renamer-and-dedup.md` (`5f1eed06`)
-  - Legacy Batch Workaround: `rename_plugin_bundles.bat` (`632f3d6d`)
-- **PR A** covers the offline renamer, inventory reconciliation, local reuse in Dataminer, standalone CLI and extracted filename wording.
-- **PR B** adds the Options dialog after PR A merges. Recalculate each patch from live main. Only uninterrupted delivery would yield 1.0.152 and 1.0.153.
-- **Decisions confirmed during review** — Include `src/asset_inventory.py` in PR A. Allow verified recovery of missing CDN conversion inputs against the original saved version. Other design refinements below are proposals.
+- **From:** Lead Web AI (`ImaterialC/Kyouka-Asset-Explorer-Beta`)
+- **To:** Smart Agent (Coding Only — Stop Strictly Before Tests) → Chores / Tester Agent (Test Authoring, Verification, Sync, Commit, Push, PR & Autonomous Squash-Merge when All Green)
+- **Live Verified Baseline:** `ImaterialC/Kyouka-Asset-Explorer-Beta` `origin/main` @ `b675ad007ebdabd4d91d559647261c91936d10e9` (**`v1.0.151`**, `0` open PRs)
+- **Supersedes:** Rev 3 (`4ac331c5`, trimmed per owner review to remove WAL/pending-intent crash-recovery state machine, mandatory CLI `--preview-id`, mandatory `--inventory-root`/repair-queue ceremony, redundant double-hashing, and out-of-wishlist `retry_failed` scope expansion)
+- **Delivery Sequence (2 Lean Sequential PRs):**
+  - **PR A (`v1.0.152` if uninterrupted):** Offline renamer (`src/bundle_renamer.py`), verified `bundles.local_path` update helper (`src/asset_inventory.py`), MD5-verified local reuse (`src/local_bundle_reuse.py` + `src/dataminer.py`), standalone CLI (`src/cli.py`, `priconne_asset_extractor.py`), and crisp `prefix_extracted_filenames` UI wording (`src/ui/download_right_panel.py`).
+  - **PR B (`v1.0.153` if uninterrupted):** Opt-in `Options` menu dialog (`src/ui/bundle_renamer_dialog.py`) + `src/gui.py` wiring after PR A merges.
+- **Status:** **Rev 4 — Final Lean Blueprint Ready for Direct PR A Execution**
 
-## 1. What users can do
+---
 
-1. **Normalize names in place.** Preview and explicitly confirm suggested legacy names. For example, rename `0000011.unity3d` to `storydata_0000011.unity3d` in the same folder. Undo a recorded batch after checking the file’s identity and bytes. Prefix inference alone cannot establish CDN provenance or plugin compatibility.
-2. **Avoid a second download.** In eligible Skip jobs, restore the canonical path from a verified local file under `output_dir`. An independent copy costs disk space and lets the original survive changes and cleanup. A rename does not reorganize directories. Extra archive roots have no user-facing caller in this proposal.
-3. **Understand the prefix setting.** The checkbox controls extracted outputs. It leaves raw filenames unchanged.
+## 1. Objective & Hard Boundaries
 
-### Boundaries
+Graduate `docs/plans/2026-12-22-canonical-bundle-renamer-and-dedup.md` (`5f1eed06`) cleanly without overengineering:
 
-- Preserve raw bytes. Never repack, deploy, edit the game, or use a hardlink to the archive as a reusable copy. Exclude CDB, signatures and non-bundle inputs from both operations.
-- Validate both original and resolved paths. Inspect each component before resolution for symlinks, junctions, other reparse points and ambiguous spellings. Apply this to input and output trees, inventory, lock, journal and staging paths. Use `validate_output_path_component` and `resolve_output_path` for syntax and containment. Add explicit platform length checks as in Atlas.
-- Reject a root inside a game installation. Check ancestors and prune nested game trees using the Atlas markers (`UnityPlayer.dll`, `GameAssembly.dll`, `princessconnectredive_data`, `priconner_data`). Recheck at use. Preserve original configured path information where resolution would hide aliases.
-- Keep core logic headless with standard library and lightweight project helpers. Keep GUI, image, Unity and HTTP imports out of the new core modules. Preserve G-09 and zero raw Japanese characters in touched source and tests.
-- Leave `rename_plugin_bundles.bat`, existing CLI commands and JSON contracts intact. Preserve failed task keys. Report affected paths without redirecting local retries by basename.
+1. **Part A — Canonical Bundle Renamer (`src/bundle_renamer.py` + CLI in PR A; `Options` dialog in PR B):**
+   - Idempotently normalizes stripped legacy `.unity3d` names (`storydata`, `lipsyncothers`) to exact `PrincessRedirector` / CDN canonical names without changing file bytes.
+   - Safe Dry-Run Preview by default, strict no-clobber collision safety (never falls back to overwriting POSIX `os.rename`), atomic multi-batch Undo journal (`.kyouka_bundle_rename_journal.json`), and best-effort `AssetInventory` `bundles.local_path` refresh when an existing inventory DB is present.
+2. **Part B — MD5-Verified Anti-Double-Download Reuse (`src/local_bundle_reuse.py` + `src/dataminer.py` in PR A):**
+   - Under `DownloadMode.SKIP`, when a non-CDB `AssetBundle`'s canonical `item.path` is missing, searches `output_dir` lazily by file size and reuses a local `.unity3d` file **ONLY** when **both** exact declared byte size (`size > 0`) **AND** manifest field-2 `content_md5` match.
+   - Materializes at `item.path` via an independent **atomic copy** (never mutates, moves, deletes, or hardlinks the source file).
+3. **Part C — Crisp `prefix_extracted_filenames` UI Wording (`src/ui/download_right_panel.py` in PR A):**
+   - Clarifies that the checkbox only prefixes extracted derivative files and leaves raw `.unity3d`/`.awb`/`.usm` filenames unchanged.
 
-## 2. PR A — core, pipeline and interfaces
+### Non-Negotiable Guardrails
+- **Zero raw byte mutation:** Input SHA-256 == output SHA-256 across renames, reverts, and local reuses; never repacks `.unity3d`.
+- **Strict G-07 isolation:** `.cdb` and `.sig` files are never scanned, renamed, reverted, or reused.
+- **Path & game-folder safety:** Validate relative paths via `src/path_safety.py` (`validate_output_path_component`, `resolve_output_path`). Skip/reject symlinks and Windows junctions (`is_symlink()` / `is_junction()`), never follow them. Reject roots inside/matching game installations (`UnityPlayer.dll`, `GameAssembly.dll`, `princessconnectredive_data`, `priconner_data`).
+- **Lean & decoupled:** `src/bundle_renamer.py` and `src/local_bundle_reuse.py` use stdlib + lightweight project helpers only (zero `tkinter`, `UnityPy`, `PIL`, `pystray`, `requests` imports). Zero raw Japanese characters in all touched/new `src/` and `tests/` files.
+- **Explicitly OUT OF SCOPE (Do Not Add):**
+  - No WAL `pending`-intent state machine, no `generation` counters, no `recovery-only` mode.
+  - No mandatory `--preview-id` flag in CLI and no mandatory `--inventory-root` blocker or `pending_inventory_repairs` journal queue.
+  - No `retry_failed` original-version recovery changes (keep `src/retry_planner.py` and `Dataminer.retry_failed()` untouched).
+  - Keep `rename_plugin_bundles.bat` untouched.
 
-### Files Strictly In Scope (PR A — Smart Agent Coding Pass)
+---
+
+## 2. PR A — Lean Implementation Specification (`v1.0.152`)
+
+### Files Strictly In Scope (PR A — Smart Agent Coding Pass, 7 Files)
 1. `[NEW]` `src/bundle_renamer.py`
 2. `[NEW]` `src/local_bundle_reuse.py`
-3. `[MODIFY]` `src/dataminer.py`
-4. `[MODIFY]` `src/cli.py`
-5. `[MODIFY]` `priconne_asset_extractor.py`
-6. `[MODIFY]` `src/ui/download_right_panel.py` (label and tooltip text only)
-7. `[MODIFY]` `src/asset_inventory.py` (verified local path updates for Apply and Revert only)
+3. `[MODIFY]` `src/asset_inventory.py` (one small `update_bundle_local_paths()` helper — never creates or migrates DB)
+4. `[MODIFY]` `src/dataminer.py` (lazy `LocalBundleReuseIndex` wiring inside `_run_pipeline` / `_download_item` only)
+5. `[MODIFY]` `src/cli.py` (standalone `--normalize-bundle-names` / `--revert-bundle-names` dispatch)
+6. `[MODIFY]` `priconne_asset_extractor.py` (headless routing + missing-`requests` JSON fallback for the new flags)
+7. `[MODIFY]` `src/ui/download_right_panel.py` (label + tooltip wording only)
 
 ### Files Strictly Out of Scope (PR A)
-- `src/gui.py`, `src/ui/*` (other than the 2 wording blocks in `src/ui/download_right_panel.py`), `src/atlas_utility.py`, `src/cli_json_reports.py`, `src/downloader.py`, `src/raw_cleanup.py`, `src/bundle_content_index.py`, `src/db_updater.py`, `src/cdb_*`, `rename_plugin_bundles.bat`.
+- `src/gui.py`, `src/ui/*` (other than the 2 wording blocks in `src/ui/download_right_panel.py`), `src/retry_planner.py`, `src/raw_cleanup.py`, `src/downloader.py`, `src/bundle_content_index.py`, `src/atlas_utility.py`, `src/cli_json_reports.py`, `src/db_updater.py`, `src/cdb_*`, `rename_plugin_bundles.bat`.
 - `tests/*` and version/doc files (`src/__init__.py`, `README.md`, `LEDGER.md`, `docs/ledger/*`) — owned by **Chores / Tester Agent**.
 
-### 2.1 Renamer and undo
+---
 
-#### Constants & Frozen Data Model
-- `BUNDLE_RENAME_JOURNAL_FILENAME = ".kyouka_bundle_rename_journal.json"`
-- `BUNDLE_RENAME_JOURNAL_SCHEMA_VERSION = 1`
-- `BUNDLE_RENAME_JSON_SCHEMA_VERSION = 1`
-- `VALID_RENAME_MODES = ("auto", "storydata", "lipsyncothers")`
-- `MAX_RENAME_SCAN_ENTRIES = 100_000`
-- `MAX_JOURNAL_BYTES = 16 * 1024 * 1024`
-- Use immutable `PlannedRename` and `RevertEntryPlan` rows with relative endpoints, family, status, reason, measured size, SHA-256 and stable file identity for actionable sources. Keep evidence for skipped rows when available.
-- `RenamePlan` and `RevertPlan` include action, canonical root and its identity, inventory binding, mode, selected batch, journal generation, ordered rows, counts, bounded warnings and completeness. Compute a deterministic `preview_id` over these inputs using a stable encoding. Exclude volatile display text, timestamps of the preview and internal lock artifacts. A digest detects drift. It grants no authority over a path.
-- `RenameReport` carries the plan ID, operation, dry-run flag, root, mode, batch and journal references, outcome, counts, bounded execution rows, warnings and errors. Include schema and application versions in JSON. Distinguish planned, completed, skipped, conflicting, unresolved and remaining rows.
+### 2.1 `[NEW]` `src/bundle_renamer.py`
 
-#### Naming and scan policy
+#### Public API & Frozen Data Model
+- Constants:
+  - `BUNDLE_RENAME_JOURNAL_FILENAME = ".kyouka_bundle_rename_journal.json"`
+  - `BUNDLE_RENAME_SCHEMA_VERSION = 1`
+  - `VALID_RENAME_MODES = ("auto", "storydata", "lipsyncothers")`
+  - `MAX_RENAME_SCAN_ENTRIES = 100_000`
+  - `MAX_JOURNAL_BYTES = 16 * 1024 * 1024`
+- Exception: `class BundleRenameCancelled(RuntimeError): ...`
+- Frozen dataclasses:
+  - `PlannedRename(source_rel: str, destination_rel: str, family: str, status: str, reason: str = "")`
+    - `status`: `"rename"` | `"already_canonical"` | `"collision"` | `"skipped_unsafe"`
+  - `RenamePlan(root: Path, mode: str, items: tuple[PlannedRename, ...], warnings: tuple[str, ...])`
+  - `RevertEntryPlan(source_rel: str, destination_rel: str, family: str, expected_size: int, expected_sha256: str, status: str, reason: str = "")`
+    - `status`: `"revert"` | `"missing"` | `"collision"` | `"modified_skip"` | `"skipped_unsafe"`
+  - `RevertPlan(root: Path, batch_id: str, journal_path: Path, items: tuple[RevertEntryPlan, ...], warnings: tuple[str, ...])`
+  - `RenameExecutionRow(source_rel: str, destination_rel: str, family: str, status: str, size_bytes: int | None = None, sha256: str | None = None, reason: str = "")`
+  - `RenameReport(command: str, dry_run: bool, outcome: str, root: Path, mode: str, batch_id: str | None, journal_path: Path | None, counts: dict[str, int], items: tuple[RenameExecutionRow, ...], warnings: tuple[str, ...], error: str | None = None)`
+    - `to_json_dict(application_version: str) -> dict[str, Any]`
+- Functions:
+  - `plan_bundle_renames(root, *, mode="auto", cancel_event=None) -> RenamePlan`
+  - `apply_bundle_renames(root, *, mode="auto", plan=None, inventory_root=None, cancel_event=None) -> RenameReport`
+  - `plan_bundle_revert(root, *, batch_id=None, cancel_event=None) -> RevertPlan`
+  - `revert_bundle_renames(root, *, batch_id=None, inventory_root=None, cancel_event=None) -> RenameReport`
 
-Accept regular, nonempty `.unity3d` files only, with a case-insensitive suffix. Ignore internal files and staging artifacts. Use the BAT’s prefix rules. Flag ambiguous or opposite-family inputs in forced mode and skip them. Preserve nonnumeric suffixes.
+#### Canonicalization & Safety Rules
+1. **Root & walk:** Reject empty path, missing/non-dir root, linked root, and roots matching/nested inside game installations (`UnityPlayer.dll`, `GameAssembly.dll`, `princessconnectredive_data`, `priconner_data`). Walk with `os.scandir`, `follow_symlinks=False`, skipping symlinks/junctions and non-`.unity3d` files (including `.cdb`/`.sig`), bounded by `MAX_RENAME_SCAN_ENTRIES`, sorted by relative POSIX path.
+   - `mode == "auto"`: scan `<root>/a/storydata` as `"storydata"` and `<root>/a/lipsyncothers` as `"lipsyncothers"` (missing subfolder adds an info warning; linked subfolder raises `ValueError`).
+   - Forced `storydata` / `lipsyncothers`: scan `<root>` recursively; in forced mode skip opposite-family already-prefixed files (`lipsyncothers_*` under `storydata`, `storydata_*` under `lipsyncothers`) as `skipped_unsafe` with a clear reason.
+2. **Idempotent prefix rules:**
+   - `storydata`: `storydata_*` (case-insensitive) → `already_canonical`; else `storydata_<name>`.
+   - `lipsyncothers`: `lipsyncothers_*` → `already_canonical`; `lipsync_*` → `lipsyncothers_<name>`; else `lipsyncothers_lipsync_<name>`.
+   - Validate target component/length via `src/path_safety.py`; invalid → `skipped_unsafe`.
+3. **Collision checks:** Detect both existing sibling destinations (including dangling links, case-folded) AND intra-batch collisions (e.g., `love_1413.unity3d` + `lipsync_love_1413.unity3d` in the same folder → mark both `collision`, touch neither).
+4. **Strict no-clobber rename (`rename_no_clobber(src, dst)`):**
+   - **Windows (`os.name == "nt"`):** `os.rename(src, dst)` (atomic `FileExistsError` if `dst` exists).
+   - **POSIX (`os.name != "nt"`):** `os.link(src, dst)` (kernel-atomic `FileExistsError` if `dst` exists) then `os.unlink(src)` (if `unlink` fails, preserve both and report error rather than deleting a potentially modified `dst`). **Never fall back to plain `os.rename(src, dst)`** if `os.link` is unsupported — raise `OSError` cleanly and keep source intact.
+5. **Simple, Durable Multi-Batch Undo Journal (`.kyouka_bundle_rename_journal.json`):**
+   - Schema v1: `{"schema_version": 1, "batches": [{"batch_id", "created_at_utc", "mode", "entries": [{"source_rel", "destination_rel", "family", "size_bytes", "sha256"}]}]}`.
+   - During `apply_bundle_renames`: compute `(size_bytes, sha256)` of each eligible source, run `rename_no_clobber`, and collect succeeded moves. In `finally:`, if any moves succeeded, acquire `process_file_lock` + `staged_path` (from `src/config.py`), append the new batch, and atomically replace the journal (if an existing journal is corrupt JSON, move it aside to `.corrupt.<ts>.bak` before writing the new journal so freshly completed moves are never lost!).
+   - During `revert_bundle_renames`: pick `batch_id` or `batches[-1]`; validate every journal relative path via `resolve_output_path(root, ...)`; process entries in reverse order — skip `missing`, `collision`, `skipped_unsafe`, or `modified_skip` (if size or SHA-256 differs from recorded values); revert clean matches via `rename_no_clobber(dst, src)`. In `finally:`, remove reverted entries from the batch, drop the batch if empty, and delete the journal file if `batches` is empty.
+6. **Best-Effort `AssetInventory` Path Sync (`src/asset_inventory.py`):**
+   - Add a small helper `update_bundle_local_paths(db_path: Path, moves: Sequence[tuple[Path, Path, int, str]]) -> int` in `src/asset_inventory.py`:
+     - Returns `0` immediately if `db_path` is absent (never creates or migrates the DB!).
+     - Opens existing `.kyouka_asset_inventory.sqlite3` directly (via `build_sqlite_file_uri(..., mode="rw")`), and inside one transaction updates `UPDATE bundles SET local_path = ? WHERE local_path = ? AND actual_size = ? AND local_sha256 = ?` for each verified `(old_abs, new_abs, size, sha256)` move, leaving all other columns, object rows, and equal-byte copies at different paths untouched.
+   - Called best-effort by `apply_bundle_renames` and `revert_bundle_renames` on `(inventory_root or root) / ".kyouka_asset_inventory.sqlite3"` (if locked/error, append a clear warning without failing or rolling back already-completed safe renames). Preview **never** opens or touches the DB.
 
-1. **Validate the root.** Require a nonempty path to an existing directory that passes all boundary checks.
-2. **Bounded walk.** Use `os.scandir(directory)` and pass `follow_symlinks=False` to entry checks. Budget all visited entries before sorting. Bound depth, queued work and diagnostics. Order results by relative POSIX path. An incomplete or cancelled scan cannot authorize Apply.
-   - Auto scans `<root>/a/storydata` and `<root>/a/lipsyncothers` as their respective families. Report missing directories and reject linked directories.
-   - Forced mode scans the selected root recursively as `storydata` or `lipsyncothers`.
-3. **Apply the prefix once.**
-   - For `storydata`
-     - `name.casefold().startswith("storydata_")` → `status="already_canonical"`.
-     - Else → `new_name = f"storydata_{name}"`.
-   - For `lipsyncothers`
-     - `name.casefold().startswith("lipsyncothers_")` → `status="already_canonical"`.
-     - Else if `name.casefold().startswith("lipsync_")` → `new_name = f"lipsyncothers_{name}"`.
-     - Else → `new_name = f"lipsyncothers_lipsync_{name}"`.
-   - Validate the proposed component and destination under the path rules above. Mark violations `skipped_unsafe`.
-4. **Detect collisions.** Count every sibling, including dangling links. Reserve names by case-folded parent and basename. Skip occupied targets. If `love_1413.unity3d` and `lipsync_love_1413.unity3d` map to the same name, mark both as collisions and leave both untouched.
+---
 
-#### Exclusive file operations
+### 2.2 `[NEW]` `src/local_bundle_reuse.py` + `[MODIFY]` `src/dataminer.py`
 
-Apply, Revert and staged copy publication share `_rename_no_clobber`. Recheck source identity, bytes, parent and folded sibling names immediately before mutation. On case-sensitive filesystems exclusive creation protects the exact spelling only. Locks coordinate cooperating writers at the same root. External writers and overlapping roots can still race.
+1. **`LocalBundleReuseIndex` (`src/local_bundle_reuse.py`):**
+   - Constants: `MAX_REUSE_SCAN_FILES = 100_000`, `MAX_REUSE_MD5_PROBES_PER_TARGET = 16`.
+   - Frozen `LocalReuseHit(source_path: Path, destination_path: Path, size_bytes: int, md5: str)`.
+   - **Zero-overhead lazy walk:** Never walks disk until the first `try_reuse_into(...)` call for a missing canonical target.
+   - **Fast sibling probe first (zero full walk if found!):** Before scanning `output_dir`, check known legacy stripped siblings in `dest_path.parent` (e.g., `storydata_0000011.unity3d` → `0000011.unity3d`; `lipsyncothers_lipsync_love_1413.unity3d` → `lipsync_love_1413.unity3d`, `love_1413.unity3d`). If a regular non-symlink sibling matches exact `size` and streaming `MD5`, materialize immediately without walking the whole tree!
+   - **Fallback lazy size index over `output_dir`:** Built once under an internal `threading.Lock()` using `os.scandir(..., follow_symlinks=False)` capped at `MAX_REUSE_SCAN_FILES`, indexing regular `.unity3d` files (`size > 0`, skipping symlinks/junctions, `.part`, `.tmp`, `.cdb`, `.sig`, game dirs) by `size_bytes -> list[Path]`.
+   - **Candidate ranking & bounded MD5 probes:** Exclude `dest_path` itself; prioritize same directory → same filename → other equal-size `.unity3d` files (sorted deterministically); probe at most `MAX_REUSE_MD5_PROBES_PER_TARGET` (`16`) candidates per target, caching `(norm_path, size, mtime_ns) -> md5` in memory (re-verifying during copy).
+   - **Single-pass atomic copy materialization:**
+     - Create `dest_path.parent`, stage via `staged_path(dest_path)`, stream-copy in 1 MiB chunks while computing **size + MD5** of the copied bytes (no redundant SHA-256 pass!), check `cancel_event`, verify `copied_size == expected_size` and `copied_md5 == expected_md5`, `fsync`, and publish via `rename_no_clobber(staged, dest_path)`.
+     - If `dest_path` appeared concurrently (`FileExistsError`), verify whether existing `dest_path` matches `(expected_size, expected_md5)`: if valid, treat as hit cleanly; if mismatched, raise `OSError` (never overwrite!).
+     - Source file is **never modified, moved, hardlinked, or deleted**.
+2. **Wiring in `src/dataminer.py` (`_run_pipeline`):**
+   - Instantiate `reuse_index = LocalBundleReuseIndex(output_dir, cancel_event=effective_cancel_event)` ONLY when `settings.mode == DownloadMode.SKIP`.
+   - Inside `_download_item(kind, item)`, BEFORE `item.download(...)`, call `reuse_index.try_reuse_into(Path(item.path), expected_size=item.size, expected_md5=item.content_md5)` ONLY when:
+     - `reuse_index is not None and item_mode == DownloadMode.SKIP`
+     - `kind == "asset_bundle"` (strictly excludes `cdb`, `sound`, `movie`)
+     - `not Path(item.path).exists()`
+     - `item.size > 0` and valid 32-hex `content_md5`
+   - On `LocalReuseHit`:
+     - Log `[REUSE] Reused verified local bundle (<src_rel>) -> <dst_rel> (size + MD5 matched)`.
+     - If `sync_recorder is not None`, store `download_meta[id(item)] = (item_mode, None)` under `download_meta_lock`.
+     - Return `(kind, item, "skipped", "")` (reconciling `summary.skipped`, zero HTTP activity, `RawCleanup` non-deletion, and `v1.0.148` JSON `download_status="reused_cache"` + `integrity_checks(True, True, True)` automatically!).
+   - On miss (`None`), fall through seamlessly to normal CDN `item.download(...)`. Propagate `DownloadCancelledError` cleanly on cancel.
 
-- **Windows** — Use `os.rename` and handle an occupied destination as a conflict.
-- **POSIX** — Use a supported exclusive rename or link the verified source to a new name exclusively, then unlink the old name. The link method briefly exposes two names. For copy publication only the private stage may be linked. If exclusive publication is unavailable, stop and preserve the source. Never fall back to a check followed by ordinary POSIX rename.
-- If unlink fails, preserve both names and record the conflict. Avoid deleting a destination that another writer might have changed. A second name on a staged copy also requires cleanup or a reported partial result.
+---
 
-#### Preview, execution and recovery
+### 2.3 Part C — Crisp `prefix_extracted_filenames` Wording (`src/ui/download_right_panel.py`)
 
-1. **Preview is read-only.** Create no lock, configuration, journal, staging file or database. Select a concrete batch during Revert preview, defaulting to the latest committed batch. Return its ID and the preview ID. Load the same immutable plan for execution or reconstruct and compare its ID. Never execute from root and mode alone.
-2. **Serialize every mutation.** Use a persistent lock for this root from journal load through final commit. Provide a bounded busy response or cancellable waits. The blocking helper in `src/config.py` alone cannot provide cancellation. Under lock recheck the entire preview before writing. Reject drift, including a different latest batch, without moving anything.
-3. **Validate journal version 1.** Use root-relative `.kyouka_bundle_rename_journal.json` with `schema_version`, `generation`, ordered `batches`, nullable `pending` and pending inventory repairs. Each batch stores a unique ID, UTC creation time, mode and ordered entries. Each entry stores relative source and destination, family, size, SHA-256 and file identity. Validate types, uniqueness, same parent, scope, suffix, exact mapping and containment in both directions. Refuse corrupt, unknown or oversized history intact. Treat every journal path as untrusted.
-4. **Persist intent before moving.** Store the action, batch, preview ID and affected entries or references in `pending`. Preflight serialized UTF-8 sizes including history, pending data and the largest final state with repairs. A 100,000-entry scan may exceed 16 MiB. Refuse an oversized transaction before mutation and advise a smaller scope. Write via a private sibling, flush, sync, replace only the owned journal and sync the directory where supported.
-5. **Execute reviewed rows only.** Apply moves eligible rows. Revert walks the selected batch in reverse. Keep missing, occupied, changed, unsafe or failed rows unresolved. Stop on cancellation or unexpected drift between safe steps. Finalize completed rows and return their counts and batch ID even when interrupted. Enter recovery if final publication fails.
-6. **Recover before further mutations.** Show recovery evidence in read-only preview. Require explicit confirmation of the reviewed recovery before changing the journal. In the pending operation’s direction, an unchanged original alone means no move. A matching target alone with the recorded identity and bytes means the move completed. If both names exist, neither exists or identity is uncertain, preserve the evidence and report a conflict. Reconcile the proven subset, then require a fresh preview for further moves.
-7. **Keep undo evidence.** Retain unresolved rows and outstanding inventory repairs even for the last reversed entry. A committed empty journal may retain the generation. Keep the lock file.
+Update ONLY the label and tooltip of `quick_prefix_filenames_check` (keep variable names, Flatten auto-suggest, and imports untouched):
+- **Label:** `"Prefix extracted files with source name"`
+- **Tooltip:** `"Adds <source>__ to extracted files such as PNG, WAV, and MP4 to help avoid name collisions. Raw .unity3d, .awb, and .usm filenames stay unchanged."`
 
-#### Inventory reconciliation in PR A
+---
 
-- Bind a known output root explicitly. In the GUI use the configured output root for selections within it. In the CLI allow `--inventory-root DIR` for the output tree containing the selected directory. Include this binding in the preview and validate it again on recovery. Never discover a database by walking ancestors or trust an arbitrary journal-supplied database location. Report when reconciliation is unavailable.
-- If the CLI selection itself contains an inventory and the binding is missing, flag it during preview and require an explicit output root before execution. Keep standalone archives without an inventory usable. A later Revert of a bound batch requires the same validated binding.
-- Use an existing `.kyouka_asset_inventory.sqlite3` only. Skip an absent database. Preview never constructs an initializing `AssetInventory`. Use a method in `src/asset_inventory.py` that cannot create or migrate the database.
-- Match the previous absolute path, `actual_size` and `local_sha256`. Verify affected row counts in a transaction and change only `bundles.local_path`. Preserve manifest identity, object metadata, unrelated copies and the raw path in `BundleContentIndex`.
-- If the move succeeds and the update fails, report partial success. Retain a pending repair and the undo record. Recheck file evidence before retrying the update. Recognize an already updated row and never repeat the move for a database retry.
+### 2.4 Standalone CLI & Launcher (`src/cli.py`, `priconne_asset_extractor.py`)
 
-### 2.2 Verified reuse and retry behavior
+Follows `M-08A`'s clean `_run_atlas` dispatch pattern (`src/cli.py`):
+- **Flags (argument group `"Canonical bundle name utility"`):**
+  - Mutually exclusive: `--normalize-bundle-names DIR` | `--revert-bundle-names DIR`
+  - Modifiers: `--bundle-family {auto,storydata,lipsyncothers}` (normalize only), `--batch-id ID` (revert only), `--apply` (execute; default is safe Dry-Run Preview — **no `--preview-id` ceremony!**), and existing `--json`.
+- **Validation (exit `2` on stderr):** Reject mixed ops, orphan/repeated flags, empty paths, `--gui`/`--cli`/`--app-version`/downloader switches; dispatch BEFORE `RuntimeSettings.load()` or interactive menu (zero network, zero config writes, zero `tkinter`/`UnityPy`/`PIL` imports).
+- **Exit codes:** `0` (`ok`), `1` (`partial` / `error`), `2` (usage error), `130` (`cancelled`).
+- **Launcher (`priconne_asset_extractor.py`):** Add `--normalize-bundle-names`, `--revert-bundle-names`, `--bundle-family`, `--batch-id`, `--apply` (incl. `--flag=value`) to `has_headless_op` and missing-`requests` JSON error fallback.
 
-#### Eligibility and copy
+---
 
-Inside `Dataminer._run_pipeline`, use one lazy `LocalBundleReuseIndex` per eligible pipeline. Call `try_reuse_into` inside the existing `_download_item` exception handling before network acquisition. Keep the existing target ID and metadata handling.
+## 3. PR B — Lean `Options` Dialog Specification (`v1.0.153`, After PR A Merges)
 
-| Situation | Result |
-|---|---|
-| Effective mode is Redownload or Skip Any, including a forced Redownload for changed Delta targets | Bypass reuse entirely. |
-| Existing canonical file, unsupported kind, local override, invalid size or missing field-2 MD5 | Preserve existing acquisition policy without an archive walk. Refuse unsafe paths or redirections. |
-| Missing genuine CDN AssetBundle in effective Skip mode | Require safe canonical `item.path`, regular `.unity3d` candidates, positive declared size and 32 hex digits in `content_md5`. Field 3 is the pool token. |
-| Miss, unreadable candidate, changed source or exhausted search | Try within budget, report incomplete coverage where relevant and allow normal CDN recovery on a miss. |
-| Destination appears during publication | Independently verify safe type, size and MD5. Accept a verified winner. Preserve a mismatched winner and return a retryable conflict. |
-| Cancellation, staging write failure or unsafe publication | Stop. Propagate cancellation or a retryable failure without falling through to a downloader that could overwrite the destination. |
+- **Scope:** `[NEW] src/ui/bundle_renamer_dialog.py` + `[MODIFY] src/gui.py` ONLY.
+- **Menu placement:** Insert `"Normalize Existing Bundle Names..."` after the separator following `"Reload Aliases"` (preserving existing `options_menu` indices `0`, `1`, `3`), add to `_busy_locked_options_entries` (G-12), and guard `_open_bundle_renamer_dialog()` when `_busy`.
+- **Dialog (`src/ui/bundle_renamer_dialog.py`, strict G-09 isolation):**
+  - Root folder picker (defaults to configured `output_dir`) + Mode selector (`Auto`, `Force storydata`, `Force lipsyncothers`).
+  - `Preview Renames`, `Apply Renames` (enabled ONLY while current `(root, mode)` matches the latest non-empty in-memory `RenamePlan` held by `src/gui.py`; any edit immediately re-disables `Apply`), `Preview Revert`, `Revert Last Batch` (same preview-before-apply lock).
+  - Bounded 5-column `ttk.Treeview` (`Current`, `Target`, `Family`, `Status`, `Notes`) with 200-row batched rendering, filter, and pinned bottom action bar fitting `980x680` @ `tk scaling 2.0`.
+  - Runs via `_run_in_background(..., show_log=False, pipeline_mode=False)` with `RunCancellation`, idempotent `dispose()` + `<Destroy>` releasing all traces & timers, `<Escape>` closes without dispatch.
 
-1. Probe the known stripped sibling first. For `storydata_0000011.unity3d` try `0000011.unity3d`. For `lipsyncothers_lipsync_love_1413.unity3d` try `lipsync_love_1413.unity3d` and `love_1413.unity3d`.
-2. Build the size index under a cancellable lock only if needed. Search `output_dir` once, with the same path and traversal guards as the renamer. Cap at 100,000 visited entries and 16 distinct probes per target including siblings. Prefer same directory, then same filename, then other equal-size candidates in stable path order. Bound the cache. Never treat cached metadata as proof.
-3. Verify size and manifest MD5, then stream to a private sibling in bounded chunks. Verify copied size and MD5 against the manifest and SHA-256 against the measured candidate. Check cancellation during reads and before publication. Sync and close the stage, publish exclusively and clean up only owned temporary files. Keep the source intact.
-4. On a verified hit, log local provenance, write `download_meta[id(item)] = (item_mode, None)` under `download_meta_lock` when recording sync results, and return `(kind, item, "skipped", "")`. Count no network download or HTTP activity for this item. Other concurrent transfers may remain active. Keep existing `reused_cache` JSON semantics and test the size and MD5 flags.
-5. Preserve filtering and conversion. Keep both original and copy through raw cleanup, content-profile rejection and conversion failure. Retain unresolved failures and disabled per-type work. A valid raw file is independent of conversion success.
+---
 
-#### Approved recovery of the original version
+## 4. Execution & Autonomous Release Split
 
-A conversion that failed on version 100 can lose its raw file after version 101 appears. If a local copy matches the saved version 100 evidence, restore it to the canonical target and retry conversion. A same-name version 101 file with different bytes cannot satisfy the retry.
-
-- The [missing CDN conversion branch](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/b675ad007ebdabd4d91d559647261c91936d10e9/src/dataminer.py#L2273-L2298) forces Skip. Permit reuse for a genuinely absent raw bundle on this path even if the selected download mode differs. Leave existing but invalid files to the normal recovery policy. Change the initial log to describe recovery without claiming a network transfer in advance.
-- In `src/dataminer.py`, check the original grouped failure records before the [retry planner](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/b675ad007ebdabd4d91d559647261c91936d10e9/src/retry_planner.py#L117-L155) can substitute `local_path`. Require a complete and unambiguous match on saved kind, `raw_path`, manifest name, truth version, pool token, positive exact size and valid field-2 MD5. Pass explicit retry eligibility into the pipeline. A rebuilt path alone cannot establish provenance.
-- Apply the same copy checks as a normal hit. Log the original version and local source. Never substitute the latest manifest or use a basename as identity. On incomplete evidence or a miss, preserve existing CDN recovery for the saved target. Cancellation and unsafe publication still stop recovery.
-- Keep the saved File Filter, literal flag and content profile. Preserve per-type conversion switches, paired download retry suppression and unresolved tasks. Local-only conversion retries remain offline.
-
-### 2.3 Extracted filename setting
-
-Only change the two wording blocks in `src/ui/download_right_panel.py`. Keep `quick_prefix_filenames_var`, `quick_prefix_filenames_check`, Flatten suggestions, manual overrides and imports unchanged.
-
-**Label** — Prefix extracted files with source name
-
-**Tooltip** — Adds `<source>__` to extracted files such as PNG, WAV and MP4 to help avoid name collisions. Raw .unity3d, .awb and .usm filenames stay unchanged.
-
-### 2.4 Standalone CLI and launcher
-
-- Use one action, `--normalize-bundle-names DIR` or `--revert-bundle-names DIR`. Preview by default. Allow `--bundle-family {auto,storydata,lipsyncothers}` for normalization only, `--batch-id ID` for Revert only and optional `--inventory-root DIR` and `--json` for either.
-- Print the preview ID in text and JSON. Require `--apply --preview-id ID` together with the same inputs for mutation. A Revert preview selects and displays a batch. Revalidate that exact choice. If a pending transaction takes precedence, label the preview as recovery only. Confirming that ID may reconcile only that transaction.
-- Validate original arguments before version shortcuts, Atlas dispatch, settings load or prompts. Reject blank values, abbreviations, duplicates, orphan modifiers and mixed operations even with explicit defaults or `--flag=value`. Preserve existing command behavior outside the new group.
-- Cover all new options in `priconne_asset_extractor.py` headless routing, including equals syntax and missing-`requests` JSON errors. No network, configuration writes, GUI, UnityPy or PIL imports for these operations. The current package import chain still requires requests.
-- Return 0 for complete preview with classified skips or clean execution, 1 for partial, incomplete or failed work, 2 for usage errors on stderr and 130 for cancellation. With `--json` emit one UTF-8 runtime report line on stdout including partial or cancelled results. Send diagnostics to stderr.
-
-## 3. PR B — Options dialog after PR A merges
-
-The coding scope is `src/ui/bundle_renamer_dialog.py` and `src/gui.py` only.
-
-### 3.1 Menu and busy state
-
-Add **Normalize Existing Bundle Names…** after the separator following Reload Aliases. Keep alias entries at 0, 1 and 3. With one inserted command, Normalize is 5, Open Output Folder is 6, the following separator is 7 and Exit is 8. Update tooltip lookups and affected tests. Add the label to `_busy_locked_options_entries`, guard invocation while busy and restore previous states.
-
-### 3.2 Dialog and controller
-
-- Keep `BundleRenamerDialog` limited to stdlib, Tk/ttk and existing palette and scroll helpers. Exclude GUI controller, backend, config, Unity and other heavy imports, including type-checking imports. Exchange frozen requests and plain result rows.
-- Default to the output directory. Provide Browse, Auto, forced family choices, Preview Renames, Apply Renames, Preview Revert and Revert Last Batch. Show batch, inventory coverage and any recovery-only action clearly. Require explicit confirmation of that action.
-- Keep the immutable plan in `src/gui.py`. Bind responses to dialog instance, request generation, action, inputs, preview ID and concrete batch. Invalidate on input edits, new previews, mutation or disposal. Enable execution only for a matching complete preview with actionable rows. Ignore stale callbacks.
-- Use a bounded five-column view with Current, Target, Family, Status and Notes. Provide filtering, totals and page navigation with at most 200 rows retained in the widget. Pin actions in view at 980×680 and Tk scaling 2.0.
-- Run operations via `_run_in_background(..., show_log=False, pipeline_mode=False)` and `RunCancellation`. Keep Cancel reachable during modal work. Surface completed counts and undo ID even if the dialog closes. A late cancel must preserve an already committed result. Dispose idempotently on Escape or destruction and remove traces and scheduled callbacks.
-
-## 4. Verification and delivery
-
-The [audit’s verification matrix](../Reviews/2026-12-28-bundle-renamer-rev2-audit.md#evidence-required-before-promotion) supplies the detailed cases. These are future gates. Baseline CI does not verify this proposal.
-
-Keep Lead’s role split. The PR A coding report belongs at `Kyouka-Asset-Explorer-Beta/Reports/2026-12-28-bundle-renamer-pr-a-implementation-report.md` in A. Use `[HANDOFF: READY FOR TESTING & CHORES]` for each coding handoff. Under the proposed release workflow, Chores handles source commits, push, PR creation and squash merge once required checks pass.
-
-1. **Coding handoff.** When assigned, isolate PR A in `D:\Kyouka-renamer-a` on `feat/canonical-bundle-renamer-and-reuse` at the reviewed base. Recheck drift before coding. Start PR B in `D:\Kyouka-renamer-b` from merged main. For each pass limit changes to the source allowlist and at most one `py -3.12 -m py_compile` check. Stop before tests, source commits or release work. Publish the separate testing handoff in A.
-2. **PR A checks for Chores.** Add focused offline renamer and reuse tests. Cover exclusive publication on Windows and Linux, interrupted moves, pending recovery, corruption, journal limits, race winners, stale previews, cancellation and CLI routing. Extend inventory tests for search after Apply and Revert, equal-byte copies, missing or locked databases and repeat repair. Exercise pipeline, cleanup, JSON, media wording and import isolation.
-3. **Retry regression for Chores.** In `tests/test_download_reliability.py`, save a version 100 failure and expose different version 101 bytes. Assert a verified original restores without HTTP and conversion receives its exact saved settings. Cover wrong MD5 at equal size, missing original raw path, incomplete identity, fallback once, paired retry suppression, cancellation and another failed conversion. Confirm local-only retries stay offline.
-4. **PR B checks for Chores.** Add dialog tests and extend `test_completion_popup_and_tray.py`, `test_gui_settings_and_presets.py` and the alias menu tests. Cover order, tooltips, busy state restoration, stale callbacks, bounded pages, cancellation and disposal. Run native Windows Tk layout and keyboard smoke at the target dimensions.
-5. **Promotion gates for each PR.** Chores owns focused and full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`, compile/import checks, Ruff, G-09, zero-JP, versioning and owning docs. Recalculate the patch from live main and update `src/__init__.py`, README and LEDGER together. Update implementation status and relevant ledger sections. Verify Windows and Ubuntu CI and applicable publishing checks on the exact PR head and verify merged main before proceeding. Follow the separately authorized delivery workflow.
+- **Stage 1 — Smart Agent (Coding Only — Stop Strictly Before Tests):**
+  - **PR A:** Isolated worktree `D:\Kyouka-renamer-a` (`feat/canonical-bundle-renamer-and-reuse` from `origin/main` @ `b675ad00`). Implement Section 2 (7 files only), run ONLY `py -3.12 -m py_compile` on touched/new source files (zero test authoring/execution, zero Ruff/commit/push), and publish handoff report `Kyouka-Asset-Explorer-Beta/Reports/2026-12-28-bundle-renamer-pr-a-implementation-report.md` on `main` of `D:\A` ending with `[HANDOFF: READY FOR TESTING & CHORES]`.
+  - **PR B:** After PR A merges, implement Section 3 in `D:\Kyouka-renamer-b`, stop at `py_compile`, and hand off.
+- **Stage 2 — Chores / Tester Agent (FULL GREEN AUTONOMY):**
+  - Authors lean focused regression tests (`tests/test_bundle_renamer.py`, `tests/test_local_bundle_reuse.py`, and inventory update test in `tests/test_asset_inventory.py` for PR A; `tests/test_bundle_renamer_dialog.py` + import-isolation/menu checks for PR B), runs focused + full discovery (`KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`), Ruff (`0` added), G-09 AST (`0`), zero-JP (`0`), `compileall`, CLI / native Tk smoke, syncs next patch version + owning docs (`src/__init__.py`, `README.md`, `LEDGER.md`, `docs/ledger/DOWNLOAD_PIPELINE.md`, `docs/ledger/ARCHITECTURE.md`, `docs/ledger/DELTA_AND_GUI.md`), then **autonomously commits, pushes, opens PR, waits for Windows + Ubuntu + publish CI ALL GREEN, and squash-merges to `main`** (fallback to Lead only if local `gh` is unauthenticated).
