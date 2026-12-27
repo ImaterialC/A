@@ -2,26 +2,33 @@
 
 ## Verdict
 
-**BLOCKED — local Ruff gate is not green.** The M-08A source branch was not committed, pushed, opened as a PR, or merged. Version and owning-document sync were not started because the approved sequence requires all earlier local gates to pass.
+**Local verification PASS; hosted delivery BLOCKED by GitHub CLI authentication.** The source branch is committed and pushed. `gh auth status` reported no authenticated GitHub host, so PR creation, exact-head hosted CI, and squash merge were not available. Per the authorized auth fallback, work stopped after push and the pushed SHA is recorded below.
 
 ## Pinned source state
 
 - Worktree: `D:\Kyouka-m08`
 - Branch: `feat/m-08a-atlas-utility-backend`
-- Baseline and live `origin/main`: `939f8ca4fc2b9506e47e7f099f1562b11b55aa23` (`1.0.148`)
-- Smart Agent files remain uncommitted: `src/atlas_utility.py`, `src/cli.py`, `priconne_asset_extractor.py`.
-- Added regression suites: `tests/test_atlas_utility.py`, `tests/test_atlas_cli.py`.
-- Forbidden files remain unchanged; `src/ui` has no diff. The primary `D:\Kyouka-Asset-Explorer-Beta` checkout was not touched.
+- Base and last verified live `origin/main`: `939f8ca4fc2b9506e47e7f099f1562b11b55aa23` (`1.0.148`)
+- Commit and pushed branch head: `37409a0412deb365b1e9de35850a130a9328a1fe`
+- Commit subject: `feat(atlas): add M-08A clean-room Atlas Utility backend and CLI (v1.0.149)`
+- Branch URL: https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/tree/feat/m-08a-atlas-utility-backend
+- `D:\Kyouka-Asset-Explorer-Beta` was not touched.
+- This report is on `ImaterialC/A` `main`; its commit is recorded by the report commit.
 
-## Verification completed
+## Local verification completed on the committed tree
 
-- Focused command: `py -3.12 -m unittest -v tests.test_atlas_utility tests.test_atlas_cli tests.test_cli_bundle_json tests.test_cli_update_master_db tests.test_cli_exit_codes tests.test_monobehaviour_extractors tests.test_sqlite_uri` — **75 tests passed, 0 failures/errors**.
-- Disposable `AtlasCommon` smoke: sliced 628 sprites; edited only `common_broadcast_banner.png` (103 × 107); compare reported 1 modified, 627 missing; rebuild reported `pages=1, replaced=1, supplied_unchanged=0, omitted=627`; decoded pixels outside the edited footprint were identical; restored 128 × 128 replacement rejected.
-- Original reference hashes unchanged: `AtlasCommon.json` `5d8a0c9b09f2275d36ec03317ae853555b3b5e69ea482d52b3584e040e861272`; `AtlasCommon.png` `c63adfefcba47ec52334e45591ebffaa65f8e5308efb7b74e7edf5234b0d197e`.
-- G-09 check: 26 `src/ui/*.py` files AST parsed, 0 violations; 0 UI diff files.
-- Zero-JP scan: 105 added lines scanned, 0 raw Japanese character hits.
-- Ruff: exact baseline had 13 findings across the existing touched files; current five-file check reports 20, including 7 added findings. Added findings are 6 in `src/atlas_utility.py` (`UP035`, two `TRY004`, three `C408`) and 1 in `src/cli.py` (`BLE001`). `F401`, `F821`, and `F841` are all 0. Remaining baseline Ruff findings were not changed.
+- Mechanical Ruff fixes: replaced `typing.Iterator` with `collections.abc.Iterator`, converted three `dict(...)` calls to literals, retained both `ValueError` contracts with `# noqa: TRY004`, and added `# noqa: BLE001` to the top-level atlas CLI catch.
+- Ruff command across the five requested files: **13 findings**, matching the reported baseline of 13 (zero added findings); `F401`, `F821`, and `F841` are absent. The findings are pre-existing baseline items.
+- Seven focused suites: **75 passed, 0 failures/errors**.
+- `quality.yml` local checks: UnityPy import passed; compileall passed; GUI and assets import passed; `git diff --check` passed.
+- Full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`: **1,151 tests ran, 29 skipped, 0 failures/errors**.
+- Raw Japanese character scan of modified lines: **0 hits**.
+- Version `1.0.149` synchronized in `src/__init__.py`, `README.md`, and `LEDGER.md`; concise Atlas Utility ownership notes added to `docs/ledger/ARCHITECTURE.md` and `docs/ledger/UNITY_PIPELINE.md`.
 
-## Not run
+## Hosted delivery status
 
-The final-tree `quality.yml` gates and full discovery were not run because the preceding Ruff gate failed. Version/doc sync, source branch commit/push, PR creation, hosted Windows/Ubuntu/publish checks, and squash merge were not attempted. No source or version claims are made beyond the evidence above.
+- Branch push: **PASS**, head `37409a0412deb365b1e9de35850a130a9328a1fe`.
+- PR creation: **NOT RUN**; local `gh` is unauthenticated.
+- Required exact-head `Validate (windows-latest)`, `Validate (ubuntu-latest)`, and `publish / publish`: **NOT RUN**.
+- Squash merge to `main`: **NOT RUN**.
+- No PR, merge, or hosted CI result is claimed.
