@@ -1,4 +1,4 @@
-# M-08 All-in-One Atlas Utility — Rev 2 review draft
+# M-08 All-in-One Atlas Utility — Rev 2 implementation plan
 
 Kyouka users can slice extracted atlas pages, compare versions or edits, and rebuild new PNG pages without moving sprites or changing the source. Use clean-room Python and Pillow for NGUI UIAtlas JSON and Spine text atlases. Keep one implementation for the CLI and GUI.
 
@@ -13,9 +13,14 @@ The [approved M-08 scope](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Be
 
 For example, the local `AtlasCommon.json` describes `common_broadcast_banner` as 103 × 107 with padding of 12 left, 13 right, 13 top and 8 bottom. Tight Slice exports 103 × 107. Restored Slice places it at (12, 13) on a transparent 128 × 128 canvas. Rebuild must reject the 128 × 128 edit and give the expected size.
 
-## Open questions
+## Delivery sequence
 
-**One PR or two?** The proposal below splits the headless utility and the Converter UI into two sequential PRs. A single PR keeps one release but couples pixel verification to native Tk layout. Neither choice reserves a patch number.
+**Two sequential PRs.** M-08A delivers a usable command-line utility. M-08B adds the desktop workflow after M-08A merges and Windows and Ubuntu validation pass on the resulting `main`. This keeps image correctness independently reviewable at the cost of a second release and documentation update.
+
+| PR | Scope | Ready when |
+|---|---|---|
+| M-08A | Shared backend, CLI and launcher | Both formats pass the pixel, safety and CLI checks below. Users can run all three operations without Tk. |
+| M-08B | Atlas under Converter, using the merged backend | All three operations match the CLI results. Both Converter panels pass native layout, cancellation and regression checks. |
 
 ## Audit against v1.0.148
 
@@ -41,7 +46,7 @@ The local reference pair named in [the optional extraction test](https://github.
 
 This establishes the observed JSON shape. Nested dumps, real Spine pages, M-08 parser behavior and native Tk fit remain unverified. No implementation or test run occurred in this review.
 
-## M-08A proposal — backend and headless workflow
+## M-08A — backend and headless workflow
 
 Keep one new `src/atlas_utility.py` with small immutable page, region and atlas records, plus operation results. Share parsing, page resolution, validation, filename mapping and upright crops. Import Pillow only for image work. [Pillow is already required](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/requirements.txt#L3). No new runtime, plugin system, external executable or extraction pipeline changes.
 
@@ -122,7 +127,7 @@ Update `priconne_asset_extractor.py` headless detection and its missing-dependen
 
 Use exit 0 for completed operations including reported differences, 1 for operation errors and 2 for argument errors. After successful parsing, JSON mode emits one UTF-8 object with operation, outcome, counts, bounded details and diagnostics. Keep argparse errors on stderr.
 
-## M-08B proposal — Converter UI
+## M-08B — proposed Converter UI
 
 Keep [Converter](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L2054-L2061) in its current slot. Place the existing [LocalConverterTab](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/ui/local_converter_tab.py#L80-L99) and a new `src/ui/atlas_tab.py` inside a `Section.TNotebook`. Default to Offline Files. This costs one inner header but avoids another fixed-width main tab.
 
@@ -145,7 +150,7 @@ This sketch illustrates placement only. Switch the middle controls by mode. Comp
 
 ## Verification and delivery
 
-**A is independently useful.** It isolates the two format parsers, pixel operations and launcher contracts from GUI work. **B depends on A.** It can focus on the display budget and cancellation. Two releases cost an extra version and documentation sync. Prefer one PR only if both interfaces must ship together.
+Run the A checks before promoting M-08A. For M-08B, repeat the A regressions and add the native Windows checks. Keep fixture results separate from real-file evidence.
 
 | Gate | Evidence required before promotion |
 |---|---|
@@ -155,12 +160,17 @@ This sketch illustrates placement only. Switch the middle controls by mode. Comp
 | A — failures | Malformed, out-of-bounds, oversized, unsafe and overlapping inputs, conflicting paths, existing destinations, cancellation and injected write failure. Verify input hashes, closed handles, honest partial-output diagnostics and repeatability in a new directory. |
 | A — CLI | Exercise both launcher and direct CLI, equals syntax, missing dependencies, invalid combinations, JSON stdout and exit codes. Verify settings and network isolation. Run existing bundle JSON, path and extraction regressions. |
 | B — native Windows | Measure full application at 980 × 680 with Tk scaling 2.0. Check main headers, both Converter panels, every mode, long paths, keyboard traversal, scrolling, Run and Cancel. [Settings’ 956 × 331 shell simulation](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_settings_tab.py#L100-L142) is a useful stress case before inner trim. Scope [Converter test lookup](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_local_converter_tab.py#L31-L45) to the original child. Exercise double submit, cancellation, error recovery, close and late callbacks. |
-| Real files | With local derivatives only, check the one-banner example on a disposable copy of the reference pair above. Check any explicitly identified Spine pair separately. Name exact files and outcomes. Keep unrun cases unverified. No private asset commits or broad downloads. |
+| A — local evidence | With local derivatives only, check the one-banner example on a disposable copy of the reference pair above. Check any explicitly identified Spine pair separately. Name exact files and outcomes. Keep unrun cases unverified. No private asset commits or broad downloads. |
 
-Proposed test homes are `tests/test_atlas_utility.py`, `tests/test_atlas_cli.py` and `tests/test_atlas_tab.py`. Keep GUI checks in B.
+### Handoff per PR
 
-The coding pass begins only on explicit instruction. Recheck live main before creating the proposed `D:\Kyouka-m08` worktree and `feat/m-08-atlas-utility` branch. If the baseline changes, review affected seams again. Under the current implementation-only rules, limit the coding pass to source, at most one syntax check and the required handoff in A. Assign test authoring and execution to an explicit testing and chores pass unless those rules are overridden.
+- **M-08A** uses `tests/test_atlas_utility.py` and `tests/test_atlas_cli.py`. Keep Tk and the existing Converter view unchanged.
+- **M-08B** starts on a new branch from the verified merged `origin/main`. Add `tests/test_atlas_tab.py` and adjust the existing Converter test lookup. Compare GUI and CLI results for the same partial replacement, including counts and decoded page pixels.
 
-For each PR, Chores runs focused tests, relevant CLI or native smoke, Ruff with no new findings, G-09, zero raw Japanese in touched source and tests, compileall and full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`. Sync the owning documents. Recalculate the patch from live main and update `src/__init__.py`, README and LEDGER together. If uninterrupted, A would be 1.0.149 and B 1.0.150. Neither is reserved.
+The coding pass begins only on explicit instruction. Recheck live main before creating the proposed M-08A `D:\Kyouka-m08` worktree and `feat/m-08-atlas-utility` branch. If the baseline changes, review affected seams again. Under the current implementation-only rules, limit the coding pass to source, at most one syntax check and the required handoff in `ImaterialC/A`. Assign test authoring and execution to an explicit testing and chores pass unless those rules are overridden.
+
+For each PR, Chores adds the regression tests, updates the owning documents and calculates the next patch from live `main`. Update `src/__init__.py`, `README.md` and `LEDGER.md` together. If uninterrupted, M-08A would be 1.0.149 and M-08B 1.0.150. Neither is reserved.
+
+Verify the final revision with focused tests, relevant CLI or native smoke, Ruff with no new findings, G-09, zero raw Japanese in touched source and tests, compileall and full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`. Record the tested commit, outcomes, skips and outstanding checks.
 
 Retain the Rev 1 green-only release procedure for the authorized chores phase. Verify Windows and Ubuntu on the exact final PR head before squash merge, then verify merged main and CI before the next PR. Fall back to Lead for publication if authentication is unavailable. This planning pass authorizes no source edits or release actions.
