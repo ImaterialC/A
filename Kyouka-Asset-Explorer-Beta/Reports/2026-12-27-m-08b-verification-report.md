@@ -28,3 +28,5 @@ All required checks passed on feature head `28b2aa8aedb878588bb2304d5d6cf1ed4b90
 - `publish / publish` — pass
 
 After squash merge, `Python quality checks` and `Publish AI Code Slices Mirror` also passed on `main` head `f423619fe8f9991e23f5ee60c198223f91878c52`.
+
+An additional `pull_request`-event `publish / publish` run ([52148087637](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/52148087637)) started at 17:52:48Z, three seconds after the PR merged, and failed at `Publish or tear down AI slices`. Its exact error was `GITHUB_REF does not match the validated pull request number.` The earlier pre-merge PR publish run passed on the feature head, and the post-merge `push` publish run passed on the merged `main` head. This later event-specific failure is disclosed separately; no rerun was performed.
