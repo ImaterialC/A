@@ -1,123 +1,115 @@
-# Implementation Plan — Quria GUI Usability, Local OCR Integration & GitHub MCP Translation Loop
+# Implementation Plan (Rev 2 — Tempered) — Quria GUI Usability, Local OCR Integration & GitHub MCP Translation Loop
 
 - **Date:** 2026-12-27
 - **Author:** Lead Project AI (`ImaterialC/Quria-Texture-Studio`)
-- **Status:** Draft v1 — Awaiting Owner Review & Approval (NOT implementation authorization; no agent dispatched yet)
+- **Status:** Rev 2 (Adversarially Tempered against live `v0.1.10` source) — Ready for PR A Execution
 - **Baseline:** `ImaterialC/Quria-Texture-Studio` `main` @ `6386a41c6e34d87e95b01668f85d262f033166cf` (`v0.1.10`)
-- **Related Repos:** `ImaterialC/A` (shared coordination/translation board), `ImaterialC/PriconneRe-TL` (glossary & active patch tree), `ImaterialC/Kyouka-Asset-Explorer-Beta` (`v1.0.148` Master DB & JP texture sync)
+- **Related Repos:** `ImaterialC/A` (shared coordination & `Quria/SerifTL/` translation board), `ImaterialC/PriconneRe-TL` (canonical glossary & active patch tree), `ImaterialC/Kyouka-Asset-Explorer-Beta` (`v1.0.148` Master DB & JP texture sync)
 
 ---
 
-## 1. Problem Statement & Goals
+## 1. Tempering Changelog (v1 -> Rev 2)
 
-Live usage of `Quria v0.1.10` surfaced four concrete workflow bottlenecks that still force manual typing or external chat round-trips whenever new Priconne banners release:
+Adversarial review of Draft v1 (`c2bb348b`) against verified `v0.1.10` source (`jp_check.py`, `jp_sources.py`, `widgets.py`, `main_window.py`, `serif/module.py`, `serif/text_resolver.py`) uncovered five concrete flaws now resolved in Rev 2:
 
-1. **Silent DB mismatch & dead-end Serif override UX:** When `sources.master_db` still points at legacy `master.db` while Kyouka updates `master_cdb_derived.db`, `JPSourceBar` hides `Update JP sources` behind a path-mismatch warning. Worse, `SerifOverrideDialog` (`Add / Edit EN Serif Text...`) allows typing and saving overrides on `NO_METADATA` rows even though `SerifTextureModule.run()` skips `record is None` before reading `serif_overrides.json`.
-2. **Missing desktop file ergonomics:** Users cannot right-click a table row or preview image to reveal the file in Explorer (**Show Location**), nor drag-and-drop PNGs/CSVs/folders out of or into Quria.
-3. **Unintegrated local OCR & folder bloat:** An ad-hoc OCR + translation batch pipeline already exists under `_work/quria_serif/` (`run_serif_ocr.py`, `audit_serif_ocr.py`, `tl_workspace/setup_tl_workspace.py`, `tl_workspace/merge_and_qa.py`, `tl_workspace/prompts/prompt_batch_*.md`) and local OCR assets/caches have inflated disk usage, yet Quria itself has no official OCR button/command to read new `UNMAPPED_TEXT` JP Serif PNGs.
-4. **No closed-loop GitHub MCP translation workflow:** Quria cannot package newly OCR'd untranslated lines into a GitHub batch, generate a ready-to-use **GitHub MCP** translation prompt (for any MCP-capable AI), or detect & import newly committed translations from GitHub automatically.
-
-**Target Outcome:** Make Quria self-sufficient end-to-end:
-`JP Sync (Kyouka) -> Local OCR (unmapped Serif PNGs) -> GitHub MCP Batch & Prompt Export -> Auto-Detect & Import Translated CSV from GitHub -> Render Drafts & Promote`.
+1. **Silent DB Mismatch & Unsaved-Config Revert (`jp_check.py` / `main_window.py`):** In `v0.1.10`, `check_target()` raises `CheckError` before `JPCheck` records Kyouka's `db_path`, so the GUI cannot offer a 1-click DB switch; additionally, editing `sources.master_db` without clicking `Save config.json` silently reverts to stale `master.db` on next launch. Rev 2 records `kyouka_db_path` on mismatch, exposes a 1-click **`Switch to Kyouka DB`** action (saving `config.json` cleanly when confirmed), passively detects `<master_db.parent>/kyouka_asset_explorer.py` when `kyouka_sync.root` is empty, and shows an unsaved-config marker (`Save config.json *`).
+2. **`CheckerboardImageWidget` Missing File Path & Drag-In/Out Decoupling (`widgets.py`):** `CheckerboardImageWidget` in `v0.1.10` does not retain `self._path`, and Draft v1 prematurely coupled CSV translation import into PR A before PR C's validator exists. Rev 2 stores `self._path` cleanly on `CheckerboardImageWidget`, keeps PR A focused on rock-solid **Show Location**, **Drag-Out PNG**, **Drag-In on `SourcePickerRow`**, and **Drag-In PNG row-locate** on `QuriaMainWindow`, and places CSV/JSON translation import in one unified path in PR B/C.
+3. **Local OCR Runtime Discovery & Active Dictionary Protection (PR B):** The local OCR tool bloating `D:\Quria-Texture-Studio` may live in a separate `.venv` or standalone folder rather than Quria's main Python interpreter, and `config.json` actively points `serif_dictionary` at `_work/quria_serif/serif_master.csv`. Rev 2 mandates local disk + `_work/quria_serif/run_serif_ocr.py` inspection first, supports both in-process and isolated subprocess OCR backends, and explicitly protects `serif_master.csv` during any `_work/` bloat cleanup.
+4. **Zero-Auth GitHub MCP Workflow (PR C):** Local `gh` may be unauthenticated on Windows. Rev 2 makes **GitHub MCP translation requests work even with zero local GitHub token**: if a token is available, Quria commits `batches_in/<batch>.csv` to `ImaterialC/A` and pins the SHA URL; if no token is present, Quria saves the CSV locally and inlines the untranslated rows directly in the generated GitHub MCP prompt while instructing the AI to commit `batches_out/<batch>_out.csv` to `ImaterialC/A`. Public read/import (`batches_out/*.csv`) works unauthenticated with `ETag`/`304`.
+5. **`serif_overrides.json` vs `serif_dictionary` Lifecycle Bug (PR B/C):** In `src/quria/modules/serif/module.py`, `override = (text_res.source == "serif_override" and text_res.resolved)` forces an already-installed `Re_Image/` asset back into `BUCKET_SPECIAL_STYLE` on subsequent runs, whereas `serif_dictionary` cleanly settles into `BUCKET_EXISTING` once promoted. Rev 2 routes OCR JP transcriptions and imported GitHub translations into the configured `serif_dictionary` CSV (creating/wiring a canonical CSV if unset), reserving `serif_overrides.json` strictly for deliberate manual replacements.
 
 ---
 
 ## 2. Hard Invariants & Guardrails (Non-Negotiable)
 
-- **Dependency hygiene:** Core + CLI remain Python 3.10+ stdlib + `Pillow>=10.0.0`. `PySide6>=6.6.0` remains optional `[gui]`. Local OCR engine bindings remain optional (`[ocr]` extra / runtime auto-detection) so offline CI (`unit-tests`, `gui-smoke`) never requires heavy OCR packages.
+- **Dependency hygiene:** Core + CLI depend ONLY on Python 3.10+ stdlib and `Pillow>=10.0.0`. `PySide6>=6.6.0` remains optional `[gui]`. Local OCR remains strictly optional (never required by offline CI `unit-tests` or `gui-smoke`).
 - **Provenance protection:** `Manual/` is strictly read-only across all operations; `Global/` is read-only during `run` and strict add-only during `promote`. OCR, drag-and-drop, and GitHub translation imports NEVER write directly into `Global/`, `Manual/`, `Re_Color/`, `Re_Fit/`, or `Re_Image/`.
-- **UNMAPPED_TEXT guardrail:** Imported translations containing raw Japanese script (`contains_japanese_script()`) or empty `en_text` are rejected before entering `serif_overrides.json` / `serif_dictionary`.
-- **Portable config & secret hygiene:** `config.json` / `default_config.json` never store machine-specific defaults or GitHub tokens. GitHub auth tokens (only needed for writing batches/PRs; public reads work unauthenticated) are resolved dynamically at runtime from environment/credential helpers (`QURIA_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, `git credential fill`, `gh auth token`), never persisted to JSON or logged.
+- **UNMAPPED_TEXT guardrail:** Imported translations containing raw Japanese script (`contains_japanese_script()`), empty `en_text`, invalid filenames, or control characters are rejected before writing to any dictionary/override file.
+- **Zero secrets in config/logs:** Never store GitHub tokens in `config.json` or log them. Resolve optional write tokens dynamically at runtime (`QURIA_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, non-interactive `git credential fill`, `gh auth token`).
 - **Version governance:** Never manually edit `src/quria/version.py` or `.github/version-bumps.log` in feature/fix PRs (post-merge Actions handles `z+1` bumps).
 
 ---
 
 ## 3. Phased Delivery Sequence (3 Sequential PRs)
 
-Splitting into 3 focused PRs keeps each diff reviewable, independently testable on Windows + CI, and immediately usable as soon as it merges.
-
 ---
 
-### PR A — GUI Usability & Immediate UX Bug Fixes (`v0.1.11`)
+### PR A — GUI Usability, Drag-and-Drop, Show Location & UX Bug Fixes (`v0.1.11`)
 
-Fixes every friction point encountered immediately when opening Quria, with zero external dependencies.
+Zero new dependencies; fixes every immediate desktop UX blocker verified on `main@6386a41c`.
 
-#### A1. Master DB Mismatch 1-Click Recovery (`gui/jp_sources.py`, `gui/main_window.py`, `core/jp_check.py`)
-- Extend `JPCheck` with an optional `kyouka_db_path: str | None = None` field populated from Kyouka's `--update-master-db --check-only --json` `db_path` response even when `check_target()` detects a path mismatch.
-- When `kyouka_sync.root` is empty at startup, passively check if `sources.master_db`'s parent directory contains `kyouka_asset_explorer.py` and surface a clear one-click hint (`Use detected Kyouka folder`) without silently mutating `config.json`.
-- When Kyouka's `db_path` (e.g. `master_cdb_derived.db`) differs from `sources.master_db.local_path` (e.g. stale `master.db`), show a dedicated **`Switch to Kyouka DB`** button in `JPSourceBar`. Clicking it updates `row_master_db` to Kyouka's `db_path`, prompts/saves config, and immediately re-runs `Check JP sources`.
+#### A1. Master DB Mismatch 1-Click Switch & Kyouka Auto-Detect (`core/jp_check.py`, `gui/jp_sources.py`, `gui/main_window.py`)
+- Add `kyouka_db_path: str | None = None` to `JPCheck` (`core/jp_check.py`). Populate it from Kyouka's validated absolute `db_path` response *before* `check_target()` raises on mismatch, and record a clear warning showing both paths.
+- In `JPSourceBar` (`gui/jp_sources.py`):
+  - When `report.kyouka_db_path` is present and differs from `config.sources.master_db`, display a prominent **`Switch to Kyouka DB`** button alongside the warning. Clicking it updates `row_master_db` to `report.kyouka_db_path`, syncs config, saves `config.json` (when `config.config_path` is set), refreshes preflight, and re-runs `Check JP sources`.
+  - When `kyouka_sync.root` is empty, check passively if `sources.master_db.resolved_local_path(...).parent / "kyouka_asset_explorer.py"` exists as a regular file; if so, offer a 1-click **`Use detected Kyouka folder`** button (never mutating config without click).
+- Unsaved-config indicator: mark **`Save config.json *`** whenever source/setting fields diverge from the last loaded/saved `config.json` snapshot, clearing the `*` upon save.
 
 #### A2. `NO_METADATA` Override Guardrail (`gui/main_window.py`)
-- In `_on_row_selected()` and `_add_override_for_selected()` (Serif mode):
-  - When `dec.mapping_status == "NO_METADATA"`, do NOT silently accept text into `serif_overrides.json` that `SerifTextureModule.run()` will ignore.
-  - Display an explicit actionable warning inside the button tooltip and modal: *"Unit `<uid>` is missing from the currently selected Master DB (`master.db`). Switch to Kyouka's `master_cdb_derived.db` or run **Update JP sources** first, then re-run Pipeline."*
+- In Serif mode, when the selected row has `dec.mapping_status == "NO_METADATA"`:
+  - Do NOT silently accept and save text into `serif_overrides.json` that `SerifTextureModule.run()` will ignore (`if record is None and source is None: continue`).
+  - Disable/guard override submission with a clear message telling the user why (`Unit <uid> is not in the currently selected Master DB`) and pointing them to **`Switch to Kyouka DB`** / **`Update JP sources`** + **`Run Pipeline`**.
 
-#### A3. Right-Click Context Menu — "Show Location" & "Copy Path" (`gui/widgets.py`, `gui/main_window.py`)
-- Add a shared cross-platform helper `reveal_in_file_manager(path: Path)` in `src/quria/gui/widgets.py`:
-  - Windows (`os.name == "nt"`): `subprocess.Popen(["explorer", f"/select,{path.resolve()}"])` (falls back to parent dir if file missing).
-  - macOS: `open -R <path>`.
-  - Linux/other: `QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))`.
+#### A3. Right-Click "Show Location" & "Copy Path" (`gui/widgets.py`, `gui/main_window.py`)
+- Add a cross-platform helper `reveal_in_file_manager(path: Path) -> bool` in `src/quria/gui/widgets.py`:
+  - Windows (`os.name == "nt"`): `subprocess.Popen(["explorer", f"/select,{resolved}"])` when `resolved.is_file()`, or `subprocess.Popen(["explorer", str(resolved)])` for an existing directory (falling back to `resolved.parent` if the file was deleted).
+  - macOS: `subprocess.Popen(["open", "-R", str(resolved)])`.
+  - Linux/other: `QDesktopServices.openUrl(QUrl.fromLocalFile(str(resolved.parent if resolved.is_file() else resolved)))`.
 - Attach `Qt.ContextMenuPolicy.CustomContextMenu` to:
-  1. **Main pipeline table (`self.table`):** Right-click menu offers **Show JP Source Location**, **Show Staged / Product Location** (when present), **Show Active EN Location** (when installed), and **Copy Filename / Local Path**.
-  2. **QC table (`self.qc_table`):** Right-click offers **Show Original / JP Snapshot Location** and **Show Generated Candidate Location**.
-  3. **`CheckerboardImageWidget` (all preview panels: JP, EN, Reference, Existing, QC):** Right-click offers **Show Location in Explorer** and **Copy Image Path**.
+  1. **Pipeline table (`self.table`):** Right-click menu exposes **Show JP Source Location**, **Show Staged / Product Location** (if `output_path` exists), **Show Active EN Location** (if `active_en_path` exists), **Show Global Reference Location** (if `reference_path` exists), and **Copy Path / Copy Filename**.
+  2. **QC table (`self.qc_table`):** Exposes **Show JP / Original Location** and **Show Generated Candidate Location**.
+  3. **`CheckerboardImageWidget` (all preview panes):** Store `self._path: Optional[Path]` in `set_image_path()` and expose right-click **Show Location in Explorer** and **Copy Image Path** when `self._path` exists.
 
-#### A4. Drag-and-Drop Support (`gui/widgets.py`, `gui/main_window.py`)
-- **Drag OUT from `CheckerboardImageWidget`:** Track mouse press/move threshold (`QApplication.startDragDistance()`) when a valid file path is loaded; start a `QDrag` carrying `QMimeData.setUrls([QUrl.fromLocalFile(str(self._path.resolve()))])` so users can drag any JP/EN/staged PNG directly out into Explorer, Photoshop, or a browser/AI chat.
-- **Drag IN on `SourcePickerRow`:** Enable `setAcceptDrops(True)` on `SourcePickerRow` so dropping a file (or directory when `is_dir=True`) populates `local_edit` cleanly and emits `changed`.
-- **Drag IN on `QuriaMainWindow`:** Enable `setAcceptDrops(True)` for:
-  - `.png` files: match against loaded `decisions` by filename (`chara_name_*.png` / `chara_serif_*.png`) and select/focus that row in the table & preview (with clear status message if not in current run).
-  - `.csv` / `.tsv` / `.json` Serif translation files (in Serif mode): offer a confirmation dialog to validate and import EN entries into `serif_overrides.json` (using the shared validator from PR C, or basic override import in PR A).
+#### A4. Two-Way Drag-and-Drop (`gui/widgets.py`, `gui/main_window.py`)
+- **Drag OUT from `CheckerboardImageWidget`:** Record left-button press position; once pointer movement exceeds `QApplication.startDragDistance()` while `self._path` is an existing file, start a `QDrag` with `QMimeData.setUrls([QUrl.fromLocalFile(str(self._path.resolve()))])` (and scaled preview pixmap if available). Never interfere with right-click context menu.
+- **Drag IN on `SourcePickerRow`:** Enable `setAcceptDrops(True)` on `SourcePickerRow`; accept local file URLs matching `is_dir` (directory for folder pickers, file for file pickers), populate `local_edit`, and emit `changed`.
+- **Drag IN on `QuriaMainWindow`:** Enable `setAcceptDrops(True)` for dropped `.png` files matching `chara_name_*.png` or `chara_serif_*.png`: locate the matching decision in `self.decisions` (resetting active bucket/search filter to `ALL` if needed), select its row, and focus it in the preview. If no run is loaded or filename is not found, log a clear status message without crashing.
 
-#### A5. Verification for PR A
-- Offscreen PySide6 tests covering `Switch to Kyouka DB` visibility/action, `NO_METADATA` override guard, context menu action availability, `CheckerboardImageWidget` path storage & drag MIME payload, and `SourcePickerRow` drop acceptance.
-- Real Windows GUI smoke: right-click -> Show Location opens Explorer highlighting the exact PNG; drag PNG out of preview into Explorer/Notepad; drag `master_cdb_derived.db` onto Master DB field; verify `142001`/`142101` flow cleanly.
+#### A5. Acceptance Criteria (PR A)
+- Offscreen PySide6 tests covering: `JPCheck.kyouka_db_path` + `Switch to Kyouka DB` button/action, passive Kyouka folder detection, `NO_METADATA` override block, `CheckerboardImageWidget` `_path` retention + drag MIME helper + context menu entries, `SourcePickerRow` drop validation (file vs dir), and `QuriaMainWindow` PNG drop row selection.
+- Real Windows GUI verification: Explorer `/select,` highlights exact PNG on right-click; drag PNG out of preview into Explorer/desktop works; dropping `master_cdb_derived.db` onto Master DB row updates and triggers `Save config.json *`; switching to `master_cdb_derived.db` resolves `142001`/`142101` out of `NO_METADATA`.
 
 ---
 
-### PR B — Official Local OCR Integration & Bloat Audit (`v0.1.12`)
+### PR B — Official Local OCR Integration & Workspace Bloat Audit (`v0.1.12`)
 
-Promotes the existing ad-hoc OCR capability into a clean, repeatable Quria workflow while keeping core dependencies lean and auditing local disk bloat.
+Turns the existing local OCR tooling (`_work/quria_serif/run_serif_ocr.py` + local OCR runtime) into an official, repeatable Quria CLI + GUI feature while auditing disk bloat safely.
 
-#### B1. Local Inspection Pre-Step (First Step of PR B Implementation)
-*Note: The exact Python OCR library imported by `_work/quria_serif/run_serif_ocr.py` and the exact disk sizes under `D:\Quria-Texture-Studio` are `TO VERIFY LOCALLY` on disk before writing the adapter.*
-- Inspect `_work/quria_serif/run_serif_ocr.py`, `_work/quria_serif/audit_serif_ocr.py`, and the local Python/venv/model directories to confirm:
-  1. Exact OCR engine(s) already installed on the workstation (e.g. RapidOCR / PaddleOCR / EasyOCR / MangaOCR / Tesseract / Windows WinRT OCR).
-  2. Exact source of folder bloat (whether duplicated `_work/` staging/galleries, committed legacy `_work/` artifacts in Git, or local model caches/venvs).
+#### B1. Mandatory Local Discovery Pre-Check (Before Coding PR B)
+Inspect on the local workstation (`D:\Quria-Texture-Studio`):
+1. Read `_work/quria_serif/run_serif_ocr.py` and `_work/quria_serif/audit_serif_ocr.py` to confirm exact OCR engine, preprocessing, symbol cleanup, and interpreter/venv used.
+2. Measure top disk consumers inside `D:\Quria-Texture-Studio` (distinguishing active `serif_master.csv`, legacy committed `_work/` logs/temp folders, and local OCR packages/model weights).
 
-#### B2. Modular OCR Adapter (`src/quria/modules/serif/ocr.py`)
-- Design a thin, pluggable `SerifOcrEngine` protocol with auto-detection of the already-installed local OCR runtime (zero mandatory dependency added to `requirements.txt`; optional `[ocr]` extra in `pyproject.toml`).
-- Preprocessing tailored to Priconne Serif banners (verified against `_work/quria_serif/run_serif_ocr.py`):
-  - Composite transparent RGBA coral-pink/white-halo banner onto an optimal high-contrast matte background, trim/pad margins cleanly, and run JP text recognition.
-  - Normalize OCR output (fullwidth punctuation/spaces, common Serif symbols `♪`, `★`, `♥`, `…`, `—`, line-break cleanup) and emit per-item confidence / suspect flags.
-- **Scoped execution (fast & incremental):**
-  - Default target: ONLY current `UNMAPPED_TEXT` Serif PNGs that lack `source_text_jp` (so a 2-unit banner update only OCRs 6 PNGs in seconds, never re-OCRing all 1,289 files).
-  - Also supports targeting selected rows from GUI or explicit `--ids` / `--files` in CLI.
-- **Auto-resolve via existing translations:** After OCR produces `jp_text`, immediately query `SerifTextResolver` (`jp_to_en` + `Text/Character/*.txt`). Any exact JP match resolves to EN automatically; unresolved items persist their `jp_text` into `serif_overrides.json` (preserving any existing `en` text, never overwriting) and refresh `reports/unmapped_serifs.csv`.
+#### B2. Pluggable Local OCR Service (`src/quria/modules/serif/ocr.py`)
+- Implement a clean, optional OCR engine interface supporting both:
+  - Direct in-process Python backend (when the detected OCR package is importable in Quria's interpreter), AND
+  - Isolated subprocess backend (`shell=False`, `-X utf8`, JSON stdout) when OCR lives in a dedicated local venv or tool path configured under `ocr` in `config.json` (with auto-detection of the local installation).
+- Reuse the proven Serif banner preprocessing (alpha compositing on optimal matte background, tight crop/pad, Japanese text recognition, punctuation/symbol normalization `♪`/`★`/`♥`/`…`/`—`).
+- **Incremental default:** Target ONLY current `UNMAPPED_TEXT` Serif PNGs missing `jp_text` (or explicit `--ids` / selected GUI rows).
+- **Auto-resolve before stopping:** Immediately run `SerifTextResolver` (`jp_to_en` + `Text/Character/*.txt`) on each OCR'd line; any verified EN match resolves automatically.
+- **Safe persistence:** Write newly OCR'd `jp_text` (and any auto-resolved `en_text`) non-destructively into the configured `serif_dictionary` CSV (`serif_master.csv` or default `serif_dictionary.csv` if unset — never overwriting existing `en_text` or deleting unrelated rows), keeping `serif_overrides.json` clean for deliberate manual overrides.
 
-#### B3. CLI & GUI Wiring (`src/quria/cli/main.py`, `src/quria/gui/main_window.py`)
+#### B3. CLI & GUI Integration (`src/quria/cli/main.py`, `src/quria/gui/main_window.py`)
 - **CLI:** `quria serif ocr --config config.json [--ids 142001,142101] [--overwrite-jp] [--json]`
 - **GUI (Serif mode):**
-  - Add **`Run Local OCR`** button in the Serif toolbar (and inside `SerifOverrideDialog` as a quick **"OCR This Image"** button to auto-fill the JP transcription box).
-  - Runs in a background `TaskWorker` with progress/status reporting, then refreshes table rows so `JP Text` is immediately visible and ready for translation export.
+  - Add **`Run Local OCR`** button in Serif toolbar (runs in background `TaskWorker`, logs progress, refreshes table `JP Text` column).
+  - Add **`OCR This Image`** button inside `SerifOverrideDialog` to auto-fill the JP transcription box for a single banner on demand.
 
-#### B4. Disk Bloat Cleanup Policy
-- Produce a clear disk-usage breakdown in the PR B report (top directories by MB in `D:\Quria-Texture-Studio`).
-- Remove obsolete committed `_work/` historical logs/temp folders from Git tracking (where already superseded by `docs/reports/` and `.gitignore`, keeping `_work/quria_serif/serif_master.csv` or migrating it cleanly to a canonical data path if still referenced by `config.json`).
-- Never delete user model caches or `config.json` silently; report exact reclaimable paths if outside `_work/`.
+#### B4. Safe Disk Bloat Cleanup
+- Document exact MB breakdown of `D:\Quria-Texture-Studio` in the PR B report.
+- Remove obsolete committed `_work/` historical logs/temp runs from Git (`_work/pr2-*`, `_work/*.log`, `_work/revision_name_serif`) while **explicitly preserving** `_work/quria_serif/serif_master.csv` (or migrating only with explicit config continuity) and leaving local OCR model caches untouched unless explicitly authorized.
 
-#### B5. Verification for PR B
-- Unit tests with mocked OCR backend covering RGBA matte preprocessing, JP normalization, `Text/Character/*.txt` auto-resolution, non-destructive `serif_overrides.json` merge, and graceful messaging when no OCR engine is installed.
-- Real Windows smoke on the 6 new Christmas Serif PNGs (`142001*`, `142101*`): run `quria serif ocr` and GUI `Run Local OCR`, confirm accurate JP transcription (e.g. `えっへん！ ミミ隊長におまかせあれ♪`), confirm zero mutations to `Alpha/Serif/`.
+#### B5. Acceptance Criteria (PR B)
+- Offline unit tests (mocked OCR backend) covering RGBA matte preprocessing, JP normalization, `Text/Character/*.txt` auto-match, non-destructive CSV merge, and graceful "OCR not installed" diagnostics.
+- Real Windows smoke on the 6 Christmas Serif PNGs (`142001*`, `142101*`): `quria serif ocr` and GUI **`Run Local OCR`** accurately extract JP text (including `えっへん！ ミミ隊長におまかせあれ♪`) in seconds with zero mutations to `Alpha/Serif/`.
 
 ---
 
 ### PR C — GitHub MCP Translation Request Generator & Auto-Detect Import (`v0.1.13`)
 
-Closes the automation loop so any GitHub-MCP-capable AI can translate new Serif batches without manual file uploads, and Quria automatically picks up completed translations from GitHub.
+Closes the end-to-end Serif localization loop with zero dependence on a single chat session and full support for any GitHub-MCP-capable AI.
 
-#### C1. Configuration Contract (`src/quria/core/config.py`, `default_config.json`, `config.example.json`)
-Add a portable `github_tl` config section (empty/safe defaults, zero tokens in config):
+#### C1. Portable Config (`src/quria/core/config.py`, `default_config.json`, `config.example.json`)
 ```json
 "github_tl": {
   "enabled": false,
@@ -128,51 +120,35 @@ Add a portable `github_tl` config section (empty/safe defaults, zero tokens in c
   "glossary_path": "docs/glossary/glossary.json"
 }
 ```
+*(Zero tokens stored in config; `enabled: false` by default in portable starter config.)*
 
-#### C2. Lightweight Stdlib GitHub Client (`src/quria/core/github_tl.py`)
-- Pure Python stdlib (`urllib.request`, `json`, `base64`, `hashlib`, `subprocess` with `shell=False`) — zero new dependencies.
-- **Credential resolution (only required for remote writes; public repo reads work without auth):**
-  1. Env vars: `QURIA_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`
-  2. `git credential fill` (`host=github.com`, `protocol=https`, non-interactive `GCM_INTERACTIVE=never`, 10s timeout)
-  3. `gh auth token` (if `gh` CLI is installed and authenticated, 10s timeout)
-  - Never print/log token values; redact from any error strings.
-- **Rate-limit friendly read checks:** Persist `ETag` per directory check in `_work/quria_serif/github_tl_state.json` (`If-None-Match` -> `304 Not Modified` costs 0 core rate-limit quota).
+#### C2. Stdlib GitHub Adapter (`src/quria/core/github_tl.py`)
+- Pure stdlib (`urllib.request`, `json`, `base64`, `subprocess` with `shell=False`, bounded timeouts).
+- **Read path (zero auth required for public repos like `ImaterialC/A`):** Lists `<path_prefix>/batches_out/*.csv` using `ETag` / `If-None-Match` cached in `_work/quria_serif/github_tl_state.json` (`304 Not Modified` costs 0 API quota).
+- **Optional write path (for pushing `batches_in/*.csv`):** Resolves token dynamically (`QURIA_GITHUB_TOKEN` -> `GITHUB_TOKEN` -> `GH_TOKEN` -> non-interactive `git credential fill` -> `gh auth token`), redacting secrets from all logs/errors.
 
-#### C3. Translation Batch & GitHub MCP Prompt Generator (`src/quria/modules/serif/tl_sync.py`)
-- Reuses the proven schema from `_work/quria_serif/tl_workspace/` (`batches_in/*.csv`, `batches_out/*_out.csv`):
-  - **Input batch (`<path_prefix>/batches_in/YYYY-MM-DD_<batch_id>.csv`):**
-    `filename,unit_id,variant,variant_label,character,character_jp,jp_dimensions,jp_text`
-  - **Expected output batch (`<path_prefix>/batches_out/YYYY-MM-DD_<batch_id>_out.csv`):**
-    `filename,en_text,lore_notes`
-- **Export / Dispatch flow (`quria serif tl-export` + GUI "Request Translation (GitHub MCP)"):**
-  1. Collects all `UNMAPPED_TEXT` rows that have `jp_text` (or offers to run Local OCR first if any unmapped rows lack `jp_text`).
-  2. Builds the input batch CSV locally under `_work/quria_serif/tl_batches/batches_in/`.
-  3. If GitHub auth is available and `--push` / GUI checkbox is checked, commits the input batch directly to `<repo>` (`<path_prefix>/batches_in/...`) via GitHub Contents API and pins the exact commit SHA URL. If offline/unauthenticated, falls back cleanly to local CSV + inline/ready-to-commit instructions.
-  4. Generates a concise, self-contained **GitHub MCP Translation Prompt** (copied to clipboard + shown in a copyable dialog in GUI):
-     - Points directly to the committed `batches_in/...` file in `<repo>` (or inlines small batches <= 20 rows as fallback).
-     - Points to `<glossary_repo>` `docs/glossary/glossary.json` and character context rules (canonical names, honorifics, single-line banner length awareness, preserve `♪`/`★`/`♥`).
-     - Instructs the AI to commit the finished CSV directly to `<repo>` at `<path_prefix>/batches_out/YYYY-MM-DD_<batch_id>_out.csv` with exact columns `filename,en_text,lore_notes` via GitHub MCP (`create_or_update_file`).
+#### C3. Batch Export & GitHub MCP Prompt Generator (`src/quria/modules/serif/tl_sync.py`)
+- **Input batch schema (`batches_in/YYYY-MM-DD_<batch_id>.csv`):**
+  `filename,unit_id,variant,variant_label,character,character_jp,jp_dimensions,jp_text`
+- **Output batch schema (`batches_out/YYYY-MM-DD_<batch_id>_out.csv`):**
+  `filename,en_text,lore_notes`
+- **Zero-Auth Resilient Dispatch (`quria serif tl-export` + GUI "Request Translation (GitHub MCP)"):**
+  1. Collects all `UNMAPPED_TEXT` rows with `jp_text` (if any lack `jp_text`, offers to run **Local OCR** first).
+  2. Writes local input CSV under `_work/quria_serif/tl_batches/batches_in/`.
+  3. **With GitHub write token:** Commits `batches_in/<batch>.csv` directly to `<repo>@<branch>` and builds a compact **GitHub MCP prompt** linking the exact pinned commit URL.
+  4. **Without local token (Zero-Auth Fallback):** Builds a self-contained **GitHub MCP prompt** that inlines the CSV rows directly (for batches `<= 100` rows; warns cleanly if larger) AND instructs the AI to commit the finished CSV via GitHub MCP (`create_or_update_file`) directly to `<repo>` (`branch="<branch>"`) at `<path_prefix>/batches_out/YYYY-MM-DD_<batch_id>_out.csv`.
+  5. Prompt always embeds exact canonical glossary pointer (`<glossary_repo>` `docs/glossary/glossary.json`), single-line banner length guidance, symbol retention (`♪`, `★`, `♥`), and strict CSV column rules. Copies to clipboard and displays in a clean copyable modal in GUI.
 
-#### C4. Auto-Detect & Import Newly Translated Text from GitHub (`quria serif tl-sync` + GUI Banner)
-- **Check (`quria serif tl-check [--json]` + non-blocking GUI startup check when `github_tl.enabled` is true):**
-  - Lists `<path_prefix>/batches_out/*.csv` on `<repo>@<branch>`.
-  - Compares each file's Git blob `sha` against `_work/quria_serif/github_tl_state.json`.
-  - Downloads only new/updated CSV blobs, validates every row (`filename` parses via `CHARA_SERIF_RE`, `en_text` non-empty, `not contains_japanese_script(en_text)`), and filters to rows that actually fill an unmapped/missing EN entry (or differ from current text).
-  - Surfaces a clean status indicator / banner in GUI: *"GitHub TL: X new Serif translations detected (`2026-12-27_..._out.csv`) — [Import Translations]"*.
-- **Import (`quria serif tl-sync --apply` + GUI 1-click button):**
-  - Merges validated rows into `serif_overrides.json` (and optionally updates configured `serif_dictionary` if CSV) without overwriting existing manual edits unless `--force` is specified.
-  - Records imported blob SHA + row count in `_work/quria_serif/github_tl_state.json` so subsequent checks report `0 new` (idempotent).
-  - Invalidates stale Serif reviews/previews cleanly (same pattern as PR #10) and leaves **Run Pipeline** ready so the user sees the newly rendered drafts immediately on next click (or offers a 1-click **Import & Run Pipeline** option).
+#### C4. Auto-Detect & Import Newly Translated Text from GitHub (`quria serif tl-check`, `quria serif tl-sync` + GUI)
+- **Check (`quria serif tl-check [--json]` + non-blocking GUI check when `github_tl.enabled` is true):**
+  - Checks `<path_prefix>/batches_out/*.csv` on `<repo>@<branch>` against previously imported `(path, blob_sha)` records in `_work/quria_serif/github_tl_state.json`.
+  - Downloads only new/updated CSV blobs, validates every row strictly (`CHARA_SERIF_RE`, non-empty `en_text`, `<= 300` chars, single-line normalized, zero control chars, **zero Japanese script**), and counts net-new/changed translations.
+  - Surfaces actionable status banner in GUI: *"GitHub TL: X new Serif translation(s) ready (`<file>`) — [Import Translations]"*.
+- **Import (`quria serif tl-sync --apply` + GUI 1-click button + local CSV drag-in fallback):**
+  - Merges validated translations into the configured `serif_dictionary` CSV (preserving existing `en_text` unless `--force` is passed) and records imported blob SHAs in `github_tl_state.json` (idempotent second check = 0 new).
+  - Also supports importing a local `*_out.csv` file directly (drag-in or file picker) through the exact same validator.
+  - Invalidates stale Serif reviews/previews and offers 1-click **`Run Pipeline`** immediately (never auto-promoting to `PriconneRe-TL`).
 
-#### C5. Verification for PR C
-- Deterministic offline unit tests (mocked HTTP/GitHub API) covering: batch CSV generation, MCP prompt generation (with pinned SHA URL), `ETag`/`304` handling, detection of new/updated `batches_out/*.csv`, rejection of malformed/Japanese-script rows, non-destructive merge into `serif_overrides.json`, idempotent second check, and credential redaction.
-- Real end-to-end smoke test on Windows using a disposable test batch under `ImaterialC/A` (or local mocked server + live read-only check against `ImaterialC/A`): export -> detect -> import -> `quria run --module serif --render-drafts` -> confirm draft PNG rendered cleanly without manual typing.
-
----
-
-## 4. Open Design Decisions for Owner Sign-Off (Before Dispatching Any Agent)
-
-1. **GitHub Translation Board Repo:** Is `ImaterialC/A` under `Quria/SerifTL/` (`batches_in/` and `batches_out/`) the right default location for Serif translation batches, or do you prefer storing them inside `ImaterialC/Quria-Texture-Studio` or another repo?
-2. **Import Destination:** When Quria imports newly translated Serif rows from GitHub, should they merge into **`serif_overrides.json`** (always active, zero config change) or directly append to **`serif_master.csv`** (`sources.serif_dictionary`), or both?
-3. **Drag-and-Drop Scope in PR A:** Confirm whether you want **both** directions: dragging PNGs **out** of Quria preview panels (into browser/Photoshop/Explorer) AND dragging files/folders **into** Quria (source pickers + PNG locate + CSV import).
-4. **Execution Order:** Proceed sequentially **PR A -> PR B -> PR C** (recommended so GUI usability + DB mismatch + `NO_METADATA` fix land first, then OCR, then GitHub MCP loop), with Chores Agent authorized for full verify + commit + push + PR + merge + cleanup on each green PR?
+#### C5. Acceptance Criteria (PR C)
+- Deterministic offline unit tests (mocked GitHub API) covering: batch CSV generation, both Token-Push and Zero-Auth Inline GitHub MCP prompt generation, `ETag`/`304` caching, new/updated `batches_out/*.csv` detection, rejection of Japanese-script/malformed rows, non-destructive dictionary merge, idempotent re-check, and secret redaction.
+- Real Windows end-to-end smoke: export `142001`/`142101` prompt -> verify live read-only detection against `ImaterialC/A` `Quria/SerifTL/batches_out/` -> import into disposable `serif_master.csv` -> `quria run --module serif --render-drafts` renders all 6 PNG drafts cleanly with 0 manual typing.
