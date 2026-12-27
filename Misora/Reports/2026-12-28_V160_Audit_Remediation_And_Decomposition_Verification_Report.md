@@ -39,3 +39,35 @@ py -3.12 -B -W error::SyntaxWarning -m unittest -q tests.test_story_workflow_hea
 ## Not run / preserved state
 
 The complete 46-suite local gate, live Windows Tk suites, Ruff, N-4 generation/check, bytecode census, push, PR creation, Hosted CI, merge, and branch/worktree cleanup were not performed because the production defect blocks release. The local checkout retains uncommitted test-contract/source-inspection updates and CI registration changes for review; the candidate branch and all other worktrees were left in place.
+
+## Resumed Checkpoint 3 gate — Hosted bytecode guard failure
+
+**Candidate:** `release/v160-audit-remediation` at `9fe1642bd81793719cf95dd365569326883af7b4` (after Commit A `0c5a164139a7833b1350ca34c307e682b4b7b885` and index-only Commit B `9fe1642bd81793719cf95dd365569326883af7b4`). The Smart Agent cache validation fix is in `dce846194176a66d620ba944c36c7c766d0d5ce8`; the non-dict Kyouka inventory probe now raises `ValueError` as required.
+
+**Status: BLOCKED — Hosted CI failed on both operating systems at Step E; no merge or cleanup was performed.** The PR head remained exactly `9fe1642bd81793719cf95dd365569326883af7b4` during the check run. The `publish / publish` check succeeded. Both Ubuntu and Windows passed Steps A–D, including all 46 suites (`620 tests`, `6 skipped`, no test failures), then failed the post-run bytecode assertion because the runners contained 30 `.pyc` files. The full local Steps A–E gate passed on Windows Python 3.12 with `PYTHONDONTWRITEBYTECODE=1`; the seven requested local safety/live-Tk suites passed `50/50`. The final local tree remains clean on the release branch. The CI workflow's test step does not set `PYTHONDONTWRITEBYTECODE`; subprocess bytecode creation is a likely explanation, not yet validated by a rerun.
+
+- PR: https://github.com/ImaterialC/Misora-Editor/pull/81
+- Hosted run: https://github.com/ImaterialC/Misora-Editor/actions/runs/52187713280
+- Ubuntu job: https://github.com/ImaterialC/Misora-Editor/actions/runs/52187713280/job/161379891520
+- Windows job: https://github.com/ImaterialC/Misora-Editor/actions/runs/52187713280/job/161379891207
+- Publish check: https://github.com/ImaterialC/Misora-Editor/actions/runs/52187713669/job/161379892181
+
+### Exact Hosted Step E tracebacks
+
+Windows:
+
+```text
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError: Found 30 .pyc files: [WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/adv_commands.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/adv_edits.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/bundle_io.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/continuation_box.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/font_manager.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/lipsync_others.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/logger.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/monobehaviour_io.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/mtl_engine.cpython-312.pyc'), WindowsPath('D:/a/Misora-Editor/Misora-Editor/core/__pycache__/ngui_tags.cpython-312.pyc')]
+```
+
+Ubuntu:
+
+```text
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError: Found 30 .pyc files: [PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/undo_journal.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/logger.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/subtitle_doc.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/workspace.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/script_codec.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/ruler_tiers.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/search_engine.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/font_manager.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/subtitle_codec.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/bundle_io.cpython-312.pyc')]
+```
+
+The local working copy, two commits, pushed branch and hosted evidence are preserved. Per the release mismatch rule, no further code changes, CI rerun, merge, or branch/worktree cleanup was attempted.
