@@ -1,4 +1,23 @@
-# v1.6.0 Checkpoint 3 — Release Gate Blocked
+# v1.6.0 Checkpoint 3 — PASSED & MERGED (`v1.6.0`)
+
+## Final verification · 2026-12-28
+
+[PR #81](https://github.com/ImaterialC/Misora-Editor/pull/81) merged into main. Verified GitHub merge SHA and fetched `origin/main` at `56a836181a42d3d1b2bb2f7ecb017508a12494a0`. Its second parent is the exact tested head `3bd9a0fde53907d7763b6c42da9f3f03c0f6fa09`.
+
+All three head checks reconfirmed green before merge — [Ubuntu](https://github.com/ImaterialC/Misora-Editor/actions/runs/52189409326/job/161385334183), [Windows](https://github.com/ImaterialC/Misora-Editor/actions/runs/52189409326/job/161385334372), [publish / publish](https://github.com/ImaterialC/Misora-Editor/actions/runs/52189409676/job/161385334874). Prior same-head local gate retained — 46 suites, 620 tests (614 passed, 6 skipped, 0 failures/errors), N-4 `CHECK PASS`, Step E 0 .pyc.
+
+Fresh Windows Python 3.12.10 processes on the clean release tree with `PYTHONDONTWRITEBYTECODE=1`. Each exited 0 with zero skips, failures or errors. Recursive .pyc counts before, between and after were 0.
+
+- `py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_pa02b_live_tk` passed 7/7 in 42.938 s.
+- `py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_v15_track5_live_tk` passed 8/8 in 45.474 s.
+
+The earlier seven-suite single-process ribbon width and Shift-selection failures are consistent with Windows Tk layout/focus interference. Neither reproduced alone. These runs cannot establish a sole cause. Only the CI workflow and LipSync IO test changed since `9fe1642b`.
+
+Verified ancestry before cleanup. Removed `D:\Misora-Editor-v160` and verified the directory is absent. No checkpoint/v160-* worktree was registered. GitHub had already removed the remote release branch. Removed the local tracking ref and local release/v160-audit-remediation branch after checking its SHA against merged history. The primary checkout remained untouched on main at d9715499. Rollback would require reverting the merge against parent 1 through review.
+
+## Historical gate records
+
+Earlier statuses below are superseded by the final verification.
 
 **Date:** 2026-12-28  
 **Candidate:** `ImaterialC/Misora-Editor` branch `release/v160-audit-remediation` at `946ee139f69d4f84bc7ec3feca13f4f4b8b921e1`  
