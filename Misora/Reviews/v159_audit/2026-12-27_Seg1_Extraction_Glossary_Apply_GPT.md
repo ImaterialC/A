@@ -116,3 +116,64 @@ core.story_packet.opened() was attempted on all four exact files. Each attempt s
 ## Files reviewed within the requested scope
 
 Deep source review was limited to core/story_family.py, core/story_packet.py, core/story_apply.py, core/story_bundle.py, core/story_files.py, core/glossary_v4/catalog.py, core/glossary_v4/validation.py, core/glossary_v4/units.py, core/glossary_v4/unit_name_composer.py, core/glossary_v4/masking.py, and core/glossary_v4/worker.py. Aside from F-01 through F-03 and the explicitly unconfirmed LipSync cue note above, I found no additional defect meeting the requested severity/evidence threshold in the scoped family dispatch, ADV asset selection, path publication, Glossary schema validation, unit resolution, unit-name composition, masking, or assignment replay code. No OVERENG item is reported merely for style or abstraction preference.
+
+
+---
+
+## Follow-up: actual attached UnityFS samples decoded and round-tripped (2026-12-28)
+
+### Dependency retry and alternative parser
+
+A fresh retry of python -m pip install UnityPy==1.25.0 --disable-pip-version-check --retries 1 --timeout 5 still failed before package resolution with Temporary failure in name resolution for /simple/unitypy/. UnityPy is still not installed; the UnityPy-specific opened() / native bundle save functions therefore remain unavailable in this sandbox.
+
+To continue against the actual supplied assets rather than stop at synthetic TypeTrees, I built a temporary, read-only audit harness outside the repository. It decodes the samples' UnityFS block table, LZ4 blocks, SerializedFile v22 headers, actual embedded TypeTree nodes, and target objects. Its writer was used only to repack the four attached sample files for this audit. This is not UnityPy, is not a general replacement for UnityPy, and was not committed to Misora-Editor. The original source bundle's target TypeTree object was byte-identical under a no-op writer check before mutation.
+
+This addendum supersedes the earlier statement that the actual samples could not be extracted for packet construction: real sample objects were decoded and passed into the project's actual story_packet.build() function. It does not supersede the UnityPy limitation for the project's native opened() / save APIs.
+
+### Actual packet extraction results
+
+The exact Glossary v4 directory attached in the audit ZIP loaded successfully. The supplied derived Master DB also resolved successfully with units.resolve(): 467 unit rows; zero unresolved sources, dialogue sources, or targets.
+
+| Actual attached bundle | Serialized target | Extracted source | Packet lines / addresses | Result |
+|---|---|---:|---:|---|
+| storydata_5012006.unity3d | TextAsset storydata_5012006 | 1,103 ADV commands; 68 boxes | 342 / 340 | Built successfully |
+| lipsyncothers_lipsync_love_1810.unity3d | MonoBehaviour lipsync_love_1810 (LipSyncOthersData) | 11 rows | 32 / 11 | All 11 rows translatable |
+| lipsyncothers_lipsync_gacha_1810.unity3d | MonoBehaviour lipsync_gacha_1810 (LipSyncOthersData) | 3 rows | 3 / 2 | 2 translatable; row 2 (voice_id=181031001, lines="Lines") skipped as placeholder |
+| storydata_movie_501200601.unity3d | MonoBehaviour movie_501200601 (SubtitleData) | 18 subtitle rows | 18 / 18 | Built successfully |
+
+**ADV roles:** title 1, summary 1, subtitle 1, speaker labels 68, narration 2, dialogue 264, choices 3. The actual meta projection included the nonblank title, summary and subtitle. The sample has three nonblank choice commands and no location command. There were no blank/numeric META rows in this particular sample to exercise that filter. Speaker resolution assigned 186 dialogue decisions to three canonical identities: 1050 Ayumi (151), 1066 Kasumi (20), and 1105 Makoto (15). The remaining decisions were left without an inferred speaker; generic/unknown labels were not promoted to characters.
+
+**LipSync / movie speaker resolution:** the love packet produced 32 Unconfirmed speaker decisions, the gacha packet produced 3, and the movie packet produced 18. The real LipSync voice_id values were retained in the document rows, but the current packet source projection does not pass them as proof into Assignment; no guessed canonical speaker mapping was introduced.
+
+**Real sample markup census:** the four attached samples contain no [color=...] markup, no NGUI <color=...> spans, and no ruby spans. The actual ADV text contains 60 protected literal \n breaks and one {0} player placeholder; love contains 21 literal \n breaks; gacha contains one; movie contains none. Thus the actual packet run verifies preservation of the spans present in these samples, not the occurrence of color/ruby markup that is absent from them.
+
+### Assignment and masking replay
+
+All 395 packet lines (342 ADV + 32 love + 3 gacha + 18 movie) passed the simulated Assignment.finish() path without a hold. The exact persisted state was replayed with its digest before applying those values.
+
+Separate adapter checks also passed exact dump_state() -> Assignment.from_state() replay for both:
+- misora-v4-01/b3b12ded/1
+- misora-v4-01/b3b12ded/2
+
+The v1 probe preserved its supported NGUI color, ruby, {playername}, %s, %3D, and literal \n protected spans. The v2 probe additionally preserved [color=...]. A direct regex check confirmed [color=...] is not protected by v1 and is protected by v2, matching the intended adapter-version distinction.
+
+### Install, reopen, integrity checks, and undo
+
+The actual story_apply.install() and story_apply.undo() orchestration functions were executed for all four bundles, including receipt persistence, atomic publication, installed-state verification, and undo. The only replaced boundary was story_apply.rebuild(): the replacement used the real extracted document models and the audit-only TypeTree / UnityFS serializer because the native UnityPy loaders and savers could not be installed. Each published output was reopened by the same independent SerializedFile / TypeTree parser before production undo() was called.
+
+| Bundle | Reopened target / invariant | Untouched non-target serialized objects | Undo |
+|---|---|---:|---|
+| ADV storydata_5012006 | TextAsset and path ID matched; 1,103 commands and 68 box layout (kind/segment counts) unchanged; 328 literal backslash-n occurrences present after forced-wrap run | 3 byte-identical | Output removed; receipt undone |
+| LipSync love_1810 | 11 rows; all 11 edited; voice_id, time, face metadata unchanged | 2 byte-identical | Output removed; receipt undone |
+| LipSync gacha_1810 | 3 rows; only rows 0-1 edited; placeholder row 2 unchanged; voice_id, time, face metadata unchanged | 2 byte-identical | Output removed; receipt undone |
+| Movie movie_501200601 | 18 rows edited; every startTime / endTime remained bit-identical after float32 serialization/reopen | 2 byte-identical | Output removed; receipt undone |
+
+**Probe-only translation limitation:** this was a structural/integrity experiment, not a translation-quality trial. Simulated translated strings were byte-budget-normalized (using trimming or trailing ASCII spaces in the temporary probe) so the custom in-place TypeTree patch could retain each target serialized object's original extent. For ADV dialogue/narration, the test injected a forced wrapper marker and used the production inject() conversion to the document's literal \n break representation. This deliberately controls serialized lengths; it does not claim that real natural-language translation output will have those exact byte lengths. The custom writer preserved each target object extent and left every non-target serialized object payload byte-identical.
+
+### Updated verification status
+
+- **Completed against actual attached bytes:** bundle decode, actual TypeTree extraction, actual story_packet.build(), Glossary + derived DB resolution, Assignment finish/replay, all four simulated installs, output reopen, the listed integrity checks, and all four production undo/receipt transitions.
+- **Still not completed:** UnityPy itself did not become available, so no run was made through core.bundle_io / the native UnityPy opened() loaders or the repository's native UnityPy save routines. The custom parser covers only the supplied sample formats and is not evidence of general UnityPy compatibility.
+- **Headless tests rerun:** tests/test_glossary_v4_core.py and tests/test_story_workflow_headless_contract.py: 48 passed, 69 subtests passed in 14.18 seconds.
+
+The three findings F-01 through F-03 remain unchanged. No additional finding meeting the requested severity/evidence threshold emerged from the actual sample extraction and round-trip runs. The LipSync voice_id attribution remains deliberately unpromoted: retain the cue, but do not map it to a Glossary unit or character until that semantic contract is independently verified.
