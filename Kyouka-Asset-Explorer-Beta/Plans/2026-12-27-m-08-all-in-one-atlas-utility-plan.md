@@ -1,118 +1,161 @@
-# Kyouka Implementation Plan (Rev 1 — Lead Draft for Smart Agent Critique) — `M-08` All-in-One Atlas Utility (Option B, `v1.0.149`)
+# M-08 All-in-One Atlas Utility — Rev 2 review draft
 
-- **Date:** 2026-12-27
-- **From:** Lead Web AI (`ImaterialC/Kyouka-Asset-Explorer-Beta`)
-- **To:** Smart Agent (Senior AI Peer — Critique, Refine & Develop) → Chores/Tester Agent (Verification, Sync, Commit, Push, PR & Merge when all green)
-- **Baseline:** `ImaterialC/Kyouka-Asset-Explorer-Beta` `origin/main` @ `939f8ca4fc2b9506e47e7f099f1562b11b55aa23` (`v1.0.148`, PR #203 merged)
-- **Target Version:** `1.0.149` (allocated and synced by Chores/Tester Agent after verification)
-- **Roadmap Authorization:** `M-08` — All-in-One Atlas Utility (Option B, Owner-Approved; unlocked now that `M-09` decomposition, the 3-PR Dual-AI Audit Hardening cycle, and `v1.0.148` cross-project JSON CLI are all merged).
-- **Status:** **Rev 1 — Lead Draft Open for Smart Agent Critique & Development** — Smart Agent is explicitly invited to verify every format detail, UI seam, and Pillow edge case against live `v1.0.148` source, push back on any flaw, and produce a refined Rev 2 plan (or proceed directly if clean).
+Kyouka users can slice extracted atlas pages, compare versions or edits, and rebuild new PNG pages without moving sprites or changing the source. Use clean-room Python and Pillow for NGUI UIAtlas JSON and Spine text atlases. Keep one implementation for the CLI and GUI.
 
----
+The [approved M-08 scope](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4fc2b9506e47e7f099f1562b11b55aa23/ROADMAP.md#L33-L43) and the canvas choice below are settled. The rest is a proposal for review. [Lead’s Rev 1](https://github.com/ImaterialC/A/blob/9c49e90901135258f6a4df09047012f1d52fced4/Kyouka-Asset-Explorer-Beta/Plans/2026-12-27-m-08-all-in-one-atlas-utility-plan.md) remains available for comparison.
 
-## 1. Objective & Strict Product Guardrails
+## Scope and decisions
 
-Build a **clean-room Python + Pillow** (zero `.NET 6`, zero external executables) **All-in-One Atlas Utility** supporting **Slice**, **Compare**, and **Rebuild** on extracted **derivative PNG textures + atlas metadata** for both Priconne atlas formats:
+- **New paths only.** Remove Rev 1’s overwrite prompt and `allow_overwrite`. Keep source pages, metadata, edited PNGs and existing outputs intact. Never write to game folders, rewrite metadata, repack bundles, edit skeletons, translate or deploy.
+- **Tight Rebuild.** Slice defaults to upright, tightly cropped PNGs. Optional restored canvases are for inspection only. Rebuild accepts exact tight dimensions. Never resize, guess a crop, or discard edits in padding.
+- **Both atlas families.** Preserve page dimensions, positions and orientation, including indexed frames and multi-page Spine. Compare two atlases or an atlas and a tight sprite folder.
 
-1. **NGUI `UIAtlas` JSON:**
-   - Kyouka's extracted `.atlas.json` schema (`src/monobehaviour_extractors.py` Wave 2A UIAtlas extraction).
-   - XUAT / Unity `mSprites` JSON format (both top-level `mSprites` list and nested MonoBehaviour dump structures).
-2. **Spine Texture Atlas (`.atlas` / `.atlas.txt`):**
-   - LibGDX / Spine text atlas format (including `rotate: true` / `rotate: 90` / `180` / `270`, `xy`, `size`, `orig`, `offset`, `index`, `bounds`, `offsets`, and **multi-page** atlases).
+For example, the local `AtlasCommon.json` describes `common_broadcast_banner` as 103 × 107 with padding of 12 left, 13 right, 13 top and 8 bottom. Tight Slice exports 103 × 107. Restored Slice places it at (12, 13) on a transparent 128 × 128 canvas. Rebuild must reject the 128 × 128 edit and give the expected size.
 
-### Non-Negotiable Scope Guardrails
-- **Strictly derivative-only:** Operates ONLY on extracted atlas metadata files (`.atlas.json`, `.json`, `.atlas`, `.atlas.txt`) and their sibling/selected PNG texture pages.
-- **Strictly OUT OF SCOPE:** Never reads/writes/repacks `.unity3d`, `.skel`, `.cysp`, `.cdb`, or `.sig` files; never modifies original game bundles or runs CAT/translation editing.
-- **Non-destructive by default:** Slice writes into a dedicated output directory; Rebuild writes to a new output path (never silently overwrites the source atlas PNG unless the user explicitly chooses an output path and confirms overwrite, using atomic temp-file + `os.replace()`).
-- **Strict G-09 & Zero-JP:** Any new GUI module (`src/ui/atlas_tab.py`) must import ZERO `src.gui`, `src.config`, `src.dataminer`, `UnityPy`, or `pystray` (Pillow is lazy-imported inside backend `src/atlas_utility.py`, never top-level in `src/ui/`). Zero raw Japanese characters in all new/touched `src/` and `tests/` files.
-- **Bounded safety:** Enforce path-safety containment (`src/path_safety.py`) on every sprite name / page filename (reject `..`, drive letters, absolute paths, NUL bytes, Windows reserved names, and output-root escapes), cap atlas file size / sprite count / image dimensions against decompression bombs, and preserve RGBA alpha cleanly without premultiplication corruption.
+## Open questions
 
----
+1. **How much of a sliced folder must be present?** Recommend accepting a subset. With one edited banner and 627 missing sprites, show the missing count and preserve their source pixels. Requiring all 628 instead catches accidentally incomplete folders but makes a one-sprite fix more cumbersome. Reject an empty match, unknown PNGs and invalid replacements under either policy.
+2. **Delivery and placement.** The proposal below splits the headless utility and the Converter UI into two sequential PRs. A single PR keeps one release but couples pixel verification to native Tk layout. Neither choice reserves a patch number.
 
-## 2. Proposed Architecture & Modules
+## Audit against v1.0.148
 
-### 2.1 `[NEW]` `src/atlas_utility.py` — Pure Headless Backend Engine (Zero `tkinter` / `UnityPy`)
-Keep all parsing, geometry, slicing, comparison, and rebuilding in one clean, independently testable module (lazy-importing `PIL.Image` only when pixel operations execute so metadata inspection/parsing works even without Pillow):
+On 2026-12-27, local `main`, `origin/main` and GitHub matched [939f8ca4](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/commit/939f8ca4fc2b9506e47e7f099f1562b11b55aa23). [PR #203](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/pull/203) had merged. No PRs were open. Issues #96 and #170 were open. [Windows and Ubuntu validation](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/52024196972), publish and sync succeeded on that commit. This is baseline evidence only.
 
-1. **Normalized Data Model (Frozen Dataclasses):**
-   - `AtlasPage(filename: str, width: int | None, height: int | None, format_name: str, filter_mode: str, repeat_mode: str)`
-   - `AtlasRegion(name: str, page_filename: str, x: int, y: int, width: int, height: int, rotate_deg: int = 0, orig_width: int = 0, orig_height: int = 0, offset_x: int = 0, offset_y: int = 0, index: int = -1, border: tuple[int, int, int, int] = (0, 0, 0, 0), padding: tuple[int, int, int, int] = (0, 0, 0, 0))`
-   - `ParsedAtlas(format_kind: str, source_path: Path, pages: tuple[AtlasPage, ...], regions: tuple[AtlasRegion, ...], warnings: tuple[str, ...])`
-     - `format_kind`: `"ngui_kyouka"` | `"ngui_xuat"` | `"spine"`
-   - `SliceResult`, `CompareRegionDiff`, `CompareResult`, `RebuildResult` (all serializable via `to_dict()` for CLI `--json` or report export).
+| Rev 1 assumption | Finding and proposed correction |
+|---|---|
+| Kyouka JSON might contain `material` or `mSprites` | The [exporter](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/monobehaviour_extractors.py#L1567-L1580) writes `sprites`. Parse the two dialects separately. |
+| A texture hint identifies its PNG | [The extraction test](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_monobehaviour_extractors.py#L290-L317) pairs a prefixed JSON and PNG with an unprefixed texture name. Require a unique candidate or a user choice. |
+| Slice turns a stored 90° region counterclockwise | Spine already stored it counterclockwise. Slice must turn it clockwise. Test the upright result independently. |
+| A PNG round-trip promises byte identity | Compare decoded RGBA across the whole page. PNG compression and ancillary chunks can change. Only inputs must retain their file hashes. |
+| Editing `src/cli.py` covers all entry points | The [launcher](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/priconne_asset_extractor.py#L153-L197) can launch Tk or remove `--cli` before parsing. Handle both entry points. |
+| A main tab has space | There are 11 tabs. [Ten builders](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L1537-L1548) include [Download and Preview together](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L1660-L1666). No fit measurement exists for a twelfth. |
 
-2. **Format Parsers (Auto-Detect + Explicit Override):**
-   - **`parse_ngui_atlas_json(path: Path) -> ParsedAtlas`:**
-     - Inspects live `src/monobehaviour_extractors.py` `.atlas.json` output schema (`sprites` / `mSprites`, `texture_name` / `material` / sibling PNG resolution, `x`, `y`, `width`, `height`, `borderLeft/Right/Top/Bottom`, `paddingLeft/Right/Top/Bottom`).
-     - Handles XUAT `mSprites` JSON exports (`mSprites: [{name, x, y, width, height, border*, padding*}]`).
-     - Resolves the companion PNG page cleanly (explicit `page_override` > JSON texture hint in same dir > `<stem>.png` sibling).
-     - Validates coordinates (`x >= 0`, `y >= 0`, `width > 0`, `height > 0`) and flags out-of-bounds or duplicate sprite names cleanly without crashing.
-   - **`parse_spine_atlas(path: Path) -> ParsedAtlas`:**
-     - Parses both Spine 3.x (`xy: x, y`, `size: w, h`, `orig: ow, oh`, `offset: ox, oy`, `rotate: true|false|90|180|270`, `index: -1`) and Spine 4.x (`bounds: x, y, w, h`, `offsets: ox, oy, ow, oh`, `rotate: 90|180|270`) headers and multi-page blocks.
-     - Resolves each page PNG relative to the atlas directory using `src/path_safety.py` containment (rejecting traversal in page filenames).
-     - Preserves `index >= 0` disambiguation (`<name>__idx<index>.png` or `<name>_<index>.png` deterministic naming — Smart Agent to verify cleanest round-trip convention with Rebuild).
-   - **`parse_atlas(path: Path) -> ParsedAtlas`:** Auto-detects format by extension + content signature cleanly.
+### Evidence limits
 
-3. **Operation 1 — `slice_atlas(...) -> SliceResult`:**
-   - Supports **NGUI** and **Spine (single & multi-page)**.
-   - Coordinate & rotation accuracy:
-     - **NGUI:** Top-left origin `(x, y, x + w, y + h)`. Optional `apply_padding: bool = False` (default `False` = exact tight sprite crop for 1:1 round-trip Rebuild; optional `True` = expand onto transparent canvas with `paddingLeft/Right/Top/Bottom` for preview/inspection).
-     - **Spine:** Top-left origin `(x, y)`. When `rotate_deg == 90` (i.e., `rotate: true` or `rotate: 90` in Spine): packed region on the atlas page has dimensions `(packed_w = height, packed_h = width)` — crop `(x, y, x + height, y + width)` and rotate **90° counter-clockwise** (`Image.Transpose.ROTATE_90` / verify exact Spine CW-vs-CCW convention against a real sample or canonical LibGDX spec!) so the sliced sprite is upright `(width, height)`. Also support `180` and `270` cleanly.
-     - Optional `restore_orig_canvas: bool = False` for Spine trimmed sprites (`orig_width`, `orig_height`, `offset_x`, `offset_y` — noting Spine `offset_y` is bottom-up!). Default `False` keeps tight unrotated `(width, height)` for lossless round-trip Rebuild; emit a lightweight `atlas_slice_manifest.json` sidecar in the output folder recording original metadata + mode (`tight` vs `padded`/`untrimmed`) so Rebuild can validate exact compatibility!
-   - Sanitizes every sprite filename via `src/path_safety.py` (handles nested `/` in Spine region names safely under `output_dir`, rejects traversal, resolves case-insensitive Windows collisions deterministically).
-   - Writes PNGs atomically (`mkstemp` + `os.replace`) and supports `cancel_event: threading.Event | None` + progress callback.
+The local reference pair named in [the optional extraction test](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_monobehaviour_extractors.py#L1081-L1146) was inspected read-only. `D:\Kyouka-Reference\AtlasCommon.json` contains 628 top-level `mSprites` entries, `mPixelSize` and a material instance ID. The companion PNG header reports 2048 × 2048 RGBA8. No source bundle was opened.
 
-4. **Operation 2 — `compare_atlases(base_atlas, target_atlas_or_dir, ...) -> CompareResult`:**
-   - Supports two practical workflows translators/modders actually use:
-     - **Atlas vs. Atlas:** Compare two versions of an atlas (e.g., old TruthVersion vs. new TruthVersion, or JP vs. EN/edited atlas) by sprite name → classifies each region as `unchanged`, `modified_pixels` (pixel RGBA diff count + bounding box), `modified_geometry` (size/rect/rotation changed), `added`, or `removed`.
-     - **Atlas vs. Sliced Folder:** Compare an atlas against a folder of edited sprite PNGs → identifies which sprites are `modified_pixels` (ready to rebuild), `unchanged`, `dimension_mismatch` (warns before rebuild!), `missing_in_folder`, or `extra_in_folder`.
-   - Optionally writes a visual diff preview or JSON summary report.
+| Reference | SHA-256 |
+|---|---|
+| AtlasCommon.json | `5D8A0C9B09F2275D36EC03317AE853555B3B5E69EA482D52B3584E040E861272` |
+| AtlasCommon.png | `C63ADFEFCBA47EC52334E45591EBFFAA65F8E5308EFB7B74E7EDF5234B0D197E` |
 
-5. **Operation 3 — `rebuild_atlas(atlas_path, sprites_dir, output_dir, ...) -> RebuildResult`:**
-   - **In-place layout rebuild (exact UV preservation):** Loads the original atlas PNG page(s) in `RGBA`, clears each replaced sprite's exact target rectangle to transparent `(0, 0, 0, 0)` (preventing alpha ghosting!), applies inverse rotation for Spine (`rotate: true/90/180/270`), validates exact pixel dimensions against `(region.width, region.height)` (or crops back from `orig`/`offset` if `atlas_slice_manifest.json` indicates `restore_orig_canvas=True`, failing loudly on dimension mismatch unless explicitly allowed), and pastes the replacement sprite directly with alpha replacement (NOT alpha-over compositing!).
-   - Leaves untouched sprites byte-for-byte identical in their original positions on the atlas page.
-   - Multi-page Spine support: rebuilds only pages that exist in the atlas (or all pages into `output_dir`), writing each rebuilt PNG atomically and never modifying the original source PNG unless `output_dir == source_dir` AND `allow_overwrite=True` (disabled by default!).
-   - **Strict round-trip invariant:** `Slice (tight) -> Rebuild (unmodified sprites)` MUST produce a **pixel-identical RGBA image** (for every region covered by the atlas, and byte/pixel-identical across the entire page when cloning from the base page) for BOTH NGUI and rotated/multi-page Spine atlases!
+This establishes the observed JSON shape. Nested dumps, real Spine pages, M-08 parser behavior and native Tk fit remain unverified. No implementation or test run occurred in this review.
 
----
+## M-08A proposal — backend and headless workflow
 
-### 2.2 `[NEW]` `src/ui/atlas_tab.py` + `[MODIFY]` `src/gui.py` — Clean G-09 Compliant GUI Tab
-- Add a focused **`Atlas Utility`** tab in the main notebook (`src/gui.py` wires callbacks, busy-lock G-12, cancellation, and background thread; `src/ui/atlas_tab.py` owns all widgets with **zero** `src.gui`/`config`/`dataminer`/`UnityPy`/`pystray` imports, reusing `src/ui/palette.py`, `src/ui/scroll_helper.py`, `src/ui/tooltips.py`).
-- **Compact layout (must fit `980x680` @ `tk scaling 2.0` cleanly!):**
-  - Top input selector bar: Atlas Metadata file (`.atlas.json` / `.json` / `.atlas` / `.atlas.txt`) + optional Page PNG override + auto-detected format/page/region summary badge.
-  - Sub-mode selector or 3 clean action panels:
-    1. **Slice:** Output folder picker + `Tight (1:1 Rebuild-ready)` vs `Restore Padding / Original Canvas` toggle + **Slice Atlas** button.
-    2. **Compare:** Target Atlas or Edited Sprites folder picker + **Compare** button + filterable results table (`Sprite`, `Page`, `Status`, `Base Size`, `Target Size`, `Diff Pixels`).
-    3. **Rebuild:** Edited Sprites folder picker + Output folder picker (distinct from source by default) + **Rebuild Atlas PNG(s)** button.
-  - Interactive Region/Result `ttk.Treeview` showing parsed regions (Name, Page, X, Y, W×H, Rotate, Status) with search filter, plus proper `dispose()` detaching all `StringVar` traces and scroll controller (preserving A-17 hygiene).
-  - Respects G-12 (`_set_busy`) and `RunCancellation` cleanly.
+Keep one new `src/atlas_utility.py` with small immutable page, region and atlas records, plus operation results. Share parsing, page resolution, validation, filename mapping and upright crops. Import Pillow only for image work. [Pillow is already required](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/requirements.txt#L3). No new runtime, plugin system, external executable or extraction pipeline changes.
 
-### 2.3 `[MODIFY]` `src/cli.py` — Optional Headless CLI Support (Clean & Bounded)
-- Expose lightweight non-interactive CLI sub-operations (following `--inspect-cdb` / `--list-bundles` patterns, zero GUI/UnityPy imports):
-  - `--atlas-slice <atlas_path> --output <dir>` (`--restore-canvas`, `--json`)
-  - `--atlas-compare <atlas_path> --atlas-target <other_atlas_or_dir>` (`--json`)
-  - `--atlas-rebuild <atlas_path> --atlas-sprites <dir> --output <dir>` (`--json`)
-- Keeps all existing CLI commands (`--update-master-db`, `--list-bundles`, `--manifest`, `--validate-sample`, etc.) 100% untouched.
+### 1. Read metadata and bind pages
 
----
+**Kyouka.** Require `schema_version=1`, `source_type="NGUI.UIAtlas"`, `coordinate_origin="top_left_pixels"` and a matching `sprite_count`. Read `atlas`, `source_bundle`, `texture_name`, `texture_width`, `texture_height`, `pixel_size`, `derived_uv_origin` and `sprites`. Each [sprite](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/monobehaviour_extractors.py#L1323-L1357) has `name, x, y, width, height`, flat `borderLeft`, `borderRight`, `borderTop`, `borderBottom`, `paddingLeft`, `paddingRight`, `paddingTop`, `paddingBottom` and nullable `derived_uv`. Crop top-left pixels directly. Ignore UVs and pixel scale for geometry.
 
-## 3. Open Questions & Design Seams for Smart Agent Critique
+**XUAT / Unity.** Accept a root `mSprites` list and a single explicit `MonoBehaviour.mSprites` wrapper with the same pixel fields. Cover the wrapper with a synthetic fixture. Reject ambiguous lists and unknown schemas. Avoid recursive key searches. Never use `material.instanceID` as a file reference.
 
-Smart Agent should inspect live `v1.0.148` source (`src/monobehaviour_extractors.py`, `src/cysp2skel.py`, `src/gui.py`, `src/ui/settings_tab.py`, `src/ui/spine_tab.py`, `src/cli.py`) and critique/refine these seams:
+**PNG selection.** For NGUI, prefer an explicit PNG. Otherwise check a safe sibling texture hint and the sibling formed by removing the entire `.atlas.json` or `.json` suffix and adding `.png`. Deduplicate candidates. If zero or multiple files match, request an explicit PNG. Check every known dimension against the actual PNG. Use the PNG when metadata dimensions are null. Preserve its full size even when the outermost sprites occupy less space.
 
-1. **Exact `.atlas.json` schema in `src/monobehaviour_extractors.py`:** Verify every exact key name emitted by Kyouka's Wave 2A UIAtlas extractor (e.g., `sprites` vs `mSprites`, `texture`, `material`, `pixel_size`, `coordinates`) and any XUAT `mSprites` variations so the parser handles both natively.
-2. **Spine `rotate: true` / `90` direction (CW vs CCW):** Verify exact LibGDX / Spine-Unity rotation convention (`rotate: true` = 90° clockwise in the atlas page, so Slice rotates 90° CCW or CW? Confirm against LibGDX `TextureAtlas.java` / `spine-runtimes` spec AND test with an asymmetric L-shaped synthetic sprite in round-trip!).
-3. **Spine duplicate names (`index >= 0`) and `/` in region names:** Propose the cleanest deterministic filename mapping between Slice and Rebuild so nested paths (e.g., `ui/icon_01`) and indexed animation frames (`fx_spark` with `index: 0, 1, 2`) never collide and round-trip 100% losslessly.
-4. **GUI Notebook Tab Count & `980x680` @ `tk scaling 2.0` budget:** Verify how many tabs currently exist in `KyoukaAssetExplorerApp` and whether adding `Atlas Utility` keeps the tab bar and tab contents cleanly within `980x680` @ `tk scaling 2.0` (or if `Atlas Utility` should live inside `Local Converter` as a sub-tab vs top-level tab — give an honest recommendation!).
-5. **Scope sizing (1 PR vs 2 PRs):** Recommend whether `M-08` should ship in **1 clean PR (`v1.0.149`)** (backend + CLI + GUI tab) or split into **M-08A** (backend + CLI + full round-trip tests) and **M-08B** (GUI tab + Tk tests) if diff size would exceed comfortable review bounds.
+**Spine.** Parse `.atlas` and `.atlas.txt` by page and region sections, tolerating BOM, CRLF and optional indentation. Blank lines separate pages. Distinguish page `size` from region `size`. Accept legacy `xy + size` and `offset + orig` or compact `bounds` and `offsets`. Reject conflicting geometry. Default to no rotation, index −1, zero offsets and tight original size. Keep page `pma` visible. Skip unrelated properties such as nine-patch hints without treating them as regions.
 
----
+Resolve declared PNG paths beneath the atlas directory. A single-page override can recover a renamed page. For multiple pages require the declared relative paths, and identify each missing page. Never bind by directory order. The existing [text classification](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_wave1_skel_and_flatten.py#L101-L108) already covers both suffixes. Leave `src/cysp2skel.py` and its binary inputs alone.
 
-## 4. Verification & Autonomous Release Contract (Updated Owner Directive)
+### 2. Prove orientation before round-trip
 
-- **Stage 1 — Smart Agent (Tier 4):**
-  - `/plan` pass first: audit this Rev 1 draft against live `v1.0.148` (`939f8ca4`), critique/develop into Rev 2 in `ImaterialC/A`.
-  - Coding pass (after plan confirmation): implement in isolated worktree (`D:\Kyouka-m08` on `feat/m-08-atlas-utility` from `origin/main` `939f8ca4`), write lean zero-network, zero-JP tests in `tests/test_atlas_utility.py` (and `tests/test_atlas_tab.py` if GUI included), stop after `py -3.12 -m py_compile` ONLY, and publish handoff report to `ImaterialC/A`.
-- **Stage 2 — Chores / Tester Agent (Tier 3 — FULL GREEN AUTONOMY):**
-  - Run all focused suites, real native Windows Tk smoke (if GUI touched), CLI smoke, Ruff (`0` added findings), G-09 AST scan (`0` violations in `src/ui/*`), zero-JP scan (`0`), `compileall`, full discovery (`KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`), and `1.0.149` version/doc sync.
-  - **Owner-Authorized Full Publish & Merge:** Once ALL local gates pass, **Chores Agent is explicitly authorized to commit, push the branch, open the PR, wait for Windows + Ubuntu CI to turn ALL GREEN, and squash-merge directly to `main`** (only fall back to Lead Web AI for PR/merge if `gh` CLI is unauthenticated on the local machine).
+Use upright tight dimensions `w × h`. Crop from the top left at `x, y`, with exclusive right and bottom edges. Reject negative positions, nonpositive dimensions, non-integers and physical rectangles outside the page before calling Pillow.
+
+| Stored rotation | Page footprint | Slice transpose | Rebuild transpose |
+|---|---|---|---|
+| absent, false, 0 or 360 | w × h | none | none |
+| true or 90 | h × w | ROTATE_270 | ROTATE_90 |
+| 180 | w × h | ROTATE_180 | ROTATE_180 |
+| 270 | h × w | ROTATE_90 | ROTATE_270 |
+
+[Spine’s format](https://esotericsoftware.com/spine-atlas-format#Region-sections) and [libGDX’s AtlasRegion](https://github.com/libgdx/libgdx/blob/master/gdx/src/com/badlogic/gdx/graphics/g2d/TextureAtlas.java#L519-L524) describe counterclockwise storage. [libGDX swaps axes at 90°](https://github.com/libgdx/libgdx/blob/master/gdx/src/com/badlogic/gdx/graphics/g2d/TextureAtlas.java#L82-L86). Treat 180° and 270° as rectangular extensions. Reject arbitrary angles. No runtime compatibility claim follows from this math.
+
+```text
+Stored at 90°      Expected upright Slice
+C F                A B C
+B E                D E F
+A D
+```
+
+Use six distinct pixels at a nonzero page origin. Hand-author both expectations. Opposite mistakes can cancel in a round-trip. Test inverse placement separately with a changed corner.
+
+Restored Slice uses transparent margins. For NGUI place at (left padding, top padding). For Spine use (offsetX, originalHeight − offsetY − h) after rotation. Validate the expanded canvas and placement before allocating. Keep pixel values as stored, including premultiplied pages. Warn that edits must use the same alpha convention.
+
+### 3. Share identity and file rules
+
+- Match exact logical `(name, index)` across pages, with −1 for unindexed sprites. A page move is a layout change. Reject duplicate keys with both locations. Keep semantic case distinct from filesystem case.
+- Keep safe nested names such as `ui/icon_01.png`. Use `fx_spark__idx0.png` for index 0. Precompute paths for the whole atlas. On a case-folded or literal suffix collision, append a short stable digest of the logical key to each colliding stem. Recheck uniqueness, including file versus folder conflicts. Fail on unresolved collisions or excessive path length.
+- Validate untrusted relative paths through [path_safety](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/path_safety.py#L46-L95). Reject traversal, absolute paths, drives, device names, invalid components and resolved escapes. Do not follow directory links during folder scans. Keep names stable when the folder moves. [Derivative layout](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/derivative_layout.py#L186-L236) handles compound suffixes but its shortening depends on destination length. Avoid the extraction claim ledger.
+- Write a small `atlas_slice_manifest.json` with mode and key-to-relative-path mapping. Recompute expected paths from current metadata. Never trust paths supplied by a manifest. Reject restored folders for tight Compare and Rebuild even when a sprite happens to have zero padding. A separate edits folder without a manifest must use the same tight names and sizes.
+
+### 4. Compare and rebuild
+
+**Compare.** Report added, removed and unchanged entries. A matched key may change both geometry and pixels. Report page, position, size, rotation, trim or NGUI border and padding changes separately. Compare upright crops of equal dimensions. A size mismatch has no pixel count. For folders show modified, unchanged, wrong size, missing and extra PNGs. Keep a single result row per key and explicit totals.
+
+Count a pixel once if any RGBA channel differs, including RGB under zero alpha. Take the bounding box of the combined channel mask in upright pixels. [Pillow defaults to alpha-only bounding boxes](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.getbbox), which can hide RGB-only changes. Skip visual diff rendering for this proposal.
+
+**Rebuild.** Validate all supplied edits before publishing any page. Copy each base page at its original dimensions. Rotate replacements back and [paste without a mask](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.paste). This replaces transparent and translucent pixels directly. No clearing pass or compositing is needed. Preserve all other pixels, including gutters. Output every page at its original relative path under the new root.
+
+Skip pixel-identical replacements. If a changed rectangle shares pixels with another region, stop with the affected keys before writing. This conservative rule covers aliases and partial overlap without an edit conflict resolver. Unmodified round-trips still work.
+
+**Resource and output limits.** Proposed starting caps are 16 MiB of metadata, 64 pages, 8,192 regions, 512 characters per name, 16,384 folder entries and 16 levels of nesting. The region and name limits mirror [the exporter](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/monobehaviour_extractors.py#L45-L58). Bound page and canvas allocations to 8,192 per side and 32 megapixels each. Cap cumulative page pixels and total sprite canvas pixels separately at 256 megapixels per atlas. These are proposed limits, not format maxima.
+
+Check real PNG headers, dimensions and bit depth before decode. Reject animated or 16-bit input to avoid silent loss. Preserve Pillow bomb protection. Process sequentially with at most one active page per side, close images on every exit, cap diagnostics and check cancellation between pages and regions.
+
+Require a fresh output directory. Validate paths and collisions first. Create outputs exclusively and track only files created in this run. Clean up those files on cancellation or failure, report anything left behind, and never replace existing paths. Report success only after all writes finish. Avoid a promise of atomic multi-file publication.
+
+### 5. Expose the same operations in the CLI
+
+| Operation | Proposed arguments |
+|---|---|
+| Slice | `--atlas-slice META --output NEW_DIR [--restore-canvas]` |
+| Compare | `--atlas-compare META --atlas-target META_OR_FOLDER` |
+| Rebuild | `--atlas-rebuild META --atlas-sprites DIR --output NEW_DIR` |
+
+Allow `--json` and single-page `--atlas-page PNG` for each. Allow `--atlas-target-page PNG` only for a second single-page atlas. Reuse the current `--output`. Reject mixed operations, orphan options, `--manifest`, downloader switches and GUI or interactive flags. Match [the existing validation tests](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_cli_bundle_json.py#L942-L969).
+
+Update `priconne_asset_extractor.py` headless detection and its missing-dependency JSON path, including `--flag=value`. The primary `kyouka_asset_explorer.py` delegates there. Extend [CLI validation](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/cli.py#L1914-L1951) and dispatch before [settings load or interaction](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/cli.py#L2107-L2132). No network, settings mutation, Tk launch or Unity bundle work. Leave existing command payloads alone.
+
+Use exit 0 for completed operations including reported differences, 1 for operation errors and 2 for argument errors. After successful parsing, JSON mode emits one UTF-8 object with operation, outcome, counts, bounded details and diagnostics. Keep argparse errors on stderr.
+
+## M-08B proposal — Converter UI
+
+Keep [Converter](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L2054-L2061) in its current slot. Place the existing [LocalConverterTab](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/ui/local_converter_tab.py#L80-L99) and a new `src/ui/atlas_tab.py` inside a `Section.TNotebook`. Default to Offline Files. This costs one inner header but avoids another fixed-width main tab.
+
+```text
+Converter
+[ Offline Files ] [ Atlas ]
+Metadata  [________________________________] [Browse]   [Page…]
+Mode      [ Slice ▾ ]   [ ] Restore canvas for inspection
+Output    [________________________________] [Browse]   [Run]
+NGUI · 1 page · 628 sprites                  Filter [________]
+Name                      Page         Size        Status
+common_broadcast_banner   AtlasCommon   103 × 107   Tight
+```
+
+This sketch illustrates placement only. Switch the middle controls by mode. Compare exposes the second page picker for an atlas target. Rebuild shows both edits and output folders. Keep Run visible and scroll inputs if needed. Filter one bounded table and render large results in small batches.
+
+- `src/gui.py` snapshots inputs and uses [the existing background runner](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L6447-L6479) with `show_log=False`, `pipeline_mode=False` and `RunCancellation`. Return one bounded result. Keep Tk calls on the main thread and distinguish cancellation from success.
+- Respect G-12. [Busy locking](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L6326-L6399) leaves notebook and tree navigation available. Guard action bindings while busy or closing. Follow [Settings](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/ui/settings_tab.py#L565-L628) and [Spine](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/ui/spine_tab.py#L80-L93) for disposal of callbacks, wheel bindings and traces.
+- Preserve G-09. No imports of GUI shell, config, dataminer, UnityPy, pystray or Pillow in the new view. Keep existing conversion and retry state separate.
+
+## Verification and delivery
+
+**A is independently useful.** It isolates the two format parsers, pixel operations and launcher contracts from GUI work. **B depends on A.** It can focus on the display budget and cancellation. Two releases cost an extra version and documentation sync. Prefer one PR only if both interfaces must ship together.
+
+| Gate | Evidence required before promotion |
+|---|---|
+| A — fixtures | Offline tests for both JSON forms, explicit wrapper, nullable dimensions, prefixed and ambiguous pages, legacy and compact Spine, multiple pages, indexed names, every rotation, offsets and the independent six-pixel example. |
+| A — pixels | Full decoded RGBA equality on unchanged pages. Verify changed corners, semitransparent and fully transparent replacements, RGB-only and alpha-only diffs, simultaneous geometry changes, gutters and untouched pages. Check the chosen missing-file rule and restored folder rejection. |
+| A — failures | Malformed, out-of-bounds, oversized, unsafe and overlapping inputs, conflicting paths, existing destinations, cancellation and injected write failure. Verify input hashes, closed handles, honest partial-output diagnostics and repeatability in a new directory. |
+| A — CLI | Exercise both launcher and direct CLI, equals syntax, missing dependencies, invalid combinations, JSON stdout and exit codes. Verify settings and network isolation. Run existing bundle JSON, path and extraction regressions. |
+| B — native Windows | Measure full application at 980 × 680 with Tk scaling 2.0. Check main headers, both Converter panels, every mode, long paths, keyboard traversal, scrolling, Run and Cancel. [Settings’ 956 × 331 shell simulation](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_settings_tab.py#L100-L142) is a useful stress case before inner trim. Scope [Converter test lookup](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_local_converter_tab.py#L31-L45) to the original child. Exercise double submit, cancellation, error recovery, close and late callbacks. |
+| Real files | With local derivatives only, check the reference pair above and any explicitly identified Spine pair. Name exact files and outcomes. Keep unrun cases unverified. No private asset commits or broad downloads. |
+
+Proposed test homes are `tests/test_atlas_utility.py`, `tests/test_atlas_cli.py` and `tests/test_atlas_tab.py`. Keep GUI checks in B.
+
+The coding pass begins only on explicit instruction. Recheck live main before creating the proposed `D:\Kyouka-m08` worktree and `feat/m-08-atlas-utility` branch. If the baseline changes, review affected seams again. Under the current implementation-only rules, limit the coding pass to source, at most one syntax check and the required handoff in A. Assign test authoring and execution to an explicit testing and chores pass unless those rules are overridden.
+
+For each PR, Chores runs focused tests, relevant CLI or native smoke, Ruff with no new findings, G-09, zero raw Japanese in touched source and tests, compileall and full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`. Sync the owning documents. Recalculate the patch from live main and update `src/__init__.py`, README and LEDGER together. If uninterrupted, A would be 1.0.149 and B 1.0.150. Neither is reserved.
+
+Retain the Rev 1 green-only release procedure for the authorized chores phase. Verify Windows and Ubuntu on the exact final PR head before squash merge, then verify merged main and CI before the next PR. Fall back to Lead for publication if authentication is unavailable. This planning pass authorizes no source edits or release actions.
