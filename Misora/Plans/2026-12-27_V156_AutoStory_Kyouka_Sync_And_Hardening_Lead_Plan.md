@@ -1,147 +1,173 @@
-# Implementation Plan (Lead Initial Version — Settled Decisions D1–D10) — `v1.5.6`: Auto Story Phase 1 (Kyouka `v1.0.148` CDN Auto-Sync/Download + Durable Receipts `AUD-05` + Tag/META/Wrap Hardening `AUD-22`/`AUD-12`)
+# Implementation Plan (Rev 2 — Live-Source Verified, Execution-Ready) — `v1.5.6`: Auto Story Phase 1 (Kyouka `v1.0.148` CDN Auto-Sync/Download + Durable Receipts `AUD-05` + Tag/META/Wrap Hardening `AUD-22`/`AUD-12`)
 
-- **Author:** Lead Web AI (Gemini) — **Initial Lead Plan for Senior Smart Agent (Astra) local codebase verification, critique, and finalization (product/policy decisions D1–D10 settled upfront)**
-- **Target Repo & Verified Baseline:** `ImaterialC/Misora-Editor` @ `v1.5.5` (`main@cccd3ef6144169ee1977232aca305c800bcb26ce`, `ai-slices@56af668273ff60a71c797ff51ffe642f4dab69df`, PR #76 merged)
-- **Target Version (`DEC-31`):** **`1.5.6`** (compact 3-segment `+1` per code merge; docs-only / N-4 commits never increment `__version__`).
-- **3-Release Auto Story Overhaul Sequence (Fresh Architecture Replacing Retired `6b2fc57e`):**
-  - **`v1.5.6` (THIS PLAN — Phase 1):** Kyouka `v1.0.148` CDN update detection & one-shot raw bundle download + durable `AUD-05` receipt reconciliation (`fsync`) + `AUD-22` (`[color=...]`, META numeric guard, `maxsplit=1`) + `AUD-12` CLI literal-`\n` wrap verification.
-  - **`v1.5.7` (Phase 2):** Mimi-style minimal-rule `@batch / @1 / @hold` block worker protocol, job-local `AGENTS.md`, `WIRE_ECHO_LEAK` guard, isolated failed/truncated translation quarantine + `retry-isolated` (allowing healthy episodes to install cleanly), and integrated auto-wrap UX.
-  - **`v1.5.8` (Phase 3):** 4-mode job dispatch (`Agent` unbounded `w01`, `Hybrid`, `ZIP`, `Web/GitHub`), full-queue zero-truncation HTML dashboard, and non-destructive mid-run collect/apply.
-- **Cross-Project & Audit References (`ImaterialC/A`):**
-  - Kyouka `v1.0.148` Release Notice (`939f8ca4`): `Misora/Comms/2026-12-27_Lead_Kyouka_Release_v1_0_148_Ready.md` (`86759976`)
-  - Kyouka `v1.0.148` Confirmed Misora Contract: `Misora/Comms/2026-12-27_Lead_Kyouka_Reply_Story_Bundle_JSON.md` (`cb87b3ed`)
-  - Mimi Kyouka Sync Reference (lessons `K-01..K-04`): `ImaterialC/Leave-it-to-Mimi` `src/mimi/extract/kyouka_sync.py` (PR #36 `3635bee0` + PR #37 `9819c5d2`)
-  - Misora Segment 5 Audit Evidence (`AUD-05`, `AUD-22`, `AUD-12`): `Misora/Reviews/v150_audit/2026-12-26_Seg5_GlossaryV4_StoryCLI_GPT.md` (`0e907a07`) & `2026-12-26_Seg5_GlossaryV4_StoryCLI_Qwen.md` (`aaad138f`)
+- **Author:** Lead Web AI (Gemini) — **Verified directly against live `ImaterialC/Misora-Editor` @ `main@cccd3ef6` (`v1.5.5`), `ImaterialC/Kyouka-Asset-Explorer-Beta` @ `main@939f8ca4` (`v1.0.148`), and `ImaterialC/Leave-it-to-Mimi` `kyouka_sync.py` (`9819c5d2`) so Smart Agent can implement directly (`Mode: Tidak perlu Plan`) without an extra `/plan` rotation.**
+- **Target Repo & Baseline:** `ImaterialC/Misora-Editor` @ `main@cccd3ef6144169ee1977232aca305c800bcb26ce` (`v1.5.5`, PR #76 merged, 43 Hosted CI suites).
+- **Target Version (`DEC-31`):** **`1.5.6`** (`__init__.py`; compact 3-segment `+1` per code merge; docs-only / N-4 commits never increment `__version__`).
+- **3-Release Auto Story Sequence (Fresh Architecture):**
+  - **`v1.5.6` (THIS EXECUTION — Phase 1):** Kyouka `v1.0.148` CDN update detection & one-shot raw bundle download + `AUD-05` durable `fsync` pending-receipt reconciliation + `AUD-22` (`[color=...]` `/2` adapter, META numeric guard, `maxsplit=1`) + `AUD-12` CLI literal-`\n` wrap regression proof.
+  - **`v1.5.7` (Phase 2 — Queued):** Mimi-style minimal-rule `@batch / @1 / @hold` block worker protocol, job-local `AGENTS.md`, `WIRE_ECHO_LEAK` guard, isolated failed/truncated translation quarantine + `retry-isolated`, and integrated auto-wrap UX.
+  - **`v1.5.8` (Phase 3 — Queued):** 4-mode job dispatch (`Agent` unbounded `w01`, `Hybrid`, `ZIP`, `Web/GitHub`), full-queue zero-truncation HTML dashboard, and non-destructive mid-run collect/apply.
+- **Cross-Project Contracts (`ImaterialC/A`):**
+  - Kyouka `v1.0.148` Release Notice: `Misora/Comms/2026-12-27_Lead_Kyouka_Release_v1_0_148_Ready.md` (`86759976`)
+  - Kyouka `v1.0.148` Approved Schema: `Misora/Comms/2026-12-27_Lead_Kyouka_Reply_Story_Bundle_JSON.md` (`cb87b3ed`)
 
 ---
 
-## 1. Settled Product & Policy Decisions (D1–D10 — Do Not Re-Ask User Unless Code Contradicts)
+## 1. Live-Source Seam Audit (All 5 Seams Verified Before Coding)
 
-| # | Topic | Settled Decision for `v1.5.6` |
+| Seam | Live Source Finding (`main@cccd3ef6`) | Exact Implementation Consequence |
 |---|---|---|
-| **D1** | **Phase 1 Scope Boundary** | Deliver Kyouka `v1.0.148` CDN auto-sync/download + `AUD-05` durable receipt recovery + `AUD-22` tag/META/deprecation cleanup + `AUD-12` CLI literal-`\n` wrap proof in one clean `1.5.6` merge. Leave worker block protocol / isolation (`v1.5.7`) and 4-mode HTML dashboard (`v1.5.8`) cleanly out of scope. |
-| **D2** | **Zero Desktop Impact & Governance** | Zero edits to `misora.py`, `ui/**`, `core/story_ast.py`, `core/adv_commands.py`, `core/adv_edits.py`, `core/ruler_tiers.py`, `assets/icons/**` (`DEC-04`), or `story.bat`. Keep Hosted CI pinned at **43 suites** (add tests inside `tests/test_story_workflow_headless_contract.py` and `tests/test_glossary_v4_core.py`) and preserve **Rule 22** (`import core` loads neither `tkinter` nor `UnityPy`). |
-| **D3** | **Kyouka Adapter Hygiene (Mimi `K-01..K-04`)** | Pure-stdlib `core/story_kyouka.py` using `shell=False` subprocesses. Enforce strict non-reparse/non-symlink checks on `kyouka_root` and `kyouka_asset_explorer.py`, while allowing resolved regular interpreter executables/shims for `kyouka_python` / `.venv` / `sys.executable` (`K-03`). Decode stdout strictly as UTF-8, reject duplicate keys / non-finite numbers / escaped lone surrogates, and decode stderr with `errors="replace"` (`K-04`). |
-| **D4** | **Portable Config & Discovery** | Add optional `kyouka_root`, `kyouka_python`, and `kyouka_timeout_seconds` (default `300`, range `10..3600`) under `misora_config.json["story_workflow"]` plus env overrides `MISORA_STORY_KYOUKA_ROOT` / `MISORA_STORY_KYOUKA_PYTHON`. Zero hardcoded machine paths. If `kyouka_root` is unset, auto-discover only from the parent directory of a configured `master_db` when `kyouka_asset_explorer.py` sits beside it. |
-| **D5** | **One-Shot Multi-Bundle Sync (Zero Tool Churn)** | Always detect updates via **one** read-only `--list-bundles --manifest "^(?:storydata2|lipsyncothers2)_assetmanifest$" --json` call (zero disk writes), and download missing/stale bundles in **one shot per manifest group** using `--bundle-list <temp_file> --mode skip --no-convert --content-profile all --json` (zero `UnityPy`/`PIL`, never 1 subprocess per episode!). Consume authoritative `bundle_path`, `size_bytes`, and `content_md5` from `results[]` — never guessing CDN subfolder layout. |
-| **D6** | **Explicit Sync UX (No Silent Startup Downloads)** | Add CLI subcommand `sync [--type adv|lipsync|movie|all] [--check-only] [--ids ...] [--version <TruthVersion>] [--update-master-db]` and interactive launcher action `S. Sync CDN via Kyouka`. Never auto-download silently on launcher startup or menu redraw (learning from Mimi `K-02`). Support opt-in `--auto-download` on `new` when requested IDs are missing locally and `kyouka_root` is configured. |
-| **D7** | **Local Inventory Bridge After Kyouka Download** | Because Kyouka `--list-bundles --json` writes zero disk manifests and `--manifest ... --no-convert` writes raw `.unity3d` bundles under `cdn_root` using `bundle_path`, persist the verified Kyouka inventory snapshot (`truth_version`, `entries[]` with `name`/`bundle_path`/`size_bytes`/`content_md5`) under `work_dir/.local/kyouka_inventory.json` (or resolve `cdn_root` bundles directly from Kyouka's reported `bundle_path` + existing `manifests/` fallback) so `scan` and `new` work seamlessly even if no disk `storydata2_assetmanifest` file exists yet! |
-| **D8** | **`AUD-05` Lean Durable Receipts + `fsync`** | Enforce durable `flush + os.fsync` (+ POSIX parent-dir fsync where supported, learning from Mimi PR #35 `F-05`) on journal/receipt saves and `publish_file_atomic()`. Enrich new receipts with `sid`, `source_sha`, and optional `run` while preserving 100% backward compatibility with legacy 3-key `{"sha", "file", "state"}` receipts. Keep `scan`/`status` strictly read-only; reconcile `pending` receipts only inside locked `apply` and confirmed `undo` (`promoted` / `cleared_unpublished` / fail-closed `conflict_blocked`; persist `blocked` if `publish_file_atomic(overwrite=False)` hits `FileExistsError`). |
-| **D9** | **`AUD-22` Tag Parity, META Guard & Deprecation** | Protect `[color=...]` (both `=` and `\ue000`) and `[/color]` in `core/glossary_v4/masking.py` and `ATTR_TAG` in `core/story_worker.py`; issue `ADAPTER = "misora-v4-01/b3b12ded/2"` for new assignments while retaining exact `/1` replay compatibility without mutating process-global regexes. Skip empty / `[+-]?\d+` arg 0 on META (`cmd 0/1/32`) in `core/story_packet.py:fields()`. Fix `re.split(..., maxsplit=1)` at `core/story_packet.py:107` (zero `DeprecationWarning`s). |
-| **D10** | **Explicitly Retired / Deferred From `v1.5.6`** | **Do NOT implement** the old `6b2fc57e` JSON-era `retry-holds` state machine or Windows/POSIX `worker.py` byte-beyond-EOF file locking (`AUD-20` is superseded by `v1.5.7`'s Mimi-style block protocol + per-slot isolation). Do NOT redesign the HTML dashboard or add 4-mode Hybrid dispatch (`v1.5.8`). Do NOT weaken DB reference checks (`F6`/`F8`) or touch `story.bat` (`F9`). |
+| **1. `misora.py:_save_user_prefs()`** | Verified (`5ba37cd7`, lines 1912–1962): Desktop Misora re-reads `CONFIG_PATH` and writes back `current["story_workflow"]` verbatim without normalizing or stripping keys. | **ZERO edits to `misora.py` or `ui/**`!** New keys (`kyouka_root`, `kyouka_python`, `kyouka_timeout_seconds`) inside `story_workflow` survive Desktop preference saves untouched. |
+| **2. `_is_cdn_root()` & `Library.scan()` / `source()`** | Verified (`core/story_workflow.py`, `8ac706bf` & `95d81e07`): `_is_cdn_root()` requires BOTH `manifests/` AND `a/<group>/assetbundle`; `Library.scan()` only calls `_latest_manifest()`; `Library.source()` only checks `self.sources / name`. Because Kyouka `v1.0.148` `--list-bundles --json` writes zero disk manifests, a fresh Kyouka-synced CDN root may have `a/<group>/assetbundle` with NO `manifests/` dir! | Persist verified Kyouka inventory in `work_dir/.local/kyouka_inventory.json`. Allow `sync` on any safe existing/creatable `cdn_root` dir. Extend `Library.scan()` to compare disk `_latest_manifest()` vs `kyouka_inventory.json` (preferring the higher numeric `truth_version`, working cleanly if only one exists). Extend `Library.source(sid)` to prefer validated `bundle_path` from `kyouka_inventory.json` before falling back to `self.sources / name`. |
+| **3. `core/story_workflow.py` flat `argparse`** | Verified (`95d81e07`, lines 1642–1730): `main()` uses flat `parser.add_argument("action", nargs="?", choices=[...])` (NOT subparsers). | Add `"sync"` to `action` choices and add optional `--check-only`, `--version`, `--update-master-db`, `--auto-download`, `--kyouka-root`, `--kyouka-python`, `--kyouka-timeout` cleanly without breaking any existing CLI invocation. |
+| **4. `AUD-05` `story_apply.py` + `story_files.py` + `story_worker.py`** | Verified (`95d81e07`, `87da1972`): `story_worker.save()` already calls `flush() + os.fsync()` before `os.replace()`, but lacks POSIX parent-dir fsync; `story_files.publish_file_atomic()` lacks POSIX parent-dir fsync; `story_apply.install()` writes `pending` before `publish_file_atomic(..., overwrite=False)` and does NOT transition to `blocked` on `FileExistsError`; `Library.apply()` skips `pending` receipts when `sid` exists on disk; `undo()` rejects `pending` outright. | Add best-effort POSIX parent-dir fsync helper `_fsync_dir_best_effort()` in `core/story_files.py` (used by `publish_file_atomic` & `story_worker.save`). Persist `state="blocked"` if `publish_file_atomic(overwrite=False)` hits `FileExistsError`. Enrich new receipts with `sid`, `source_sha`, optional `run` while keeping legacy 3-key receipts 100% compatible. Add read-only `inspect_receipt()` (for `scan()`) and locked `reconcile_pending_receipt()` (for `apply()` & `undo()`). |
+| **5. `AUD-22` & `AUD-12` exact lines** | Verified (`0078ac41`, `95d81e07`, `87da1972`): `core/glossary_v4/masking.py:47` omits `[color=...]`/`[/color]`; `core/story_worker.py:118` `ATTR_TAG` omits `color` inside `[...]`; `core/glossary_v4/worker.py:13` has `ADAPTER = "misora-v4-01/b3b12ded/1"`; `core/story_packet.py:107` uses positional `re.split(r"[（(]", label, 1)`; `core/story_packet.py` `fields()` lacks empty/numeric arg-0 guard on `META`; `core/story_apply.py:inject()` ALREADY does `wrap(value).replace("\n", doc.break_char)`! | Keep `_PROTECTED_SPAN_RE_V1` alongside updated `PROTECTED_SPAN_RE` (`[color(?:=|\ue000)[^\]\r\n]*\]|\[/color\]`); pass instance-scoped `protected_span_re` into `GlossaryPlaceholderEngine` and `adapter` into `Assignment` (issuing `/2` for new assignments, replaying `/1` and `/2` cleanly with zero global mutation). Add `color` to `ATTR_TAG`, `maxsplit=1` on `_nameplates`, numeric guard on `META`, and an explicit headless regression test for `AUD-12` literal-`\n` wrap through `inject()` + binary round-trip. |
 
 ---
 
-## 2. File-by-File Technical Design
+## 2. Settled Product & Governance Rules (D1–D10)
 
-### 2.1 New Pure-Stdlib Module: `core/story_kyouka.py` (Rule 22 Compliant)
-
-Zero `tkinter`, `UnityPy`, or third-party imports. Mirrors Mimi's hardened `kyouka_sync.py` patterns (`K-03`, `K-04`, strict schema-v1 validation) extended for Kyouka `v1.0.148`'s two bundle JSON contracts:
-
-1. **Path & Interpreter Resolution:**
-   - `resolve_kyouka_entrypoint(kyouka_root: Path) -> Path`: validates `kyouka_root` and `kyouka_asset_explorer.py` via `story_files.assert_no_reparse_in_path` (strictly regular file, no symlink/junction/ADS/UNC).
-   - `resolve_kyouka_python(kyouka_root: Path, configured_python: Optional[str]) -> Path`: checks explicit `configured_python`, then `kyouka_root/.venv/Scripts/python.exe` (or POSIX `.venv/bin/python`), then `sys.executable`; allows resolved regular files/shims (`K-03` lesson).
-   - Strict JSON decoder `_decode_strict_json(raw: bytes) -> dict`: decodes UTF-8 strictly, rejects duplicate keys, rejects `NaN`/`Infinity`, rejects escaped lone surrogates (`\ud800..\udfff`), bounds stdout size cleanly (e.g., `<= 32 MiB` for large manifest inventories).
-2. **Data Models (Frozen Dataclasses):**
-   - `KyoukaInventoryItem(name: str, raw_path: str, manifest: str, kind: str, size_bytes: Optional[int], content_md5: Optional[str], family: Optional[str], sid: Optional[str])`
-   - `KyoukaInventoryReport(application_version: str, truth_version: str, manifests_matched: Tuple[str, ...], complete: bool, entries: Tuple[KyoukaInventoryItem, ...], warnings: Tuple[str, ...])`
-   - `KyoukaSyncBundleItem(name: str, raw_path: str, manifest: str, bundle_path: Optional[str], size_bytes: Optional[int], content_md5: Optional[str], download_status: str, conversion_status: str, integrity_passed: Optional[bool], error_message: Optional[str])`
-   - `KyoukaSyncReport(application_version: str, truth_version: str, status: str, complete: bool, output_dir: Path, results: Tuple[KyoukaSyncBundleItem, ...], warnings: Tuple[str, ...], error_message: Optional[str])`
-   - `KyoukaMasterDbResult(application_version: str, status: str, truth_version: Optional[str], db_path: Optional[str], updated: bool, message: str)`
-3. **Three Subprocess Operations (`shell=False`, `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`):**
-   - `list_story_bundles(kyouka_root, *, manifests=("storydata2_assetmanifest", "lipsyncothers2_assetmanifest"), version=None, python_exe=None, timeout=300) -> KyoukaInventoryReport`:
-     - Invokes `kyouka_asset_explorer.py --list-bundles --manifest "^(?:storydata2|lipsyncothers2)_assetmanifest$" [--version <ver>] --json`.
-     - Detects Kyouka `< 1.0.148` fail-fast on exit `2` or version check (`< (1, 0, 148)`).
-     - Maps each entry's literal `name` to Misora's `(family, sid)` using `core/story_family.py` (`ADV`, `MOVIE`, `LIPSYNC`), ignoring non-story/dummy filenames cleanly.
-     - Fails closed if `schema_version != 1`, `status != "ok"`, or `complete is not True`.
-   - `sync_story_bundles(kyouka_root, output_dir, *, truth_version, manifest_name, bundle_names, python_exe=None, timeout=600) -> KyoukaSyncReport`:
-     - Writes a bounded temporary UTF-8 newline-delimited `--bundle-list` file (chunking cleanly at `<= 9,500` names if ever exceeded, unlinking temp file in `finally:`).
-     - Invokes `kyouka_asset_explorer.py --version <truth_version> --manifest "^<escaped_manifest>$" --bundle-list <tmp> --output <output_dir> --mode skip --no-convert --content-profile all --json`.
-     - Verifies `schema_version == 1`, `effective_settings["enable_convert"] is False`, validates every returned `bundle_path` stays safely inside `output_dir` (no `..` traversal or reparse escape), and returns per-bundle outcomes (`downloaded`, `reused_cache`, `skipped`, `failed`).
-   - `update_master_db(kyouka_root, *, python_exe=None, timeout=300, force=False) -> KyoukaMasterDbResult`:
-     - Invokes `kyouka_asset_explorer.py --update-master-db --json --lock-timeout 30` (+ `--force` if requested), validating `schema_version == 1` and `status`.
+- **D1 (Version & Scope):** Bump `__init__.py` to `"1.5.6"`. Scope is strictly Phase 1 (`core/story_kyouka.py`, `core/story_workflow.py`, `core/story_files.py`, `core/story_apply.py`, `core/story_packet.py`, `core/story_worker.py`, `core/glossary_v4/masking.py`, `core/glossary_v4/worker.py`, tests, docs, N-4).
+- **D2 (Zero Desktop Touch & Locks):** Do NOT touch `misora.py`, `ui/**`, `core/story_ast.py`, `core/adv_commands.py`, `core/adv_edits.py`, `core/ruler_tiers.py`, `assets/icons/**`, or `story.bat`. Keep Hosted CI pinned at **43 suites** (add tests inside `tests/test_story_workflow_headless_contract.py` and `tests/test_glossary_v4_core.py`). Preserve **Rule 22** (`import core` & `import core.story_kyouka` load neither `tkinter` nor `UnityPy`).
+- **D3 (Kyouka Subprocess Hygiene — Mimi `K-01..K-04`):** `shell=False` only; `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`. Strict `assert_no_reparse_in_path` on `kyouka_root` and `kyouka_asset_explorer.py`; allow resolved regular files/symlinks/shims for Python interpreter (`kyouka_python`, `.venv`, `sys.executable`). Capture raw `bytes` stdout/stderr: decode stdout strictly as UTF-8, stderr with `errors="replace"`; reject duplicate JSON keys, `NaN`/`Infinity`, and escaped lone surrogates (`\ud800..\udfff`); bound stdout (`<= 32 MiB`). Exit `130` raises `KeyboardInterrupt`.
+- **D4 (Portable Config & Discovery):** Add `kyouka_root`, `kyouka_python` (`_WORKFLOW_PATH_KEYS` + env `MISORA_STORY_KYOUKA_ROOT`, `MISORA_STORY_KYOUKA_PYTHON`), and `kyouka_timeout_seconds` (`int` `10..3600`, default `300`, reject `bool`/`float`). Zero hardcoded machine paths. Auto-discover `kyouka_root` only from `master_db.parent` or a unique immediate sibling of `_REPO_ROOT` containing `kyouka_asset_explorer.py`.
+- **D5 (One-Shot Multi-Bundle Sync):** Inventory via **one** `--list-bundles --manifest "^(?:storydata2|lipsyncothers2)_assetmanifest$" --json` call (zero disk writes). Downloads via **one shot per manifest group** using a bounded temp UTF-8 `--bundle-list <file>` (chunking at `<= 9,500` names if ever exceeded, unlinked in `finally:`) with `--version <TruthVersion> --manifest "^<escaped>$" --bundle-list <tmp> --output <cdn_root> --mode skip --no-convert --content-profile all --json`. Always consume `bundle_path`, `size_bytes`, `content_md5` from `results[]` and validate `bundle_path` via `validate_safe_relative_path()` + containment inside `cdn_root`.
+- **D6 (Explicit User-Triggered Sync):** Never auto-download silently on launcher startup or menu redraw. Expose `sync` CLI action (`--type adv|lipsync|movie|all`, `--check-only`, `--ids`, `--version`, `--update-master-db`), opt-in `new --auto-download`, interactive launcher menu `S. Sync CDN via Kyouka`, and `Kyouka folder` in `5. Settings / Paths`.
+- **D7 (Inventory Bridge):** Persist verified Kyouka inventory atomically (`write_bytes_atomic`) to `work_dir/.local/kyouka_inventory.json` (`schema_version: 1`, `cdn_root`, `truth_version`, `manifests`, `entries` keyed by family -> sid -> `{name, raw_path, manifest, bundle_path, size_bytes, content_md5}`). `scan()` merges/selects between disk `_latest_manifest()` and `kyouka_inventory.json` by highest numeric version, and `source(sid)` resolves recorded `bundle_path` first before legacy `a/<group>/assetbundle` fallback.
+- **D8 (`AUD-05` Durable Receipts):** Keep `scan`/`status` strictly read-only. Reconcile `pending` receipts only under `lock(lib.state)` during `apply` and `undo`. Never adopt a pre-existing file after a `FileExistsError` publish collision (`state="blocked"` persisted immediately). Support both legacy 3-key and enriched 5/6-key receipts seamlessly.
+- **D9 (`AUD-22` & `AUD-12`):** Protect `[color=...]`/`[/color]` (raw `=` and `\ue000`) with `/2` adapter while retaining isolated `/1` replay; skip blank/numeric META arg 0; fix `re.split(..., maxsplit=1)`; prove literal-`\n` wrap via `inject()` -> binary reopen.
+- **D10 (Strictly Out of Scope for `v1.5.6`):** No JSON-era `retry-holds` or `worker.py` EOF file locking (`6b2fc57e` retired), no `@batch/@1/@hold` block protocol (`v1.5.7`), no failed-translation quarantine (`v1.5.7`), no 4-mode HTML dashboard redesign (`v1.5.8`).
 
 ---
 
-### 2.2 Workflow Integration & Local Inventory Bridge (`core/story_workflow.py`, `core/story_family.py`)
+## 3. Concrete Implementation Blueprint (File by File)
 
-1. **Config Persistence (`core/story_workflow.py`):**
-   - Add `kyouka_root`, `kyouka_python`, `kyouka_timeout_seconds` to `STORY_WORKFLOW_CONFIG_KEYS` / `STORY_WORKFLOW_ENV_VARS` / `normalize_workflow_config()`.
-   - Verify `misora.py:_save_user_prefs` preserves unknown/new keys inside `story_workflow` automatically (Smart Agent to verify live `misora.py` so zero edits to `misora.py` are needed!).
-   - Auto-discover `kyouka_root` from `master_db.parent` when `kyouka_root` is unset and `(master_db.parent / "kyouka_asset_explorer.py").is_file()`.
-2. **Update Detection & Diffing (`Library.sync_cdn(...)`):**
-   - Calls `list_story_bundles(...)` read-only for requested families (`adv` & `movie` -> `storydata2_assetmanifest`; `lipsync` -> `lipsyncothers2_assetmanifest`; `all` -> both).
-   - Cross-references against `RedirectedResources/` installed inventory (Global / Manual / Misora) and local CDN files (checking exact `size_bytes` and MD5 when present to detect missing OR updated bundles).
-   - Classifies episodes into: `already_installed`, `up_to_date_local`, `missing_local`, `outdated_local` (MD5/size changed on CDN).
-   - If `check_only=True`: prints clear per-family counts + sample new IDs, performs zero disk writes, returns exit `0`.
-   - If `check_only=False`:
-     - Filters target download set to requested `--ids` (if given) OR all `missing_local | outdated_local` untranslated episodes (skipping `already_installed` unless explicitly requested via `--ids`).
-     - Calls `sync_story_bundles(...)` in **one shot per manifest group** into `cdn_root` (`--mode skip --no-convert --content-profile all --json`).
-     - Atomically persists `work_dir/.local/kyouka_inventory.json` (using durable `write_bytes_atomic` with `fsync`) mapping `(family, sid) -> {"name", "bundle_path", "truth_version", "size_bytes", "content_md5"}`.
-     - Reports exact downloaded / reused / failed counts; exits `0` on full success or `1` on partial/failed downloads.
-3. **Resolving Local Source Files & Manifests Without Disk Manifest Lock-In:**
-   - Update `manifest_rows()` and local source path lookup in `core/story_workflow.py`:
-     - Continue supporting existing `cdn_root/manifests/<ver>/<manifest>` + `cdn_root/a/...` layouts 100% unchanged!
-     - Also honor `work_dir/.local/kyouka_inventory.json` (when fresher than or in absence of a disk manifest) and resolve a bundle's local path from Kyouka's recorded `bundle_path` first before falling back to legacy candidate paths.
-     - Note: in `new --ids ... --auto-download`, if any requested ID is missing from `cdn_root` and `kyouka_root` is available, run targeted `sync_cdn(ids=missing_ids)` before packet extraction!
-4. **CLI & Launcher Menu:**
-   - Add `sync` subparser (`--type adv|lipsync|movie|all`, `--check-only`, `--ids ...`, `--version`, `--update-master-db`).
-   - Add `--auto-download` flag to `new`.
-   - Add `S. Sync CDN via Kyouka` option to the interactive `story.bat` launcher menu (explicitly user-triggered; never runs on menu redraw).
+### 3.1 `[NEW]` `core/story_kyouka.py` (Pure Stdlib, Rule 22 Compliant)
 
----
+- Constants: `KYOUKA_SCHEMA_VERSION = 1`, `MIN_KYOUKA_BUNDLE_VERSION = (1, 0, 148)`, `DEFAULT_KYOUKA_TIMEOUT = 300`, `MIN_KYOUKA_TIMEOUT = 10`, `MAX_KYOUKA_TIMEOUT = 3600`, `MAX_KYOUKA_STDOUT_BYTES = 32 * 1024 * 1024`, `MAX_BUNDLE_LIST_CHUNK = 9500`, `STORY_MANIFEST_PATTERN = r"^(?:storydata2|lipsyncothers2)_assetmanifest$"`.
+- Helpers:
+  - `is_kyouka_root(candidate: Path) -> bool` (non-reparse dir containing non-reparse regular file `kyouka_asset_explorer.py`).
+  - `resolve_kyouka_entrypoint(kyouka_root: Path) -> Path` (strict `assert_no_reparse_in_path` on root & `kyouka_asset_explorer.py`).
+  - `resolve_kyouka_python(kyouka_root: Path, configured_python: Optional[str | Path] = None) -> str` (allows resolved regular file/shim/venv symlink per Mimi `K-03`; checks explicit path / `shutil.which`, then `.venv/Scripts/python.exe` / `.venv/bin/python`, then `sys.executable`).
+  - `_parse_version_tuple(raw: str) -> Optional[Tuple[int, ...]]` (parses `"1.0.148"` -> `(1, 0, 148)`).
+  - `_decode_strict_json(raw_stdout: bytes, stderr_snippet: str = "") -> dict[str, Any]` (size bound `<= 32 MiB`, strict UTF-8, duplicate-key rejection, `parse_constant` NaN/Inf rejection, escaped lone-surrogate rejection via `json.dumps(..., ensure_ascii=False).encode("utf-8")`).
+  - `_classify_story_entry(manifest: str, name: str) -> Tuple[Optional[str], Optional[str]]`: maps `name.lower()` against `ADV`, `MOVIE`, `LIPSYNC` via `Family.key()` (`storydata2_assetmanifest` -> `ADV` or `MOVIE`; `lipsyncothers2_assetmanifest` -> `LIPSYNC`). Returns `(None, None)` for non-story or non-translatable dummy LipSync categories.
+  - `_validate_bundle_relpath(output_dir: Path, raw_rel: Optional[str]) -> Optional[str]`: if non-None, runs `validate_safe_relative_path(raw_rel)` and checks `(output_dir / clean_rel)` stays inside `output_dir` without reparse escapes.
+- Frozen dataclasses:
+  - `KyoukaInventoryItem(name, raw_path, manifest, kind, size_bytes, content_md5, family, sid)`
+  - `KyoukaInventoryReport(application_version, truth_version, manifests_matched, complete, entries, warnings)`
+  - `KyoukaSyncBundleItem(name, raw_path, manifest, bundle_path, size_bytes, content_md5, download_status, conversion_status, integrity_passed, error_message)`
+  - `KyoukaSyncReport(application_version, truth_version, status, complete, output_dir, results, warnings, error_message)`
+  - `KyoukaMasterDbResult(application_version, status, truth_version, db_path, updated, warnings, error_message)`
+- Public functions:
+  - `list_story_bundles(kyouka_root, *, manifests=("storydata2_assetmanifest", "lipsyncothers2_assetmanifest"), version=None, python_exe=None, timeout=DEFAULT_KYOUKA_TIMEOUT) -> KyoukaInventoryReport`:
+    - Runs `[py, str(entry), "--list-bundles", "--manifest", pattern, *(["--version", str(version)] if version else ()), "--json"]` with `cwd=str(kyouka_root)`, `shell=False`, `env={..., "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}`.
+    - Fails fast with clear upgrade message on exit `2` (`--list-bundles` unrecognized) or `application_version < (1, 0, 148)`.
+    - Validates `schema_version == 1`, `status == "ok"`, `complete is True`, `truth_version` non-empty string, and parses `bundles` / `entries` (check exact key name in Kyouka `v1.0.148` `src/cli_json_reports.py`!). *(Note: verify exact field name in local `D:\Kyouka-Asset-Explorer-Beta\src\cli_json_reports.py` or `tests/test_cli_bundle_json.py` during implementation so schema parity is 100% exact!)*
+  - `sync_story_bundles(kyouka_root, output_dir, *, truth_version, manifest_name, bundle_names, python_exe=None, timeout=DEFAULT_KYOUKA_TIMEOUT) -> KyoukaSyncReport`:
+    - Validates `output_dir` via `ensure_safe_directory`.
+    - Deduplicates & sorts `bundle_names`; chunks into `<= MAX_BUNDLE_LIST_CHUNK` temporary UTF-8 files (`delete=False`, unlinked in `finally:`).
+    - Invokes `[py, str(entry), "--version", str(truth_version), "--manifest", f"^{re.escape(manifest_name)}$", "--bundle-list", str(tmp_list), "--output", str(output_dir), "--mode", "skip", "--no-convert", "--content-profile", "all", "--json"]`.
+    - Verifies `schema_version == 1`, `effective_settings.get("enable_convert") is False`, validates every `bundle_path`, aggregates chunk results, and returns `KyoukaSyncReport`.
+  - `update_master_db(kyouka_root, *, python_exe=None, timeout=DEFAULT_KYOUKA_TIMEOUT, force=False) -> KyoukaMasterDbResult`:
+    - Invokes `[py, str(entry), "--update-master-db", "--json", "--lock-timeout", "30", *(["--force"] if force else ())]`.
+    - Fails fast if `--update-master-db` unrecognized (exit `2`), validates `schema_version == 1` and `status`.
 
-### 2.3 `AUD-05` — Durable `pending` Receipt Reconciliation & Enriched Provenance (`core/story_files.py`, `core/story_apply.py`, `core/story_workflow.py`)
+### 3.2 `[MODIFY]` `core/story_files.py` & `core/story_worker.py` (Durable `fsync` + POSIX Dir Sync)
 
-1. **Durable Barrier (`core/story_files.py`):**
-   - Verify `write_bytes_atomic()` calls `f.flush()` + `os.fsync(f.fileno())` before replace, and add POSIX parent-dir `fsync` helper (`_fsync_dir_best_effort`) after `os.replace()` / hardlink publish (`publish_file_atomic`).
-   - Ensure `story_apply.save()` writes receipts through `write_bytes_atomic(..., overwrite=True)` (durable fsync!) rather than bare `write_text`/`os.replace`.
-2. **Receipt Provenance & Pure Inspector (`core/story_apply.py`):**
-   - `install(..., *, report_movie=None, run_id=None)`: write `{"sha": out_sha, "file": dest.name, "state": "pending", "sid": str(sid), "source_sha": binding["sha"]}` (+ `"run": str(run_id)` when supplied).
-   - If `publish_file_atomic(scratch, dest, overwrite=False)` fails due to an existing file (`FileExistsError` cause), persist `receipt["state"] = "blocked"` durably before raising so a later run can never adopt a pre-existing colliding file even if its bytes happen to match!
-   - Add pure read-only `inspect_receipt(sid, output, journal, *, expected_run=None, expected_source_sha=None)` and locked `reconcile_pending_receipt(...) -> Tuple[str, Optional[Path]]`:
-     - Always derive expected leaf from `family_for(sid).filename(sid)` (never joining untrusted paths from JSON).
-     - Validate legacy 3-key and new enriched receipts (rejecting malformed shapes, unsupported states, mismatched `file`/`sid`/`run`/`source_sha`, directories, reparse points, dangling links, empty files, duplicates, or competing live claims).
-     - Outcomes: `"already_installed"`, `"promoted"` (`pending` + exact expected regular file matching `sha` -> atomically save `state="installed"`), `"cleared_unpublished"` (`pending` + definitely absent expected file -> atomically save `state="undone"`), `"conflict_blocked"` (any mismatch/collision/`blocked`/uncertainty -> fail closed, leave evidence untouched!).
-3. **Host Wiring (`core/story_workflow.py`):**
-   - `scan` / `status` stay strictly read-only, surfacing recoverable pending vs blocked/conflict receipts clearly and reserving unresolved SIDs against new work.
-   - `Library.apply()` passes `run_id` into `install()` and reconciles `pending` receipts under lock before shortcuts (`promoted` counts as already installed without rebuild; `cleared_unpublished` proceeds to fresh reviewed install; `conflict_blocked` fails that SID).
-   - `Library.remove(..., "undo", ...)` reconciles `pending` receipts directly (`promoted` -> verify, unlink, save `undone`; `cleared_unpublished` -> save `undone`, return cleanly; `conflict_blocked` -> fail closed without touching destination).
+- `core/story_files.py`:
+  - Add `fsync_directory_best_effort(directory: Path) -> None`: on POSIX (`hasattr(os, "O_DIRECTORY")`), opens `directory` with `os.O_RDONLY | os.O_DIRECTORY` and calls `os.fsync(fd)` in `try/finally: os.close(fd)`, ignoring `OSError` when unsupported.
+  - Call `fsync_directory_best_effort(dest_path.parent)` after successful `os.rename()` / `os.link()` / `os.replace()` inside `publish_file_atomic()`.
+- `core/story_worker.py`:
+  - Update `ATTR_TAG` line 118: `re.compile(r"\[(?:size|color|url|rub:)[^\]\r\n]*\]|<(?:size|color|rub)\b[^<>\r\n]*>", re.IGNORECASE)`.
+  - In `save(path, obj)`: after `os.replace(temp, path)`, call POSIX directory fsync best-effort (keep `story_worker.py` 100% standalone stdlib — do NOT import `core.story_files` into `story_worker.py` because `worker.py` is copied standalone into job folders!).
 
----
+### 3.3 `[MODIFY]` `core/story_apply.py` (`AUD-05` Enriched Durable Receipts & Reconciliation)
 
-### 2.4 `AUD-22` & `AUD-12` Hardening (`core/glossary_v4/masking.py`, `core/glossary_v4/worker.py`, `core/story_worker.py`, `core/story_packet.py`, `core/story_apply.py`)
+- Enrich `install(sid, source, output, binding, addresses, restored, wrap, journal, occupied, *, report_movie=None, run_id=None)`:
+  - Build `receipt = {"sha": digest(scratch.read_bytes()), "file": dest.name, "state": "pending", "sid": str(sid), "source_sha": binding["sha"]}`; if `run_id is not None`: `receipt["run"] = str(run_id)`.
+  - Call `save(journal, receipt)`.
+  - Wrap `publish_file_atomic(scratch, dest, overwrite=False)`:
+    - On `StoryValidationError` where `isinstance(exc.__cause__, FileExistsError)`: durably `save(journal, receipt | {"state": "blocked"})` before re-raising!
+  - Verify `digest(dest.read_bytes()) == receipt["sha"]`, then `save(journal, receipt | {"state": "installed"})`.
+- Add `inspect_receipt(sid, output, journal, *, expected_run=None, expected_source_sha=None) -> tuple[str, Path | None, str]` (strictly read-only):
+  - Returns `("missing", None, "")` if `not journal.exists()`.
+  - Reads & validates receipt (`sha` 64-hex, `file == expected_leaf`, `state in {"pending", "installed", "undone", "blocked"}`, optional `sid == sid`, optional `run == expected_run`, optional `source_sha == expected_source_sha`). Any violation -> `("conflict_blocked", None, reason)`.
+  - Checks `dest = assert_no_reparse_in_path(output / family_for(sid).filename(sid), must_exist=False)` (catching `StoryError`/`OSError` -> `conflict_blocked`).
+  - `state == "undone"` -> `("undone", dest, "")`; `state == "blocked"` -> `("conflict_blocked", dest, "publish collision blocked")`.
+  - `state == "installed"` -> verify `dest.is_file()` (not dir/reparse/empty) and `digest(dest.read_bytes()) == receipt["sha"]`, else `("conflict_blocked", dest, "ownership uncertain, missing or edited")`.
+  - `state == "pending"`:
+    - If `dest` does not exist (`os.lstat` raises `FileNotFoundError`): `("recoverable_clear", dest, "interrupted before publish")`.
+    - If `dest` exists as non-reparse regular file with exact `digest(dest.read_bytes()) == receipt["sha"]`: `("recoverable_promote", dest, "interrupted after publish")`.
+    - Otherwise (mismatch, dir, reparse, unreadable): `("conflict_blocked", dest, "pending receipt conflicts with destination")`.
+- Add `reconcile_pending_receipt(sid, output, journal, *, expected_run=None, expected_source_sha=None) -> tuple[str, Path | None]`:
+  - Calls `inspect_receipt(...)`:
+    - `"installed"` -> `("already_installed", dest)`
+    - `"recoverable_promote"` -> `save(journal, read(journal) | {"state": "installed"})`; returns `("promoted", dest)`
+    - `"recoverable_clear"` -> `save(journal, read(journal) | {"state": "undone"})`; returns `("cleared_unpublished", dest)`
+    - `"undone"` -> `("cleared_unpublished", dest)`
+    - `"missing"` -> `("missing", None)`
+    - `"conflict_blocked"` -> `("conflict_blocked", dest)` (never mutates receipt or destination!)
+- Update `owned_output(sid, output, receipt, *, expected_run=None, expected_source_sha=None)` and `undo(sid, output, journal, *, expected_run=None, expected_source_sha=None)`:
+  - `undo()` handles `state == "undone"` (idempotent return), `state == "pending"` (calls `reconcile_pending_receipt()`: if `"cleared_unpublished"` -> return; if `"promoted"` -> verify & unlink & save `"undone"`; if `"conflict_blocked"` -> raise `ValueError`), and `state == "installed"` (existing `owned_output()` check -> unlink -> save `"undone"`).
 
-1. **`[color=...]` Parity & Adapter `/2` (`AUD-22a`):**
-   - `core/glossary_v4/masking.py`: add `\[color(?:=|\ue000)[^\]\r\n]*\]|\[/color\]` to `PROTECTED_SPAN_RE` (retaining previous `_PROTECTED_SPAN_RE_V1` for `/1` replay!).
-   - `core/story_worker.py`: add case-insensitive single-line `[color=...]` alternative to `ATTR_TAG` so `protect_equals()` / `expose_equals()` round-trip `=` cleanly.
-   - `core/glossary_v4/worker.py`: issue `ADAPTER = "misora-v4-01/b3b12ded/2"` for new assignments; support exact offline replay for both `/1` (using v1 span regex) and `/2` (using v2 span regex) per assignment without mutating process-global state; reject unknown adapters fail-closed.
-2. **META Numeric Guard & `re.split` Deprecation Fix (`AUD-22b`):**
-   - `core/story_packet.py:fields()`: skip argument 0 of `0 TITLE`, `1 OUTLINE`, and `32 SITUATION` when absent, blank, or matching `^[+-]?\d+$` after stripping (retaining original non-numeric text verbatim).
-   - `core/story_packet.py:107` (`_nameplates`): pass `maxsplit=1` by keyword — verified with `DeprecationWarning` promoted to error!
-3. **CLI Literal-`\n` ADV Word Wrap Regression (`AUD-12`):**
-   - Verify `story_apply.inject(..., wrap)` on a parsed literal-`\n`-only ADV `StoryDocument` forcing at least one new wrap line emits literal `\n` and zero physical LF bytes after binary serialize/reopen; fix only if a real defect reproduces, and add headless regression test.
+### 3.4 `[MODIFY]` `core/story_workflow.py` (Kyouka Sync, Inventory Bridge, `AUD-05` Wiring)
 
----
+- Config & Paths:
+  - Add `"kyouka_root"`, `"kyouka_python"` to `_WORKFLOW_PATH_KEYS` and `STORY_WORKFLOW_ENV_VARS` (`"MISORA_STORY_KYOUKA_ROOT"`, `"MISORA_STORY_KYOUKA_PYTHON"`).
+  - Add `kyouka_root: Path | None = None`, `kyouka_python: Path | None = None`, `kyouka_timeout_seconds: int = DEFAULT_KYOUKA_TIMEOUT` to `WorkflowPaths`.
+  - Validate `kyouka_timeout_seconds` (`type is int` and `10 <= val <= 3600`) in `normalize_workflow_config()` and `save_workflow_config()`.
+  - Extend `discover_workflow_paths()` to discover `kyouka_root` from `master_db.parent` (if `is_kyouka_root`) or unique depth-1 sibling of `repo_root`.
+- Kyouka Inventory Bridge (`work_dir/.local/kyouka_inventory.json`):
+  - Add `_load_kyouka_inventory(state_dir: Path, cdn_root: Path, family: Family) -> tuple[str | None, dict[str, str], dict[str, str]]` returning `(truth_version, manifest_md5_by_sid, rel_bundle_path_by_sid)` when cached `cdn_root` matches `str(cdn_root.resolve())`.
+  - Add `_save_kyouka_inventory(state_dir: Path, cdn_root: Path, report: KyoukaInventoryReport, downloaded_paths: Mapping[tuple[str, str], str]) -> None` using `write_bytes_atomic(..., overwrite=True)`.
+  - Update `_is_cdn_root(candidate, family=ADV, *, work_dir=None)` and `Library.scan()`:
+    - Disk manifest (`_latest_manifest`) and `kyouka_inventory.json` are compared by numeric version; the fresher valid source wins (and if disk `manifests/` does not exist yet, `kyouka_inventory.json` suffices!).
+    - `Library.source(sid)` checks validated `self.bundle_paths.get(sid)` under `self.paths.cdn_root` first, then falls back to `self.family.source_names(sid)` under `self.sources`.
+    - `Library.available` includes SIDs whose resolved `Library.source(sid).is_file()` is true.
+- `Library.sync_cdn(...)` & `sync` CLI Action:
+  - Supports `--type adv|lipsync|movie|all` (default `all` for `sync`, or current family in launcher), `--check-only`, `--ids`, `--version`, `--update-master-db`.
+  - If `--update-master-db`: runs `story_kyouka.update_master_db(...)` first (refusing if any active run is currently holding a live DB? No—Misora runs offline from `.state`, so updating `master_cdb_derived.db` is safe unless a dispatch is actively reading it; run under `lock(lib.state)`!).
+  - Runs `story_kyouka.list_story_bundles(...)` read-only.
+  - Compares against `RedirectedResources/` and existing local files (checking file presence, `size_bytes`, and MD5 only when size matches and `content_md5` is known — fast!).
+  - Prints clean per-family summary (`already_installed`, `up_to_date`, `missing_local`, `outdated_local`).
+  - If `--check-only`: zero disk writes, return `0`.
+  - Otherwise: selects requested `--ids` OR all untranslated `missing_local | outdated_local` bundles, groups by `manifest`, runs one-shot `story_kyouka.sync_story_bundles(...)` per manifest group into `cdn_root`, persists `work_dir/.local/kyouka_inventory.json`, and returns `0` if 0 failed else `1`.
+- `new --auto-download`:
+  - When `--auto-download` is passed with `new`, if selected IDs are missing locally and `paths.kyouka_root` is configured, automatically runs targeted `sync_cdn(ids=missing_ids)` and rescans before `create()`.
+- `AUD-05` Wiring in `Library.scan()`, `Library.apply()`, `Library.remove()`, `_undo_latest()`:
+  - `Library.scan()`: calls `story_apply.inspect_receipt(...)` read-only; marks `recoverable_*` and `conflict_blocked` SIDs in `self.busy[sid]` with clear printed notice.
+  - `Library.apply()`: before the `if sid in self.installed or sid in self.empty:` shortcut, if `receipt.exists()` and `worker.read(receipt).get("state") == "pending"`, calls `story_apply.reconcile_pending_receipt(sid, self.output, receipt, expected_run=run, expected_source_sha=binding.get("sha"))`:
+    - `"promoted"` -> `counts["already installed"] += 1; continue`
+    - `"conflict_blocked"` -> record error, `counts["failed"] += 1; continue`
+    - `"cleared_unpublished"` -> fall through to normal review + fresh install!
+    - Pass `run_id=run` to `story_apply.install(...)`.
+  - `Library.remove(..., "undo", ...)` and `_undo_latest(lib)`: pass `expected_run=run` / `expected_source_sha` and include `pending` receipts in `_undo_latest` eligibility.
+- Launcher Menu (`_show_runs`, `_launcher`, `_settings`):
+  - Add `S Sync CDN via Kyouka` option in launcher menu (explicit user choice only; never runs on startup/redraw).
+  - Add `Kyouka folder` in `_settings` / `_configure`.
 
-## 3. Verification Matrix (Keep Hosted CI Pinned at 43 Suites)
+### 3.5 `[MODIFY]` `core/glossary_v4/masking.py`, `core/glossary_v4/worker.py`, `core/story_packet.py` (`AUD-22`)
 
-| Registered CI Suite | New / Extended Regression Coverage |
-|---|---|
-| `tests/test_glossary_v4_core.py` | `AUD-22a`: `[color=FF0000]ヒヨリ[/color]` protected in raw and `\ue000`-escaped forms, glossary term inside attribute untouched, mutation/reordering rejected, exact `/1` vs `/2` adapter replay without global mutation, unknown adapter rejected, Desktop Glossary consumer parity. |
-| `tests/test_story_workflow_headless_contract.py` | - **Kyouka `v1.0.148` integration (`core/story_kyouka.py` + `sync`):** mocked `subprocess.run` covering `--list-bundles --json` read-only check (`storydata2_assetmanifest` + `lipsyncothers2_assetmanifest`), missing/outdated detection, one-shot `--bundle-list` download with `--no-convert --content-profile all --json` using returned `bundle_path`/`content_md5`, `kyouka_inventory.json` bridge into `scan`/`new`, `new --auto-download`, `< 1.0.148` exit-2 fail-fast, duplicate/lone-surrogate JSON rejection (`K-04`), reparse/symlink rejection on `kyouka_root` while allowing resolved Python interpreter (`K-03`), `bundle_path` traversal rejection, and optional `--update-master-db`.<br>- **`AUD-05` durable receipts:** crash before publish (`cleared_unpublished`), crash after publish before final save (`promoted` on `apply` and direct `undo`), `FileExistsError` publish collision persists `blocked` and refuses equal-byte adoption, mismatched digest/reparse/wrong leaf/bad provenance stay fail-closed, legacy 3-key installed/pending compatibility, all 3 families (`adv`/`movie`/`lipsync`), and `fsync` call ordering.<br>- **`AUD-22b` & `AUD-12`:** numeric META args skipped (`0`/`1`/`32`), `_nameplates` exercised under `-W error::DeprecationWarning`, and forced literal-`\n` ADV wrap through `story_apply.inject()` -> binary reopen asserting added literal `\n` and zero physical LF bytes.<br>- **Rule 22:** fresh-process `import core` and `import core.story_kyouka` load neither `tkinter` nor `UnityPy`. |
+- `core/glossary_v4/masking.py`:
+  - Define `_PROTECTED_SPAN_RE_V1` (verbatim current pattern) and `PROTECTED_SPAN_RE` (adds `r"|\[color(?:=|\ue000)[^\]\r\n]*\]|\[/color\]"`).
+  - Update `GlossaryPlaceholderEngine.__init__(self, snapshot: Snapshot, *, protected_span_re: Optional[re.Pattern[str]] = None)`: store `self.protected_span_re = protected_span_re or PROTECTED_SPAN_RE` and use `self.protected_span_re.finditer(jp_text)` inside `substitute()`.
+- `core/glossary_v4/worker.py`:
+  - Define `ADAPTER_V1 = "misora-v4-01/b3b12ded/1"`, `ADAPTER = "misora-v4-01/b3b12ded/2"`, `_ADAPTER_SPAN_RE = {ADAPTER_V1: _PROTECTED_SPAN_RE_V1, ADAPTER: PROTECTED_SPAN_RE}`.
+  - Update `Assignment.__init__(self, root: Snapshot, snapshot: dict | None = None, *, adapter: str = ADAPTER)`: validate `adapter in _ADAPTER_SPAN_RE`, set `self._adapter = adapter`, pass `protected_span_re=_ADAPTER_SPAN_RE[adapter]` to `GlossaryPlaceholderEngine`.
+  - `dump_state()` emits `"adapter": self._adapter`.
+  - `from_state()` validates `state.get("adapter") in _ADAPTER_SPAN_RE` and instantiates `cls(root, state["resolution"], adapter=state["adapter"])`.
+  - `finish()` checks `self.engine.protected_span_re.findall(source) != self.engine.protected_span_re.findall(report.restored_en)`.
+- `core/story_packet.py`:
+  - `fields(doc)`: under `elif record.cmd_id in META and args:`, add `if not args[0].strip() or re.fullmatch(r"[+-]?\d+", args[0].strip()): continue`.
+  - `_nameplates(entries)` line 107: `re.split(r"[（(]", label, maxsplit=1)[0].strip()`.
 
-**Real-Environment Windows Smoke (Chores Agent on `D:\Misora-Editor` — Read-Only / Disposable Roots):**
-- Live read-only `story.bat sync --check-only` against real local Kyouka `v1.0.148` (`D:\Kyouka-Asset-Explorer-Beta`) proving zero disk writes and real TruthVersion + story bundle inventory.
-- Disposable temp-root `sync --ids 5012006` -> `new` -> `apply` (with simulated pending-receipt crash + recovery + forced literal-`\n` wrap) -> binary reopen -> `undo`, leaving live `D:\CDN` and `C:\[Gacha]\PriconneRe-TL` SHA-256 untouched.
+### 3.6 `[MODIFY]` Docs & Tests (43 CI Suites Preserved)
 
----
-
-## 4. Concrete Code Seams for Smart Agent (Astra) Verification
-
-All product/policy decisions D1–D10 are settled. Please inspect live `main@cccd3ef6` and verify only the real implementation seams (pushing back wherever live code suggests a cleaner or tighter design):
-1. **`misora.py:_save_user_prefs` preservation of new `story_workflow` keys:** Confirm whether Desktop Misora's `_save_user_prefs()` already preserves arbitrary string/int keys inside `misora_config.json["story_workflow"]` (or if `kyouka_root`/`kyouka_python`/`kyouka_timeout_seconds` need a specific type/key handling to avoid being dropped when Desktop Misora saves preferences).
-2. **`core/story_workflow.py` `manifest_rows()` & local source path resolution:** Inspect how `Library` currently pairs CDN manifests with local `.unity3d` paths so `work_dir/.local/kyouka_inventory.json` integrates cleanly without breaking existing disk-manifest setups or `test_story_workflow_headless_contract.py` fixtures.
-3. **`core/story_apply.py` & `core/story_files.py` durability & receipt hooks:** Verify exact `save()` / `publish_file_atomic()` / `undo()` / `Library.apply()` seams for `AUD-05` (`pending` -> `promoted` / `cleared_unpublished` / `blocked` + `os.fsync`).
-4. **`core/glossary_v4/worker.py` `/1` vs `/2` replay isolation:** Verify exact `Assignment.from_state()` / `dump_state()` seam so `/1` and `/2` select their span regex cleanly per instance with zero global mutation.
-5. **Docs & N-4 housekeeping:** Confirm zero desktop regressions, exact 43 CI suites, `PROJECT_STATE.md <= 15,360 B`, and cleanup of the stale `v1.5.5+` roadmap wording in `PROJECT_STATE.md` / `CHANGELOG.md`.
+- `tests/test_glossary_v4_core.py`: `AUD-22a` `[color=FF0000]...[/color]` raw + `\ue000` protection, attribute-interior term untouched, mutation/reorder rejection, `/1` vs `/2` isolated replay without global mutation, unknown adapter rejection.
+- `tests/test_story_workflow_headless_contract.py`:
+  - Kyouka `v1.0.148` adapter & `sync` tests (mocked `subprocess.run`, zero network): `--list-bundles --json`, missing/outdated detection, one-shot `--bundle-list --no-convert --content-profile all --json` download + `bundle_path`/`content_md5` -> `kyouka_inventory.json` -> `scan`/`new` without disk `manifests/`, `new --auto-download`, `< 1.0.148` fail-fast, duplicate/NaN/lone-surrogate JSON rejection, reparse guard on `kyouka_root` vs resolved interpreter shim, `bundle_path` traversal rejection, `--update-master-db`, config persistence + `kyouka_timeout_seconds` validation.
+  - `AUD-05` tests: crash before publish (`cleared_unpublished` -> retry install & direct undo), crash after publish (`promoted` on apply & direct undo), `FileExistsError` publish collision persists `blocked` & refuses equal-byte adoption, mismatched SHA / reparse / wrong leaf / bad provenance fail closed, legacy 3-key receipt compatibility, all 3 families (`adv`/`movie`/`lipsync`), and `fsync` ordering.
+  - `AUD-22b` & `AUD-12` tests: numeric META (`0`/`1`/`32`) skipped, `_nameplates` clean under `-W error::DeprecationWarning`, forced literal-`\n` ADV wrap through `story_apply.inject()` -> `to_binary()` -> `from_binary()` proving added literal `\n` and zero physical LF bytes.
+  - Rule 22 fresh subprocess test: `import core; import core.story_kyouka; import core.story_workflow` loads neither `tkinter` nor `UnityPy`.
+- Docs: `__init__.py` (`1.5.6`), `docs/architecture/ARCHITECTURE.md` (add `core/story_kyouka.py`), `docs/specs/TECHNICAL_SPEC.md`, `CHANGELOG.md`, `PROJECT_STATE.md` (`<= 15,360 B`, fix stale `v1.5.5+` roadmap wording), `docs/project/MILESTONES.md`, and N-4 `docs/architecture/MISORA_SYMBOL_INDEX.md` (regenerated by Chores Agent after Commit 1).
