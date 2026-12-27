@@ -1,49 +1,81 @@
-# Implementation Plan — `v1.6.0` Batch E (Optional Post-D Structural Phase): Safe Monolith Decomposition (`core/story_workflow.py` & `misora.py`)
+# Implementation Plan — `v1.6.0` Batch E (Full 3-Wave Monolith Decomposition & 3-Checkpoint Strategy)
 
-- **Status:** EXECUTION-READY ARCHITECTURE PLAN (Execute ONLY AFTER Batches A–D pass the unified verification gate, so correctness fixes and structural extraction never tangle!)
-- **Governance Alignment:** Fully complies with `DEC-23` (Strangler Fig, zero module-scope `import misora` in `ui/**`, dynamic `ui/legacy_seam.py` lookups so legacy `mock.patch.object(misora, ...)` keeps working, zero behavior change, zero dead-code deletion under `DEC-20`) AND preserves **exact 9-mixin MRO & callable counts** across `test_mod_01..13` and `test_bugfix_w2a::test_14`!
-
----
-
-## 1. Zero-Risk Delegation Pattern (Why Existing MOD & Mock Tests Will NOT Break)
-
-Instead of altering `MisoraApp`'s 9-mixin MRO or adding callables to `ChromeMixin` / `PanelsMixin` / `SearchReplaceMixin` / `MtlDrawerMixin` / `AllScriptViewMixin`:
-- **Rule 1 (Thin Host Wrappers):** Keep every existing method name on `MisoraApp` as a 2–4 line wrapper delegating to pure/kernel functions in new dedicated modules (e.g., `def on_replace_all(self, ...): return edit_undo_kernel.on_replace_all(self, ...)`).
-  - Result: **0 MRO changes**, **0 MOD-01..13 callable-count changes**, **100% compatibility** with `MisoraApp.__new__` headless tests!
-- **Rule 2 (`ui/legacy_seam.py` Dynamic Resolution):** Inside extracted `misora.py` kernel modules, NEVER `import misora` at module scope; resolve any test-mocked symbol (`messagebox`, `filedialog`, `shutil`, `_save_bundle_for_doc`, `_ensure_safe_directory`, etc.) via `legacy_attr("...")` from `ui/legacy_seam.py`.
-- **Rule 3 (`core/story_workflow.py` Re-Export Facade):** Keep `core/story_workflow.py` re-exporting every existing public & test-referenced symbol (`WorkflowPaths`, `Library`, `main`, `partition_episodes*`, `estimate_episode_tokens`, `_git`, `_validate_web_repo`, `_read_zip`, `_load_kyouka_inventory`, `_choose_dispatch`, `_menu`, `_settings`, `_undo_latest`, etc.) and resolve mockable symbols (`opened`, `_git`, `choose`, `inspect_lipsync_bundle`) through a single seam so all `mock.patch("core.story_workflow.X")` tests stay 100% green!
+- **Status:** UPGRADED EXECUTION-READY ARCHITECTURE PLAN (v2 — Full Decomposition: `misora.py` `18,630 L` -> `~3,500 L`, `core/story_workflow.py` `3,076 L` -> `~900 L`, Win32 Supervisor Deduplication `-550 L`)
+- **Why Upgraded:** Leaving `misora.py` at 13,200 lines still leaves a monolith that overflows AI context windows, requires 37 Riri slices, slows auditors, and breeds duplicated logic (`on_save` vs `_save_document_entry`, 4x box-edit commit paths). Taking `misora.py` down to `~3,500` lines of thin host orchestration makes every subsystem small enough (`500–2,400 L`) to read, test, and audit in a single pass.
+- **Governance Alignment (`DEC-20`, `DEC-23`, `MOD-01..13`):**
+  - **Zero behavior changes & zero dead-code deletion (`DEC-20`).**
+  - **Zero changes to `MisoraApp`'s 9-mixin MRO** and **zero callable-count changes** on any existing `ui/mixins/*` class (`MOD-01..13`).
+  - **Thin Delegation Wrappers on `MisoraApp`:** Every existing method name remains on `MisoraApp` as a 2–4 line wrapper delegating to `ui/kernels/*.py`, preserving 100% compatibility with `MisoraApp.__new__` headless tests and external callers.
+  - **Zero module-scope `import misora` inside `ui/kernels/*`:** All mockable host/module symbols (`messagebox`, `filedialog`, `shutil`, `_save_bundle_for_doc`, `_ensure_safe_directory`, etc.) are resolved dynamically via `ui/legacy_seam.py` (`legacy_attr(...)`), so `mock.patch.object(misora, ...)` continues to intercept cleanly.
 
 ---
 
-## 2. Phase E1 — Split `core/story_workflow.py` (`3,076 L` -> `~1,000 L`, Pure Stdlib)
+## 1. Full Target Footprint After Batch E (`v1.6.0`)
 
-| New Module | Extracted Responsibility | Approx LOC |
-|---|---|---:|
-| **`core/story_config.py`** | `WorkflowPaths`, token budget constants/validators, `normalize_workflow_config`, `save_workflow_config`, `discover_workflow_paths`, `resolve_workflow_paths`, `_latest_manifest`, `manifest_rows`, `_scan_redirected_resources`, `_read_kyouka_inventory`/`_load_kyouka_inventory`/`_save_kyouka_inventory`, `_local_status`, `_sync_ids`, `select_targets` | ~750 |
-| **`core/story_web.py`** | `_git_process`, `_git_bytes`, `_git`, `_infer_web_repo`, `_validate_web_repo`, `_sync_web_repo`, `_publish_web`, `_fetch_web_refs`, `_web_entries`, `_web_blob`, `_web_preference` | ~380 |
-| **`core/story_dispatch.py`** | Prompt templates (`PROMPT`, `AGENT`, `DIRECT`, `_web_prompt`, `_batch_prompts`, `render_agents_md`), `estimate_episode_tokens`, `partition_episodes`, `partition_episodes_by_tokens`, `_dispatch_options`/`_validate_dispatch`, `_job_files`, `_write_job`, `_write_zip`, `_publish_dispatch`, `_read_zip`, `_same_reply`, durable `isolation.json` ledger (`record_isolation`, `resolve_isolation`, `open_isolations`) | ~520 |
-| **`core/story_launcher.py`** | Interactive CLI UX (`choose`, `_configure`, `_settings`, `_collect_now`, `_choose_dispatch`, `_start`, `_undo_latest`, `_browse`, `_show_runs`, `_menu`, `_resolve`, `_launcher`) | ~420 |
-| **`core/story_workflow.py`** | `Library` orchestrator + `main()` CLI entrypoint + compatibility re-exports (`__all__`) | ~1,000 |
+| Area | Current Size (`v1.5.9`) | Target Size (`v1.6.0`) | Reduction |
+|---|---:|---:|---:|
+| **`misora.py`** | 18,630 L (886 KB · 37 slices) | **~3,500 L** (~165 KB · ~7 slices) | **-81% (-15,100 L)** |
+| **`core/story_workflow.py`** | 3,076 L (146 KB · 7 slices) | **~900 L** (~42 KB · 2 slices) | **-71% (-2,176 L)** |
+| **Win32 Supervisors (`atlas` + `mecab`)** | 2,806 L (duplicated Win32/PE/Job code) | **~2,250 L** (+ shared `core/win32_process.py`) | **-550 L duplicated code** |
 
-- **Rule 22 guarantee:** All 5 modules remain 100% pure stdlib (zero `tkinter` or `UnityPy` at import time).
+*(Note: `ui/dual_view.py` [63 KB], `ui/xuat_cache.py` [50 KB], `core/story_ast.py` [50 KB], `core/xuat_cleanup.py` [48 KB], `core/search_engine.py` [45 KB] are ~1,000–1,400 L each — already within single-module auditability and do NOT need risky splits for `v1.6.0`.)*
 
 ---
 
-## 3. Phase E2 — Surgical Strangler-Fig Extraction from `misora.py` (`18,630 L` -> `~13,200 L`, `-5,400 L`)
+## 2. Three-Checkpoint Test Strategy (Minimum Friction, Zero Blind Risk)
 
-Extract the **top bloated 230–668-line kernels** flagged in Segment 9 (strictly zero behavior change, keeping thin delegation wrappers on `MisoraApp` and zero MRO changes):
+To avoid both testing after every tiny edit (slow) AND moving 17,000 lines before running a single test (un-debuggable):
 
-| New Module | Extracted `MisoraApp` Kernels (with Seg 9 LOC) | Approx LOC Shaved |
-|---|---|---:|
-| **`ui/kernels/__init__.py`** | Package init (pure marker, zero `import misora`) | — |
-| **`ui/kernels/theme_style_kernel.py`** | `_apply_styles` (423 L) + `_apply_theme_and_fonts_live` (407 L) + style/color application helpers | ~950 |
-| **`ui/kernels/persistence_kernel.py`** | Unify `on_save` (262 L) & `_save_document_entry` (197 L) shared core (`SEG9-O2`) + `_load_user_prefs` (199 L) + `_save_user_prefs` (154 L) + `_snapshot_and_remap_doc_metadata` (109 L) + `_reload_diverged_entry_from_disk` (125 L) + `_check_external_bundle_conflict_before_save` | ~1,350 |
-| **`ui/kernels/edit_undo_kernel.py`** | `_apply_delta` (520 L — split cleanly into per-delta-type handler dict!) + `on_replace_all` (668 L — split into scan/plan/confirm/write/summary helpers!) + `on_box_paste` (299 L) + shared `_commit_box_edit` helper (`SEG9-O5`) | ~1,850 |
-| **`ui/kernels/wrap_lifecycle_kernel.py`** | `_show_paste_preview_and_apply` (428 L) + `apply_auto_word_wrap` (372 L) + `_teardown_app_resources` (236 L — split into isolated cleanup phases) | ~1,250 |
+| Checkpoint | Runs Immediately After | What It Verifies | Why This Checkpoint Matters |
+|---|---|---|---|
+| **Checkpoint 1** *(Functional Lock)* | **Batch A + B + C + D** *(all bug fixes complete, zero monolith refactoring yet)* | Full **46-suite** headless CI + new audit regression tests + **real Windows `UnityPy` 4-bundle round-trip** (`storydata`, `love`, `gacha`, `movie`) | Proves 100% of audit fixes are green BEFORE moving a single line of monolith code. Any later failure is guaranteed to be a pure wiring/seam issue. |
+| **Checkpoint 2** *(Seam Proof)* | **Wave E1 + Wave E2** (`story_workflow.py` split + `win32_process.py` + first `-6,500 L` of `misora.py`) | Full **46-suite** headless CI + AST zero-`import misora` check + `test_mod_01..13` + `test_bugfix_w1b_replace_undo_save_kernel` + `test_stab_w0_02_teardown_lifecycle` | Proves the `ui/kernels/` + `ui/legacy_seam.py` + `story_workflow` facade pattern passes every `mock.patch` and MRO test before extracting the remaining `-8,600 L`. |
+| **Checkpoint 3** *(Final `v1.6.0` Release Gate)* | **Wave E3** (final `-8,600 L` of `misora.py` + `Audit_2026-12-27/` deleted + `__version__ = "1.6.0"`) | Full **46-suite** local + **Hosted CI (Windows + Ubuntu)** + **Live Windows Tk** suites + N-4 symbol index regen (`--check` PASS) + Docs sync + 1 PR -> Merge **`v1.6.0`** | Final release certification with clean repo, small modules, and zero regressions. |
 
-- **What intentionally stays in `misora.py` for `v1.6.0`:** `__init__`, `MisoraApp` class composition (9-mixin MRO untouched!), thin delegation wrappers, top-level `tk.Tk` root lifecycle, and active event/view orchestration. Further splitting of remaining ~13k lines (e.g. `open_file`, `_update_views`, MTL/Glossary glue) can proceed in `v1.6.x` once `v1.6.0` ships cleanly.
-- **Verification Gate for Batch E:**
-  1. Zero module-scope `import misora` across `ui/kernels/*.py` (AST test).
-  2. Exact 9-mixin MRO & all `test_mod_01..13` callable counts unchanged.
-  3. Full **46-suite** local + Hosted CI (Windows + Ubuntu) + **Live Windows Tk** suites (`test_pa02b_live_tk`, `test_v154_adv_live_tk`, `test_stab_w0_02_teardown_lifecycle`, `test_stab_w1_01..11`) GREEN.
-  4. Update `tools/generate_symbol_index.py` (include `ui/kernels/*.py` automatically via `ui/**/*.py` + new `core/story_*.py` via `core/*.py`) and regenerate N-4 `docs/architecture/MISORA_SYMBOL_INDEX.md` (`--check` PASS).
+---
+
+## 3. Detailed 3-Wave Extraction Map
+
+### Wave E1 — Core Pipeline & Win32 Supervisor Split (`-2,700 L` monolith/duplication)
+1. **Split `core/story_workflow.py` (`3,076 L` -> `~900 L`, 100% Pure Stdlib / Rule 22):**
+   - `core/story_config.py` (~750 L): `WorkflowPaths`, token budget validators, config normalize/save/discover/resolve, manifest & Kyouka inventory cache helpers, `_scan_redirected_resources`, `_local_status`, `_sync_ids`, `select_targets`.
+   - `core/story_web.py` (~380 L): `_git_process`, `_git_bytes`, `_git`, `_infer_web_repo`, `_validate_web_repo`, `_sync_web_repo`, `_publish_web`, `_fetch_web_refs`, `_web_entries`, `_web_blob`, `_web_preference`.
+   - `core/story_dispatch.py` (~520 L): prompt builders (`PROMPT`, `AGENT`, `DIRECT`, `_web_prompt`, `_batch_prompts`, `render_agents_md`), token estimator & partitioners, `_dispatch_options`, `_job_files`, `_write_job`, `_write_zip`, `_publish_dispatch`, `_read_zip`, `_same_reply`, durable `isolation.json` ledger.
+   - `core/story_launcher.py` (~420 L): `choose`, `_configure`, `_settings`, `_collect_now`, `_choose_dispatch`, `_start`, `_undo_latest`, `_browse`, `_show_runs`, `_menu`, `_resolve`, `_launcher`.
+   - `core/story_workflow.py` (~900 L): `Library` orchestrator + `main()` + full backward-compatible re-exports + seam routing so `mock.patch("core.story_workflow.opened|_git|choose|inspect_lipsync_bundle")` continues working seamlessly.
+2. **Extract Shared Win32 Process Containment (`core/win32_process.py`, ~350 L):**
+   - Consolidate identical Win32 ctypes structures (`_SECURITY_ATTRIBUTES`, `_STARTUPINFOW`/`EXW`, `_JOBOBJECT_*`, `_load_kernel32`), suspended `CreateProcessW` + `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` + `KILL_ON_JOB_CLOSE` Job Object assignment, and PE header inspection shared by `core/mtl_plugins/atlas_supervisor.py` and `core/mecab/supervisor.py`. Both supervisors import from `core/win32_process.py`, preventing future security/concurrency drift!
+
+### Wave E2 — `misora.py` Shell, Theme, Document I/O & Persistence (`-6,500 L`, `18,630 L` -> `~12,100 L`)
+Create `ui/kernels/__init__.py` (pure marker, zero `import misora`) + 4 focused kernel modules:
+1. **`ui/kernels/lifecycle_prefs_kernel.py` (~1,600 L):**
+   - `_load_user_prefs`, `_save_user_prefs`, `_teardown_app_resources` (isolated cleanup phases), `_on_app_exit`, MeCab runtime init/polling/shutdown, geometry persistence & boot/window helpers.
+2. **`ui/kernels/theme_style_kernel.py` (~1,200 L):**
+   - `_apply_styles`, `_apply_theme_and_fonts_live`, DPI/font scaling helpers, theme preset switching & live WCAG refresh.
+3. **`ui/kernels/document_io_kernel.py` (~2,200 L):**
+   - `open_file`, folder/project/workspace loading, `_update_views`, subtitle/LipSync mode transitions, `_inject_document_entry`, `_snapshot_and_remap_doc_metadata`, `_reload_diverged_entry_from_disk`, `_check_external_bundle_conflict_before_save`.
+4. **`ui/kernels/persistence_kernel.py` (~1,500 L):**
+   - Unified `_persist_document_core()` shared by `on_save` and `_save_document_entry` (eliminating `SEG9-O2` twin-pipeline drift!), `_sync_active_doc_from_widgets`, `on_reload`, backup/checkpoint/XUAT save hooks.
+
+*-> Run **Checkpoint 2** right here (46-suite CI + MOD-01..13 + AST zero-`import misora` check).*
+
+### Wave E3 — `misora.py` Editing, Undo, Replace, CAT ADV, MTL, Glossary & XUAT (`-8,600 L`, `~12,100 L` -> `~3,500 L`)
+Extract the remaining 5 domain kernels into `ui/kernels/`:
+5. **`ui/kernels/box_edit_kernel.py` (~2,400 L):**
+   - Shared `_commit_box_edit()` helper (`SEG9-O5`), `_on_dialogue_edited`, `_commit_speaker_edit`, `on_box_paste` (Insert/Replace atomic transactions), `on_delete_artificial_box`, PA-04 continuation UI handlers, box copy/cut/select, raw/v2 view apply.
+6. **`ui/kernels/undo_replace_kernel.py` (~2,100 L):**
+   - `on_undo`, `on_redo`, `_apply_delta` (decomposed into clean per-delta-type handler functions!), `_restore_failed_undo_op`, `_evaluate_checkpoints_for_op`, `on_replace_next`, `on_replace_all` (decomposed into scan/plan/confirm/write/summary), `apply_auto_word_wrap`.
+7. **`ui/kernels/adv_host_kernel.py` (~1,100 L):**
+   - `_adv_flush`, `_adv_propose`, `_commit_adv_change`, `_apply_native_adv`, `_measure_clean_dialogue`, CAT ADV saved baselines & calibrated Dialogue ruler host glue.
+8. **`ui/kernels/mtl_host_kernel.py` (~1,300 L):**
+   - `_on_mtl_all_script_translate_all`, `_poll_mtl_queue`, single-box MTL dispatch, offline/online provider & drawer host glue.
+9. **`ui/kernels/glossary_xuat_kernel.py` (~1,700 L):**
+   - Desktop Glossary v4 copy/paste & `_show_paste_preview_and_apply`, armed `XU003` save/export guards, `_poll_xuat_index_queue`, `_build_xuat_batch_targets`, XUAT sync/cleanup dialog host glue.
+
+*-> Run **Checkpoint 3** (Final `v1.6.0` Release Gate: 46-suite local + Hosted CI Windows/Ubuntu + Live Windows Tk + N-4 + Docs + Merge `v1.6.0`!).*
+
+---
+
+## 4. What Remains in `misora.py` (~3,500 L)
+- Clean, scannable `MisoraApp` class definition (9-mixin MRO untouched!), `__init__` layout/widget bootstrap, thin 2–4 line delegation wrappers for all extracted methods, and core Tk root bindings.
+- Every single file in `core/` and `ui/kernels/` stays under **~2,400 lines** (most under **1,500 lines**), slashing Riri slices, eliminating AI context fatigue, and making future feature work and audits dramatically faster and less error-prone.
