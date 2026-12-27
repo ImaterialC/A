@@ -11,7 +11,7 @@
 - **Delivery Sequence (2 Clean Sequential PRs — Mirrors Proven M-08A / M-08B Split):**
   - **PR A (`v1.0.152` if uninterrupted):** Backend (`src/bundle_renamer.py`, `src/local_bundle_reuse.py`), `Dataminer` MD5-verified reuse wiring (`src/dataminer.py`), headless CLI (`src/cli.py`, `priconne_asset_extractor.py`), and `prefix_extracted_filenames` UI wording clarification (`src/ui/download_right_panel.py`).
   - **PR B (`v1.0.153` if uninterrupted):** Opt-in `Options` menu Renamer dialog (`src/ui/bundle_renamer_dialog.py`) + `src/gui.py` G-12/background wiring + native Windows Tk layout verification.
-- **Status:** **Rev 2 — Source-Verified Detailed Blueprint Ready for Smart Agent Review & Critique** — Every internal seam, cross-platform primitive, `RawCleanup`/telemetry/JSON interaction, and test-index compatibility constraint below is verified against live `v1.0.151` code. Smart Agent is still explicitly invited to challenge or improve any seam before coding.
+- **Review status** — The [audit of Rev 2](../Reviews/2026-12-28-bundle-renamer-rev2-audit.md) identified changes needed before coding. The approved inventory scope is reflected below. See the [review brief](./2026-12-28-bundle-renamer-review-brief.md) for outstanding decisions.
 
 ---
 
@@ -46,9 +46,10 @@ Graduate `Wishlist 2026-12-22` from the Windows-only `rename_plugin_bundles.bat`
 4. `[MODIFY]` `src/cli.py`
 5. `[MODIFY]` `priconne_asset_extractor.py`
 6. `[MODIFY]` `src/ui/download_right_panel.py` (label + tooltip text only; zero logic/import changes)
+7. `[MODIFY]` `src/asset_inventory.py` (verified local path updates for Apply and Revert only)
 
 ### Files Strictly Out of Scope (PR A)
-- `src/gui.py`, `src/ui/*` (other than the 2 wording blocks in `src/ui/download_right_panel.py`), `src/atlas_utility.py`, `src/cli_json_reports.py`, `src/downloader.py`, `src/raw_cleanup.py`, `src/asset_inventory.py`, `src/bundle_content_index.py`, `src/db_updater.py`, `src/cdb_*`, `rename_plugin_bundles.bat`.
+- `src/gui.py`, `src/ui/*` (other than the 2 wording blocks in `src/ui/download_right_panel.py`), `src/atlas_utility.py`, `src/cli_json_reports.py`, `src/downloader.py`, `src/raw_cleanup.py`, `src/bundle_content_index.py`, `src/db_updater.py`, `src/cdb_*`, `rename_plugin_bundles.bat`.
 - `tests/*` and version/doc files (`src/__init__.py`, `README.md`, `LEDGER.md`, `docs/ledger/*`) — owned by **Chores / Tester Agent**.
 
 ---
@@ -141,9 +142,12 @@ Only regular, non-symlink `.unity3d` files (case-insensitive `.unity3d` suffix);
     - `source` already exists → `collision`.
     - Size or SHA-256 differs from recorded `expected_size` / `expected_sha256` → `modified_skip` (refuses to revert a file whose bytes changed since rename!).
     - Clean match → `_rename_no_clobber(dst, src)` → `reverted`.
-  - Journal update in `finally:`: removes reverted entries from the batch; removes the batch when 0 entries remain; deletes the journal file when `batches` becomes empty. Un-reverted entries (`missing`/`collision`/`modified_skip`/`error`) remain safely in the journal!
-- **Inventory / Content-Index Reconciliation (Source-Verified):**
-  - Verified against `tests/test_wave1_skel_and_flatten.py` and `AssetInventory` / `BundleContentIndex`: `BundleContentIndex` does not store `local_path` at all, and `AssetInventory` already keys on canonical `(truth_version, manifest_name, raw_path, pool_token)` + `local_sha256`. Normalizing legacy filenames aligns disk files directly with canonical paths — zero risky SQLite mutation required during rename!
+  - Remove a reverted entry only after any required inventory repair succeeds. Keep unresolved entries and pending repairs. Remove empty batches and delete the journal only when no work remains.
+- **Inventory reconciliation in PR A**
+  - Apply and Revert update only `bundles.local_path` in `AssetInventory` for proven moves. Preserve manifest identity, object metadata and the raw path in `BundleContentIndex`. A matching SHA-256 alone cannot identify which copy moved.
+  - Use an existing inventory tied to the selected output tree. Skip this step if no database exists. Match the prior absolute path, measured size and SHA-256 before updating. Leave unrelated rows unchanged. Preview must never create, migrate or write an inventory.
+  - If a move succeeds but its inventory update fails, report partial completion. Preserve the move and pending repair in the journal until reconciled, including for the last reversed entry. Retry the path update without repeating the move.
+  - Chores should extend `tests/test_asset_inventory.py` with search after Apply and Revert, a second copy with identical bytes, an absent or locked database and recovery after a failed update. Verify existing metadata and unrelated paths remain intact.
 
 ---
 
