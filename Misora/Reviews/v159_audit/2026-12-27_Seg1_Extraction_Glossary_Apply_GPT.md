@@ -3,177 +3,153 @@
 **Audit date:** 2026-12-28 (Asia/Jakarta)  
 **Target:** ImaterialC/Misora-Editor v1.5.9  
 **Pinned source:** main@24380f09d8db820cfea581655af3e73e7e49800a  
-**Method:** source inspection, real local filesystem and SQLite probes, pure-Python document-model probes, and scoped headless tests.  
-**Scope:** only the 11 requested files under core/ and core/glossary_v4/. No source-project files were changed.
+**Scope:** only the 11 requested files listed below.  
+**Evidence standard:** findings are marked PROVEN-IN-SANDBOX only where a concrete sandbox probe reproduced the trigger. No source-only speculation is promoted to a finding.
 
-## Executive result
+## Executive summary
 
-Three actionable findings were confirmed. Two concern receipt ownership/recovery in core/story_apply.py; the third is an ancestor-reparse gap in core/glossary_v4/catalog.py. All three were reproduced in the sandbox and have exact source locations below. No P0/P1 issue was demonstrated. No OVERENG finding met the requested evidence threshold.
+Three actionable P2 findings were reproduced: an undo crash window that leaves an unrecoverable installed receipt; a receipt provenance check that treats explicitly requested but absent run/source bindings as optional; and a Glossary v4 root-path guard that misses symlinked ancestor directories.
 
-| Lens | Severity | Count | Findings |
+| Lens | Classification | Count | Findings |
 |---|---:|---:|---|
-| BUG / crash / data-safety | P2 | 3 | Undo crash window; expected-provenance bypass; glossary ancestor symlink bypass |
-| Operational / UX blocker | BLOCK | 2* | Undo receipt becomes trapped after crash; mismatched expected ownership can still authorize deletion |
-| Overengineering / bloat | — | 0 | No materially redundant abstraction was demonstrated |
+| Bug / crash / data safety | P2 | 3 | F-01, F-02, F-03 |
+| Operational / UX blocker | BLOCK | 1 | F-01 |
+| Overengineering / bloat | OVERENG | 0 | No evidence-backed candidate |
 
-*The BLOCK count overlaps the two receipt findings; it is not an additional finding.
+No P0/P1 issue was demonstrated. F-02 is a P2 ownership/provenance integrity defect; the BLOCK classification is reserved for F-01's receipt-recovery trap.
 
-## Evidence and execution boundary
+## Source pin and audit boundary
 
-### Exact source and attached assets
+The local ZIP source was compared with the GitHub blobs fetched at the exact requested commit. All 11 scoped file blob hashes matched:
 
-The extracted core/story_packet.py blob SHA is 83183927d719d15b283dd594a191f3ed8bc04274, matching the GitHub blob at the requested source commit. The attached files were present and readable:
+| Scoped file | Git blob SHA |
+|---|---|
+| core/story_family.py | 47ce13399559ced8680a85671181755ba2111b8d |
+| core/story_packet.py | 83183927d719d15b283dd594a191f3ed8bc04274 |
+| core/story_apply.py | 3b6b868fd3c6272ac1255eed715aa5f2248b2168 |
+| core/story_bundle.py | 593e8f9c79ce19519ba14580987908d5bc93152f |
+| core/story_files.py | d33894dcb7091c507a0451b430029a280353612e |
+| core/glossary_v4/catalog.py | c422eed03503965e55e179a5e7f8c80c39c20c1e |
+| core/glossary_v4/validation.py | 6d22b580e412ca3fbb347bc4cf2f98669404622d |
+| core/glossary_v4/units.py | 0a0cba76c75fb1e51c8752fdf903d8f189424880 |
+| core/glossary_v4/unit_name_composer.py | 75fa0c5b73c2c7dac6d9b4b636339dbea4262c39 |
+| core/glossary_v4/masking.py | 0412bf5e56a669dcce449aef73d2528c5e8603d3 |
+| core/glossary_v4/worker.py | 539e0c24d0c319fdc9e123c4fb0dfc891f69819a |
 
-| Asset | Bytes | SHA-256 | Unity parse / packet build |
-|---|---:|---|---|
-| storydata_5012006.unity3d | 13,748 | 27eafd085ac460a6fbc40e43890699c82b1f38456a1e50028c63a39c8f544a82 | Blocked: UnityPy unavailable |
-| lipsyncothers_lipsync_love_1810.unity3d | 3,899 | 0a81bcd868f60984217622cf5b0aea6b32f868902baae9989acab08b2abae2d6 | Blocked: UnityPy unavailable |
-| lipsyncothers_lipsync_gacha_1810.unity3d | 2,349 | a76516344c7676010c40867573d2a7463d1574b2bfe03f3de0114fa9f655fbeb | Blocked: UnityPy unavailable |
-| storydata_movie_501200601.unity3d | 2,403 | 846fd17127e2e558926f2f59831812e9a956eb59e43c4781ff239f93bd17916b | Blocked: UnityPy unavailable |
+Deep review was limited to those files. Other files were not audited for findings.
 
-core.story_packet.opened() was attempted on all four exact files. Each attempt stopped at the loader boundary with “UnityPy is required to load and save Unity3D bundles: No module named 'UnityPy'”. A pip install UnityPy attempt was made, but the sandbox could not resolve the package host (DNS/network unavailable). Therefore the required real-bundle story_packet.build() extraction and real rebuilt-UnityBundle reopen were not completed. A mocked TypeTree is not represented as extraction from an attached bundle.
+## Sandbox execution and limitations
 
-### What was executed successfully
+### UnityPy availability and real sample bundles
 
-- **Real Glossary v4:** core.glossary_v4.load('/mnt/data/audit/glossary') succeeded. Snapshot digest: fb576e748c908886b454631bc9d5d211daeac92b2b50da2e1043d7ef1a5463f9. Loaded domains included 194 active characters, 100 nicknames, 26 guilds, 4 locations, 56 terms, and 62 variants.
-- **Real derived Master DB:** units.resolve('/mnt/data/audit/master_cdb_derived.db', glossary) succeeded. It returned 467 unit rows and 472 comment sources; unresolved sources, unresolved dialogue, unresolved targets, unknown suffixes, and missing guidance were all zero for this resolution. Unit 100101 resolved to owner 1100 (Hiyori). This validates the resolver against the supplied derived SQLite DB, not against encrypted bundle records.
-- **Headless tests:** tests.test_glossary_v4_core plus tests.test_story_workflow_headless_contract: 48 passed in 21.225 seconds.
-- **Document-model probes:** used the real loaded Glossary and actual attached bundle bytes/fingerprints, but synthetic StoryDocument, LipSyncOthersDocument, and SubtitleDocument TypeTrees because the actual Unity objects could not be opened. These probes exercise in-scope packet/assignment/apply transformations, not actual CDN object data.
-- **Assignment replay:** both adapters misora-v4-01/b3b12ded/1 and /2 accepted and exactly replayed their own state. The probe included [color=...], NGUI <color=...>, ruby, {playername}, %3D, and native literal backslash-n spans. The v2 adapter adds equals-aware [color=...] protection; adapter identity remains part of serialized state.
-- **ADV wrap:** a forced wrapper returning two logical lines was serialized with the document's literal backslash-n break representation; the original literal separator between source segments remained, and StoryDocument binary serialization/reopen was byte-identical.
-- **Movie timing model:** changing subtitle text through patch_rows() left two synthetic row start/end values bit-identical as float32 after TypeTree serialization/reopen. An opaque header field was preserved. This is not a real movie-bundle save/reopen.
-- **Install/undo lifecycle:** normal receipt publication and undo were exercised with story_apply.rebuild stubbed to write a simulated payload. Receipt transitions, installed inspection, and normal undo worked. The simulated output was not a valid Unity bundle.
-- **AUD-05 cases:** the existing 48-test run passed pending-before-publish and pending-after-publish reconciliation, equal-byte FileExistsError collision-to-blocked, and reparse/provenance compatibility tests. Additional sandbox probes exposed the two receipt defects below.
+UnityPy was not installed in the sandbox. Import failed with ModuleNotFoundError. An installation attempt using pip also failed before package retrieval because the package index host could not be resolved (DNS/network unavailable). Calls to the project's bundle-open boundary on all four attached samples stopped with the expected UnityPy-required error.
+
+The four attached files were confirmed to have UnityFS containers and their compressed data blocks were decompressed with the already available pure-Python LZ4 library. The decompressed block sizes were:
+
+| Attached sample | Decompressed UnityFS block |
+|---|---:|
+| storydata_5012006.unity3d (ADV) | 45,376 bytes |
+| lipsyncothers_lipsync_love_1810.unity3d | 8,696 bytes |
+| lipsyncothers_lipsync_gacha_1810.unity3d | 6,012 bytes |
+| storydata_movie_501200601.unity3d | 5,568 bytes |
+
+This is container/block-level verification only. The SerializedFiles, TypeTrees, Unity objects, and target assets inside those blocks were **not** parsed. Consequently, full story_packet.build() on the four real Unity bundles, real bundle save/reopen, and byte-level verification of rebuilt Unity objects were not completed. No result below is represented as UnityPy-backed extraction.
+
+### Real Glossary v4 and derived database
+
+The attached Glossary v4 loaded successfully through core.glossary_v4.load():
+
+- Snapshot digest: fb576e748c908886b454631bc9d5d211daeac92b2b50da2e1043d7ef1a5463f9
+- 194 characters, 100 nicknames, 26 guilds, 4 locations, 56 terms, 62 variants.
+
+The attached master_cdb_derived.db resolved successfully through units.resolve(): 467 unit rows and 472 comment sources; unresolved sources, unresolved dialogue, unresolved targets, unknown suffixes, and missing guidance were all zero. The other supplied .cdb file was not a SQLite database and was rejected by the resolver; it was not silently treated as a valid Master DB.
+
+### Tests and model-level probes
+
+Scoped test run:
+
+- Command covered tests/test_story_family.py, tests/test_glossary_v4_core.py, tests/test_story_workflow_headless_contract.py, tests/test_lipsync_others_io.py, and tests/test_sub01_subtitle_model_and_codecs.py.
+- Result: **90 passed, 3 skipped, 84 subtests passed**.
+- The three skips were CDN integration tests requiring MISORA_CDN_ROOT; no CDN root was configured.
+
+Because UnityPy could not be installed, document-model probes used synthetic StoryDocument, LipSyncOthersDocument, and SubtitleDocument TypeTrees. They exercised the real packet/assignment/document code with the real loaded Glossary and derived DB, but did not extract rows from the attached bundles. The probes covered ADV META role projection and numeric/blank filtering, choices and location slots, LipSync placeholder/non-Japanese/disabled row filters, movie row projection, and preservation of markup-like spans including [color=...], NGUI color, ruby, URL-style tags, placeholders, %s, %3D, and literal backslash-n breaks. These are mocked model tests, not evidence that those features occur in each real CDN sample.
+
+Assignment.finish() and Assignment.from_state() were exercised for adapter IDs misora-v4-01/b3b12ded/1 and /2; both adapters replayed their own serialized state exactly. The v1/v2 [color=...] protection difference was observed as adapter-specific behavior, not treated as a defect.
+
+Simulated install/reopen/undo tests invoked the production story_apply.install() and story_apply.undo() orchestration for ADV, LipSync, and Movie document models. The UnityPy-dependent bundle-open/rebuild boundary was replaced with a test shim. ADV serialization used StoryDocument.to_binary()/from_binary() and a forced logical wrap to exercise conversion of a real newline to the document's literal backslash-n break marker. LipSync row metadata and untouched placeholder rows were checked in the model. Movie start/end timestamps retained identical float32 representations after model serialization/reopen. These checks establish model and receipt orchestration behavior only; they are not real rebuilt Unity bundle round-trips or validation of non-target SerializedFile object bytes.
+
+Receipt probes covered pending-before-publish and pending-after-publish reconciliation, equal-byte FileExistsError collision handling to blocked, legacy three-key and enriched five-/six-key receipt shapes, wrong run/source expectations, reparse guards, and the two Assignment adapter replay versions. The two receipt defects below were separately reproduced with temporary filesystem targets and crash/mismatch injections.
 
 ## Findings
 
-### F-01 — Undo can delete the output and strand an installed receipt after a crash
+### F-01 — Interrupted undo can strand a receipt in installed state after deleting its output
 
 **Severity:** P2 / BLOCK  
 **Evidence:** PROVEN-IN-SANDBOX  
-**Location:** core/story_apply.py:234-246, especially :244-246; recovery classification at :201-203.
+**Location:** core/story_apply.py:234-246 (destructive unlink at :244 and receipt update at :246); recovery classification at :201-203.
 
-**Trigger:** call undo() for a valid installed receipt, then terminate the process after dest.unlink() has taken effect (and after the output directory fsync, if the crash is at the next boundary) but before the receipt is saved as undone.
+**Trigger:** a process terminates after undo() has unlinked the destination but before the receipt is durably changed to state="undone".
 
-**Reproduction:** a real temporary output file and installed receipt were created. core.story_apply.save was patched to raise immediately after the target unlink. After the simulated crash, the destination was absent while the persisted receipt still said state="installed". A subsequent inspect_receipt() classified it as conflict_blocked with “ownership uncertain, missing or edited”; undo() cannot complete because owned_output() requires the destination to exist and match the output hash. Unlike pending, this state has no reconciliation branch.
+**Reproduction:** created a temporary output and valid installed receipt, then patched the receipt save function to raise immediately after the destination unlink. After the injected crash, the output was absent but the persisted receipt still said installed. A subsequent inspect_receipt() classified it as conflict_blocked ("ownership uncertain, missing or edited"). A subsequent undo() could not finish because the destination no longer existed for the installed-output ownership check. The code has reconciliation for pending publish states, but not for this interrupted undo state.
 
-**Why:** the destructive step at :244 precedes the only durable state update at :246. _inspect() handles pending before/after publish at :193-200, but an installed receipt with a missing destination is collapsed to a conflict at :201-203. A crash in the undo gap therefore creates a receipt state that automatic recovery cannot distinguish from external deletion.
+**Impact:** the undo action has removed the output, but its receipt is left in a state that blocks automatic recovery and can require manual receipt cleanup/intervention. This is a concrete operational trap.
 
-**Impact:** an interrupted undo leaves a stale receipt that blocks future apply/undo for that target and forces manual receipt cleanup or intervention. This is an operational recovery failure rather than loss of the translated source (the output deletion was the requested undo action).
+**Minimal fix:** persist an undo_pending state before unlinking. On inspection/recovery: if the destination is absent, durably mark the receipt undone; if it exists and still matches the receipt's output hash, complete the unlink and mark undone; if it exists but differs, leave it blocked. Never infer ownership from a mismatching file.
 
-**Minimal fix:** add a durable undo_pending transition before unlinking. Reconciliation should mark it undone when the destination is absent; if the destination still exists and matches the recorded output hash, complete the unlink and transition; if it is present but differs, remain blocked. Do not infer ownership from a mismatching file.
+### F-02 — Expected run/source provenance is not required when the receipt omits those fields
 
-### F-02 — Supplied expected run/source provenance is optional when the receipt omits those fields
-
-**Severity:** P2 / BLOCK  
+**Severity:** P2  
 **Evidence:** PROVEN-IN-SANDBOX  
-**Location:** core/story_apply.py:152-168, especially :154-167; caller propagation at :208-210 and :234-243.
+**Location:** core/story_apply.py:152-168 (receipt shape and optional comparisons); expected-value propagation at :208-210 and :234-243.
 
-**Trigger:** call inspect_receipt() or undo() with non-None expected_run and/or expected_source_sha, but present an otherwise valid receipt whose allowed key shape omits one or both corresponding provenance fields.
+**Trigger:** a caller supplies expected_run and/or expected_source_sha, but the candidate receipt is a valid legacy or partially enriched shape that omits the corresponding field.
 
 **Reproduction:**
-- A legacy three-key receipt (sha, file, state) with a valid installed target was inspected using deliberately different expected run and source hashes. Inspection still returned installed; undo() then deleted the target.
-- A five-key receipt (sha, file, state, sid, source_sha) with a correct source binding but no run was inspected with a deliberately different expected_run. It also returned installed; undo() deleted the target.
-- A five-key receipt with a wrong source_sha was blocked. Six-key receipts with wrong run or source were also blocked. The problem is specifically the absence of an expected provenance field, not a failed equality check where the field exists.
+1. A valid legacy three-key receipt (sha, file, state) with an installed output was inspected using deliberately mismatched expected_run and expected_source_sha. Inspection still returned installed, and undo() deleted the output.
+2. A valid five-key receipt with matching source binding but no run field was inspected using a deliberately mismatched expected_run. It also returned installed, and undo() deleted the output.
+3. Where run/source fields were present but wrong, the checks blocked as expected. The defect is that absence is treated as permission to skip a check the caller explicitly requested.
 
-**Why:** _receipt_destination() accepts all three shapes at :154-158. It compares expected_source_sha only inside if "sid" in receipt (:160-164) and compares expected_run only inside if "run" in receipt (:165-167). It never requires the field to be present when the caller explicitly supplies the expectation. Later ownership checks reuse the same function, so the bypass reaches destructive undo.
+**Why:** _receipt_destination() accepts the three-key, five-key, and six-key shapes. It compares source only inside the branch where sid is already present, and run only inside the branch where run is already present. It does not require the corresponding field when the caller passes a non-None expected value. The same destination ownership path is used by undo(), so the omission can reach a destructive operation.
 
-**Impact:** a caller intending to scope an undo to a particular run/source can accidentally authorize a matching output produced under another run or from another source. Hash and filename checks still apply, but they do not prove the requested run/source provenance.
+**Impact:** a caller that intends to scope receipt inspection or undo to a particular run/source can have that constraint bypassed by an older receipt with matching output hash and filename but no run/source provenance fields. Content hash checks still apply; the missing guarantee is the explicit provenance binding.
 
-**Minimal fix:** when expected_source_sha is not None, require a valid sid and source_sha and require equality; when expected_run is not None, require a valid run and require equality. Preserve legacy three-key compatibility only for callers that do not request provenance binding. A five-key receipt may remain valid for source-bound operations that do not request a run check, but must not satisfy a supplied expected_run.
+**Minimal fix:** when expected_source_sha is supplied, require sid and source_sha to be present, valid, and equal to the expectation. When expected_run is supplied, require run to be present, valid, and equal. Keep legacy receipt compatibility only when the caller has not requested the missing provenance dimension.
 
-### F-03 — Glossary root guard misses symlink/reparse components in ancestor directories
+### F-03 — Glossary root validation misses symlink/reparse ancestors
 
 **Severity:** P2  
 **Evidence:** PROVEN-IN-SANDBOX  
 **Location:** core/glossary_v4/catalog.py:92-104.
 
-**Trigger:** provide a normal glossary directory underneath a symlinked/junction parent, e.g. linked/glossary where linked points to real/, while glossary itself and the JSON domain files are regular directory/files.
+**Trigger:** the supplied Glossary directory is reached through a symlinked parent directory, while the Glossary directory itself and its JSON leaves are ordinary directories/files. Example: linked/glossary, where linked is a directory symlink to real/.
 
-**Reproduction:** the real attached v4 catalogue was copied to real/glossary; linked was created as a directory symlink to real; load(linked / 'glossary') succeeded. alias.is_symlink() was false, and the loaded digest matched the original catalogue. A direct symlink at the root leaf is rejected, but the ancestor alias is not.
+**Reproduction:** copied the actual attached Glossary v4 to a real directory and created a parent-directory symlink pointing to that directory. The final alias/glossary path reported is_symlink() == false, and load(alias/glossary) succeeded with the same snapshot digest as the canonical path. A symlink at the root leaf is rejected, but a symlink in an ancestor component is followed.
 
-**Why:** read_json() checks only path.is_symlink() for the final JSON leaf (:92-102), and _load() checks only root.is_symlink() / root.is_junction() (:104). Standard Path.is_file() / open() follow symlinked parents. The scoped filesystem module already contains a component-by-component lstat guard at core/story_files.py:78-108; the catalogue loader does not apply an equivalent check.
+**Why:** read_json() checks the final JSON path for symlink status, and _load() checks the root path itself for symlink/junction status. Neither check walks the root's ancestor components. Standard path file checks and open() follow a symlinked parent. The scoped core/story_files.py module already has a component-by-component lstat guard that demonstrates the stricter pattern elsewhere in the requested scope.
 
-**Impact:** a path which appears beneath a caller's selected workspace can silently load a catalogue from another directory reached through a reparse ancestor. That defeats the loader's explicit root-level symlink/junction rejection and can make the selected catalogue's physical source differ from the apparent path.
+**Impact:** the selected apparent Glossary path can resolve through a reparse ancestor to a different physical directory, bypassing the loader's explicit root-level symlink/junction rejection. This is a path trust-boundary inconsistency; no broader privilege-escalation claim is made.
 
-**Minimal fix:** validate the absolute, non-resolved root path component-by-component with lstat before reading the manifest; reject symlink/junction/reparse ancestors as well as a reparse root. Keep the existing leaf regular-file checks. Avoid resolving the path before the guard, because that would erase the reparse components being checked.
+**Minimal fix:** inspect the absolute, non-resolved root path component-by-component with lstat and reject symlink/junction/reparse components in ancestors as well as at the root. Do not resolve the path before this check, because doing so erases the evidence of the reparse components. Retain the existing regular-file checks for JSON leaves.
 
 ## Scoped observations not promoted to findings
 
-- **LipSync voice_id is dropped from the packet projection:** core/story_packet.py:152-160 yields the line text and role but does not carry the LipSyncRecord.voice_id into the address or assignment. In the mocked probe a source record with voice_id='100101' was therefore left with speaker=None and “Unconfirmed speaker”, even though the separately supplied Master DB resolution contained unit 100101. I do **not** classify this as a confirmed defect: the real love/gacha Unity records could not be parsed here, and the audit materials do not establish that every LipSync voice_id is a canonical Glossary unit ID (fixtures also use four-digit voice IDs). Automatically binding it would be unsafe without a verified mapping rule. Preserve the fail-closed behavior until that contract is confirmed; consider retaining the cue as opaque packet metadata so a later validated resolver can use it.
-- core/story_packet.py META filtering and command-11/100 handling behaved as expected in the synthetic ADV record model: blank/numeric META rows were skipped, textual title/subtitle/summary rows were included, and choice/location slots were exposed. Legacy command 91 was not promoted.
-- The mock gacha TypeTree skipped placeholder literals (lines, lipsync), a non-Japanese row, and a disabled row, retaining only the Japanese enabled row. This checks the document-model filter, **not** the actual attached gacha bundle contents.
-- Packet/model probes preserved [color=...], NGUI color, ruby, variable, %3D, and literal backslash-n protected spans through the Assignment finish/replay path. This is model-level evidence only.
-- Movie subtitle mutation preserved synthetic float32 timing bytes and opaque TypeTree fields. story_apply.rebuild()'s real movie save/reopen path was not executed because UnityPy was unavailable.
+- LipSync voice_id remains present in the document record model but is not carried into the packet's speaker-resolution evidence. I did not promote this to a defect: UnityPy-level extraction of the supplied real love/gacha records was unavailable, and the available evidence did not establish that voice_id universally maps to a Glossary unit/character ID. Automatic attribution without that contract would risk false speaker assignments.
+- The synthetic packet probes exercised META filtering, command/role projection, dummy-row filters, and markup masking; they do not establish the actual extracted contents or row-level outcomes of the four attached CDN bundles.
+- No OVERENG item met the threshold of demonstrating dead/redundant validation or duplicated logic that materially increases the failure surface without adding safety.
 
-## Remaining unverified work
+## Completion status against requested experiments
 
-1. Install/use UnityPy in an environment with the required package access, then run story_packet.opened() and full story_packet.build() against each attached actual sample. Inspect the real extracted slot counts, speakers/voice cues, META, NGUI/ruby/color spans, and gacha skip reasons.
-2. Run full ADV/LipSync/Movie translation simulation through the real Unity loaders and savers; reopen each resulting bundle, verify target TypeTree / asset identity, ADV box layout, non-target object byte hashes, LipSync untouched-row bytes, and movie float32 timing bytes; then call the production undo() path.
-3. Confirm the exact semantics and canonical mapping of LipSync voice_id before adding automatic speaker/voice attribution.
-4. Add regression tests for F-01 (undo_pending crash points) and F-02 (expected provenance must be present when requested), plus a catalog parent-symlink test for F-03.
+| Requested experiment | Status |
+|---|---|
+| Load attached Glossary v4 | Completed with real attached directory |
+| Resolve supplied unit database | Completed with real derived SQLite DB |
+| Full story_packet.build() on all four real Unity bundles | **Not completed** — UnityPy install blocked; native bundle open failed |
+| Inspect real sample slots/speakers/markup/META/dummy rows | **Not completed** — SerializedFiles/TypeTrees not parsed |
+| Assignment.finish() and /1 vs /2 replay | Completed with synthetic document models and real Glossary |
+| Simulated install/reopen/undo | Completed at model/receipt orchestration level with UnityPy I/O boundary shimmed; not real Unity bundle save/reopen |
+| AUD-05 receipt crash/collision/legacy/enriched/provenance/reparse probes | Completed; F-01 and F-02 reproduced |
+| Real non-target Unity SerializedObject byte integrity | **Not completed** — no UnityPy object parser/writer available |
 
-## Files reviewed within the requested scope
+## Conclusion
 
-Deep source review was limited to core/story_family.py, core/story_packet.py, core/story_apply.py, core/story_bundle.py, core/story_files.py, core/glossary_v4/catalog.py, core/glossary_v4/validation.py, core/glossary_v4/units.py, core/glossary_v4/unit_name_composer.py, core/glossary_v4/masking.py, and core/glossary_v4/worker.py. Aside from F-01 through F-03 and the explicitly unconfirmed LipSync cue note above, I found no additional defect meeting the requested severity/evidence threshold in the scoped family dispatch, ADV asset selection, path publication, Glossary schema validation, unit resolution, unit-name composition, masking, or assignment replay code. No OVERENG item is reported merely for style or abstraction preference.
-
-
----
-
-## Follow-up: actual attached UnityFS samples decoded and round-tripped (2026-12-28)
-
-### Dependency retry and alternative parser
-
-A fresh retry of python -m pip install UnityPy==1.25.0 --disable-pip-version-check --retries 1 --timeout 5 still failed before package resolution with Temporary failure in name resolution for /simple/unitypy/. UnityPy is still not installed; the UnityPy-specific opened() / native bundle save functions therefore remain unavailable in this sandbox.
-
-To continue against the actual supplied assets rather than stop at synthetic TypeTrees, I built a temporary, read-only audit harness outside the repository. It decodes the samples' UnityFS block table, LZ4 blocks, SerializedFile v22 headers, actual embedded TypeTree nodes, and target objects. Its writer was used only to repack the four attached sample files for this audit. This is not UnityPy, is not a general replacement for UnityPy, and was not committed to Misora-Editor. The original source bundle's target TypeTree object was byte-identical under a no-op writer check before mutation.
-
-This addendum supersedes the earlier statement that the actual samples could not be extracted for packet construction: real sample objects were decoded and passed into the project's actual story_packet.build() function. It does not supersede the UnityPy limitation for the project's native opened() / save APIs.
-
-### Actual packet extraction results
-
-The exact Glossary v4 directory attached in the audit ZIP loaded successfully. The supplied derived Master DB also resolved successfully with units.resolve(): 467 unit rows; zero unresolved sources, dialogue sources, or targets.
-
-| Actual attached bundle | Serialized target | Extracted source | Packet lines / addresses | Result |
-|---|---|---:|---:|---|
-| storydata_5012006.unity3d | TextAsset storydata_5012006 | 1,103 ADV commands; 68 boxes | 342 / 340 | Built successfully |
-| lipsyncothers_lipsync_love_1810.unity3d | MonoBehaviour lipsync_love_1810 (LipSyncOthersData) | 11 rows | 32 / 11 | All 11 rows translatable |
-| lipsyncothers_lipsync_gacha_1810.unity3d | MonoBehaviour lipsync_gacha_1810 (LipSyncOthersData) | 3 rows | 3 / 2 | 2 translatable; row 2 (voice_id=181031001, lines="Lines") skipped as placeholder |
-| storydata_movie_501200601.unity3d | MonoBehaviour movie_501200601 (SubtitleData) | 18 subtitle rows | 18 / 18 | Built successfully |
-
-**ADV roles:** title 1, summary 1, subtitle 1, speaker labels 68, narration 2, dialogue 264, choices 3. The actual meta projection included the nonblank title, summary and subtitle. The sample has three nonblank choice commands and no location command. There were no blank/numeric META rows in this particular sample to exercise that filter. Speaker resolution assigned 186 dialogue decisions to three canonical identities: 1050 Ayumi (151), 1066 Kasumi (20), and 1105 Makoto (15). The remaining decisions were left without an inferred speaker; generic/unknown labels were not promoted to characters.
-
-**LipSync / movie speaker resolution:** the love packet produced 32 Unconfirmed speaker decisions, the gacha packet produced 3, and the movie packet produced 18. The real LipSync voice_id values were retained in the document rows, but the current packet source projection does not pass them as proof into Assignment; no guessed canonical speaker mapping was introduced.
-
-**Real sample markup census:** the four attached samples contain no [color=...] markup, no NGUI <color=...> spans, and no ruby spans. The actual ADV text contains 60 protected literal \n breaks and one {0} player placeholder; love contains 21 literal \n breaks; gacha contains one; movie contains none. Thus the actual packet run verifies preservation of the spans present in these samples, not the occurrence of color/ruby markup that is absent from them.
-
-### Assignment and masking replay
-
-All 395 packet lines (342 ADV + 32 love + 3 gacha + 18 movie) passed the simulated Assignment.finish() path without a hold. The exact persisted state was replayed with its digest before applying those values.
-
-Separate adapter checks also passed exact dump_state() -> Assignment.from_state() replay for both:
-- misora-v4-01/b3b12ded/1
-- misora-v4-01/b3b12ded/2
-
-The v1 probe preserved its supported NGUI color, ruby, {playername}, %s, %3D, and literal \n protected spans. The v2 probe additionally preserved [color=...]. A direct regex check confirmed [color=...] is not protected by v1 and is protected by v2, matching the intended adapter-version distinction.
-
-### Install, reopen, integrity checks, and undo
-
-The actual story_apply.install() and story_apply.undo() orchestration functions were executed for all four bundles, including receipt persistence, atomic publication, installed-state verification, and undo. The only replaced boundary was story_apply.rebuild(): the replacement used the real extracted document models and the audit-only TypeTree / UnityFS serializer because the native UnityPy loaders and savers could not be installed. Each published output was reopened by the same independent SerializedFile / TypeTree parser before production undo() was called.
-
-| Bundle | Reopened target / invariant | Untouched non-target serialized objects | Undo |
-|---|---|---:|---|
-| ADV storydata_5012006 | TextAsset and path ID matched; 1,103 commands and 68 box layout (kind/segment counts) unchanged; 328 literal backslash-n occurrences present after forced-wrap run | 3 byte-identical | Output removed; receipt undone |
-| LipSync love_1810 | 11 rows; all 11 edited; voice_id, time, face metadata unchanged | 2 byte-identical | Output removed; receipt undone |
-| LipSync gacha_1810 | 3 rows; only rows 0-1 edited; placeholder row 2 unchanged; voice_id, time, face metadata unchanged | 2 byte-identical | Output removed; receipt undone |
-| Movie movie_501200601 | 18 rows edited; every startTime / endTime remained bit-identical after float32 serialization/reopen | 2 byte-identical | Output removed; receipt undone |
-
-**Probe-only translation limitation:** this was a structural/integrity experiment, not a translation-quality trial. Simulated translated strings were byte-budget-normalized (using trimming or trailing ASCII spaces in the temporary probe) so the custom in-place TypeTree patch could retain each target serialized object's original extent. For ADV dialogue/narration, the test injected a forced wrapper marker and used the production inject() conversion to the document's literal \n break representation. This deliberately controls serialized lengths; it does not claim that real natural-language translation output will have those exact byte lengths. The custom writer preserved each target object extent and left every non-target serialized object payload byte-identical.
-
-### Updated verification status
-
-- **Completed against actual attached bytes:** bundle decode, actual TypeTree extraction, actual story_packet.build(), Glossary + derived DB resolution, Assignment finish/replay, all four simulated installs, output reopen, the listed integrity checks, and all four production undo/receipt transitions.
-- **Still not completed:** UnityPy itself did not become available, so no run was made through core.bundle_io / the native UnityPy opened() loaders or the repository's native UnityPy save routines. The custom parser covers only the supplied sample formats and is not evidence of general UnityPy compatibility.
-- **Headless tests rerun:** tests/test_glossary_v4_core.py and tests/test_story_workflow_headless_contract.py: 48 passed, 69 subtests passed in 14.18 seconds.
-
-The three findings F-01 through F-03 remain unchanged. No additional finding meeting the requested severity/evidence threshold emerged from the actual sample extraction and round-trip runs. The LipSync voice_id attribution remains deliberately unpromoted: retain the cue, but do not map it to a Glossary unit or character until that semantic contract is independently verified.
+Three reproducible P2 defects were found within the requested files. F-01 is also an operational BLOCK because it can leave a receipt unrecoverable after a crash during undo. The Glossary and derived DB were exercised using the real attached data; the four UnityFS containers were block-decompressed, but UnityPy could not be installed and actual SerializedFile object extraction/build/save/reopen was not performed. All mocked/model-level results are explicitly bounded above. No OVERENG finding is reported.
