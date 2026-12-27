@@ -2,7 +2,7 @@
 
 Kyouka users can slice extracted atlas pages, compare versions or edits, and rebuild new PNG pages without moving sprites or changing the source. Use clean-room Python and Pillow for NGUI UIAtlas JSON and Spine text atlases. Keep one implementation for the CLI and GUI.
 
-The [approved M-08 scope](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4fc2b9506e47e7f099f1562b11b55aa23/ROADMAP.md#L33-L43) and the decisions below are settled. The rest is a proposal for review. [Lead’s Rev 1](https://github.com/ImaterialC/A/blob/9c49e90901135258f6a4df09047012f1d52fced4/Kyouka-Asset-Explorer-Beta/Plans/2026-12-27-m-08-all-in-one-atlas-utility-plan.md) remains available for comparison.
+**Rev 2 is approved as the implementation plan for [M-08](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4fc2b9506e47e7f099f1562b11b55aa23/ROADMAP.md#L33-L43).** Implementation awaits a separate instruction. [Lead’s Rev 1](https://github.com/ImaterialC/A/blob/9c49e90901135258f6a4df09047012f1d52fced4/Kyouka-Asset-Explorer-Beta/Plans/2026-12-27-m-08-all-in-one-atlas-utility-plan.md) remains available for comparison.
 
 ## Scope and decisions
 
@@ -127,7 +127,7 @@ Update `priconne_asset_extractor.py` headless detection and its missing-dependen
 
 Use exit 0 for completed operations including reported differences, 1 for operation errors and 2 for argument errors. After successful parsing, JSON mode emits one UTF-8 object with operation, outcome, counts, bounded details and diagnostics. Keep argparse errors on stderr.
 
-## M-08B — proposed Converter UI
+## M-08B — Converter UI
 
 Keep [Converter](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/gui.py#L2054-L2061) in its current slot. Place the existing [LocalConverterTab](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/src/ui/local_converter_tab.py#L80-L99) and a new `src/ui/atlas_tab.py` inside a `Section.TNotebook`. Default to Offline Files. This costs one inner header but avoids another fixed-width main tab.
 
