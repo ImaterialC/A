@@ -2,20 +2,20 @@
 
 Kyouka users can slice extracted atlas pages, compare versions or edits, and rebuild new PNG pages without moving sprites or changing the source. Use clean-room Python and Pillow for NGUI UIAtlas JSON and Spine text atlases. Keep one implementation for the CLI and GUI.
 
-The [approved M-08 scope](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4fc2b9506e47e7f099f1562b11b55aa23/ROADMAP.md#L33-L43) and the canvas choice below are settled. The rest is a proposal for review. [Lead’s Rev 1](https://github.com/ImaterialC/A/blob/9c49e90901135258f6a4df09047012f1d52fced4/Kyouka-Asset-Explorer-Beta/Plans/2026-12-27-m-08-all-in-one-atlas-utility-plan.md) remains available for comparison.
+The [approved M-08 scope](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4fc2b9506e47e7f099f1562b11b55aa23/ROADMAP.md#L33-L43) and the decisions below are settled. The rest is a proposal for review. [Lead’s Rev 1](https://github.com/ImaterialC/A/blob/9c49e90901135258f6a4df09047012f1d52fced4/Kyouka-Asset-Explorer-Beta/Plans/2026-12-27-m-08-all-in-one-atlas-utility-plan.md) remains available for comparison.
 
 ## Scope and decisions
 
 - **New paths only.** Remove Rev 1’s overwrite prompt and `allow_overwrite`. Keep source pages, metadata, edited PNGs and existing outputs intact. Never write to game folders, rewrite metadata, repack bundles, edit skeletons, translate or deploy.
 - **Tight Rebuild.** Slice defaults to upright, tightly cropped PNGs. Optional restored canvases are for inspection only. Rebuild accepts exact tight dimensions. Never resize, guess a crop, or discard edits in padding.
+- **Partial replacements.** A folder can contain just one edited tight sprite. Preserve every omitted sprite from its original page. Reject invalid replacements before producing output.
 - **Both atlas families.** Preserve page dimensions, positions and orientation, including indexed frames and multi-page Spine. Compare two atlases or an atlas and a tight sprite folder.
 
 For example, the local `AtlasCommon.json` describes `common_broadcast_banner` as 103 × 107 with padding of 12 left, 13 right, 13 top and 8 bottom. Tight Slice exports 103 × 107. Restored Slice places it at (12, 13) on a transparent 128 × 128 canvas. Rebuild must reject the 128 × 128 edit and give the expected size.
 
 ## Open questions
 
-1. **How much of a sliced folder must be present?** Recommend accepting a subset. With one edited banner and 627 missing sprites, show the missing count and preserve their source pixels. Requiring all 628 instead catches accidentally incomplete folders but makes a one-sprite fix more cumbersome. Reject an empty match, unknown PNGs and invalid replacements under either policy.
-2. **Delivery and placement.** The proposal below splits the headless utility and the Converter UI into two sequential PRs. A single PR keeps one release but couples pixel verification to native Tk layout. Neither choice reserves a patch number.
+**One PR or two?** The proposal below splits the headless utility and the Converter UI into two sequential PRs. A single PR keeps one release but couples pixel verification to native Tk layout. Neither choice reserves a patch number.
 
 ## Audit against v1.0.148
 
@@ -90,11 +90,15 @@ Restored Slice uses transparent margins. For NGUI place at (left padding, top pa
 
 ### 4. Compare and rebuild
 
-**Compare.** Report added, removed and unchanged entries. A matched key may change both geometry and pixels. Report page, position, size, rotation, trim or NGUI border and padding changes separately. Compare upright crops of equal dimensions. A size mismatch has no pixel count. For folders show modified, unchanged, wrong size, missing and extra PNGs. Keep a single result row per key and explicit totals.
+**Compare.** Report added, removed and unchanged entries. A matched key may change both geometry and pixels. Report page, position, size, rotation, trim or NGUI border and padding changes separately. Compare upright crops of equal dimensions. A size mismatch has no pixel count. For folders show modified, unchanged, wrong size, missing and extra PNGs. Missing entries are informational in a partial folder. Keep a single result row per key and explicit totals.
 
 Count a pixel once if any RGBA channel differs, including RGB under zero alpha. Take the bounding box of the combined channel mask in upright pixels. [Pillow defaults to alpha-only bounding boxes](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.getbbox), which can hide RGB-only changes. Skip visual diff rendering for this proposal.
 
-**Rebuild.** Validate all supplied edits before publishing any page. Copy each base page at its original dimensions. Rotate replacements back and [paste without a mask](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.paste). This replaces transparent and translucent pixels directly. No clearing pass or compositing is needed. Preserve all other pixels, including gutters. Output every page at its original relative path under the new root.
+**Rebuild.** Match the supplied files against the full atlas mapping, even when only one file is present. Require at least one matching PNG. Reject unknown, unreadable, ambiguous or wrong-sized replacements before publishing any page. A missing sprite file means keep the original pixels. A missing source page is still an error.
+
+Copy each base page at its original dimensions. Rotate replacements back and [paste without a mask](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.paste). This replaces transparent and translucent pixels directly. No clearing pass or compositing is needed. Preserve all other pixels, including gutters. Output every page at its original relative path under the new root.
+
+Report replaced, supplied but unchanged, and omitted counts in both CLI and GUI. For a single changed `common_broadcast_banner.png` in `AtlasCommon`, expect 1 replaced, 0 supplied unchanged and 627 omitted. An all-identical selection remains a valid round-trip.
 
 Skip pixel-identical replacements. If a changed rectangle shares pixels with another region, stop with the affected keys before writing. This conservative rule covers aliases and partial overlap without an edit conflict resolver. Unmodified round-trips still work.
 
@@ -146,11 +150,12 @@ This sketch illustrates placement only. Switch the middle controls by mode. Comp
 | Gate | Evidence required before promotion |
 |---|---|
 | A — fixtures | Offline tests for both JSON forms, explicit wrapper, nullable dimensions, prefixed and ambiguous pages, legacy and compact Spine, multiple pages, indexed names, every rotation, offsets and the independent six-pixel example. |
-| A — pixels | Full decoded RGBA equality on unchanged pages. Verify changed corners, semitransparent and fully transparent replacements, RGB-only and alpha-only diffs, simultaneous geometry changes, gutters and untouched pages. Check the chosen missing-file rule and restored folder rejection. |
+| A — pixels | Full decoded RGBA equality on unchanged pages. Verify changed corners, semitransparent and fully transparent replacements, RGB-only and alpha-only diffs, simultaneous geometry changes, gutters and untouched pages. Check restored folder rejection. |
+| A — partial folders | Supply only one changed sprite, including a rotated frame on page two. Verify every pixel outside its footprint, all page dimensions and the result counts. Try a valid edit alongside a wrong-sized PNG and expect no output. Cover empty folders, unknown PNGs and missing source pages. |
 | A — failures | Malformed, out-of-bounds, oversized, unsafe and overlapping inputs, conflicting paths, existing destinations, cancellation and injected write failure. Verify input hashes, closed handles, honest partial-output diagnostics and repeatability in a new directory. |
 | A — CLI | Exercise both launcher and direct CLI, equals syntax, missing dependencies, invalid combinations, JSON stdout and exit codes. Verify settings and network isolation. Run existing bundle JSON, path and extraction regressions. |
 | B — native Windows | Measure full application at 980 × 680 with Tk scaling 2.0. Check main headers, both Converter panels, every mode, long paths, keyboard traversal, scrolling, Run and Cancel. [Settings’ 956 × 331 shell simulation](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_settings_tab.py#L100-L142) is a useful stress case before inner trim. Scope [Converter test lookup](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/blob/939f8ca4/tests/test_local_converter_tab.py#L31-L45) to the original child. Exercise double submit, cancellation, error recovery, close and late callbacks. |
-| Real files | With local derivatives only, check the reference pair above and any explicitly identified Spine pair. Name exact files and outcomes. Keep unrun cases unverified. No private asset commits or broad downloads. |
+| Real files | With local derivatives only, check the one-banner example on a disposable copy of the reference pair above. Check any explicitly identified Spine pair separately. Name exact files and outcomes. Keep unrun cases unverified. No private asset commits or broad downloads. |
 
 Proposed test homes are `tests/test_atlas_utility.py`, `tests/test_atlas_cli.py` and `tests/test_atlas_tab.py`. Keep GUI checks in B.
 
