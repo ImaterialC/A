@@ -25,3 +25,9 @@ Continue in the worktree above. Preserve the implementation and unrelated local 
 If a real error occurs or mandatory verification is incomplete, stop publication of source changes at the current stage, retain evidence and report the blocker. With clean results, commit the implementation, tests and scoped chores, push the branch and open PR 2 against main. Check required CI on the actual PR head. Merge only after clean verification and satisfied branch rules. Verify main and the automated patch bump. Preserve version.py and the bump ledger for automation.
 
 Clean only disposable artifacts created for this job. Remove the feature worktree and branch after confirmed merge and a clean worktree check. Publish one verification report under ImaterialC/A Quria/Reports with all errors, PR and merge evidence, CI, version and cleanup results. Return both URLs.
+
+## NTFS repair follow-up
+
+- **Changes** — In `src/quria/core/jp_sync.py`, retained the tester's `_stat_signature()` fix for both explicit repair and corrupt new output. Reading the PNG advanced `st_atime`, causing the original full-stat comparison to reject the same file. The typed signature uses mode, inode, device, size, mtime_ns and ctime_ns. `_extract()` now checks again after decoding the destination immediately before replacement.
+- **Test Focus** — The tester reported exit 1 before the fix and exit 0 with a valid repaired PNG after excluding access time on disposable Windows data. Repeat on the final revision. Simulate atime-only changes on both reads and real edits during extraction and final validation. Confirm edits survive, healthy files stay intact and access errors prevent replacement.
+- **Remaining Chores** — Python 3.12 AST check passed. Resume disposable verification and add deterministic regression coverage for both repair paths. Record the original failure and retest outcome in the verification report. Keep live game outside scope.
