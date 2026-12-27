@@ -70,4 +70,41 @@ Traceback (most recent call last):
 AssertionError: Found 30 .pyc files: [PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/undo_journal.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/logger.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/subtitle_doc.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/workspace.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/script_codec.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/ruler_tiers.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/search_engine.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/font_manager.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/subtitle_codec.cpython-312.pyc'), PosixPath('/home/runner/work/Misora-Editor/Misora-Editor/core/__pycache__/bundle_io.cpython-312.pyc')]
 ```
 
-The local working copy, two commits, pushed branch and hosted evidence are preserved. Per the release mismatch rule, no further code changes, CI rerun, merge, or branch/worktree cleanup was attempted.
+That status recorded the original Step E failure before the follow-up remediation below.
+## Bytecode-leak remediation rerun — stopped before merge
+
+**Candidate:** `release/v160-audit-remediation` at `3bd9a0fde53907d7763b6c42da9f3f03c0f6fa09`. This commit changes only `tests/test_lipsync_others_io.py` and `.github/workflows/ci-headless.yml`: the Rule 22 child interpreter now uses `-B`, and Step D sets `PYTHONDONTWRITEBYTECODE: "1"`. Exact commit: https://github.com/ImaterialC/Misora-Editor/commit/3bd9a0fde53907d7763b6c42da9f3f03c0f6fa09
+
+**Local core gate (Windows / Python 3.12): PASSED.** With `PYTHONDONTWRITEBYTECODE` unset, `py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_lipsync_others_io` ran 27 tests (24 passed, 3 skipped), then found 0 `.pyc` files. With the variable set to `1`, Steps A–E passed: 271 tracked Python files compiled in memory; hygiene passed; N-4 `CHECK PASS`; all 46 registered suites ran 620 tests (614 passed, 6 skipped, 0 failures, 0 errors); Step E found 0 `.pyc` files. `git diff --check` passed.
+
+**Supplemental live-Tk run: FAILED; merge stop condition reached.** The attempted command was `py -3.12 -B -W error::SyntaxWarning -m unittest -v tests.test_pa05a_live_tk tests.test_pa04_live_tk tests.test_pa03_live_tk tests.test_pa02b_live_tk tests.test_pa02a_live_tk tests.test_v15_track4_live_tk tests.test_v15_track5_live_tk`. It ran 39 tests: 36 passed, 1 skipped, 2 failed. The previously recorded seven-suite `50/50` result above is historical pre-change evidence and is not the result of this supplemental run.
+
+Exact failures:
+
+```text
+FAIL: test_03_edit_ribbon_toggle_narrow_collapse_and_row_height_hierarchy (tests.test_pa02b_live_tk.TestPA02bLiveTk.test_03_edit_ribbon_toggle_narrow_collapse_and_row_height_hierarchy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Misora-Editor-v160\tests\test_pa02b_live_tk.py", line 455, in test_03_edit_ribbon_toggle_narrow_collapse_and_row_height_hierarchy
+    self.assertGreaterEqual(app.btn_dual_view.winfo_width(), app.btn_dual_view.winfo_reqwidth())
+AssertionError: 19 not greater than or equal to 61
+
+======================================================================
+FAIL: test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor (tests.test_v15_track5_live_tk.Track5LiveTk.test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\Misora-Editor-v160\tests\test_v15_track5_live_tk.py", line 240, in test_aud13_shift_click_checkbox_then_shift_down_uses_selection_cursor
+    self.assertEqual((self.pointer(), app._selected_boxes), (0, {0, 1, 2}))
+AssertionError: Tuples differ: (0, set()) != (0, {0, 1, 2})
+
+First differing element 1:
+set()
+{0, 1, 2}
+
+- (0, set())
++ (0, {0, 1, 2})
+```
+
+**Hosted CI on exact head `3bd9a0fde53907d7763b6c42da9f3f03c0f6fa09`: PASSED.** Ubuntu and Windows headless checks and `publish / publish` all completed successfully. Job URLs: [Ubuntu](https://github.com/ImaterialC/Misora-Editor/actions/runs/52189409326/job/161385334183), [Windows](https://github.com/ImaterialC/Misora-Editor/actions/runs/52189409326/job/161385334372), and [publish](https://github.com/ImaterialC/Misora-Editor/actions/runs/52189409676/job/161385334874).
+
+Per the mismatch rule, PR #81 was not merged. No release worktree or branch was removed. `D:\Misora-Editor` was left untouched. The pushed release branch and temporary worktree remain available for follow-up; `origin/main` merge SHA and cleanup status are not applicable.
