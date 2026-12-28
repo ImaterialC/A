@@ -1,0 +1,18 @@
+basic before top True nested True
+basic reset top True nested True
+basic undo top True nested True
+graphics before top True nested True
+graphics reset top True nested True
+graphics undo top True nested True
+debug before top True nested True
+debug reset top True nested True
+debug undo top True nested True
+story before top True nested True
+story reset top True nested True
+story undo top True nested True
+appearance before top True nested True
+appearance reset top True nested True
+appearance undo top True nested True
+manual module off False
+manual module on True
+Original config restored byte-for-byte: True

@@ -1,0 +1,574 @@
+[2026-12-29 04:23:50] [INFO] === Project Eris Runtime Started (v0.1.0) ===
+[2026-12-29 04:23:50] [INFO] [Config] Loaded '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json' (fps_unlock=1, target_fps=60, log_level=debug, dump_missing=1, allow_legacy_fonts=0)
+[2026-12-29 04:23:50] [INFO] [Boot] Storage initialized via 'jni-static-fields' at '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris'.
+[2026-12-29 04:23:50] [INFO] [Pack] Loaded 'PriconneRe-TL (English)' (lang=en, version=2026.12.28+89f94f1, author=ImaterialC / PriconneRe-TL Team, commit=89f94f17f387b5aafa69801909caef812f49bd88, min_runtime=0.1.0)
+[2026-12-29 04:23:50] [INFO] [Store] Loaded 744 master table hash overlays.
+[2026-12-29 04:23:51] [INFO] [Boot] Detected libil2cpp.so @ 0x70b54046c9a1.
+[2026-12-29 04:23:51] [INFO] [Hook] Initialized Dobby backend (pinned 0c29f641).
+[2026-12-29 04:23:51] [INFO] [Hook] Installed 'il2cpp_init' @ 0x40002712a848.
+[2026-12-29 04:23:52] [INFO] [Store] Indexed 2363 stories from stories/index.json (lazy).
+[2026-12-29 04:23:52] [INFO] [TextSettings] Loaded 430 rules from '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/translations/text_settings.json' (global=1).
+[2026-12-29 04:23:52] [INFO] [Boot] Hook_il2cpp_init(IL2CPP Root Domain)
+[2026-12-29 04:23:52] [INFO] [BundleIndex] Indexed 3817 keys (bundles=347, movies=0, audio=0).
+[2026-12-29 04:23:52] [INFO] [Store] Pack ready: master=176170, const_text=5508, ui_paths=67889, story_dict=192290, stories_indexed=2363, bundles=3817
+[2026-12-29 04:23:52] [WARN] [Il2CppApi] Missing optional symbol: il2cpp_method_get_pointer
+[2026-12-29 04:23:52] [INFO] [Il2CppApi] Using MethodInfo::methodPointer (offset 0x00) fallback for il2cpp_method_get_pointer.
+[2026-12-29 04:23:52] [INFO] [Il2CppApi] Summary: 45/46 resolved (required_missing=0).
+[2026-12-29 04:23:52] [INFO] [330] static System.String Application.get_unityVersion() 0x40002c6e43e8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.Int32 Time.get_frameCount() 0x40002c7162d8 offset0 resolved only
+[2026-12-29 04:23:52] [DEBUG] [Meta] UnityEngine.Object.m_CachedPtr -> 0x10
+[2026-12-29 04:23:52] [DEBUG] [Meta] UIWidget.mWidth -> 0xac
+[2026-12-29 04:23:52] [DEBUG] [Meta] UIWidget.mHeight -> 0xb0
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mText -> 0x1a0
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mFontSize -> 0x1a8
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mAlignment -> 0x1b0
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mMaxLineCount -> 0x1b8
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mOverflow -> 0x1dc
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mSpacingX -> 0x20c
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mSpacingY -> 0x210
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mOverflowEllipsis -> 0x220
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mTrueTypeFont -> 0x190
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mFont -> 0x198
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mMaterial -> 0x1e0
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mIsRuby -> 0x221
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mIsDot -> 0x22c
+[2026-12-29 04:23:52] [DEBUG] [Meta] UILabel.mShouldBeProcessed -> 0x25c
+[2026-12-29 04:23:52] [DEBUG] [Meta] UIFont.mDynamicFont -> 0x58
+[2026-12-29 04:23:52] [DEBUG] [Meta] UIFont.mDynamicFontSize -> 0x60
+[2026-12-29 04:23:52] [DEBUG] [Meta] CustomUILabel.strTextId -> 0x288
+[2026-12-29 04:23:52] [DEBUG] [Meta] CustomUILabel.curTextId -> 0x294
+[2026-12-29 04:23:52] [DEBUG] [Meta] CustomUILabel.isInit -> 0x298
+[2026-12-29 04:23:52] [DEBUG] [Meta] CustomUILabel.mTrueTypeFont -> 0x190
+[2026-12-29 04:23:52] [WARN] [Meta] Unresolved optional field: CustomUILabel.mDynamicFont (affected sub-feature degraded)
+[2026-12-29 04:23:52] [DEBUG] [Meta] PartsEquipmentDetail.alertTable -> 0x80
+[2026-12-29 04:23:52] [INFO] [330] field System.Collections.Generic.List<Elements.CommandStruct> storyCommandList +176
+[2026-12-29 04:23:52] [INFO] [330] field Elements.StoryScene <StoryScene>k__BackingField +408
+[2026-12-29 04:23:52] [INFO] [330] field System.Int32 <PlayStoryId>k__BackingField +772
+[2026-12-29 04:23:52] [INFO] [330] field Elements.StoryManager storyManager +48
+[2026-12-29 04:23:52] [INFO] [330] field Elements.TutorialStoryManager tutorialStoryManager +56
+[2026-12-29 04:23:52] [INFO] [330] field Elements.CustomUILabel textLabel +72
+[2026-12-29 04:23:52] [INFO] [330] field Elements.CustomUILabel nameLabel +80
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryCommandPrint.NameText -> 0x78
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryCommandPrint.Text -> 0x80
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryCommandPrint.newNameStr -> 0x88
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryCommandPrint.newTextStr -> 0x90
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryLogInfo.commandIndex -> 0x10
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryLogInfo.name -> 0x20
+[2026-12-29 04:23:52] [DEBUG] [Meta] StoryLogInfo.text -> 0x28
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISprite.mAtlas -> 0x1d0
+[2026-12-29 04:23:52] [DEBUG] [Meta] UIAtlas.material -> 0x20
+[2026-12-29 04:23:52] [DEBUG] [Meta] UIAtlas.mSprites -> 0x28
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.name -> 0x10
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.x -> 0x18
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.y -> 0x1c
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.width -> 0x20
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.height -> 0x24
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.borderLeft -> 0x28
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.borderRight -> 0x2c
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.borderTop -> 0x30
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.borderBottom -> 0x34
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.paddingLeft -> 0x38
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.paddingRight -> 0x3c
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.paddingTop -> 0x40
+[2026-12-29 04:23:52] [DEBUG] [Meta] UISpriteData.paddingBottom -> 0x44
+[2026-12-29 04:23:52] [INFO] [Meta] Resolved 47/48 metadata fields (storyCmd_stride=0, valid=0).
+[2026-12-29 04:23:52] [INFO] [DB] Loaded 1744 MasterDB table hash mappings.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Query._Setup' @ 0x40002c2ed36c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Query..ctor' @ 0x40002c2ed284.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.PreparedQuery..ctor' @ 0x40002c2ed334.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Connection.Query' @ 0x40002c2ed20c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Connection.PreparedQuery' @ 0x40002c2ed2bc.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.PreparedQuery.BindInt' @ 0x40002c2ed9e8.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.PreparedQuery.Reset' @ 0x40002c2edc44.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Query.Step' @ 0x40002c2ed4f4.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Query.Dispose' @ 0x40002c2ed46c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Connection.Open' @ 0x40002c2ec5b8.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Sqlite3Plugin.Query.GetText' @ 0x40002c2ed5d8.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UIFont.get_dynamicFont' @ 0x400029adc0f0.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UILabel.ProcessText(bool,bool)' @ 0x400029ae316c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UILabel.set_text' @ 0x400029ae1fd4.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UILabel.OnDisable' @ 0x400029ae2aa4.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UIPanel.LateUpdate' @ 0x400029aea70c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'CustomUILabel.set_text' @ 0x40002a50aed8.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UnityEngine.UI.Text.set_text' @ 0x40002c9c0d58.
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.String,System.Object) 0x40002c3276a4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.String,System.Object,System.Object) 0x40002c331898 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.String,System.Object,System.Object,System.Object) 0x40002c3318dc offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.String,System.Object[]) 0x40002c331920 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object) 0x40002c3319c8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object,System.Object) 0x40002c331a1c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object,System.Object,System.Object) 0x40002c331a74 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object[]) 0x40002c331ad0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String ConstText.Name(Elements.eTextId) 0x400028397f88 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ConstText.Name' @ 0x400028397f88.
+[2026-12-29 04:23:52] [INFO] [330] static System.String ConstText.Format(Elements.eTextId,System.Object[]) 0x400028398130 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ConstText.Format' @ 0x400028398130.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'CustomUILabel.SetText(string,object[])' @ 0x40002a50b284.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ExtensionMethods.SetActiveWithCheck(GO)' @ 0x40002a46af8c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ExtensionMethods.SetActiveWithCheck(Mono)' @ 0x40002a46b04c.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'PartsEquipmentDetail.setInfoStatusAndUI' @ 0x400027bc57d4.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'PartsEquipmentDetail.setAlert' @ 0x400027bc73a8.
+[2026-12-29 04:23:52] [INFO] [330] instance Elements.StoryScene StoryManager.get_StoryScene() 0x400027ab25e4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Int32 StoryScene.get_PlayStoryId() 0x400027bb7668 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] field System.Collections.Generic.List<Elements.CommandStruct> storyCommandList +176
+[2026-12-29 04:23:52] [INFO] [330] field System.Int32 index +32
+[2026-12-29 04:23:52] [INFO] [330] field System.String[] args +24
+[2026-12-29 04:23:52] [INFO] [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryAndLipsyncDataMain(System.Int32) 0x40002b3bf194 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'loadStoryAndLipsyncDataMain' @ 0x40002b3bf194.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryDataImmidately(System.Int32) 0x40002b3bf2f8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'loadStoryDataImmidately' @ 0x40002b3bf2f8.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManager.ExitStory() 0x400027ab47d8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManagerBase`1.ExitStory() 0x40002b3c2108 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ExitStory' @ 0x400027ab47d8.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManager.StartStory() 0x400027ab3330 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManagerBase`1.StartStory() 0x40002b3c2040 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'StartStory' @ 0x400027ab3330.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryAndLipsyncDataMain(System.Int32) 0x40002b3bf194 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryDataImmidately(System.Int32) 0x40002b3bf2f8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void TutorialStoryManager.ExitStory() 0x400027baee30 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManagerBase`1.ExitStory() 0x40002b3c2108 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ExitStory' @ 0x400027baee30.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void TutorialStoryManager.StartStory() 0x400027badd20 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManagerBase`1.StartStory() 0x40002b3c2040 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'StartStory' @ 0x400027badd20.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandPrint.SetCommandParam() 0x4000279cd09c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandBase.SetCommandParam() 0x4000278d98f0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'SetCommandParam' @ 0x4000279cd09c.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandPrint.ExecCommand() 0x4000279cd25c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandBase.ExecCommand() 0x4000278d83e8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ExecCommand' @ 0x4000279cd25c.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandPrint.TutorialExecCommand() 0x4000279ce0b8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandBase.TutorialExecCommand() 0x4000278d978c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'TutorialExecCommand' @ 0x4000279ce0b8.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandPrint.setPrintText(EventDelegate.Callback) 0x4000279cd3e0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'setPrintText' @ 0x4000279cd3e0.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryChoiceController.OpenChoiceButton(System.String,System.Int32,System.Int32,System.Boolean,System.Int32) 0x4000278039a0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'OpenChoiceButton' @ 0x4000278039a0.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryLogContainer.SetupLogData(Elements.StoryLogInfo,System.Int32,System.Action,System.Action<System.Int32>,System.Boolean,System.Int32) 0x400027bb3350 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryScene.updateAutoPlayStory() 0x400027bb7950 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'updateAutoPlayStory' @ 0x400027bb7950.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryScene.onClickNextCommand(System.Boolean) 0x400027bb9720 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'onClickNextCommand' @ 0x400027bb9720.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandPrint.FinishTypeWrite(System.Boolean) 0x4000279cdde8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'FinishTypeWrite' @ 0x4000279cdde8.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandVo.OnPlayEnd() 0x400027aa6c4c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'OnPlayEnd' @ 0x400027aa6c4c.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryCommandPrint.IsTypeWriting() 0x4000279cdab4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryScene.get_IsAutoPlay() 0x400027bb7678 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryManager.IsWaitTouchFeedPage() 0x400027abb4a4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryManagerBase`1.IsEnableFeedPage() 0x40002b3c2948 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryManagerBase`1.get_IsExecutionFastForwardMode() 0x40002b3be30c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryManagerBase`1.get_IsVoicePage() 0x40002b3be21c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryManagerBase`1.get_NoVoice() 0x40002b3be1cc offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryManagerBase`1.IsVoicePlay() 0x40002b3c1f8c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance Elements.StoryMenu StoryScene.get_MenuBar() 0x400027bb7688 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean StoryMenu.get_IsOpen() 0x400027bb4c1c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.Int32 Time.get_frameCount() 0x40002c7162d8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] field System.String mText +416
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManager.SkipStory() 0x400027ab48bc offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryManagerBase`1.SkipStory() 0x40002b3c260c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'SkipStory' @ 0x400027ab48bc.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void PartsDialogStoryLog.StartShow() 0x400027574a18 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void PartsDialogAbstract.StartShow() 0x4000273d4828 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'StartShow' @ 0x400027574a18.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void PartsDialogStoryLog.StartHide() 0x400027574c7c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void PartsDialogAbstract.StartHide() 0x4000273d4830 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'StartHide' @ 0x400027574c7c.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryScene.Update() 0x400027bb7918 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Update' @ 0x400027bb7918.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void StoryCommandPrint.OnCompleteTypewrite() 0x4000279cd750 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'OnCompleteTypewrite' @ 0x4000279cd750.
+[2026-12-29 04:23:52] [INFO] [Modules] mod_story_instant_auto enabled=1 reveal=1 timer=1 base=450 per_char=40 min=1000 max=12000 pad=300 timeout=64163
+[2026-12-29 04:23:52] [INFO] [Texture] Indexed replacements: atlas_png=1, atlas_json=1, tex2d_png=78, legacy=80.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UISprite.set_atlas' @ 0x40002a2741c0.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UISprite.get_material' @ 0x40002a274138.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UITexture.set_mainTexture' @ 0x40002a277e24.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'UITexture.get_mainTexture' @ 0x40002a277d68.
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Material.set_mainTexture' @ 0x40002c6f72ac.
+[2026-12-29 04:23:52] [WARN] [Story] 0 Android bundles under /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/translations: missing or unsafe story_bundles/android/
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteLocalDatahashByList(System.Collections.Generic.List<System.String>) 0x40002a1173e0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteLocalDatahashAsset(System.String) 0x40002a117524 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteLocalDatahashKey(System.String) 0x40002a1175cc offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteLocalDatahashByPrefix(System.String) 0x40002a11768c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteAllLocalDatahash() 0x40002a117740 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteAllAssetFile() 0x40002a116900 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteTempAssetAll(System.Collections.Generic.List<System.String>) 0x40002a11b3b0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteAllManifestFileMemoryAndFile() 0x40002a11b70c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteAssetFileAndLocalDatahashByList(System.Collections.Generic.List<System.String>) 0x40002a11b6e4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteAssetFileAndLocalDatahash(System.String) 0x40002a11bb94 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteFileByAssetNameByList(System.Collections.Generic.List<System.String>) 0x40002a11ba5c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteFileByAssetName(System.String) 0x40002a11bbd4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.Void AssetManager.DeleteFile(System.String) 0x40002a11bbf4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteFileByAssetNameByList(System.Collections.Generic.List<System.String>) 0x40002a11ba5c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteFileByAssetName(System.String) 0x40002a11bbd4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.Void AssetManager.DeleteFile(System.String) 0x40002a11bbf4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.Void AssetManager.DeleteFile(System.String) 0x40002a11bbf4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'DeleteFile' @ 0x40002a11bbf4.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteFileByAssetName(System.String) 0x40002a11bbd4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'DeleteFileByAssetName' @ 0x40002a11bbd4.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Void AssetManager.DeleteFileByAssetNameByList(System.Collections.Generic.List<System.String>) 0x40002a11ba5c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'DeleteFileByAssetNameByList' @ 0x40002a11ba5c.
+[2026-12-29 04:23:52] [INFO] [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117df0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117f4c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'BuildCache/4' @ 0x40002a117df0.
+[2026-12-29 04:23:52] [INFO] [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117df0 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117f4c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'BuildCache/5' @ 0x40002a117f4c.
+[2026-12-29 04:23:52] [INFO] [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String) 0x40002a117ddc offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String,System.String) 0x40002a117f34 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Prein/1' @ 0x40002a117ddc.
+[2026-12-29 04:23:52] [INFO] [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String) 0x40002a117ddc offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String,System.String) 0x40002a117f34 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Prein/2' @ 0x40002a117f34.
+[2026-12-29 04:23:52] [INFO] [330] static System.String AssetManager.AssetNameToCryptAtRelease(System.String) 0x40002a118098 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'AssetNameToCryptAtRelease' @ 0x40002a118098.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean AssetManager.AssetFileExists(System.String) 0x40002a117fb4 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'AssetFileExists' @ 0x40002a117fb4.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Boolean AssetManager.PreinAssetFileExists(System.String) 0x40002a118090 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'PreinAssetFileExists' @ 0x40002a118090.
+[2026-12-29 04:23:52] [INFO] [330] instance System.Collections.Generic.List<Elements.CommandStruct> Parser.ConvertBinaryToCommandList(System.Byte[]) 0x400027aae374 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Parser.ConvertBinaryToCommandList' @ 0x400027aae374.
+[2026-12-29 04:23:52] [INFO] [330] static System.IntPtr AssetBundleCreateRequest.get_assetBundle_Injected(System.IntPtr) 0x40002c6dd650 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] instance UnityEngine.AssetBundle AssetBundleCreateRequest.get_assetBundle() 0x40002c6dd5c8 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'Request.get_assetBundle' @ 0x40002c6dd5c8.
+[2026-12-29 04:23:52] [INFO] [330] static System.IntPtr AssetBundle.LoadFromFile_Internal_Injected(UnityEngine.Bindings.ManagedSpanWrapper&,System.UInt32,System.UInt64) 0x40002c6dcf2c offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] AssetBundle.LoadFromFileAsync_Internal_Injected absent
+[2026-12-29 04:23:52] [INFO] [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile_Internal(System.String,System.UInt32,System.UInt64) 0x40002c6dcd20 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'LoadFromFile_Internal' @ 0x40002c6dcd20.
+[2026-12-29 04:23:52] [INFO] [330] AssetBundle.LoadFromFileAsync_Internal absent
+[2026-12-29 04:23:52] [INFO] [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'LoadFromFile/1' @ 0x40002c6dcf80.
+[2026-12-29 04:23:52] [INFO] [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+[2026-12-29 04:23:52] [INFO] [330] AssetBundle.LoadFromFileAsync absent
+[2026-12-29 04:23:52] [INFO] [330] AssetBundle.LoadFromFileAsync absent
+[2026-12-29 04:23:52] [INFO] [330] AssetBundle.LoadFromFileAsync absent
+[2026-12-29 04:23:52] [INFO] [330] guarded delete routes 3/3 parser=1 sync opt-in=1 async observe only
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'CriWare.CriManaMovieMaterial.set_moviePath' @ 0x40002a2207a0.
+[2026-12-29 04:23:52] [WARN] [Hook] Skipped 'CriMana.Player.SetFile': null address (target=0x0, detour=0x4000208c4e98).
+[2026-12-29 04:23:52] [INFO] [Graphics] Resolved Application::targetFrameRate icalls (no inline hook).
+[2026-12-29 04:23:52] [INFO] [Hook] Installed 'ViewManager.ChangeView' @ 0x40002a234ca8.
+[2026-12-29 04:23:52] [INFO] [Graphics] Applied targetFrameRate=60 (fps_unlock=1).
+[2026-12-29 04:23:52] [INFO] [Boot] Runtime ready (backend=Dobby, hooks=67).
+[2026-12-29 04:23:54] [INFO] [330] Unity version 6000.0.75f1
+[2026-12-29 04:23:55] [INFO] [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+[2026-12-29 04:23:55] [INFO] [Font] No compatible custom font AssetBundles loaded.
+[2026-12-29 04:24:02] [INFO] [330] #1 observed BuildAssetLocalCachePath/4 count=1 owner=0x0
+[2026-12-29 04:24:02] [INFO] [330] #2 observed BuildAssetLocalCachePath/5 count=1 owner=0x0
+[2026-12-29 04:24:03] [DEBUG] [Texture] Loaded custom Texture2D 'AtlasTitle' (136754 bytes).
+[2026-12-29 04:24:03] [INFO] [330] #3 observed AssetFileExists count=1 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:03] [INFO] [330] #4 observed BuildAssetLocalCachePath/4 count=2 owner=0x0
+[2026-12-29 04:24:03] [INFO] [330] #5 observed BuildAssetLocalCachePath/5 count=2 owner=0x0
+[2026-12-29 04:24:03] [INFO] [330] #6 observed BuildAssetLocalCachePathPreinSupported/2 count=1 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:03] [INFO] [330] #7 observed BuildAssetLocalCachePath/5 count=3 owner=0x0
+[2026-12-29 04:24:03] [INFO] [330] #8 observed BuildAssetLocalCachePathPreinSupported/2 count=2 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:03] [INFO] [330] #9 observed BuildAssetLocalCachePath/5 count=4 owner=0x0
+[2026-12-29 04:24:03] [INFO] [330] #10 observed BuildAssetLocalCachePathPreinSupported/2 count=3 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:03] [INFO] [330] #11 observed BuildAssetLocalCachePath/5 count=5 owner=0x0
+[2026-12-29 04:24:03] [INFO] [330] #12 observed BuildAssetLocalCachePathPreinSupported/2 count=4 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:03] [INFO] [330] #13 observed BuildAssetLocalCachePath/5 count=6 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #14 observed BuildAssetLocalCachePath/4 count=3 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #15 observed BuildAssetLocalCachePath/5 count=7 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #16 observed BuildAssetLocalCachePath/4 count=4 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #17 observed BuildAssetLocalCachePath/5 count=8 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #18 observed AssetFileExists count=2 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:17] [INFO] [330] #19 observed BuildAssetLocalCachePath/4 count=5 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #20 observed BuildAssetLocalCachePath/5 count=9 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #21 observed BuildAssetLocalCachePath/4 count=6 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #22 observed BuildAssetLocalCachePath/5 count=10 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #23 observed BuildAssetLocalCachePath/4 count=7 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #24 observed BuildAssetLocalCachePath/5 count=11 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #25 observed BuildAssetLocalCachePath/4 count=8 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #26 observed BuildAssetLocalCachePath/5 count=12 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #27 observed BuildAssetLocalCachePath/4 count=9 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #28 observed BuildAssetLocalCachePath/5 count=13 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #29 observed BuildAssetLocalCachePath/4 count=10 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #30 observed BuildAssetLocalCachePath/5 count=14 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #31 observed BuildAssetLocalCachePath/4 count=11 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #32 observed BuildAssetLocalCachePath/5 count=15 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #33 observed BuildAssetLocalCachePath/4 count=12 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #34 observed BuildAssetLocalCachePath/5 count=16 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #35 observed BuildAssetLocalCachePath/4 count=13 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #37 observed BuildAssetLocalCachePath/4 count=14 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #39 observed BuildAssetLocalCachePath/4 count=15 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #41 observed BuildAssetLocalCachePath/4 count=16 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #66 observed BuildAssetLocalCachePath/5 count=32 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #73 observed BuildAssetLocalCachePath/4 count=32 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #127 observed BuildAssetLocalCachePathPreinSupported/1 count=1 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:17] [INFO] [330] #130 observed LoadFromFile/1 count=1 owner=0x0
+[2026-12-29 04:24:17] [INFO] [330] #131 observed LoadFromFile_Internal count=1 owner=0x0
+[2026-12-29 04:24:18] [INFO] [330] #133 observed BuildAssetLocalCachePath/5 count=64 owner=0x0
+[2026-12-29 04:24:19] [DEBUG] [DB] Opening SQLite DB: manifest/master.mdb
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_c85d805fb74f59b335d05404d73561acafc99c9e37e05ec8047bfac366fd7e2b
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_01865ef2a79b873a229cff3c39b5c80603c0bff4911e852191183aa9bce45673
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_e16e53e87bd4679b50004aaf907a47ef640f35bde1e6594a3d794cb785b253a1
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_2946af9bd5c7a1e80e6a317503ae9ca56f1e5e518f3c03ddbd65312cfbe82426
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_cb2782a76b5f7837f536f0a611dc163b9c543d817191d5026d8ce04c8032c65a
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_9bb4954c0b163f96586f0bda70d3e9d8682db32fd2d0e2d4a628ba4987a2426e
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_3ab6e282b57bcd2eb141f77d3f07329cbcea108393d7db6e48dc793e7636d5df
+[2026-12-29 04:24:20] [WARN] Unmapped MasterDB table v1_800ece8ff49dcca5885e77c1306e735d2131cfaf216211e020f91c8ee901040c
+[2026-12-29 04:24:21] [INFO] [330] #136 observed BuildAssetLocalCachePathPreinSupported/1 count=2 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:21] [INFO] [330] #139 observed LoadFromFile/1 count=2 owner=0x0
+[2026-12-29 04:24:21] [INFO] [330] #140 observed LoadFromFile_Internal count=2 owner=0x0
+[2026-12-29 04:24:21] [INFO] [330] #141 observed BuildAssetLocalCachePathPreinSupported/1 count=3 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:21] [INFO] [330] #144 observed LoadFromFile/1 count=3 owner=0x0
+[2026-12-29 04:24:21] [INFO] [330] #145 observed LoadFromFile_Internal count=3 owner=0x0
+[2026-12-29 04:24:21] [INFO] [330] #146 observed BuildAssetLocalCachePathPreinSupported/1 count=4 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:21] [INFO] [330] #147 observed BuildAssetLocalCachePath/4 count=64 owner=0x0
+[2026-12-29 04:24:21] [INFO] [330] #149 observed LoadFromFile/1 count=4 owner=0x0
+[2026-12-29 04:24:21] [INFO] [330] #150 observed LoadFromFile_Internal count=4 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #151 observed BuildAssetLocalCachePathPreinSupported/1 count=5 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #154 observed LoadFromFile/1 count=5 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #155 observed LoadFromFile_Internal count=5 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #156 observed BuildAssetLocalCachePathPreinSupported/1 count=6 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #159 observed LoadFromFile/1 count=6 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #160 observed LoadFromFile_Internal count=6 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #161 observed BuildAssetLocalCachePathPreinSupported/1 count=7 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #164 observed LoadFromFile/1 count=7 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #165 observed LoadFromFile_Internal count=7 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #166 observed BuildAssetLocalCachePathPreinSupported/1 count=8 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #169 observed LoadFromFile/1 count=8 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #170 observed LoadFromFile_Internal count=8 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #171 observed BuildAssetLocalCachePathPreinSupported/1 count=9 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #174 observed LoadFromFile/1 count=9 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #175 observed LoadFromFile_Internal count=9 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #176 observed BuildAssetLocalCachePathPreinSupported/1 count=10 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #179 observed LoadFromFile/1 count=10 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #180 observed LoadFromFile_Internal count=10 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #181 observed BuildAssetLocalCachePathPreinSupported/1 count=11 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #184 observed LoadFromFile/1 count=11 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #185 observed LoadFromFile_Internal count=11 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #186 observed BuildAssetLocalCachePathPreinSupported/1 count=12 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #189 observed LoadFromFile/1 count=12 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #190 observed LoadFromFile_Internal count=12 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #191 observed BuildAssetLocalCachePathPreinSupported/1 count=13 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #194 observed LoadFromFile/1 count=13 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #195 observed LoadFromFile_Internal count=13 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #196 observed BuildAssetLocalCachePathPreinSupported/1 count=14 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #199 observed LoadFromFile/1 count=14 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #200 observed LoadFromFile_Internal count=14 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #201 observed BuildAssetLocalCachePathPreinSupported/1 count=15 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #204 observed LoadFromFile/1 count=15 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #205 observed LoadFromFile_Internal count=15 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #206 observed BuildAssetLocalCachePathPreinSupported/1 count=16 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:25] [INFO] [330] #209 observed LoadFromFile/1 count=16 owner=0x0
+[2026-12-29 04:24:25] [INFO] [330] #210 observed LoadFromFile_Internal count=16 owner=0x0
+[2026-12-29 04:24:26] [INFO] [330] #286 observed BuildAssetLocalCachePathPreinSupported/1 count=32 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:26] [INFO] [330] #289 observed LoadFromFile/1 count=32 owner=0x0
+[2026-12-29 04:24:26] [INFO] [330] #290 observed LoadFromFile_Internal count=32 owner=0x0
+[2026-12-29 04:24:26] [INFO] [330] #446 observed BuildAssetLocalCachePathPreinSupported/1 count=64 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:26] [INFO] [330] #448 observed BuildAssetLocalCachePath/5 count=128 owner=0x0
+[2026-12-29 04:24:26] [INFO] [330] #449 observed LoadFromFile/1 count=64 owner=0x0
+[2026-12-29 04:24:26] [INFO] [330] #450 observed LoadFromFile_Internal count=64 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #467 observed BuildAssetLocalCachePath/4 count=128 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #496 observed loadStoryAndLipsyncDataMain count=1 owner=0x70b530f05640
+[2026-12-29 04:24:27] [INFO] [330] #497 observed loadStoryDataImmidately count=1 owner=0x70b530f05640
+[2026-12-29 04:24:27] [INFO] [330] cache storydata_2000005.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/1b8b9d61c2ee4035d069c0ca8877a60e529a9e2f
+[2026-12-29 04:24:27] [INFO] [330] cache storydata_2000005.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/1b8b9d61c2ee4035d069c0ca8877a60e529a9e2f
+[2026-12-29 04:24:27] [INFO] [330] sync read storydata_2000005.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/1b8b9d61c2ee4035d069c0ca8877a60e529a9e2f
+[2026-12-29 04:24:27] [INFO] [330] #503 observed ConvertBinaryToCommandList count=1 owner=0x70b5311a6800
+[2026-12-29 04:24:27] [INFO] [330] parsed list=0x70b5311c5c30 script=a0f3a71f5f3e52a8ce25a5b320b1f528b707c494fc4f83ea1965c8d4ba042d62
+[2026-12-29 04:24:27] [INFO] [330] loaded manager=0x70b530f05640 id=2000005 list=0x70b5311c5c30
+[2026-12-29 04:24:27] [INFO] [330] inherited script id=2000005 manager=0x70b530f05640 list=0x70b5312174b0
+[2026-12-29 04:24:27] [INFO] [330] loaded manager=0x70b530f05640 id=2000005 list=0x70b5312174b0
+[2026-12-29 04:24:27] [INFO] [330] #509 observed updateAutoPlayStory count=1 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #510 observed PreinAssetFileExists count=1 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #511 observed PreinAssetFileExists count=2 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #512 observed PreinAssetFileExists count=3 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #513 observed PreinAssetFileExists count=4 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #514 observed PreinAssetFileExists count=5 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #515 observed PreinAssetFileExists count=6 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #516 observed PreinAssetFileExists count=7 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #517 observed PreinAssetFileExists count=8 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #518 observed updateAutoPlayStory count=2 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #519 observed updateAutoPlayStory count=3 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #520 observed updateAutoPlayStory count=4 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #521 observed updateAutoPlayStory count=5 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #522 observed updateAutoPlayStory count=6 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #523 observed updateAutoPlayStory count=7 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #524 observed updateAutoPlayStory count=8 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #525 observed updateAutoPlayStory count=9 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #759 observed BuildAssetLocalCachePath/5 count=256 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #766 observed BuildAssetLocalCachePath/4 count=256 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #1271 observed BuildAssetLocalCachePath/5 count=512 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #1278 observed BuildAssetLocalCachePath/4 count=512 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #2295 observed BuildAssetLocalCachePath/5 count=1024 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #2302 observed BuildAssetLocalCachePath/4 count=1024 owner=0x0
+[2026-12-29 04:24:27] [INFO] [330] #2574 observed updateAutoPlayStory count=10 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2575 observed updateAutoPlayStory count=11 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2576 observed updateAutoPlayStory count=12 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2577 observed updateAutoPlayStory count=13 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2578 observed updateAutoPlayStory count=14 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2579 observed updateAutoPlayStory count=15 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2580 observed updateAutoPlayStory count=16 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2596 observed updateAutoPlayStory count=32 owner=0x70b530e02000
+[2026-12-29 04:24:27] [INFO] [330] #2643 observed StartStory count=1 owner=0x70b530f05640
+[2026-12-29 04:24:27] [INFO] [330] field System.String Name +16
+[2026-12-29 04:24:27] [INFO] [330] field System.Collections.Generic.List<System.String> Args +24
+[2026-12-29 04:24:27] [INFO] [330] field Elements.CommandCategory Category +32
+[2026-12-29 04:24:27] [INFO] [330] field Elements.CommandNumber Number +36
+[2026-12-29 04:24:27] [INFO] [330] CommandStruct stride=24 alignment=8 enums=4/4
+[2026-12-29 04:24:27] [INFO] [Store] Lazily loaded story 2000005 (32 blocks).
+[2026-12-29 04:24:27] [WARN] [Story] rejected timeline 2000005, using dictionary only
+[2026-12-29 04:24:27] [INFO] [Story] session=1 id=2000005 list=0x70b5312174b0 aligned=0 pages=31 edits=0
+[2026-12-29 04:24:27] [INFO] [330] #2649 observed BuildAssetLocalCachePathPreinSupported/2 count=5 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #2651 observed BuildAssetLocalCachePathPreinSupported/2 count=6 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #2653 observed BuildAssetLocalCachePathPreinSupported/2 count=7 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:27] [INFO] [330] #2655 observed BuildAssetLocalCachePathPreinSupported/2 count=8 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:28] [INFO] [330] #2687 observed updateAutoPlayStory count=64 owner=0x70b530e02000
+[2026-12-29 04:24:28] [INFO] [330] #2716 observed BuildAssetLocalCachePathPreinSupported/2 count=9 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:28] [INFO] [330] #2718 observed BuildAssetLocalCachePathPreinSupported/2 count=10 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:29] [INFO] [330] #2781 observed SetCommandParam count=1 owner=0x70b5306c4370
+[2026-12-29 04:24:29] [INFO] [330] #2782 observed setPrintText count=1 owner=0x70b5306c4370
+[2026-12-29 04:24:29] [INFO] [330] #2783 observed FinishTypeWrite(true) count=1 owner=0x70b5306c4370
+[2026-12-29 04:24:29] [INFO] [330] #2784 observed OnCompleteTypewrite count=1 owner=0x70b5306c4370
+[2026-12-29 04:24:29] [DEBUG] [StoryAuto] completion page=1 count=1
+[2026-12-29 04:24:29] [DEBUG] [StoryAuto] revealed page=1 frame=1636
+[2026-12-29 04:24:29] [INFO] [330] #2797 observed updateAutoPlayStory count=128 owner=0x70b530e02000
+[2026-12-29 04:24:30] [INFO] [330] #2839 observed SetCommandParam count=2 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [INFO] [330] #2840 observed setPrintText count=2 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [INFO] [330] #2841 observed FinishTypeWrite(true) count=2 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [INFO] [330] #2842 observed OnCompleteTypewrite count=2 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [DEBUG] [StoryAuto] completion page=2 count=1
+[2026-12-29 04:24:30] [DEBUG] [StoryAuto] revealed page=2 frame=1682
+[2026-12-29 04:24:30] [INFO] [330] #2917 observed SetCommandParam count=3 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [INFO] [330] #2918 observed setPrintText count=3 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [INFO] [330] #2919 observed FinishTypeWrite(true) count=3 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [INFO] [330] #2920 observed OnCompleteTypewrite count=3 owner=0x70b5306c4370
+[2026-12-29 04:24:30] [DEBUG] [StoryAuto] completion page=3 count=1
+[2026-12-29 04:24:30] [DEBUG] [StoryAuto] revealed page=3 frame=1728
+[2026-12-29 04:24:31] [INFO] [330] #2979 observed updateAutoPlayStory count=256 owner=0x70b530e02000
+[2026-12-29 04:24:31] [INFO] [330] #2983 observed SetCommandParam count=4 owner=0x70b5306c4370
+[2026-12-29 04:24:31] [INFO] [330] #2984 observed setPrintText count=4 owner=0x70b5306c4370
+[2026-12-29 04:24:31] [INFO] [330] #2985 observed FinishTypeWrite(true) count=4 owner=0x70b5306c4370
+[2026-12-29 04:24:31] [INFO] [330] #2986 observed OnCompleteTypewrite count=4 owner=0x70b5306c4370
+[2026-12-29 04:24:31] [DEBUG] [StoryAuto] completion page=4 count=1
+[2026-12-29 04:24:31] [DEBUG] [StoryAuto] revealed page=4 frame=1774
+[2026-12-29 04:24:34] [INFO] [330] #3244 observed onClickNextCommand(false) count=1 owner=0x70b530e02000
+[2026-12-29 04:24:34] [INFO] [330] #3245 observed BuildAssetLocalCachePathPreinSupported/2 count=11 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:34] [INFO] [330] #3247 observed BuildAssetLocalCachePathPreinSupported/2 count=12 owner=0x70b7ea05cbb0
+[2026-12-29 04:24:34] [INFO] [330] #3249 observed StoryCommandVo.OnPlayEnd count=1 owner=0x70b530e960e0
+[2026-12-29 04:24:35] [INFO] [330] #3383 observed updateAutoPlayStory count=512 owner=0x70b530e02000
+[2026-12-29 04:24:36] [INFO] [330] #3472 observed SetCommandParam count=5 owner=0x70b5306c4370
+[2026-12-29 04:24:36] [INFO] [330] #3473 observed setPrintText count=5 owner=0x70b5306c4370
+[2026-12-29 04:24:36] [INFO] [330] #3474 observed FinishTypeWrite(true) count=5 owner=0x70b5306c4370
+[2026-12-29 04:24:36] [INFO] [330] #3475 observed OnCompleteTypewrite count=5 owner=0x70b5306c4370
+[2026-12-29 04:24:36] [DEBUG] [StoryAuto] completion page=5 count=1
+[2026-12-29 04:24:36] [DEBUG] [StoryAuto] revealed page=5 frame=2078
+[2026-12-29 04:24:37] [INFO] [330] #3539 observed SetCommandParam count=6 owner=0x70b5306c4370
+[2026-12-29 04:24:37] [INFO] [330] #3540 observed setPrintText count=6 owner=0x70b5306c4370
+[2026-12-29 04:24:37] [INFO] [330] #3541 observed OnCompleteTypewrite count=6 owner=0x70b5306c4370
+[2026-12-29 04:24:37] [DEBUG] [StoryAuto] completion page=6 count=1
+[2026-12-29 04:24:37] [INFO] [330] #3542 observed SetCommandParam count=7 owner=0x70b5306c4370
+[2026-12-29 04:24:37] [INFO] [330] #3543 observed setPrintText count=7 owner=0x70b5306c4370
+[2026-12-29 04:24:38] [INFO] [330] #3669 observed OnCompleteTypewrite count=7 owner=0x70b5306c4370
+[2026-12-29 04:24:38] [DEBUG] [StoryAuto] completion page=6 count=2
+[2026-12-29 04:24:38] [DEBUG] [StoryAuto] revealed page=6 frame=2167
+[2026-12-29 04:24:38] [INFO] [330] #3706 observed SetCommandParam count=8 owner=0x70b5306c4370
+[2026-12-29 04:24:38] [INFO] [330] #3707 observed setPrintText count=8 owner=0x70b5306c4370
+[2026-12-29 04:24:38] [INFO] [330] #3708 observed FinishTypeWrite(true) count=6 owner=0x70b5306c4370
+[2026-12-29 04:24:38] [INFO] [330] #3709 observed OnCompleteTypewrite count=8 owner=0x70b5306c4370
+[2026-12-29 04:24:38] [DEBUG] [StoryAuto] completion page=7 count=1
+[2026-12-29 04:24:38] [DEBUG] [StoryAuto] revealed page=7 frame=2196
+[2026-12-29 04:24:41] [INFO] [330] #3946 observed StoryCommandVo.OnPlayEnd count=2 owner=0x70b530e960e0
+[2026-12-29 04:24:44] [INFO] [330] #4229 observed updateAutoPlayStory count=1024 owner=0x70b530e02000
+[2026-12-29 04:25:01] [INFO] [330] #5353 observed updateAutoPlayStory count=2048 owner=0x70b530e02000
+[2026-12-29 04:25:13] [INFO] [330] #6048 observed onClickNextCommand(false) count=2 owner=0x70b530e02000
+[2026-12-29 04:25:13] [INFO] [330] #6049 observed SetCommandParam count=9 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [INFO] [330] #6050 observed setPrintText count=9 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [INFO] [330] #6051 observed FinishTypeWrite(true) count=7 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [INFO] [330] #6052 observed OnCompleteTypewrite count=9 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [DEBUG] [StoryAuto] completion page=8 count=1
+[2026-12-29 04:25:13] [DEBUG] [StoryAuto] revealed page=8 frame=4258
+[2026-12-29 04:25:13] [INFO] [330] #6071 observed SetCommandParam count=10 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [INFO] [330] #6072 observed setPrintText count=10 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [INFO] [330] #6073 observed FinishTypeWrite(true) count=8 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [INFO] [330] #6074 observed OnCompleteTypewrite count=10 owner=0x70b5306c4370
+[2026-12-29 04:25:13] [DEBUG] [StoryAuto] completion page=9 count=1
+[2026-12-29 04:25:13] [DEBUG] [StoryAuto] revealed page=9 frame=4275
+[2026-12-29 04:25:14] [INFO] [330] #6120 observed SetCommandParam count=11 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [INFO] [330] #6121 observed setPrintText count=11 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [INFO] [330] #6122 observed FinishTypeWrite(true) count=9 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [INFO] [330] #6123 observed OnCompleteTypewrite count=11 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [DEBUG] [StoryAuto] completion page=10 count=1
+[2026-12-29 04:25:14] [DEBUG] [StoryAuto] revealed page=10 frame=4320
+[2026-12-29 04:25:14] [INFO] [330] #6165 observed SetCommandParam count=12 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [INFO] [330] #6166 observed setPrintText count=12 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [INFO] [330] #6167 observed OnCompleteTypewrite count=12 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [DEBUG] [StoryAuto] completion page=11 count=1
+[2026-12-29 04:25:14] [INFO] [330] #6168 observed SetCommandParam count=13 owner=0x70b5306c4370
+[2026-12-29 04:25:14] [INFO] [330] #6169 observed setPrintText count=13 owner=0x70b5306c4370
+[2026-12-29 04:25:15] [INFO] [330] #6196 observed onClickNextCommand(false) count=3 owner=0x70b530e02000
+[2026-12-29 04:25:15] [INFO] [330] #6197 observed FinishTypeWrite(true) count=10 owner=0x70b5306c4370
+[2026-12-29 04:25:15] [INFO] [330] #6198 observed OnCompleteTypewrite count=13 owner=0x70b5306c4370
+[2026-12-29 04:25:22] [INFO] [330] #6605 observed StoryCommandVo.OnPlayEnd count=3 owner=0x70b530e960e0
+[2026-12-29 04:25:22] [INFO] [330] #6624 observed onClickNextCommand(false) count=4 owner=0x70b530e02000
+[2026-12-29 04:25:22] [INFO] [330] #6625 observed SetCommandParam count=14 owner=0x70b5306c4370
+[2026-12-29 04:25:22] [INFO] [330] #6626 observed setPrintText count=14 owner=0x70b5306c4370
+[2026-12-29 04:25:22] [INFO] [330] #6627 observed FinishTypeWrite(true) count=11 owner=0x70b5306c4370
+[2026-12-29 04:25:22] [INFO] [330] #6628 observed OnCompleteTypewrite count=14 owner=0x70b5306c4370
+[2026-12-29 04:25:22] [DEBUG] [StoryAuto] completion page=12 count=1
+[2026-12-29 04:25:22] [DEBUG] [StoryAuto] revealed page=12 frame=4812
+[2026-12-29 04:25:23] [INFO] [330] #6710 observed onClickNextCommand(false) count=5 owner=0x70b530e02000
+[2026-12-29 04:25:23] [INFO] [330] #6711 observed StoryCommandVo.OnPlayEnd count=4 owner=0x70b530e960e0
+[2026-12-29 04:25:23] [INFO] [330] #6712 observed SetCommandParam count=15 owner=0x70b5306c4370
+[2026-12-29 04:25:23] [INFO] [330] #6713 observed setPrintText count=15 owner=0x70b5306c4370
+[2026-12-29 04:25:23] [INFO] [330] #6714 observed FinishTypeWrite(true) count=12 owner=0x70b5306c4370
+[2026-12-29 04:25:23] [INFO] [330] #6715 observed OnCompleteTypewrite count=15 owner=0x70b5306c4370
+[2026-12-29 04:25:23] [DEBUG] [StoryAuto] completion page=13 count=1
+[2026-12-29 04:25:23] [DEBUG] [StoryAuto] revealed page=13 frame=4893
+[2026-12-29 04:25:24] [INFO] [330] #6762 observed SetCommandParam count=16 owner=0x70b5306c4370
+[2026-12-29 04:25:24] [INFO] [330] #6763 observed setPrintText count=16 owner=0x70b5306c4370
+[2026-12-29 04:25:24] [INFO] [330] #6764 observed FinishTypeWrite(true) count=13 owner=0x70b5306c4370
+[2026-12-29 04:25:24] [INFO] [330] #6765 observed OnCompleteTypewrite count=16 owner=0x70b5306c4370
+[2026-12-29 04:25:24] [DEBUG] [StoryAuto] completion page=14 count=1
+[2026-12-29 04:25:24] [DEBUG] [StoryAuto] revealed page=14 frame=4938
+[2026-12-29 04:25:25] [INFO] [330] #6799 observed FinishTypeWrite(true) count=14 owner=0x70b5306c4370
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] completion page=15 count=1
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] revealed page=15 frame=4969
+[2026-12-29 04:25:25] [INFO] [330] #6804 observed onClickNextCommand(false) count=6 owner=0x70b530e02000
+[2026-12-29 04:25:25] [INFO] [330] #6807 observed FinishTypeWrite(true) count=15 owner=0x70b5306c4370
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] completion page=16 count=1
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] revealed page=16 frame=4973
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] completion page=17 count=1
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] revealed page=17 frame=4973
+[2026-12-29 04:25:25] [INFO] [330] #6814 observed FinishTypeWrite(true) count=16 owner=0x70b5306c4370
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] completion page=18 count=1
+[2026-12-29 04:25:25] [DEBUG] [StoryAuto] revealed page=18 frame=4973
+[2026-12-29 04:25:26] [INFO] [330] #6896 observed onClickNextCommand(false) count=7 owner=0x70b530e02000
+[2026-12-29 04:25:26] [INFO] [330] #6897 observed StoryCommandVo.OnPlayEnd count=5 owner=0x70b530e960e0
+[2026-12-29 04:25:26] [DEBUG] [StoryAuto] completion page=19 count=1
+[2026-12-29 04:25:26] [DEBUG] [StoryAuto] revealed page=19 frame=5053
+[2026-12-29 04:25:27] [DEBUG] [StoryAuto] completion page=20 count=1
+[2026-12-29 04:25:27] [DEBUG] [StoryAuto] revealed page=20 frame=5098
+[2026-12-29 04:25:27] [INFO] [330] #6985 observed onClickNextCommand(false) count=8 owner=0x70b530e02000
+[2026-12-29 04:25:27] [INFO] [330] #6986 observed StoryCommandVo.OnPlayEnd count=6 owner=0x70b530e960e0
+[2026-12-29 04:25:29] [INFO] [330] #7073 observed onClickNextCommand(false) count=9 owner=0x70b530e02000
+[2026-12-29 04:25:30] [INFO] [330] #7153 observed onClickNextCommand(false) count=10 owner=0x70b530e02000
+[2026-12-29 04:25:30] [INFO] [330] #7161 observed BuildAssetLocalCachePathPreinSupported/2 count=13 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7163 observed BuildAssetLocalCachePathPreinSupported/2 count=14 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [DEBUG] [StoryAuto] completion page=21 count=1
+[2026-12-29 04:25:30] [DEBUG] [StoryAuto] revealed page=21 frame=5298
+[2026-12-29 04:25:30] [INFO] [330] #7187 observed PreinAssetFileExists count=9 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7188 observed PreinAssetFileExists count=10 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7189 observed PreinAssetFileExists count=11 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7190 observed PreinAssetFileExists count=12 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7191 observed PreinAssetFileExists count=13 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7192 observed PreinAssetFileExists count=14 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7193 observed PreinAssetFileExists count=15 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [INFO] [330] #7194 observed PreinAssetFileExists count=16 owner=0x70b7ea05cbb0
+[2026-12-29 04:25:30] [DEBUG] [StoryAuto] completion page=22 count=1
+[2026-12-29 04:25:30] [DEBUG] [StoryAuto] revealed page=22 frame=5325
+[2026-12-29 04:25:31] [INFO] [330] #7252 observed onClickNextCommand(false) count=11 owner=0x70b530e02000
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] completion page=23 count=1
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] revealed page=23 frame=5370
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] completion page=24 count=1
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] revealed page=24 frame=5370
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] completion page=25 count=1
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] revealed page=25 frame=5370
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] completion page=26 count=1
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] revealed page=26 frame=5370
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] completion page=27 count=1
+[2026-12-29 04:25:31] [DEBUG] [StoryAuto] revealed page=27 frame=5370
+[2026-12-29 04:25:35] [INFO] [330] #7513 observed updateAutoPlayStory count=4096 owner=0x70b530e02000
+[2026-12-29 04:25:42] [INFO] [330] #7939 observed StoryCommandVo.OnPlayEnd count=7 owner=0x70b530e960e0

@@ -1,0 +1,78 @@
+12-29 04:30:05.605  1771  1885 I Eris    : [330] #3380 observed loadStoryAndLipsyncDataMain count=3 owner=0x7d4895488a80
+12-29 04:30:05.605  1771  1885 I Eris    : [330] #3381 observed loadStoryDataImmidately count=3 owner=0x7d4895488a80
+12-29 04:30:05.605  1771  1885 I Eris    : [330] cache storydata_0000021.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/cd12f821d8d1681dfe10ec5d06cfafabca85c992
+12-29 04:30:05.605  1771  1885 I Eris    : [330] cache storydata_0000021.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/cd12f821d8d1681dfe10ec5d06cfafabca85c992
+12-29 04:30:05.606  1771  1885 I Eris    : [330] sync read storydata_0000021.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/cd12f821d8d1681dfe10ec5d06cfafabca85c992
+12-29 04:30:05.609  1771  1885 I Eris    : [330] #3387 observed ConvertBinaryToCommandList count=3 owner=0x7d488ec45300
+12-29 04:30:05.609  1771  1885 I Eris    : [330] parsed list=0x7d488fb0f8a0 script=d195fd815a55ebfe6996589de8246d29905288dc090d83748f1f5cec48ff9217
+12-29 04:30:05.609  1771  1885 I Eris    : [330] inherited immediate script id=21 manager=0x7d4895488a80 list=0x7d488f4cc3f0
+12-29 04:30:05.609  1771  1885 I Eris    : [330] loaded manager=0x7d4895488a80 id=21 list=0x7d488f4cc3f0
+12-29 04:30:05.610  1771  1885 I Eris    : [330] inherited script id=21 manager=0x7d4895488a80 list=0x7d488f4cc3c0
+12-29 04:30:05.610  1771  1885 I Eris    : [330] loaded manager=0x7d4895488a80 id=21 list=0x7d488f4cc3c0
+12-29 04:30:05.642  1771  1885 I Eris    : [330] #3388 observed Tutorial.StartStory count=1 owner=0x7d4895488a80
+12-29 04:30:05.643  1771  1885 I Eris    : [Store] Lazily loaded story 21 (2 blocks).
+12-29 04:30:05.643  1771  1885 I Eris    : [Story] session=4 id=21 list=0x7d488f4cc3c0 aligned=1 pages=2 edits=16
+12-29 04:30:14.043  1771  1885 E libc++abi: terminating due to uncaught exception of type Il2CppExceptionWrapper
+12-29 04:30:14.053  1771  1885 E CRASH   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 04:30:14.053  1771  1885 E CRASH   : Version '6000.0.75f1 (26349cd2a5c8)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'arm64-v8a', Stripping 'Disabled'
+12-29 04:30:14.053  1771  1885 E CRASH   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+12-29 04:30:14.053  1771  1885 E CRASH   : Revision: '0'
+12-29 04:30:14.053  1771  1885 E CRASH   : ABI: 'arm64'
+12-29 04:30:14.053  1771  1885 E CRASH   : Timestamp: 2026-12-29 04:30:14.053101795+0700
+12-29 04:30:14.053  1771  1885 E CRASH   : pid: 1771, tid: 1885, name: UnityMain  >>> jp.co.cygames.princessconnectredive <<<
+12-29 04:30:14.053  1771  1885 E CRASH   : uid: 10063
+12-29 04:30:14.053  1771  1885 E CRASH   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+12-29 04:30:14.053  1771  1885 E CRASH   :     x0  000000000000005b  x1  0000000000000006  x2  000000000000006c  x3  00007d481b7c7a60
+12-29 04:30:14.053  1771  1885 E CRASH   :     x4  0000000000000010  x5  0000000000000010  x6  0000000000000010  x7  7fff7f7f7f7f7f7f
+12-29 04:30:14.053  1771  1885 E CRASH   :     x8  0000400020530000  x9  0000400020530000  x10 000040002045da54  x11 0000000000000043
+12-29 04:30:14.053  1771  1885 E CRASH   :     x12 000040002045da53  x13 000000000000000a  x14 0000000100000000  x15 00007d4a9381e290
+12-29 04:30:14.053  1771  1885 E CRASH   :     x16 000040002ceb35b0  x17 000040002049b3e8  x18 0000000000000000  x19 0000400024c7ca3a
+12-29 04:30:14.053  1771  1885 E CRASH   :     x20 00007d4b4f93b0d0  x21 ffffff80ffffffc8  x22 00007d481b7c8070  x23 00007d481b7c80b0
+12-29 04:30:14.053  1771  1885 E CRASH   :     x24 00007d481b7c8160  x25 000000000000007d  x26 00007d489525e140  x27 00000000000008db
+12-29 04:30:14.053  1771  1885 E CRASH   :     x28 0000000000003520  x29 00007d481b7c8110
+12-29 04:30:14.053  1771  1885 E CRASH   :     lr  00004000271f9b14  sp  00007d481b7c7ff0  pc  00004000271f9b14  pst 0000000060000000
+12-29 04:30:14.053  1771  1885 E CRASH   : backtrace:
+12-29 04:30:14.053  1771  1885 E CRASH   :       #00 pc 0000000003ff9b14  /data/app/~~3Po7FyJItxUHkOcflw8Fgg==/jp.co.cygames.princessconnectredive-dD2GMgXkCxT7iSZg1g0ifQ==/lib/arm64/libil2cpp.so (BuildId: ffab832de070e0b9ccf8bbf0e8dc7c8a71ce9703)
+12-29 04:30:14.380  1771  1885 E CRASH   : Tombstone written to: /storage/emulated/0/Android/data/jp.co.cygames.princessconnectredive/files/tombstone_02
+12-29 04:30:14.380  1771  1885 E CRASH   : Forwarding signal 6
+12-29 04:30:14.472   832   847 I am_proc_died: [0,1771,jp.co.cygames.princessconnectredive,0,2]
+12-29 04:30:14.483   652   652 I Zygote  : Process 1771 exited due to signal 6 (Aborted)
+12-29 04:30:56.171  2585  2630 I Eris    : [330] #1464 observed loadStoryAndLipsyncDataMain count=2 owner=0x7d4894d04e00
+12-29 04:30:56.171  2585  2630 I Eris    : [330] #1465 observed loadStoryDataImmidately count=2 owner=0x7d4894d04e00
+12-29 04:30:56.171  2585  2630 I Eris    : [330] cache storydata_0000021.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/cd12f821d8d1681dfe10ec5d06cfafabca85c992
+12-29 04:30:56.171  2585  2630 I Eris    : [330] cache storydata_0000021.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/cd12f821d8d1681dfe10ec5d06cfafabca85c992
+12-29 04:30:56.171  2585  2630 I Eris    : [330] sync read storydata_0000021.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/cd12f821d8d1681dfe10ec5d06cfafabca85c992
+12-29 04:30:56.175  2585  2630 I Eris    : [330] #1471 observed ConvertBinaryToCommandList count=2 owner=0x7d489537f380
+12-29 04:30:56.175  2585  2630 I Eris    : [330] parsed list=0x7d4894cb18a0 script=d195fd815a55ebfe6996589de8246d29905288dc090d83748f1f5cec48ff9217
+12-29 04:30:56.175  2585  2630 I Eris    : [330] inherited immediate script id=21 manager=0x7d4894d04e00 list=0x7d4894d276c0
+12-29 04:30:56.175  2585  2630 I Eris    : [330] loaded manager=0x7d4894d04e00 id=21 list=0x7d4894d276c0
+12-29 04:30:56.177  2585  2630 I Eris    : [330] inherited script id=21 manager=0x7d4894d04e00 list=0x7d4894d275d0
+12-29 04:30:56.177  2585  2630 I Eris    : [330] loaded manager=0x7d4894d04e00 id=21 list=0x7d4894d275d0
+12-29 04:30:56.214  2585  2630 I Eris    : [330] #1472 observed Tutorial.StartStory count=1 owner=0x7d4894d04e00
+12-29 04:30:56.215  2585  2630 I Eris    : [Store] Lazily loaded story 21 (2 blocks).
+12-29 04:30:56.216  2585  2630 I Eris    : [Story] session=2 id=21 list=0x7d4894d275d0 aligned=1 pages=2 edits=16
+12-29 04:30:57.188  2585  2630 E libc++abi: terminating due to uncaught exception of type Il2CppExceptionWrapper
+12-29 04:30:57.197  2585  2630 E CRASH   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 04:30:57.197  2585  2630 E CRASH   : Version '6000.0.75f1 (26349cd2a5c8)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'arm64-v8a', Stripping 'Disabled'
+12-29 04:30:57.197  2585  2630 E CRASH   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+12-29 04:30:57.197  2585  2630 E CRASH   : Revision: '0'
+12-29 04:30:57.197  2585  2630 E CRASH   : ABI: 'arm64'
+12-29 04:30:57.197  2585  2630 E CRASH   : Timestamp: 2026-12-29 04:30:57.197672429+0700
+12-29 04:30:57.197  2585  2630 E CRASH   : pid: 2585, tid: 2630, name: UnityMain  >>> jp.co.cygames.princessconnectredive <<<
+12-29 04:30:57.197  2585  2630 E CRASH   : uid: 10063
+12-29 04:30:57.197  2585  2630 E CRASH   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+12-29 04:30:57.197  2585  2630 E CRASH   :     x0  000000000000005b  x1  0000000000000006  x2  000000000000006c  x3  00007d481dd4da60
+12-29 04:30:57.197  2585  2630 E CRASH   :     x4  0000000000000010  x5  0000000000000010  x6  0000000000000010  x7  7fff7f7f7f7f7f7f
+12-29 04:30:57.197  2585  2630 E CRASH   :     x8  0000400020530000  x9  0000400020530000  x10 000040002045da54  x11 0000000000000043
+12-29 04:30:57.197  2585  2630 E CRASH   :     x12 000040002045da53  x13 000000000000000a  x14 0000000100000000  x15 00007d4a9381be10
+12-29 04:30:57.197  2585  2630 E CRASH   :     x16 000040002ceb35b0  x17 000040002049b3e8  x18 0000000000000000  x19 0000400024c7ca3a
+12-29 04:30:57.198  2585  2630 E CRASH   :     x20 00007d4b4f93b0d0  x21 ffffff80ffffffc8  x22 00007d481dd4e070  x23 00007d481dd4e0b0
+12-29 04:30:57.198  2585  2630 E CRASH   :     x24 00007d481dd4e160  x25 000000000000007d  x26 00007d4894d9eb80  x27 0000000000000386
+12-29 04:30:57.198  2585  2630 E CRASH   :     x28 0000000000003520  x29 00007d481dd4e110
+12-29 04:30:57.198  2585  2630 E CRASH   :     lr  00004000271f9b14  sp  00007d481dd4dff0  pc  00004000271f9b14  pst 0000000060000000
+12-29 04:30:57.198  2585  2630 E CRASH   : backtrace:
+12-29 04:30:57.198  2585  2630 E CRASH   :       #00 pc 0000000003ff9b14  /data/app/~~3Po7FyJItxUHkOcflw8Fgg==/jp.co.cygames.princessconnectredive-dD2GMgXkCxT7iSZg1g0ifQ==/lib/arm64/libil2cpp.so (BuildId: ffab832de070e0b9ccf8bbf0e8dc7c8a71ce9703)
+12-29 04:30:57.532  2585  2630 E CRASH   : Tombstone written to: /storage/emulated/0/Android/data/jp.co.cygames.princessconnectredive/files/tombstone_00
+12-29 04:30:57.532  2585  2630 E CRASH   : Forwarding signal 6
+12-29 04:30:57.681   832  1548 I am_proc_died: [0,2585,jp.co.cygames.princessconnectredive,0,2]
+12-29 04:30:57.692   652   652 I Zygote  : Process 2585 exited due to signal 6 (Aborted)

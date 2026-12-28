@@ -1,0 +1,795 @@
+--------- beginning of system
+12-29 04:10:49.147   835   835 D PackageManager: Directories scanned as system partitions: [/system:0, /system/product:1048576, /system/system_ext:2097152, /apex/com.android.ondevicepersonalization:41943040, /apex/com.android.profiling:41943040, /apex/com.android.extservices:41943040, /apex/com.android.tzdata:41943040, /apex/com.android.adbd:41943040, /apex/com.android.permission:41943040, /apex/com.android.apex.cts.shim:41943040, /apex/com.android.rkpd:41943040, /apex/com.android.sdkext:41943040, /apex/com.android.appsearch:41943040, /apex/com.android.os.statsd:41943040, /apex/com.android.adservices:41943040, /apex/com.android.i18n:41943040, /apex/com.android.ipsec:41943040, /apex/com.android.wifi:41943040, /apex/com.android.mediaprovider:41943040, /apex/com.android.resolv:41943040, /apex/com.android.scheduling:41943040, /apex/com.android.conscrypt:41943040, /apex/com.android.art:41943040, /apex/com.android.configinfrastructure:41943040, /apex/com.android.btservices:41943040, /apex/com.android.tethering:41943040, /apex/com.android.runtime:41943040, /apex/com.android.media:41943040, /apex/com.android.media.swcodec:41943040]
+12-29 04:10:49.147   835   835 D PackageManager: Keeping known cache e2989025999e8efdcd2ab7d89d167c698d2569a5
+12-29 04:10:49.152   835   894 I PackageManager: /system/apex/com.android.adservices.apex changed; collecting certs
+12-29 04:10:49.154   835   898 I PackageManager: /system/apex/com.android.btservices.apex changed; collecting certs
+12-29 04:10:49.154   835   895 I PackageManager: /system/apex/com.android.apex.cts.shim.apex changed; collecting certs
+12-29 04:10:49.154   835   897 I PackageManager: /system/apex/com.android.art.apex changed; collecting certs
+12-29 04:10:49.154   835   899 I PackageManager: /system/apex/com.android.configinfrastructure.apex changed; collecting certs
+12-29 04:10:49.154   835   894 I PackageManager: /system/apex/com.android.extservices.apex changed; collecting certs
+12-29 04:10:49.154   835   897 I PackageManager: /system/apex/com.android.media.apex changed; collecting certs
+12-29 04:10:49.155   835   893 I PackageManager: /system/apex/com.android.adbd.apex changed; collecting certs
+12-29 04:10:49.155   835   900 I PackageManager: /system/apex/com.android.conscrypt.apex changed; collecting certs
+12-29 04:10:49.155   835   895 I PackageManager: /system/apex/com.android.ipsec.apex changed; collecting certs
+12-29 04:10:49.155   835   896 I PackageManager: /system/apex/com.android.appsearch.apex changed; collecting certs
+12-29 04:10:49.155   835   894 I PackageManager: /system/apex/com.android.media.swcodec.apex changed; collecting certs
+12-29 04:10:49.155   835   895 I PackageManager: /system/apex/com.android.mediaprovider.apex changed; collecting certs
+12-29 04:10:49.156   835   900 I PackageManager: /system/apex/com.android.os.statsd.apex changed; collecting certs
+12-29 04:10:49.156   835   894 I PackageManager: /system/apex/com.android.permission.apex changed; collecting certs
+12-29 04:10:49.156   835   893 I PackageManager: /system/apex/com.android.ondevicepersonalization.apex changed; collecting certs
+12-29 04:10:49.156   835   895 I PackageManager: /system/apex/com.android.profiling.apex changed; collecting certs
+12-29 04:10:49.156   835   894 I PackageManager: /system/apex/com.android.resolv.apex changed; collecting certs
+12-29 04:10:49.157   835   900 I PackageManager: /system/apex/com.android.rkpd.apex changed; collecting certs
+12-29 04:10:49.157   835   895 I PackageManager: /system/apex/com.android.scheduling.apex changed; collecting certs
+12-29 04:10:49.157   835   894 I PackageManager: /system/apex/com.android.sdkext.apex changed; collecting certs
+12-29 04:10:49.157   835   900 I PackageManager: /system/apex/com.android.tethering.apex changed; collecting certs
+12-29 04:10:49.157   835   895 I PackageManager: /system/apex/com.android.tzdata.apex changed; collecting certs
+12-29 04:10:49.158   835   893 I PackageManager: /system/apex/com.android.runtime.apex changed; collecting certs
+12-29 04:10:49.158   835   899 I PackageManager: /system/apex/com.android.wifi.apex changed; collecting certs
+12-29 04:10:49.158   835   898 I PackageManager: /system/apex/com.android.i18n.apex changed; collecting certs
+12-29 04:10:49.168   835   835 W PackageManager: Failed to parse /system/framework/oat: Missing base APK in /system/framework/oat
+12-29 04:10:49.168   835   835 W PackageManager: Failed to parse /system/framework/x86: Missing base APK in /system/framework/x86
+12-29 04:10:49.168   835   835 W PackageManager: Failed to parse /system/framework/x86_64: Missing base APK in /system/framework/x86_64
+12-29 04:10:49.185   835   835 W PackageManager: Failed to scan /system/product/priv-app/GmsCore: Package com.google.android.gms at /system/product/priv-app/GmsCore ignored: updated version 264934038 better than this 262031038
+12-29 04:10:49.188   835   835 W PackageManager: Skipping provider name com.android.gallery3d.provider (in package com.android.gallery3d): name already used by com.android.gallery3d
+12-29 04:10:49.206   835   835 I PackageManager: Finished scanning system apps. Time: 59 ms, packageCount: 104 , timePerPackage: 0 , cached: 105
+12-29 04:10:49.211   835   835 W PackageManager: Relax SCAN_REQUIRE_KNOWN requirement for package com.google.android.gms
+12-29 04:10:49.215   835   835 I PackageManager: Finished scanning non-system apps. Time: 9 ms, packageCount: 6 , timePerPackage: 1 , cached: 5
+12-29 04:10:49.215   835   835 E PackageManager: There should probably be exactly one setup wizard; found 0: matches=[]
+12-29 04:10:49.217   835   835 I PackageManager: Time to scan packages: 0.07 seconds
+12-29 04:10:49.217   835   835 V PackageManager: reconcileAppsData for null u0 0x3 migrateAppData=true
+12-29 04:10:49.229   835   835 V PackageManager: reconcileAppsData finished 18 packages
+12-29 04:10:49.231   835   835 I PackageManager: Fix for b/169414761 is applied
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.configinfrastructure
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.appsearch
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.adservices
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.scheduling
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.permission
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.profiling
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.art
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.tethering
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.btservices
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.media.swcodec
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.conscrypt
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.adbd
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.i18n
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.rkpd
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.wifi
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.runtime
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.apex.cts.shim
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.resolv
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.sdkext
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.tzdata
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.os.statsd
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.extservices
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.ipsec
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.media
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.sdksandbox
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.mediaprovider
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.ondevicepersonalization
+12-29 04:10:49.250   835   854 W ActivityTaskManager: Skip updateConfiguration because mWindowManager isn't set
+12-29 04:10:49.269   835   904 I PackageManager: Deferred reconcileAppsData finished 92 packages
+12-29 04:10:49.314   835   835 I ActivityTaskManager: Config changes=20005df8 {1.0 ?mcc0mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land ?uimode ?night finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.2 ?fontWeightAdjustment}
+12-29 04:10:49.433   835   835 I ActivityTaskManager: Config changes=200 {1.0 ?mcc0mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.4 ?fontWeightAdjustment}
+12-29 04:10:49.462   835   835 I ActivityTaskManager: Config changes=10008000 {1.0 ?mcc0mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.6 fontWeightAdjustment=0}
+12-29 04:10:49.523   835   835 W ActivityTaskManager: callingPackage for (uid=-1, pid=0) has no WPC
+12-29 04:10:49.537   835   835 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=app.lawnchair/.LawnchairLauncher (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-29 04:10:52.798   835   906 I ActivityTaskManager: Config changes=3 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.8 fontWeightAdjustment=0}
+12-29 04:10:53.277   835   854 V PackageManager: reconcileAppsData for null u0 0x2 migrateAppData=false
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.configinfrastructure
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.appsearch
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.adservices
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.scheduling
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.permission
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.profiling
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.art
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.tethering
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.btservices
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.media.swcodec
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.conscrypt
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.adbd
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.i18n
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.rkpd
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.wifi
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.runtime
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.apex.cts.shim
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.resolv
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.sdkext
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.tzdata
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.os.statsd
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.extservices
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.ipsec
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.media
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.sdksandbox
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.mediaprovider
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.ondevicepersonalization
+12-29 04:10:53.296   835   854 V PackageManager: reconcileAppsData finished 110 packages
+12-29 04:10:53.299   835   835 I PackageManager: Post-boot bg-dexopt scheduled in 600000ms.
+12-29 04:10:53.514   835   854 I ActivityTaskManager: Restoring recents for user 0
+12-29 04:14:53.944   835  1268 W ActivityTaskManager: callingPackage for (uid=2000, pid=2035) has no WPC
+12-29 04:14:53.951   835  1268 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=dev.imaterial.cornelia.eris/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+--------- beginning of crash
+12-29 04:14:57.079  2208  2208 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 04:14:57.079  2208  2208 F DEBUG   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+12-29 04:14:57.079  2208  2208 F DEBUG   : Revision: '0'
+12-29 04:14:57.079  2208  2208 F DEBUG   : ABI: 'x86_64'
+12-29 04:14:57.079  2208  2208 F DEBUG   : Timestamp: 2026-12-29 04:14:57.049549420+0700
+12-29 04:14:57.079  2208  2208 F DEBUG   : Process uptime: 3s
+12-29 04:14:57.079  2208  2208 F DEBUG   : Cmdline: uiautomator
+12-29 04:14:57.079  2208  2208 F DEBUG   : pid: 2169, tid: 2169, name: Shutdown thread  >>> uiautomator <<<
+12-29 04:14:57.079  2208  2208 F DEBUG   : uid: 2000
+12-29 04:14:57.079  2208  2208 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000723a9e6f1d80
+12-29 04:14:57.079  2208  2208 F DEBUG   :     rax 0000000000000000  rbx 0000723d64d7189c  rcx 0000000000000001  rdx 0000000000000002
+12-29 04:14:57.079  2208  2208 F DEBUG   :     r8  0000000000000020  r9  0000000000020002  r10 0000000000000001  r11 0000000000000206
+12-29 04:14:57.079  2208  2208 F DEBUG   :     r12 0000000000001000  r13 00000000000005b4  r14 0000723a9e6f1d80  r15 00000000000088e0
+12-29 04:14:57.079  2208  2208 F DEBUG   :     rdi 0000723a9eab8c08  rsi 0000000000001000
+12-29 04:14:57.079  2208  2208 F DEBUG   :     rbp 00007ffcae758800  rsp 00007ffcae758798  rip 0000723a9e6f1d80
+12-29 04:14:57.079  2208  2208 F DEBUG   : 4 total frames
+12-29 04:14:57.079  2208  2208 F DEBUG   : backtrace:
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #00 pc 0000723a9e6f1d80  <unknown>
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #01 pc 000000000005846f  /apex/com.android.runtime/lib64/bionic/libc.so (__cxa_finalize+287) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #02 pc 000000000005c83f  /apex/com.android.runtime/lib64/bionic/libc.so (exit+31) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #03 pc 00000000000520dc  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+124) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 04:14:57.384   835   891 W PackageManager: Existing package dev.imaterial.cornelia.eris signatures do not match newer version; ignoring!
+12-29 04:14:57.483   835  1612 W ActivityTaskManager: callingPackage for (uid=2000, pid=2222) has no WPC
+12-29 04:14:57.485   835  1612 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=dev.imaterial.cornelia.eris/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-29 04:14:59.683  2248  2248 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 04:14:59.683  2248  2248 F DEBUG   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+12-29 04:14:59.683  2248  2248 F DEBUG   : Revision: '0'
+12-29 04:14:59.683  2248  2248 F DEBUG   : ABI: 'x86_64'
+12-29 04:14:59.683  2248  2248 F DEBUG   : Timestamp: 2026-12-29 04:14:59.661561495+0700
+12-29 04:14:59.683  2248  2248 F DEBUG   : Process uptime: 3s
+12-29 04:14:59.683  2248  2248 F DEBUG   : Cmdline: uiautomator
+12-29 04:14:59.683  2248  2248 F DEBUG   : pid: 2231, tid: 2231, name: Shutdown thread  >>> uiautomator <<<
+12-29 04:14:59.683  2248  2248 F DEBUG   : uid: 2000
+12-29 04:14:59.683  2248  2248 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x00007fea7847ad80
+12-29 04:14:59.683  2248  2248 F DEBUG   :     rax 0000000000000000  rbx 00007fedd75aa89c  rcx 0000000000000001  rdx 0000000000000002
+12-29 04:14:59.683  2248  2248 F DEBUG   :     r8  0000000000000020  r9  0000000000020002  r10 0000000000000001  r11 0000000000000206
+12-29 04:14:59.683  2248  2248 F DEBUG   :     r12 0000000000001000  r13 00000000000005b4  r14 00007fea7847ad80  r15 00000000000088e0
+12-29 04:14:59.683  2248  2248 F DEBUG   :     rdi 00007fea78841c08  rsi 0000000000001000
+12-29 04:14:59.683  2248  2248 F DEBUG   :     rbp 00007ffdef5e7380  rsp 00007ffdef5e7318  rip 00007fea7847ad80
+12-29 04:14:59.683  2248  2248 F DEBUG   : 4 total frames
+12-29 04:14:59.683  2248  2248 F DEBUG   : backtrace:
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #00 pc 00007fea7847ad80  <unknown>
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #01 pc 000000000005846f  /apex/com.android.runtime/lib64/bionic/libc.so (__cxa_finalize+287) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #02 pc 000000000005c83f  /apex/com.android.runtime/lib64/bionic/libc.so (exit+31) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #03 pc 00000000000520dc  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+124) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 04:17:35.057   835   855 W ActivityTaskManager: callingPackage for (uid=-1, pid=0) has no WPC
+12-29 04:17:35.065   835   855 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=app.lawnchair/.LawnchairLauncher (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-29 04:17:36.072   835   854 W ActivityTaskManager: callingPackage for (uid=-1, pid=-1) has no WPC
+12-29 04:19:00.179   835   906 I ActivityTaskManager: START u0 {act=android.intent.action.CREATE_DOCUMENT typ=application/x-pkcs12 cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10062 (sr=265954810) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:19:53.520   835   906 I ActivityTaskManager: START u0 {act=android.intent.action.CREATE_DOCUMENT typ=application/x-pkcs12 cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10062 (sr=265954810) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:20:53.309   835  2688 I PackageManager: Post-boot bg-dexopt starting (REASON_BG_DEXOPT).
+12-29 04:20:54.091   835  2688 I PackageManager: Post-boot bg-dexopt finished, status=10
+12-29 04:21:14.578   835   868 W ActivityTaskManager: Force removing ActivityRecord{265954810 u0 dev.imaterial.cornelia.eris/.MainActivity t55 f}}: app died, no saved state
+12-29 04:21:15.069   835   867 W PackageManager: Failed registering loading progress callback. Package is fully loaded.
+12-29 04:21:15.765   835  1052 W ActivityTaskManager: callingPackage for (uid=2000, pid=2904) has no WPC
+12-29 04:21:15.772   835  1052 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=dev.imaterial.cornelia.eris/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-29 04:21:16.212   835  2802 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w600dp h1067dp 240dpi lrg long port finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 900, 1600) mAppBounds=Rect(0, 0 - 900, 1600) mMaxBounds=Rect(0, 0 - 900, 1600) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.18 fontWeightAdjustment=0}
+12-29 04:21:29.796   835  1268 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:21:54.159   835  3133 I ActivityTaskManager: START u0 {act=android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION dat=package: cmp=com.android.settings/.Settings$AppManageExternalStorageActivity} with LAUNCH_MULTIPLE from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:21:54.376   835  3133 I ActivityTaskManager: START u0 {cmp=com.android.settings/.spa.SpaActivity (has extras)} with LAUNCH_MULTIPLE from uid 1000 (sr=163382149) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:22:16.521   835  3133 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:22:28.527   835  1268 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+--------- beginning of main
+12-29 04:22:28.599   835   854 I ActivityTaskManager: Displayed com.android.documentsui/.picker.PickActivity for user 0: +73ms
+12-29 04:22:47.613   835  3133 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:22:47.668   835   854 I ActivityTaskManager: Displayed com.android.documentsui/.picker.PickActivity for user 0: +54ms
+12-29 04:23:04.440   835  3133 I ActivityTaskManager: START u0 {act=android.settings.MANAGE_UNKNOWN_APP_SOURCES dat=package: cmp=com.android.settings/.Settings$ManageAppExternalSourcesActivity} with LAUNCH_MULTIPLE from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:04.473   835  2802 I ActivityTaskManager: START u0 {cmp=com.android.settings/.spa.SpaActivity (has extras)} with LAUNCH_MULTIPLE from uid 1000 (sr=138517297) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:04.507   835   854 I ActivityTaskManager: Displayed com.android.settings/.spa.SpaActivity for user 0: +67ms
+12-29 04:23:26.257   835  3133 I ActivityTaskManager: START u0 {act=android.content.pm.action.CONFIRM_INSTALL flg=0x10000000 pkg=com.android.packageinstaller cmp=com.android.packageinstaller/.InstallStart (has extras)} with LAUNCH_MULTIPLE from uid 10064 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:26.455   835  2802 I ActivityTaskManager: START u0 {act=android.content.pm.action.CONFIRM_INSTALL flg=0x2010001 pkg=com.android.packageinstaller cmp=com.android.packageinstaller/.PackageInstallerActivity (has extras)} with LAUNCH_MULTIPLE from uid 1000 (sr=110602287) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:26.462  3556  3556 I PackageInstaller: creating for user 0
+12-29 04:23:26.463  3556  3556 I PackageInstaller: processPackageUri(): uri=file:///data/app/vmdl1451822772.tmp/base.apk, scheme=file
+12-29 04:23:26.487  3556  3556 I PackageInstaller: creating snippet for local file /data/app/vmdl1451822772.tmp/base.apk
+12-29 04:23:26.491  3556  3556 I PackageInstaller: wasSetUp: true
+12-29 04:23:26.493  3556  3556 I PackageInstaller: onResume(): mAppSnippet=AppSnippet[PrincessConnectRedive (has icon)]
+12-29 04:23:26.504  3556  3556 I PackageInstaller: install allowed
+12-29 04:23:26.583   835   854 I ActivityTaskManager: Displayed com.android.packageinstaller/.PackageInstallerActivity for user 0: +328ms
+12-29 04:23:39.297   835   891 I PackageManager: Update package jp.co.cygames.princessconnectredive code path from /data/app/~~wjUsQ2f_e2np_6hFIgsuGw==/jp.co.cygames.princessconnectredive-dzrvLDEfqPqrEB7MBSTWEw== to /data/app/vmdl1451822772.tmp; Retain data and using new
+12-29 04:23:39.366   835   891 W PackageManager: Could not find package com.android.companiondevicemanager
+12-29 04:23:39.367   835   891 W PackageManager: Could not find package com.android.companiondevicemanager
+12-29 04:23:50.591   835  3133 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 pkg=jp.co.cygames.princessconnectredive cmp=jp.co.cygames.princessconnectredive/jp.co.cygames.activity.OverrideUnityActivity} with LAUNCH_SINGLE_TASK from uid 10064 (sr=234139714) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:50.664   835   857 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.40 fontWeightAdjustment=0}
+12-29 04:23:50.722   835   857 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w600dp h1067dp 240dpi lrg long port finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 900, 1600) mAppBounds=Rect(0, 0 - 900, 1600) mMaxBounds=Rect(0, 0 - 900, 1600) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.65 fontWeightAdjustment=0}
+12-29 04:23:50.940  3750  3750 I Eris    : [Boot] liberis.so constructor (v0.1.0) — starting libil2cpp waiter.
+12-29 04:23:50.941  3750  3750 I Eris    : [Boot] JNI_OnLoad triggered.
+12-29 04:23:50.955  3750  3750 I Eris    : [Config] Loaded '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json' (fps_unlock=1, target_fps=60, log_level=debug, dump_missing=1, allow_legacy_fonts=0)
+12-29 04:23:50.956  3750  3750 I Eris    : [Boot] Storage initialized via 'jni-static-fields' at '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris'.
+12-29 04:23:50.957  3750  3792 I Eris    : [Pack] Loaded 'PriconneRe-TL (English)' (lang=en, version=2026.12.28+89f94f1, author=ImaterialC / PriconneRe-TL Team, commit=89f94f17f387b5aafa69801909caef812f49bd88, min_runtime=0.1.0)
+12-29 04:23:50.965  3750  3792 I Eris    : [Store] Loaded 744 master table hash overlays.
+12-29 04:23:51.817  3750  3791 I Eris    : [Boot] Detected libil2cpp.so @ 0x70b54046c9a1.
+12-29 04:23:51.818  3750  3791 I Eris    : [Hook] Initialized Dobby backend (pinned 0c29f641).
+12-29 04:23:51.923  3750  3791 I Eris    : [Hook] Installed 'il2cpp_init' @ 0x40002712a848.
+12-29 04:23:51.967   835   906 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.91 fontWeightAdjustment=0}
+12-29 04:23:52.175   835   854 I ActivityTaskManager: Displayed jp.co.cygames.princessconnectredive/jp.co.cygames.activity.OverrideUnityActivity for user 0: +1s586ms
+12-29 04:23:52.193   835   906 W ActivityTaskManager: Request to remove task ignored for non-existent task 57
+12-29 04:23:52.264  3750  3792 I Eris    : [Store] Indexed 2363 stories from stories/index.json (lazy).
+12-29 04:23:52.277  3750  3792 I Eris    : [TextSettings] Loaded 430 rules from '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/translations/text_settings.json' (global=1).
+12-29 04:23:52.406  3750  3825 I Eris    : [Boot] Hook_il2cpp_init(IL2CPP Root Domain)
+12-29 04:23:52.537  3750  3792 I Eris    : [BundleIndex] Indexed 3817 keys (bundles=347, movies=0, audio=0).
+12-29 04:23:52.537  3750  3792 I Eris    : [Store] Pack ready: master=176170, const_text=5508, ui_paths=67889, story_dict=192290, stories_indexed=2363, bundles=3817
+12-29 04:23:52.652  3750  3825 W Eris    : [Il2CppApi] Missing optional symbol: il2cpp_method_get_pointer
+12-29 04:23:52.652  3750  3825 I Eris    : [Il2CppApi] Using MethodInfo::methodPointer (offset 0x00) fallback for il2cpp_method_get_pointer.
+12-29 04:23:52.652  3750  3825 I Eris    : [Il2CppApi] Summary: 45/46 resolved (required_missing=0).
+12-29 04:23:52.654  3750  3825 I Eris    : [330] static System.String Application.get_unityVersion() 0x40002c6e43e8 offset0 resolved only
+12-29 04:23:52.654  3750  3825 I Eris    : [330] static System.Int32 Time.get_frameCount() 0x40002c7162d8 offset0 resolved only
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UnityEngine.Object.m_CachedPtr -> 0x10
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UIWidget.mWidth -> 0xac
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UIWidget.mHeight -> 0xb0
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UILabel.mText -> 0x1a0
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UILabel.mFontSize -> 0x1a8
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UILabel.mAlignment -> 0x1b0
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UILabel.mMaxLineCount -> 0x1b8
+12-29 04:23:52.669  3750  3825 D Eris    : [Meta] UILabel.mOverflow -> 0x1dc
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mSpacingX -> 0x20c
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mSpacingY -> 0x210
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mOverflowEllipsis -> 0x220
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mTrueTypeFont -> 0x190
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mFont -> 0x198
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mMaterial -> 0x1e0
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mIsRuby -> 0x221
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mIsDot -> 0x22c
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UILabel.mShouldBeProcessed -> 0x25c
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UIFont.mDynamicFont -> 0x58
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] UIFont.mDynamicFontSize -> 0x60
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] CustomUILabel.strTextId -> 0x288
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] CustomUILabel.curTextId -> 0x294
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] CustomUILabel.isInit -> 0x298
+12-29 04:23:52.670  3750  3825 D Eris    : [Meta] CustomUILabel.mTrueTypeFont -> 0x190
+12-29 04:23:52.670  3750  3825 W Eris    : [Meta] Unresolved optional field: CustomUILabel.mDynamicFont (affected sub-feature degraded)
+12-29 04:23:52.671  3750  3825 D Eris    : [Meta] PartsEquipmentDetail.alertTable -> 0x80
+12-29 04:23:52.672  3750  3825 I Eris    : [330] field System.Collections.Generic.List<Elements.CommandStruct> storyCommandList +176
+12-29 04:23:52.672  3750  3825 I Eris    : [330] field Elements.StoryScene <StoryScene>k__BackingField +408
+12-29 04:23:52.672  3750  3825 I Eris    : [330] field System.Int32 <PlayStoryId>k__BackingField +772
+12-29 04:23:52.674  3750  3825 I Eris    : [330] field Elements.StoryManager storyManager +48
+12-29 04:23:52.675  3750  3825 I Eris    : [330] field Elements.TutorialStoryManager tutorialStoryManager +56
+12-29 04:23:52.676  3750  3825 I Eris    : [330] field Elements.CustomUILabel textLabel +72
+12-29 04:23:52.676  3750  3825 I Eris    : [330] field Elements.CustomUILabel nameLabel +80
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryCommandPrint.NameText -> 0x78
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryCommandPrint.Text -> 0x80
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryCommandPrint.newNameStr -> 0x88
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryCommandPrint.newTextStr -> 0x90
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryLogInfo.commandIndex -> 0x10
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryLogInfo.name -> 0x20
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] StoryLogInfo.text -> 0x28
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISprite.mAtlas -> 0x1d0
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UIAtlas.material -> 0x20
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UIAtlas.mSprites -> 0x28
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.name -> 0x10
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.x -> 0x18
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.y -> 0x1c
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.width -> 0x20
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.height -> 0x24
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.borderLeft -> 0x28
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.borderRight -> 0x2c
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.borderTop -> 0x30
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.borderBottom -> 0x34
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.paddingLeft -> 0x38
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.paddingRight -> 0x3c
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.paddingTop -> 0x40
+12-29 04:23:52.676  3750  3825 D Eris    : [Meta] UISpriteData.paddingBottom -> 0x44
+12-29 04:23:52.676  3750  3825 I Eris    : [Meta] Resolved 47/48 metadata fields (storyCmd_stride=0, valid=0).
+12-29 04:23:52.679  3750  3825 I Eris    : [DB] Loaded 1744 MasterDB table hash mappings.
+12-29 04:23:52.680  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Query._Setup' @ 0x40002c2ed36c.
+12-29 04:23:52.681  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Query..ctor' @ 0x40002c2ed284.
+12-29 04:23:52.681  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.PreparedQuery..ctor' @ 0x40002c2ed334.
+12-29 04:23:52.681  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Connection.Query' @ 0x40002c2ed20c.
+12-29 04:23:52.682  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Connection.PreparedQuery' @ 0x40002c2ed2bc.
+12-29 04:23:52.682  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.PreparedQuery.BindInt' @ 0x40002c2ed9e8.
+12-29 04:23:52.682  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.PreparedQuery.Reset' @ 0x40002c2edc44.
+12-29 04:23:52.682  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Query.Step' @ 0x40002c2ed4f4.
+12-29 04:23:52.682  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Query.Dispose' @ 0x40002c2ed46c.
+12-29 04:23:52.682  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Connection.Open' @ 0x40002c2ec5b8.
+12-29 04:23:52.683  3750  3825 I Eris    : [Hook] Installed 'Sqlite3Plugin.Query.GetText' @ 0x40002c2ed5d8.
+12-29 04:23:52.683  3750  3825 I Eris    : [Hook] Installed 'UIFont.get_dynamicFont' @ 0x400029adc0f0.
+12-29 04:23:52.683  3750  3825 I Eris    : [Hook] Installed 'UILabel.ProcessText(bool,bool)' @ 0x400029ae316c.
+12-29 04:23:52.683  3750  3825 I Eris    : [Hook] Installed 'UILabel.set_text' @ 0x400029ae1fd4.
+12-29 04:23:52.684  3750  3825 I Eris    : [Hook] Installed 'UILabel.OnDisable' @ 0x400029ae2aa4.
+12-29 04:23:52.684  3750  3825 I Eris    : [Hook] Installed 'UIPanel.LateUpdate' @ 0x400029aea70c.
+12-29 04:23:52.684  3750  3825 I Eris    : [Hook] Installed 'CustomUILabel.set_text' @ 0x40002a50aed8.
+12-29 04:23:52.684  3750  3825 I Eris    : [Hook] Installed 'UnityEngine.UI.Text.set_text' @ 0x40002c9c0d58.
+12-29 04:23:52.685  3750  3825 I Eris    : [330] static System.String String.Format(System.String,System.Object) 0x40002c3276a4 offset0 resolved only
+12-29 04:23:52.685  3750  3825 I Eris    : [330] static System.String String.Format(System.String,System.Object,System.Object) 0x40002c331898 offset0 resolved only
+12-29 04:23:52.685  3750  3825 I Eris    : [330] static System.String String.Format(System.String,System.Object,System.Object,System.Object) 0x40002c3318dc offset0 resolved only
+12-29 04:23:52.685  3750  3825 I Eris    : [330] static System.String String.Format(System.String,System.Object[]) 0x40002c331920 offset0 resolved only
+12-29 04:23:52.685  3750  3825 I Eris    : [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object) 0x40002c3319c8 offset0 resolved only
+12-29 04:23:52.685  3750  3825 I Eris    : [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object,System.Object) 0x40002c331a1c offset0 resolved only
+12-29 04:23:52.686  3750  3825 I Eris    : [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object,System.Object,System.Object) 0x40002c331a74 offset0 resolved only
+12-29 04:23:52.686  3750  3825 I Eris    : [330] static System.String String.Format(System.IFormatProvider,System.String,System.Object[]) 0x40002c331ad0 offset0 resolved only
+12-29 04:23:52.686  3750  3825 I Eris    : [330] static System.String ConstText.Name(Elements.eTextId) 0x400028397f88 offset0 resolved only
+12-29 04:23:52.686  3750  3825 I Eris    : [Hook] Installed 'ConstText.Name' @ 0x400028397f88.
+12-29 04:23:52.687  3750  3825 I Eris    : [330] static System.String ConstText.Format(Elements.eTextId,System.Object[]) 0x400028398130 offset0 resolved only
+12-29 04:23:52.687  3750  3825 I Eris    : [Hook] Installed 'ConstText.Format' @ 0x400028398130.
+12-29 04:23:52.687  3750  3825 I Eris    : [Hook] Installed 'CustomUILabel.SetText(string,object[])' @ 0x40002a50b284.
+12-29 04:23:52.687  3750  3825 I Eris    : [Hook] Installed 'ExtensionMethods.SetActiveWithCheck(GO)' @ 0x40002a46af8c.
+12-29 04:23:52.687  3750  3825 I Eris    : [Hook] Installed 'ExtensionMethods.SetActiveWithCheck(Mono)' @ 0x40002a46b04c.
+12-29 04:23:52.687  3750  3825 I Eris    : [Hook] Installed 'PartsEquipmentDetail.setInfoStatusAndUI' @ 0x400027bc57d4.
+12-29 04:23:52.687  3750  3825 I Eris    : [Hook] Installed 'PartsEquipmentDetail.setAlert' @ 0x400027bc73a8.
+12-29 04:23:52.687  3750  3825 I Eris    : [330] instance Elements.StoryScene StoryManager.get_StoryScene() 0x400027ab25e4 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Int32 StoryScene.get_PlayStoryId() 0x400027bb7668 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [330] field System.Collections.Generic.List<Elements.CommandStruct> storyCommandList +176
+12-29 04:23:52.688  3750  3825 I Eris    : [330] field System.Int32 index +32
+12-29 04:23:52.688  3750  3825 I Eris    : [330] field System.String[] args +24
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryAndLipsyncDataMain(System.Int32) 0x40002b3bf194 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [Hook] Installed 'loadStoryAndLipsyncDataMain' @ 0x40002b3bf194.
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryDataImmidately(System.Int32) 0x40002b3bf2f8 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [Hook] Installed 'loadStoryDataImmidately' @ 0x40002b3bf2f8.
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Void StoryManager.ExitStory() 0x400027ab47d8 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Void StoryManagerBase`1.ExitStory() 0x40002b3c2108 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [Hook] Installed 'ExitStory' @ 0x400027ab47d8.
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Void StoryManager.StartStory() 0x400027ab3330 offset0 resolved only
+12-29 04:23:52.688  3750  3825 I Eris    : [330] instance System.Void StoryManagerBase`1.StartStory() 0x40002b3c2040 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [Hook] Installed 'StartStory' @ 0x400027ab3330.
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryAndLipsyncDataMain(System.Int32) 0x40002b3bf194 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Collections.Generic.List<Elements.CommandStruct> StoryManagerBase`1.loadStoryDataImmidately(System.Int32) 0x40002b3bf2f8 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void TutorialStoryManager.ExitStory() 0x400027baee30 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void StoryManagerBase`1.ExitStory() 0x40002b3c2108 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [Hook] Installed 'ExitStory' @ 0x400027baee30.
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void TutorialStoryManager.StartStory() 0x400027badd20 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void StoryManagerBase`1.StartStory() 0x40002b3c2040 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [Hook] Installed 'StartStory' @ 0x400027badd20.
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void StoryCommandPrint.SetCommandParam() 0x4000279cd09c offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void StoryCommandBase.SetCommandParam() 0x4000278d98f0 offset0 resolved only
+12-29 04:23:52.689  3750  3825 I Eris    : [Hook] Installed 'SetCommandParam' @ 0x4000279cd09c.
+12-29 04:23:52.689  3750  3825 I Eris    : [330] instance System.Void StoryCommandPrint.ExecCommand() 0x4000279cd25c offset0 resolved only
+12-29 04:23:52.690  3750  3825 I Eris    : [330] instance System.Void StoryCommandBase.ExecCommand() 0x4000278d83e8 offset0 resolved only
+12-29 04:23:52.690  3750  3825 I Eris    : [Hook] Installed 'ExecCommand' @ 0x4000279cd25c.
+12-29 04:23:52.690  3750  3825 I Eris    : [330] instance System.Void StoryCommandPrint.TutorialExecCommand() 0x4000279ce0b8 offset0 resolved only
+12-29 04:23:52.690  3750  3825 I Eris    : [330] instance System.Void StoryCommandBase.TutorialExecCommand() 0x4000278d978c offset0 resolved only
+12-29 04:23:52.690  3750  3825 I Eris    : [Hook] Installed 'TutorialExecCommand' @ 0x4000279ce0b8.
+12-29 04:23:52.690  3750  3825 I Eris    : [330] instance System.Void StoryCommandPrint.setPrintText(EventDelegate.Callback) 0x4000279cd3e0 offset0 resolved only
+12-29 04:23:52.690  3750  3825 I Eris    : [Hook] Installed 'setPrintText' @ 0x4000279cd3e0.
+12-29 04:23:52.690  3750  3825 I Eris    : [330] instance System.Void StoryChoiceController.OpenChoiceButton(System.String,System.Int32,System.Int32,System.Boolean,System.Int32) 0x4000278039a0 offset0 resolved only
+12-29 04:23:52.690  3750  3825 I Eris    : [Hook] Installed 'OpenChoiceButton' @ 0x4000278039a0.
+12-29 04:23:52.691  3750  3825 I Eris    : [330] instance System.Void StoryLogContainer.SetupLogData(Elements.StoryLogInfo,System.Int32,System.Action,System.Action<System.Int32>,System.Boolean,System.Int32) 0x400027bb3350 offset0 resolved only
+12-29 04:23:52.691  3750  3825 I Eris    : [330] instance System.Void StoryScene.updateAutoPlayStory() 0x400027bb7950 offset0 resolved only
+12-29 04:23:52.691  3750  3825 I Eris    : [Hook] Installed 'updateAutoPlayStory' @ 0x400027bb7950.
+12-29 04:23:52.691  3750  3825 I Eris    : [330] instance System.Void StoryScene.onClickNextCommand(System.Boolean) 0x400027bb9720 offset0 resolved only
+12-29 04:23:52.691  3750  3825 I Eris    : [Hook] Installed 'onClickNextCommand' @ 0x400027bb9720.
+12-29 04:23:52.691  3750  3825 I Eris    : [330] instance System.Void StoryCommandPrint.FinishTypeWrite(System.Boolean) 0x4000279cdde8 offset0 resolved only
+12-29 04:23:52.691  3750  3825 I Eris    : [Hook] Installed 'FinishTypeWrite' @ 0x4000279cdde8.
+12-29 04:23:52.691  3750  3825 I Eris    : [330] instance System.Void StoryCommandVo.OnPlayEnd() 0x400027aa6c4c offset0 resolved only
+12-29 04:23:52.691  3750  3825 I Eris    : [Hook] Installed 'OnPlayEnd' @ 0x400027aa6c4c.
+12-29 04:23:52.691  3750  3825 I Eris    : [330] instance System.Boolean StoryCommandPrint.IsTypeWriting() 0x4000279cdab4 offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryScene.get_IsAutoPlay() 0x400027bb7678 offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryManager.IsWaitTouchFeedPage() 0x400027abb4a4 offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryManagerBase`1.IsEnableFeedPage() 0x40002b3c2948 offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryManagerBase`1.get_IsExecutionFastForwardMode() 0x40002b3be30c offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryManagerBase`1.get_IsVoicePage() 0x40002b3be21c offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryManagerBase`1.get_NoVoice() 0x40002b3be1cc offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryManagerBase`1.IsVoicePlay() 0x40002b3c1f8c offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance Elements.StoryMenu StoryScene.get_MenuBar() 0x400027bb7688 offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Boolean StoryMenu.get_IsOpen() 0x400027bb4c1c offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] static System.Int32 Time.get_frameCount() 0x40002c7162d8 offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] field System.String mText +416
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Void StoryManager.SkipStory() 0x400027ab48bc offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [330] instance System.Void StoryManagerBase`1.SkipStory() 0x40002b3c260c offset0 resolved only
+12-29 04:23:52.692  3750  3825 I Eris    : [Hook] Installed 'SkipStory' @ 0x400027ab48bc.
+12-29 04:23:52.693  3750  3825 I Eris    : [330] instance System.Void PartsDialogStoryLog.StartShow() 0x400027574a18 offset0 resolved only
+12-29 04:23:52.693  3750  3825 I Eris    : [330] instance System.Void PartsDialogAbstract.StartShow() 0x4000273d4828 offset0 resolved only
+12-29 04:23:52.693  3750  3825 I Eris    : [Hook] Installed 'StartShow' @ 0x400027574a18.
+12-29 04:23:52.693  3750  3825 I Eris    : [330] instance System.Void PartsDialogStoryLog.StartHide() 0x400027574c7c offset0 resolved only
+12-29 04:23:52.693  3750  3825 I Eris    : [330] instance System.Void PartsDialogAbstract.StartHide() 0x4000273d4830 offset0 resolved only
+12-29 04:23:52.693  3750  3825 I Eris    : [Hook] Installed 'StartHide' @ 0x400027574c7c.
+12-29 04:23:52.693  3750  3825 I Eris    : [330] instance System.Void StoryScene.Update() 0x400027bb7918 offset0 resolved only
+12-29 04:23:52.693  3750  3825 I Eris    : [Hook] Installed 'Update' @ 0x400027bb7918.
+12-29 04:23:52.693  3750  3825 I Eris    : [330] instance System.Void StoryCommandPrint.OnCompleteTypewrite() 0x4000279cd750 offset0 resolved only
+12-29 04:23:52.693  3750  3825 I Eris    : [Hook] Installed 'OnCompleteTypewrite' @ 0x4000279cd750.
+12-29 04:23:52.693  3750  3825 I Eris    : [Modules] mod_story_instant_auto enabled=1 reveal=1 timer=1 base=450 per_char=40 min=1000 max=12000 pad=300 timeout=64163
+12-29 04:23:52.702  3750  3825 I Eris    : [Texture] Indexed replacements: atlas_png=1, atlas_json=1, tex2d_png=78, legacy=80.
+12-29 04:23:52.702  3750  3825 I Eris    : [Hook] Installed 'UISprite.set_atlas' @ 0x40002a2741c0.
+12-29 04:23:52.703  3750  3825 I Eris    : [Hook] Installed 'UISprite.get_material' @ 0x40002a274138.
+12-29 04:23:52.703  3750  3825 I Eris    : [Hook] Installed 'UITexture.set_mainTexture' @ 0x40002a277e24.
+12-29 04:23:52.703  3750  3825 I Eris    : [Hook] Installed 'UITexture.get_mainTexture' @ 0x40002a277d68.
+12-29 04:23:52.703  3750  3825 I Eris    : [Hook] Installed 'Material.set_mainTexture' @ 0x40002c6f72ac.
+12-29 04:23:52.703  3750  3825 W Eris    : [Story] 0 Android bundles under /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/translations: missing or unsafe story_bundles/android/
+12-29 04:23:52.705  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteLocalDatahashByList(System.Collections.Generic.List<System.String>) 0x40002a1173e0 offset0 resolved only
+12-29 04:23:52.705  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteLocalDatahashAsset(System.String) 0x40002a117524 offset0 resolved only
+12-29 04:23:52.705  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteLocalDatahashKey(System.String) 0x40002a1175cc offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteLocalDatahashByPrefix(System.String) 0x40002a11768c offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteAllLocalDatahash() 0x40002a117740 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteAllAssetFile() 0x40002a116900 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteTempAssetAll(System.Collections.Generic.List<System.String>) 0x40002a11b3b0 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteAllManifestFileMemoryAndFile() 0x40002a11b70c offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteAssetFileAndLocalDatahashByList(System.Collections.Generic.List<System.String>) 0x40002a11b6e4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteAssetFileAndLocalDatahash(System.String) 0x40002a11bb94 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteFileByAssetNameByList(System.Collections.Generic.List<System.String>) 0x40002a11ba5c offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteFileByAssetName(System.String) 0x40002a11bbd4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] static System.Void AssetManager.DeleteFile(System.String) 0x40002a11bbf4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteFileByAssetNameByList(System.Collections.Generic.List<System.String>) 0x40002a11ba5c offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteFileByAssetName(System.String) 0x40002a11bbd4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] static System.Void AssetManager.DeleteFile(System.String) 0x40002a11bbf4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] static System.Void AssetManager.DeleteFile(System.String) 0x40002a11bbf4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [Hook] Installed 'DeleteFile' @ 0x40002a11bbf4.
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteFileByAssetName(System.String) 0x40002a11bbd4 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [Hook] Installed 'DeleteFileByAssetName' @ 0x40002a11bbd4.
+12-29 04:23:52.706  3750  3825 I Eris    : [330] instance System.Void AssetManager.DeleteFileByAssetNameByList(System.Collections.Generic.List<System.String>) 0x40002a11ba5c offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [Hook] Installed 'DeleteFileByAssetNameByList' @ 0x40002a11ba5c.
+12-29 04:23:52.706  3750  3825 I Eris    : [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117df0 offset0 resolved only
+12-29 04:23:52.706  3750  3825 I Eris    : [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117f4c offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'BuildCache/4' @ 0x40002a117df0.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117df0 offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [330] static System.String AssetManager.BuildAssetLocalCachePath(System.String,System.String,System.Boolean,System.Boolean,System.Boolean) 0x40002a117f4c offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'BuildCache/5' @ 0x40002a117f4c.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String) 0x40002a117ddc offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String,System.String) 0x40002a117f34 offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'Prein/1' @ 0x40002a117ddc.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String) 0x40002a117ddc offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.String AssetManager.BuildAssetLocalCachePathPreinSupported(System.String,System.String) 0x40002a117f34 offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'Prein/2' @ 0x40002a117f34.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] static System.String AssetManager.AssetNameToCryptAtRelease(System.String) 0x40002a118098 offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'AssetNameToCryptAtRelease' @ 0x40002a118098.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.Boolean AssetManager.AssetFileExists(System.String) 0x40002a117fb4 offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'AssetFileExists' @ 0x40002a117fb4.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.Boolean AssetManager.PreinAssetFileExists(System.String) 0x40002a118090 offset0 resolved only
+12-29 04:23:52.707  3750  3825 I Eris    : [Hook] Installed 'PreinAssetFileExists' @ 0x40002a118090.
+12-29 04:23:52.707  3750  3825 I Eris    : [330] instance System.Collections.Generic.List<Elements.CommandStruct> Parser.ConvertBinaryToCommandList(System.Byte[]) 0x400027aae374 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [Hook] Installed 'Parser.ConvertBinaryToCommandList' @ 0x400027aae374.
+12-29 04:23:52.708  3750  3825 I Eris    : [330] static System.IntPtr AssetBundleCreateRequest.get_assetBundle_Injected(System.IntPtr) 0x40002c6dd650 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [330] instance UnityEngine.AssetBundle AssetBundleCreateRequest.get_assetBundle() 0x40002c6dd5c8 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [Hook] Installed 'Request.get_assetBundle' @ 0x40002c6dd5c8.
+12-29 04:23:52.708  3750  3825 I Eris    : [330] static System.IntPtr AssetBundle.LoadFromFile_Internal_Injected(UnityEngine.Bindings.ManagedSpanWrapper&,System.UInt32,System.UInt64) 0x40002c6dcf2c offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [330] AssetBundle.LoadFromFileAsync_Internal_Injected absent
+12-29 04:23:52.708  3750  3825 I Eris    : [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile_Internal(System.String,System.UInt32,System.UInt64) 0x40002c6dcd20 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [Hook] Installed 'LoadFromFile_Internal' @ 0x40002c6dcd20.
+12-29 04:23:52.708  3750  3825 I Eris    : [330] AssetBundle.LoadFromFileAsync_Internal absent
+12-29 04:23:52.708  3750  3825 I Eris    : [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [Hook] Installed 'LoadFromFile/1' @ 0x40002c6dcf80.
+12-29 04:23:52.708  3750  3825 I Eris    : [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+12-29 04:23:52.708  3750  3825 I Eris    : [330] AssetBundle.LoadFromFileAsync absent
+12-29 04:23:52.708  3750  3825 I Eris    : [330] AssetBundle.LoadFromFileAsync absent
+12-29 04:23:52.708  3750  3825 I Eris    : [330] AssetBundle.LoadFromFileAsync absent
+12-29 04:23:52.708  3750  3825 I Eris    : [330] guarded delete routes 3/3 parser=1 sync opt-in=1 async observe only
+12-29 04:23:52.708  3750  3825 I Eris    : [Hook] Installed 'CriWare.CriManaMovieMaterial.set_moviePath' @ 0x40002a2207a0.
+12-29 04:23:52.709  3750  3825 W Eris    : [Hook] Skipped 'CriMana.Player.SetFile': null address (target=0x0, detour=0x4000208c4e98).
+12-29 04:23:52.709  3750  3825 I Eris    : [Graphics] Resolved Application::targetFrameRate icalls (no inline hook).
+12-29 04:23:52.710  3750  3825 I Eris    : [Hook] Installed 'ViewManager.ChangeView' @ 0x40002a234ca8.
+12-29 04:23:52.710  3750  3825 I Eris    : [Graphics] Applied targetFrameRate=60 (fps_unlock=1).
+12-29 04:23:52.710  3750  3825 I Eris    : [Boot] Runtime ready (backend=Dobby, hooks=67).
+12-29 04:23:53.828   835   906 I ActivityTaskManager: START u0 {act=android.content.pm.action.REQUEST_PERMISSIONS pkg=com.android.permissioncontroller cmp=com.android.permissioncontroller/.permission.ui.GrantPermissionsActivity (has extras)} with LAUNCH_MULTIPLE from uid 10063 (sr=253957962) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:54.954   835   907 I ActivityTaskManager: START u0 {act=android.content.pm.action.REQUEST_PERMISSIONS pkg=com.android.permissioncontroller cmp=com.android.permissioncontroller/.permission.ui.GrantPermissionsActivity (has extras)} with LAUNCH_MULTIPLE from uid 10063 (sr=253957962) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:23:54.985  3750  3825 I Eris    : [330] Unity version 6000.0.75f1
+12-29 04:23:55.416  3750  3825 I Eris    : [330] static UnityEngine.AssetBundle AssetBundle.LoadFromFile(System.String) 0x40002c6dcf80 offset0 resolved only
+12-29 04:23:55.416  3750  3825 I Eris    : [Font] No compatible custom font AssetBundles loaded.
+12-29 04:24:02.961  3750  3969 I Eris    : [330] #1 observed BuildAssetLocalCachePath/4 count=1 owner=0x0
+12-29 04:24:02.962  3750  3969 I Eris    : [330] #2 observed BuildAssetLocalCachePath/5 count=1 owner=0x0
+12-29 04:24:03.047  3750  3825 D Eris    : [Texture] Loaded custom Texture2D 'AtlasTitle' (136754 bytes).
+12-29 04:24:03.755  3750  3825 I Eris    : [330] #3 observed AssetFileExists count=1 owner=0x70b7ea05cbb0
+12-29 04:24:03.755  3750  3825 I Eris    : [330] #4 observed BuildAssetLocalCachePath/4 count=2 owner=0x0
+12-29 04:24:03.756  3750  3825 I Eris    : [330] #5 observed BuildAssetLocalCachePath/5 count=2 owner=0x0
+12-29 04:24:03.757  3750  3825 I Eris    : [330] #6 observed BuildAssetLocalCachePathPreinSupported/2 count=1 owner=0x70b7ea05cbb0
+12-29 04:24:03.757  3750  3825 I Eris    : [330] #7 observed BuildAssetLocalCachePath/5 count=3 owner=0x0
+12-29 04:24:03.757  3750  3825 I Eris    : [330] #8 observed BuildAssetLocalCachePathPreinSupported/2 count=2 owner=0x70b7ea05cbb0
+12-29 04:24:03.757  3750  3825 I Eris    : [330] #9 observed BuildAssetLocalCachePath/5 count=4 owner=0x0
+12-29 04:24:03.775  3750  3825 I Eris    : [330] #10 observed BuildAssetLocalCachePathPreinSupported/2 count=3 owner=0x70b7ea05cbb0
+12-29 04:24:03.776  3750  3825 I Eris    : [330] #11 observed BuildAssetLocalCachePath/5 count=5 owner=0x0
+12-29 04:24:03.776  3750  3825 I Eris    : [330] #12 observed BuildAssetLocalCachePathPreinSupported/2 count=4 owner=0x70b7ea05cbb0
+12-29 04:24:03.776  3750  3825 I Eris    : [330] #13 observed BuildAssetLocalCachePath/5 count=6 owner=0x0
+12-29 04:24:17.751  3750  3825 I Eris    : [330] #14 observed BuildAssetLocalCachePath/4 count=3 owner=0x0
+12-29 04:24:17.751  3750  3825 I Eris    : [330] #15 observed BuildAssetLocalCachePath/5 count=7 owner=0x0
+12-29 04:24:17.751  3750  3825 I Eris    : [330] #16 observed BuildAssetLocalCachePath/4 count=4 owner=0x0
+12-29 04:24:17.751  3750  3825 I Eris    : [330] #17 observed BuildAssetLocalCachePath/5 count=8 owner=0x0
+12-29 04:24:17.752  3750  3825 I Eris    : [330] #18 observed AssetFileExists count=2 owner=0x70b7ea05cbb0
+12-29 04:24:17.752  3750  3825 I Eris    : [330] #19 observed BuildAssetLocalCachePath/4 count=5 owner=0x0
+12-29 04:24:17.752  3750  3825 I Eris    : [330] #20 observed BuildAssetLocalCachePath/5 count=9 owner=0x0
+12-29 04:24:17.753  3750  3825 I Eris    : [330] #21 observed BuildAssetLocalCachePath/4 count=6 owner=0x0
+12-29 04:24:17.753  3750  3825 I Eris    : [330] #22 observed BuildAssetLocalCachePath/5 count=10 owner=0x0
+12-29 04:24:17.754  3750  3825 I Eris    : [330] #23 observed BuildAssetLocalCachePath/4 count=7 owner=0x0
+12-29 04:24:17.754  3750  3825 I Eris    : [330] #24 observed BuildAssetLocalCachePath/5 count=11 owner=0x0
+12-29 04:24:17.762  3750  3825 I Eris    : [330] #25 observed BuildAssetLocalCachePath/4 count=8 owner=0x0
+12-29 04:24:17.762  3750  3825 I Eris    : [330] #26 observed BuildAssetLocalCachePath/5 count=12 owner=0x0
+12-29 04:24:17.763  3750  3825 I Eris    : [330] #27 observed BuildAssetLocalCachePath/4 count=9 owner=0x0
+12-29 04:24:17.763  3750  3825 I Eris    : [330] #28 observed BuildAssetLocalCachePath/5 count=13 owner=0x0
+12-29 04:24:17.768  3750  3825 I Eris    : [330] #29 observed BuildAssetLocalCachePath/4 count=10 owner=0x0
+12-29 04:24:17.768  3750  3825 I Eris    : [330] #30 observed BuildAssetLocalCachePath/5 count=14 owner=0x0
+12-29 04:24:17.769  3750  3825 I Eris    : [330] #31 observed BuildAssetLocalCachePath/4 count=11 owner=0x0
+12-29 04:24:17.769  3750  3825 I Eris    : [330] #32 observed BuildAssetLocalCachePath/5 count=15 owner=0x0
+12-29 04:24:17.770  3750  3825 I Eris    : [330] #33 observed BuildAssetLocalCachePath/4 count=12 owner=0x0
+12-29 04:24:17.770  3750  3825 I Eris    : [330] #34 observed BuildAssetLocalCachePath/5 count=16 owner=0x0
+12-29 04:24:17.779  3750  3825 I Eris    : [330] #35 observed BuildAssetLocalCachePath/4 count=13 owner=0x0
+12-29 04:24:17.781  3750  3825 I Eris    : [330] #37 observed BuildAssetLocalCachePath/4 count=14 owner=0x0
+12-29 04:24:17.782  3750  3825 I Eris    : [330] #39 observed BuildAssetLocalCachePath/4 count=15 owner=0x0
+12-29 04:24:17.783  3750  3825 I Eris    : [330] #41 observed BuildAssetLocalCachePath/4 count=16 owner=0x0
+12-29 04:24:17.809  3750  3825 I Eris    : [330] #66 observed BuildAssetLocalCachePath/5 count=32 owner=0x0
+12-29 04:24:17.811  3750  3825 I Eris    : [330] #73 observed BuildAssetLocalCachePath/4 count=32 owner=0x0
+12-29 04:24:17.997  3750  3825 I Eris    : [330] #127 observed BuildAssetLocalCachePathPreinSupported/1 count=1 owner=0x70b7ea05cbb0
+12-29 04:24:17.997  3750  3825 I Eris    : [330] #130 observed LoadFromFile/1 count=1 owner=0x0
+12-29 04:24:17.997  3750  3825 I Eris    : [330] #131 observed LoadFromFile_Internal count=1 owner=0x0
+12-29 04:24:18.040  3750  3825 I Eris    : [330] #133 observed BuildAssetLocalCachePath/5 count=64 owner=0x0
+12-29 04:24:19.335  3750  3825 D Eris    : [DB] Opening SQLite DB: manifest/master.mdb
+12-29 04:24:20.423  3750  3825 W Eris    : Unmapped MasterDB table v1_c85d805fb74f59b335d05404d73561acafc99c9e37e05ec8047bfac366fd7e2b
+12-29 04:24:20.427  3750  3825 W Eris    : Unmapped MasterDB table v1_01865ef2a79b873a229cff3c39b5c80603c0bff4911e852191183aa9bce45673
+12-29 04:24:20.660  3750  3825 W Eris    : Unmapped MasterDB table v1_e16e53e87bd4679b50004aaf907a47ef640f35bde1e6594a3d794cb785b253a1
+12-29 04:24:20.792  3750  3825 W Eris    : Unmapped MasterDB table v1_2946af9bd5c7a1e80e6a317503ae9ca56f1e5e518f3c03ddbd65312cfbe82426
+12-29 04:24:20.794  3750  3825 W Eris    : Unmapped MasterDB table v1_cb2782a76b5f7837f536f0a611dc163b9c543d817191d5026d8ce04c8032c65a
+12-29 04:24:20.796  3750  3825 W Eris    : Unmapped MasterDB table v1_9bb4954c0b163f96586f0bda70d3e9d8682db32fd2d0e2d4a628ba4987a2426e
+12-29 04:24:20.797  3750  3825 W Eris    : Unmapped MasterDB table v1_3ab6e282b57bcd2eb141f77d3f07329cbcea108393d7db6e48dc793e7636d5df
+12-29 04:24:20.799  3750  3825 W Eris    : Unmapped MasterDB table v1_800ece8ff49dcca5885e77c1306e735d2131cfaf216211e020f91c8ee901040c
+12-29 04:24:21.484  3750  3825 I Eris    : [330] #136 observed BuildAssetLocalCachePathPreinSupported/1 count=2 owner=0x70b7ea05cbb0
+12-29 04:24:21.484  3750  3825 I Eris    : [330] #139 observed LoadFromFile/1 count=2 owner=0x0
+12-29 04:24:21.484  3750  3825 I Eris    : [330] #140 observed LoadFromFile_Internal count=2 owner=0x0
+12-29 04:24:21.547  3750  3825 I Eris    : [330] #141 observed BuildAssetLocalCachePathPreinSupported/1 count=3 owner=0x70b7ea05cbb0
+12-29 04:24:21.547  3750  3825 I Eris    : [330] #144 observed LoadFromFile/1 count=3 owner=0x0
+12-29 04:24:21.547  3750  3825 I Eris    : [330] #145 observed LoadFromFile_Internal count=3 owner=0x0
+12-29 04:24:21.565  3750  3825 I Eris    : [330] #146 observed BuildAssetLocalCachePathPreinSupported/1 count=4 owner=0x70b7ea05cbb0
+12-29 04:24:21.565  3750  3825 I Eris    : [330] #147 observed BuildAssetLocalCachePath/4 count=64 owner=0x0
+12-29 04:24:21.565  3750  3825 I Eris    : [330] #149 observed LoadFromFile/1 count=4 owner=0x0
+12-29 04:24:21.565  3750  3825 I Eris    : [330] #150 observed LoadFromFile_Internal count=4 owner=0x0
+12-29 04:24:25.880  3750  3825 I Eris    : [330] #151 observed BuildAssetLocalCachePathPreinSupported/1 count=5 owner=0x70b7ea05cbb0
+12-29 04:24:25.880  3750  3825 I Eris    : [330] #154 observed LoadFromFile/1 count=5 owner=0x0
+12-29 04:24:25.880  3750  3825 I Eris    : [330] #155 observed LoadFromFile_Internal count=5 owner=0x0
+12-29 04:24:25.898  3750  3825 I Eris    : [330] #156 observed BuildAssetLocalCachePathPreinSupported/1 count=6 owner=0x70b7ea05cbb0
+12-29 04:24:25.898  3750  3825 I Eris    : [330] #159 observed LoadFromFile/1 count=6 owner=0x0
+12-29 04:24:25.898  3750  3825 I Eris    : [330] #160 observed LoadFromFile_Internal count=6 owner=0x0
+12-29 04:24:25.907  3750  3825 I Eris    : [330] #161 observed BuildAssetLocalCachePathPreinSupported/1 count=7 owner=0x70b7ea05cbb0
+12-29 04:24:25.907  3750  3825 I Eris    : [330] #164 observed LoadFromFile/1 count=7 owner=0x0
+12-29 04:24:25.907  3750  3825 I Eris    : [330] #165 observed LoadFromFile_Internal count=7 owner=0x0
+12-29 04:24:25.911  3750  3825 I Eris    : [330] #166 observed BuildAssetLocalCachePathPreinSupported/1 count=8 owner=0x70b7ea05cbb0
+12-29 04:24:25.911  3750  3825 I Eris    : [330] #169 observed LoadFromFile/1 count=8 owner=0x0
+12-29 04:24:25.911  3750  3825 I Eris    : [330] #170 observed LoadFromFile_Internal count=8 owner=0x0
+12-29 04:24:25.915  3750  3825 I Eris    : [330] #171 observed BuildAssetLocalCachePathPreinSupported/1 count=9 owner=0x70b7ea05cbb0
+12-29 04:24:25.915  3750  3825 I Eris    : [330] #174 observed LoadFromFile/1 count=9 owner=0x0
+12-29 04:24:25.915  3750  3825 I Eris    : [330] #175 observed LoadFromFile_Internal count=9 owner=0x0
+12-29 04:24:25.919  3750  3825 I Eris    : [330] #176 observed BuildAssetLocalCachePathPreinSupported/1 count=10 owner=0x70b7ea05cbb0
+12-29 04:24:25.919  3750  3825 I Eris    : [330] #179 observed LoadFromFile/1 count=10 owner=0x0
+12-29 04:24:25.919  3750  3825 I Eris    : [330] #180 observed LoadFromFile_Internal count=10 owner=0x0
+12-29 04:24:25.923  3750  3825 I Eris    : [330] #181 observed BuildAssetLocalCachePathPreinSupported/1 count=11 owner=0x70b7ea05cbb0
+12-29 04:24:25.924  3750  3825 I Eris    : [330] #184 observed LoadFromFile/1 count=11 owner=0x0
+12-29 04:24:25.924  3750  3825 I Eris    : [330] #185 observed LoadFromFile_Internal count=11 owner=0x0
+12-29 04:24:25.927  3750  3825 I Eris    : [330] #186 observed BuildAssetLocalCachePathPreinSupported/1 count=12 owner=0x70b7ea05cbb0
+12-29 04:24:25.927  3750  3825 I Eris    : [330] #189 observed LoadFromFile/1 count=12 owner=0x0
+12-29 04:24:25.927  3750  3825 I Eris    : [330] #190 observed LoadFromFile_Internal count=12 owner=0x0
+12-29 04:24:25.930  3750  3825 I Eris    : [330] #191 observed BuildAssetLocalCachePathPreinSupported/1 count=13 owner=0x70b7ea05cbb0
+12-29 04:24:25.931  3750  3825 I Eris    : [330] #194 observed LoadFromFile/1 count=13 owner=0x0
+12-29 04:24:25.931  3750  3825 I Eris    : [330] #195 observed LoadFromFile_Internal count=13 owner=0x0
+12-29 04:24:25.936  3750  3825 I Eris    : [330] #196 observed BuildAssetLocalCachePathPreinSupported/1 count=14 owner=0x70b7ea05cbb0
+12-29 04:24:25.936  3750  3825 I Eris    : [330] #199 observed LoadFromFile/1 count=14 owner=0x0
+12-29 04:24:25.936  3750  3825 I Eris    : [330] #200 observed LoadFromFile_Internal count=14 owner=0x0
+12-29 04:24:25.939  3750  3825 I Eris    : [330] #201 observed BuildAssetLocalCachePathPreinSupported/1 count=15 owner=0x70b7ea05cbb0
+12-29 04:24:25.939  3750  3825 I Eris    : [330] #204 observed LoadFromFile/1 count=15 owner=0x0
+12-29 04:24:25.939  3750  3825 I Eris    : [330] #205 observed LoadFromFile_Internal count=15 owner=0x0
+12-29 04:24:25.956  3750  3825 I Eris    : [330] #206 observed BuildAssetLocalCachePathPreinSupported/1 count=16 owner=0x70b7ea05cbb0
+12-29 04:24:25.956  3750  3825 I Eris    : [330] #209 observed LoadFromFile/1 count=16 owner=0x0
+12-29 04:24:25.956  3750  3825 I Eris    : [330] #210 observed LoadFromFile_Internal count=16 owner=0x0
+12-29 04:24:26.053  3750  3825 I Eris    : [330] #286 observed BuildAssetLocalCachePathPreinSupported/1 count=32 owner=0x70b7ea05cbb0
+12-29 04:24:26.053  3750  3825 I Eris    : [330] #289 observed LoadFromFile/1 count=32 owner=0x0
+12-29 04:24:26.053  3750  3825 I Eris    : [330] #290 observed LoadFromFile_Internal count=32 owner=0x0
+12-29 04:24:26.268  3750  3825 I Eris    : [330] #446 observed BuildAssetLocalCachePathPreinSupported/1 count=64 owner=0x70b7ea05cbb0
+12-29 04:24:26.268  3750  3825 I Eris    : [330] #448 observed BuildAssetLocalCachePath/5 count=128 owner=0x0
+12-29 04:24:26.268  3750  3825 I Eris    : [330] #449 observed LoadFromFile/1 count=64 owner=0x0
+12-29 04:24:26.268  3750  3825 I Eris    : [330] #450 observed LoadFromFile_Internal count=64 owner=0x0
+12-29 04:24:27.054  3750  3825 I Eris    : [330] #467 observed BuildAssetLocalCachePath/4 count=128 owner=0x0
+12-29 04:24:27.192  3750  3825 I Eris    : [330] #496 observed loadStoryAndLipsyncDataMain count=1 owner=0x70b530f05640
+12-29 04:24:27.192  3750  3825 I Eris    : [330] #497 observed loadStoryDataImmidately count=1 owner=0x70b530f05640
+12-29 04:24:27.192  3750  3825 I Eris    : [330] cache storydata_2000005.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/1b8b9d61c2ee4035d069c0ca8877a60e529a9e2f
+12-29 04:24:27.192  3750  3825 I Eris    : [330] cache storydata_2000005.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/1b8b9d61c2ee4035d069c0ca8877a60e529a9e2f
+12-29 04:24:27.194  3750  3825 I Eris    : [330] sync read storydata_2000005.unity3d -> /data/data/jp.co.cygames.princessconnectredive/files/a/1b8b9d61c2ee4035d069c0ca8877a60e529a9e2f
+12-29 04:24:27.197  3750  3825 I Eris    : [330] #503 observed ConvertBinaryToCommandList count=1 owner=0x70b5311a6800
+12-29 04:24:27.204  3750  3825 I Eris    : [330] parsed list=0x70b5311c5c30 script=a0f3a71f5f3e52a8ce25a5b320b1f528b707c494fc4f83ea1965c8d4ba042d62
+12-29 04:24:27.204  3750  3825 I Eris    : [330] loaded manager=0x70b530f05640 id=2000005 list=0x70b5311c5c30
+12-29 04:24:27.205  3750  3825 I Eris    : [330] inherited script id=2000005 manager=0x70b530f05640 list=0x70b5312174b0
+12-29 04:24:27.205  3750  3825 I Eris    : [330] loaded manager=0x70b530f05640 id=2000005 list=0x70b5312174b0
+12-29 04:24:27.215  3750  3825 I Eris    : [330] #509 observed updateAutoPlayStory count=1 owner=0x70b530e02000
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #510 observed PreinAssetFileExists count=1 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #511 observed PreinAssetFileExists count=2 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #512 observed PreinAssetFileExists count=3 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #513 observed PreinAssetFileExists count=4 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #514 observed PreinAssetFileExists count=5 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #515 observed PreinAssetFileExists count=6 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #516 observed PreinAssetFileExists count=7 owner=0x70b7ea05cbb0
+12-29 04:24:27.225  3750  3968 I Eris    : [330] #517 observed PreinAssetFileExists count=8 owner=0x70b7ea05cbb0
+12-29 04:24:27.233  3750  3825 I Eris    : [330] #518 observed updateAutoPlayStory count=2 owner=0x70b530e02000
+12-29 04:24:27.245  3750  3825 I Eris    : [330] #519 observed updateAutoPlayStory count=3 owner=0x70b530e02000
+12-29 04:24:27.260  3750  3825 I Eris    : [330] #520 observed updateAutoPlayStory count=4 owner=0x70b530e02000
+12-29 04:24:27.277  3750  3825 I Eris    : [330] #521 observed updateAutoPlayStory count=5 owner=0x70b530e02000
+12-29 04:24:27.294  3750  3825 I Eris    : [330] #522 observed updateAutoPlayStory count=6 owner=0x70b530e02000
+12-29 04:24:27.310  3750  3825 I Eris    : [330] #523 observed updateAutoPlayStory count=7 owner=0x70b530e02000
+12-29 04:24:27.327  3750  3825 I Eris    : [330] #524 observed updateAutoPlayStory count=8 owner=0x70b530e02000
+12-29 04:24:27.345  3750  3825 I Eris    : [330] #525 observed updateAutoPlayStory count=9 owner=0x70b530e02000
+12-29 04:24:27.369  3750  3825 I Eris    : [330] #759 observed BuildAssetLocalCachePath/5 count=256 owner=0x0
+12-29 04:24:27.369  3750  3825 I Eris    : [330] #766 observed BuildAssetLocalCachePath/4 count=256 owner=0x0
+12-29 04:24:27.373  3750  3825 I Eris    : [330] #1271 observed BuildAssetLocalCachePath/5 count=512 owner=0x0
+12-29 04:24:27.373  3750  3825 I Eris    : [330] #1278 observed BuildAssetLocalCachePath/4 count=512 owner=0x0
+12-29 04:24:27.380  3750  3825 I Eris    : [330] #2295 observed BuildAssetLocalCachePath/5 count=1024 owner=0x0
+12-29 04:24:27.380  3750  3825 I Eris    : [330] #2302 observed BuildAssetLocalCachePath/4 count=1024 owner=0x0
+12-29 04:24:27.389  3750  3825 I Eris    : [330] #2574 observed updateAutoPlayStory count=10 owner=0x70b530e02000
+12-29 04:24:27.395  3750  3825 I Eris    : [330] #2575 observed updateAutoPlayStory count=11 owner=0x70b530e02000
+12-29 04:24:27.411  3750  3825 I Eris    : [330] #2576 observed updateAutoPlayStory count=12 owner=0x70b530e02000
+12-29 04:24:27.428  3750  3825 I Eris    : [330] #2577 observed updateAutoPlayStory count=13 owner=0x70b530e02000
+12-29 04:24:27.445  3750  3825 I Eris    : [330] #2578 observed updateAutoPlayStory count=14 owner=0x70b530e02000
+12-29 04:24:27.462  3750  3825 I Eris    : [330] #2579 observed updateAutoPlayStory count=15 owner=0x70b530e02000
+12-29 04:24:27.478  3750  3825 I Eris    : [330] #2580 observed updateAutoPlayStory count=16 owner=0x70b530e02000
+12-29 04:24:27.746  3750  3825 I Eris    : [330] #2596 observed updateAutoPlayStory count=32 owner=0x70b530e02000
+12-29 04:24:27.779  3750  3825 I Eris    : [330] #2643 observed StartStory count=1 owner=0x70b530f05640
+12-29 04:24:27.779  3750  3825 I Eris    : [330] field System.String Name +16
+12-29 04:24:27.779  3750  3825 I Eris    : [330] field System.Collections.Generic.List<System.String> Args +24
+12-29 04:24:27.779  3750  3825 I Eris    : [330] field Elements.CommandCategory Category +32
+12-29 04:24:27.779  3750  3825 I Eris    : [330] field Elements.CommandNumber Number +36
+12-29 04:24:27.779  3750  3825 I Eris    : [330] CommandStruct stride=24 alignment=8 enums=4/4
+12-29 04:24:27.783  3750  3825 I Eris    : [Store] Lazily loaded story 2000005 (32 blocks).
+12-29 04:24:27.784  3750  3825 W Eris    : [Story] rejected timeline 2000005, using dictionary only
+12-29 04:24:27.785  3750  3825 I Eris    : [Story] session=1 id=2000005 list=0x70b5312174b0 aligned=0 pages=31 edits=0
+12-29 04:24:27.833  3750  3825 I Eris    : [330] #2649 observed BuildAssetLocalCachePathPreinSupported/2 count=5 owner=0x70b7ea05cbb0
+12-29 04:24:27.833  3750  3825 I Eris    : [330] #2651 observed BuildAssetLocalCachePathPreinSupported/2 count=6 owner=0x70b7ea05cbb0
+12-29 04:24:27.849  3750  3825 I Eris    : [330] #2653 observed BuildAssetLocalCachePathPreinSupported/2 count=7 owner=0x70b7ea05cbb0
+12-29 04:24:27.850  3750  3825 I Eris    : [330] #2655 observed BuildAssetLocalCachePathPreinSupported/2 count=8 owner=0x70b7ea05cbb0
+12-29 04:24:28.494  3750  3825 I Eris    : [330] #2687 observed updateAutoPlayStory count=64 owner=0x70b530e02000
+12-29 04:24:28.962  3750  3825 I Eris    : [330] #2716 observed BuildAssetLocalCachePathPreinSupported/2 count=9 owner=0x70b7ea05cbb0
+12-29 04:24:28.962  3750  3825 I Eris    : [330] #2718 observed BuildAssetLocalCachePathPreinSupported/2 count=10 owner=0x70b7ea05cbb0
+12-29 04:24:29.446  3750  3825 I Eris    : [330] #2781 observed SetCommandParam count=1 owner=0x70b5306c4370
+12-29 04:24:29.446  3750  3825 I Eris    : [330] #2782 observed setPrintText count=1 owner=0x70b5306c4370
+12-29 04:24:29.449  3750  3825 I Eris    : [330] #2783 observed FinishTypeWrite(true) count=1 owner=0x70b5306c4370
+12-29 04:24:29.449  3750  3825 I Eris    : [330] #2784 observed OnCompleteTypewrite count=1 owner=0x70b5306c4370
+12-29 04:24:29.449  3750  3825 D Eris    : [StoryAuto] completion page=1 count=1
+12-29 04:24:29.449  3750  3825 D Eris    : [StoryAuto] revealed page=1 frame=1636
+12-29 04:24:29.561  3750  3825 I Eris    : [330] #2797 observed updateAutoPlayStory count=128 owner=0x70b530e02000
+12-29 04:24:30.214  3750  3825 I Eris    : [330] #2839 observed SetCommandParam count=2 owner=0x70b5306c4370
+12-29 04:24:30.229  3750  3825 I Eris    : [330] #2840 observed setPrintText count=2 owner=0x70b5306c4370
+12-29 04:24:30.232  3750  3825 I Eris    : [330] #2841 observed FinishTypeWrite(true) count=2 owner=0x70b5306c4370
+12-29 04:24:30.232  3750  3825 I Eris    : [330] #2842 observed OnCompleteTypewrite count=2 owner=0x70b5306c4370
+12-29 04:24:30.232  3750  3825 D Eris    : [StoryAuto] completion page=2 count=1
+12-29 04:24:30.233  3750  3825 D Eris    : [StoryAuto] revealed page=2 frame=1682
+12-29 04:24:30.978  3750  3825 I Eris    : [330] #2917 observed SetCommandParam count=3 owner=0x70b5306c4370
+12-29 04:24:30.978  3750  3825 I Eris    : [330] #2918 observed setPrintText count=3 owner=0x70b5306c4370
+12-29 04:24:30.980  3750  3825 I Eris    : [330] #2919 observed FinishTypeWrite(true) count=3 owner=0x70b5306c4370
+12-29 04:24:30.980  3750  3825 I Eris    : [330] #2920 observed OnCompleteTypewrite count=3 owner=0x70b5306c4370
+12-29 04:24:30.980  3750  3825 D Eris    : [StoryAuto] completion page=3 count=1
+12-29 04:24:30.980  3750  3825 D Eris    : [StoryAuto] revealed page=3 frame=1728
+12-29 04:24:31.694  3750  3825 I Eris    : [330] #2979 observed updateAutoPlayStory count=256 owner=0x70b530e02000
+12-29 04:24:31.748  3750  3825 I Eris    : [330] #2983 observed SetCommandParam count=4 owner=0x70b5306c4370
+12-29 04:24:31.749  3750  3825 I Eris    : [330] #2984 observed setPrintText count=4 owner=0x70b5306c4370
+12-29 04:24:31.752  3750  3825 I Eris    : [330] #2985 observed FinishTypeWrite(true) count=4 owner=0x70b5306c4370
+12-29 04:24:31.752  3750  3825 I Eris    : [330] #2986 observed OnCompleteTypewrite count=4 owner=0x70b5306c4370
+12-29 04:24:31.752  3750  3825 D Eris    : [StoryAuto] completion page=4 count=1
+12-29 04:24:31.752  3750  3825 D Eris    : [StoryAuto] revealed page=4 frame=1774
+12-29 04:24:34.578  3750  3825 I Eris    : [330] #3244 observed onClickNextCommand(false) count=1 owner=0x70b530e02000
+12-29 04:24:34.579  3750  3825 I Eris    : [330] #3245 observed BuildAssetLocalCachePathPreinSupported/2 count=11 owner=0x70b7ea05cbb0
+12-29 04:24:34.579  3750  3825 I Eris    : [330] #3247 observed BuildAssetLocalCachePathPreinSupported/2 count=12 owner=0x70b7ea05cbb0
+12-29 04:24:34.597  3750  3825 I Eris    : [330] #3249 observed StoryCommandVo.OnPlayEnd count=1 owner=0x70b530e960e0
+12-29 04:24:35.962  3750  3825 I Eris    : [330] #3383 observed updateAutoPlayStory count=512 owner=0x70b530e02000
+12-29 04:24:36.812  3750  3825 I Eris    : [330] #3472 observed SetCommandParam count=5 owner=0x70b5306c4370
+12-29 04:24:36.813  3750  3825 I Eris    : [330] #3473 observed setPrintText count=5 owner=0x70b5306c4370
+12-29 04:24:36.814  3750  3825 I Eris    : [330] #3474 observed FinishTypeWrite(true) count=5 owner=0x70b5306c4370
+12-29 04:24:36.814  3750  3825 I Eris    : [330] #3475 observed OnCompleteTypewrite count=5 owner=0x70b5306c4370
+12-29 04:24:36.814  3750  3825 D Eris    : [StoryAuto] completion page=5 count=1
+12-29 04:24:36.814  3750  3825 D Eris    : [StoryAuto] revealed page=5 frame=2078
+12-29 04:24:37.262  3750  3825 I Eris    : [330] #3539 observed SetCommandParam count=6 owner=0x70b5306c4370
+12-29 04:24:37.263  3750  3825 I Eris    : [330] #3540 observed setPrintText count=6 owner=0x70b5306c4370
+12-29 04:24:37.263  3750  3825 I Eris    : [330] #3541 observed OnCompleteTypewrite count=6 owner=0x70b5306c4370
+12-29 04:24:37.263  3750  3825 D Eris    : [StoryAuto] completion page=6 count=1
+12-29 04:24:37.263  3750  3825 I Eris    : [330] #3542 observed SetCommandParam count=7 owner=0x70b5306c4370
+12-29 04:24:37.263  3750  3825 I Eris    : [330] #3543 observed setPrintText count=7 owner=0x70b5306c4370
+12-29 04:24:38.278  3750  3825 I Eris    : [330] #3669 observed OnCompleteTypewrite count=7 owner=0x70b5306c4370
+12-29 04:24:38.278  3750  3825 D Eris    : [StoryAuto] completion page=6 count=2
+12-29 04:24:38.294  3750  3825 D Eris    : [StoryAuto] revealed page=6 frame=2167
+12-29 04:24:38.779  3750  3825 I Eris    : [330] #3706 observed SetCommandParam count=8 owner=0x70b5306c4370
+12-29 04:24:38.779  3750  3825 I Eris    : [330] #3707 observed setPrintText count=8 owner=0x70b5306c4370
+12-29 04:24:38.780  3750  3825 I Eris    : [330] #3708 observed FinishTypeWrite(true) count=6 owner=0x70b5306c4370
+12-29 04:24:38.780  3750  3825 I Eris    : [330] #3709 observed OnCompleteTypewrite count=8 owner=0x70b5306c4370
+12-29 04:24:38.780  3750  3825 D Eris    : [StoryAuto] completion page=7 count=1
+12-29 04:24:38.780  3750  3825 D Eris    : [StoryAuto] revealed page=7 frame=2196
+12-29 04:24:41.377  3750  3825 I Eris    : [330] #3946 observed StoryCommandVo.OnPlayEnd count=2 owner=0x70b530e960e0
+12-29 04:24:44.496  3750  3825 I Eris    : [330] #4229 observed updateAutoPlayStory count=1024 owner=0x70b530e02000
+12-29 04:25:01.611  3750  3825 I Eris    : [330] #5353 observed updateAutoPlayStory count=2048 owner=0x70b530e02000
+12-29 04:25:13.218  3750  3825 I Eris    : [330] #6048 observed onClickNextCommand(false) count=2 owner=0x70b530e02000
+12-29 04:25:13.224  3750  3825 I Eris    : [330] #6049 observed SetCommandParam count=9 owner=0x70b5306c4370
+12-29 04:25:13.224  3750  3825 I Eris    : [330] #6050 observed setPrintText count=9 owner=0x70b5306c4370
+12-29 04:25:13.225  3750  3825 I Eris    : [330] #6051 observed FinishTypeWrite(true) count=7 owner=0x70b5306c4370
+12-29 04:25:13.225  3750  3825 I Eris    : [330] #6052 observed OnCompleteTypewrite count=9 owner=0x70b5306c4370
+12-29 04:25:13.225  3750  3825 D Eris    : [StoryAuto] completion page=8 count=1
+12-29 04:25:13.226  3750  3825 D Eris    : [StoryAuto] revealed page=8 frame=4258
+12-29 04:25:13.497  3750  3825 I Eris    : [330] #6071 observed SetCommandParam count=10 owner=0x70b5306c4370
+12-29 04:25:13.497  3750  3825 I Eris    : [330] #6072 observed setPrintText count=10 owner=0x70b5306c4370
+12-29 04:25:13.498  3750  3825 I Eris    : [330] #6073 observed FinishTypeWrite(true) count=8 owner=0x70b5306c4370
+12-29 04:25:13.498  3750  3825 I Eris    : [330] #6074 observed OnCompleteTypewrite count=10 owner=0x70b5306c4370
+12-29 04:25:13.498  3750  3825 D Eris    : [StoryAuto] completion page=9 count=1
+12-29 04:25:13.498  3750  3825 D Eris    : [StoryAuto] revealed page=9 frame=4275
+12-29 04:25:14.250  3750  3825 I Eris    : [330] #6120 observed SetCommandParam count=11 owner=0x70b5306c4370
+12-29 04:25:14.251  3750  3825 I Eris    : [330] #6121 observed setPrintText count=11 owner=0x70b5306c4370
+12-29 04:25:14.252  3750  3825 I Eris    : [330] #6122 observed FinishTypeWrite(true) count=9 owner=0x70b5306c4370
+12-29 04:25:14.252  3750  3825 I Eris    : [330] #6123 observed OnCompleteTypewrite count=11 owner=0x70b5306c4370
+12-29 04:25:14.252  3750  3825 D Eris    : [StoryAuto] completion page=10 count=1
+12-29 04:25:14.252  3750  3825 D Eris    : [StoryAuto] revealed page=10 frame=4320
+12-29 04:25:14.930  3750  3825 I Eris    : [330] #6165 observed SetCommandParam count=12 owner=0x70b5306c4370
+12-29 04:25:14.931  3750  3825 I Eris    : [330] #6166 observed setPrintText count=12 owner=0x70b5306c4370
+12-29 04:25:14.931  3750  3825 I Eris    : [330] #6167 observed OnCompleteTypewrite count=12 owner=0x70b5306c4370
+12-29 04:25:14.931  3750  3825 D Eris    : [StoryAuto] completion page=11 count=1
+12-29 04:25:14.932  3750  3825 I Eris    : [330] #6168 observed SetCommandParam count=13 owner=0x70b5306c4370
+12-29 04:25:14.932  3750  3825 I Eris    : [330] #6169 observed setPrintText count=13 owner=0x70b5306c4370
+12-29 04:25:15.380  3750  3825 I Eris    : [330] #6196 observed onClickNextCommand(false) count=3 owner=0x70b530e02000
+12-29 04:25:15.382  3750  3825 I Eris    : [330] #6197 observed FinishTypeWrite(true) count=10 owner=0x70b5306c4370
+12-29 04:25:15.382  3750  3825 I Eris    : [330] #6198 observed OnCompleteTypewrite count=13 owner=0x70b5306c4370
+12-29 04:25:22.132  3750  3825 I Eris    : [330] #6605 observed StoryCommandVo.OnPlayEnd count=3 owner=0x70b530e960e0
+12-29 04:25:22.445  3750  3825 I Eris    : [330] #6624 observed onClickNextCommand(false) count=4 owner=0x70b530e02000
+12-29 04:25:22.450  3750  3825 I Eris    : [330] #6625 observed SetCommandParam count=14 owner=0x70b5306c4370
+12-29 04:25:22.452  3750  3825 I Eris    : [330] #6626 observed setPrintText count=14 owner=0x70b5306c4370
+12-29 04:25:22.457  3750  3825 I Eris    : [330] #6627 observed FinishTypeWrite(true) count=11 owner=0x70b5306c4370
+12-29 04:25:22.457  3750  3825 I Eris    : [330] #6628 observed OnCompleteTypewrite count=14 owner=0x70b5306c4370
+12-29 04:25:22.457  3750  3825 D Eris    : [StoryAuto] completion page=12 count=1
+12-29 04:25:22.457  3750  3825 D Eris    : [StoryAuto] revealed page=12 frame=4812
+12-29 04:25:23.796  3750  3825 I Eris    : [330] #6710 observed onClickNextCommand(false) count=5 owner=0x70b530e02000
+12-29 04:25:23.797  3750  3825 I Eris    : [330] #6711 observed StoryCommandVo.OnPlayEnd count=4 owner=0x70b530e960e0
+12-29 04:25:23.797  3750  3825 I Eris    : [330] #6712 observed SetCommandParam count=15 owner=0x70b5306c4370
+12-29 04:25:23.797  3750  3825 I Eris    : [330] #6713 observed setPrintText count=15 owner=0x70b5306c4370
+12-29 04:25:23.798  3750  3825 I Eris    : [330] #6714 observed FinishTypeWrite(true) count=12 owner=0x70b5306c4370
+12-29 04:25:23.798  3750  3825 I Eris    : [330] #6715 observed OnCompleteTypewrite count=15 owner=0x70b5306c4370
+12-29 04:25:23.798  3750  3825 D Eris    : [StoryAuto] completion page=13 count=1
+12-29 04:25:23.798  3750  3825 D Eris    : [StoryAuto] revealed page=13 frame=4893
+12-29 04:25:24.548  3750  3825 I Eris    : [330] #6762 observed SetCommandParam count=16 owner=0x70b5306c4370
+12-29 04:25:24.548  3750  3825 I Eris    : [330] #6763 observed setPrintText count=16 owner=0x70b5306c4370
+12-29 04:25:24.550  3750  3825 I Eris    : [330] #6764 observed FinishTypeWrite(true) count=13 owner=0x70b5306c4370
+12-29 04:25:24.550  3750  3825 I Eris    : [330] #6765 observed OnCompleteTypewrite count=16 owner=0x70b5306c4370
+12-29 04:25:24.550  3750  3825 D Eris    : [StoryAuto] completion page=14 count=1
+12-29 04:25:24.550  3750  3825 D Eris    : [StoryAuto] revealed page=14 frame=4938
+12-29 04:25:25.066  3750  3825 I Eris    : [330] #6799 observed FinishTypeWrite(true) count=14 owner=0x70b5306c4370
+12-29 04:25:25.066  3750  3825 D Eris    : [StoryAuto] completion page=15 count=1
+12-29 04:25:25.066  3750  3825 D Eris    : [StoryAuto] revealed page=15 frame=4969
+12-29 04:25:25.129  3750  3825 I Eris    : [330] #6804 observed onClickNextCommand(false) count=6 owner=0x70b530e02000
+12-29 04:25:25.130  3750  3825 I Eris    : [330] #6807 observed FinishTypeWrite(true) count=15 owner=0x70b5306c4370
+12-29 04:25:25.130  3750  3825 D Eris    : [StoryAuto] completion page=16 count=1
+12-29 04:25:25.131  3750  3825 D Eris    : [StoryAuto] revealed page=16 frame=4973
+12-29 04:25:25.132  3750  3825 D Eris    : [StoryAuto] completion page=17 count=1
+12-29 04:25:25.132  3750  3825 D Eris    : [StoryAuto] revealed page=17 frame=4973
+12-29 04:25:25.133  3750  3825 I Eris    : [330] #6814 observed FinishTypeWrite(true) count=16 owner=0x70b5306c4370
+12-29 04:25:25.133  3750  3825 D Eris    : [StoryAuto] completion page=18 count=1
+12-29 04:25:25.134  3750  3825 D Eris    : [StoryAuto] revealed page=18 frame=4973
+12-29 04:25:26.467  3750  3825 I Eris    : [330] #6896 observed onClickNextCommand(false) count=7 owner=0x70b530e02000
+12-29 04:25:26.468  3750  3825 I Eris    : [330] #6897 observed StoryCommandVo.OnPlayEnd count=5 owner=0x70b530e960e0
+12-29 04:25:26.469  3750  3825 D Eris    : [StoryAuto] completion page=19 count=1
+12-29 04:25:26.469  3750  3825 D Eris    : [StoryAuto] revealed page=19 frame=5053
+12-29 04:25:27.213  3750  3825 D Eris    : [StoryAuto] completion page=20 count=1
+12-29 04:25:27.214  3750  3825 D Eris    : [StoryAuto] revealed page=20 frame=5098
+12-29 04:25:27.778  3750  3825 I Eris    : [330] #6985 observed onClickNextCommand(false) count=8 owner=0x70b530e02000
+12-29 04:25:27.779  3750  3825 I Eris    : [330] #6986 observed StoryCommandVo.OnPlayEnd count=6 owner=0x70b530e960e0
+12-29 04:25:29.130  3750  3825 I Eris    : [330] #7073 observed onClickNextCommand(false) count=9 owner=0x70b530e02000
+12-29 04:25:30.447  3750  3825 I Eris    : [330] #7153 observed onClickNextCommand(false) count=10 owner=0x70b530e02000
+12-29 04:25:30.545  3750  3825 I Eris    : [330] #7161 observed BuildAssetLocalCachePathPreinSupported/2 count=13 owner=0x70b7ea05cbb0
+12-29 04:25:30.545  3750  3825 I Eris    : [330] #7163 observed BuildAssetLocalCachePathPreinSupported/2 count=14 owner=0x70b7ea05cbb0
+12-29 04:25:30.562  3750  3825 D Eris    : [StoryAuto] completion page=21 count=1
+12-29 04:25:30.562  3750  3825 D Eris    : [StoryAuto] revealed page=21 frame=5298
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7187 observed PreinAssetFileExists count=9 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7188 observed PreinAssetFileExists count=10 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7189 observed PreinAssetFileExists count=11 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7190 observed PreinAssetFileExists count=12 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7191 observed PreinAssetFileExists count=13 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7192 observed PreinAssetFileExists count=14 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7193 observed PreinAssetFileExists count=15 owner=0x70b7ea05cbb0
+12-29 04:25:30.854  3750  3969 I Eris    : [330] #7194 observed PreinAssetFileExists count=16 owner=0x70b7ea05cbb0
+12-29 04:25:30.997  3750  3825 D Eris    : [StoryAuto] completion page=22 count=1
+12-29 04:25:30.997  3750  3825 D Eris    : [StoryAuto] revealed page=22 frame=5325
+12-29 04:25:31.744  3750  3825 I Eris    : [330] #7252 observed onClickNextCommand(false) count=11 owner=0x70b530e02000
+12-29 04:25:31.745  3750  3825 D Eris    : [StoryAuto] completion page=23 count=1
+12-29 04:25:31.745  3750  3825 D Eris    : [StoryAuto] revealed page=23 frame=5370
+12-29 04:25:31.746  3750  3825 D Eris    : [StoryAuto] completion page=24 count=1
+12-29 04:25:31.746  3750  3825 D Eris    : [StoryAuto] revealed page=24 frame=5370
+12-29 04:25:31.746  3750  3825 D Eris    : [StoryAuto] completion page=25 count=1
+12-29 04:25:31.746  3750  3825 D Eris    : [StoryAuto] revealed page=25 frame=5370
+12-29 04:25:31.747  3750  3825 D Eris    : [StoryAuto] completion page=26 count=1
+12-29 04:25:31.747  3750  3825 D Eris    : [StoryAuto] revealed page=26 frame=5370
+12-29 04:25:31.748  3750  3825 D Eris    : [StoryAuto] completion page=27 count=1
+12-29 04:25:31.748  3750  3825 D Eris    : [StoryAuto] revealed page=27 frame=5370
+12-29 04:25:35.762  3750  3825 I Eris    : [330] #7513 observed updateAutoPlayStory count=4096 owner=0x70b530e02000
+12-29 04:25:42.845  3750  3825 I Eris    : [330] #7939 observed StoryCommandVo.OnPlayEnd count=7 owner=0x70b530e960e0
+12-29 04:25:52.562  3750  3825 I Eris    : [330] #8522 observed onClickNextCommand(false) count=12 owner=0x70b530e02000
+12-29 04:26:00.147   835  1164 W ActivityTaskManager: callingPackage for (uid=2000, pid=10741) has no WPC
+12-29 04:26:00.155   835  1164 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=dev.imaterial.cornelia.eris/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-29 04:26:00.183   835  1172 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w600dp h1067dp 240dpi lrg long port finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 900, 1600) mAppBounds=Rect(0, 0 - 900, 1600) mMaxBounds=Rect(0, 0 - 900, 1600) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.117 fontWeightAdjustment=0}
+12-29 04:26:00.369   835   854 I ActivityTaskManager: Displayed dev.imaterial.cornelia.eris/.MainActivity for user 0: +203ms
+12-29 04:26:08.429   835  3970 I ActivityTaskManager: START u0 {act=android.intent.action.OPEN_DOCUMENT typ=*/* cmp=com.android.documentsui/.picker.PickActivity (has extras)} with LAUNCH_MULTIPLE from uid 10064 (sr=79135769) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-29 04:26:08.507   835   854 I ActivityTaskManager: Displayed com.android.documentsui/.picker.PickActivity for user 0: +87ms
+12-29 04:28:16.808   835  3970 W ActivityTaskManager: Force removing ActivityRecord{79135769 u0 dev.imaterial.cornelia.eris/.MainActivity t56 f}}: app died, no saved state
+12-29 04:28:16.809   835  3970 W ActivityTaskManager: Force removing ActivityRecord{234139714 u0 dev.imaterial.cornelia.eris/.MainActivity t56 f}}: app died, no saved state
+12-29 04:28:16.881   835   857 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.147 fontWeightAdjustment=0}
+12-29 04:28:17.265   835   906 W ActivityTaskManager: callingPackage for (uid=2000, pid=11176) has no WPC
+12-29 04:28:17.269   835   906 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=dev.imaterial.cornelia.eris/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-29 04:28:17.703   835  3970 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w600dp h1067dp 240dpi lrg long port finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 900, 1600) mAppBounds=Rect(0, 0 - 900, 1600) mMaxBounds=Rect(0, 0 - 900, 1600) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.175 fontWeightAdjustment=0}
+12-29 04:28:18.211   835   854 I ActivityTaskManager: Displayed dev.imaterial.cornelia.eris/.MainActivity for user 0: +945ms
+12-29 04:28:54.996   835  1200 W ActivityTaskManager: Force removing ActivityRecord{147091919 u0 dev.imaterial.cornelia.eris/.MainActivity t59 f}}: app died, no saved state
+12-29 04:28:55.049   835   857 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w1067dp h600dp 240dpi lrg long land finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 1600, 900) mAppBounds=Rect(0, 0 - 1600, 900) mMaxBounds=Rect(0, 0 - 1600, 900) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} s.205 fontWeightAdjustment=0}
+12-29 04:28:55.477   835  1200 W ActivityTaskManager: callingPackage for (uid=2000, pid=11446) has no WPC
+12-29 04:28:55.484   835  1200 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=dev.imaterial.cornelia.eris/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-29 04:28:55.911   835  3970 I ActivityTaskManager: Config changes=20000480 {1.0 440mcc10mnc [en_JP] ldltr sw600dp w600dp h1067dp 240dpi lrg long port finger -keyb/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - 900, 1600) mAppBounds=Rect(0, 0 - 900, 1600) mMaxBounds=Rect(0, 0 - 900, 1600) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.233 fontWeightAdjustment=0}
+12-29 04:28:56.386   835   854 I ActivityTaskManager: Displayed dev.imaterial.cornelia.eris/.MainActivity for user 0: +908ms

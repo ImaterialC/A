@@ -1,0 +1,6 @@
+basic reset {'enable_ui_translation': [False, True]} undo residual {}
+graphics reset {'fps_unlock': [False, True]} undo residual {}
+debug reset {'dump_missing_strings': [True, False], 'enable_story_bundle_swap': [True, False], 'log_level': ['debug', 'info']} undo residual {}
+story reset {'modules.mod_story_instant_auto.auto_voice_timeout_ms': [64163, 60000], 'modules.mod_story_instant_auto.enabled': [True, False]} undo residual {}
+appearance reset {} undo residual {}
+Target FPS off click {}

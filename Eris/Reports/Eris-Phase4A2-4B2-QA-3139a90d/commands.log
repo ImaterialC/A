@@ -1,0 +1,235 @@
+2026-12-29T04:14:51.087732+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am start -W -n dev.imaterial.cornelia.eris/.MainActivity
+2026-12-29T04:14:51.885747+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 exec-out screencap -p
+2026-12-29T04:14:52.167989+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell uiautomator dump /sdcard/eris-qa-window.xml
+2026-12-29T04:14:54.327709+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 install -r senbei-debug/app-debug.apk
+2026-12-29T04:14:54.624902+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am start -W -n dev.imaterial.cornelia.eris/.MainActivity
+2026-12-29T04:14:54.723697+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 exec-out screencap -p
+2026-12-29T04:14:54.851976+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell uiautomator dump /sdcard/eris-qa-window.xml
+2026-12-29T04:15:12.383871+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -v threadtime -s PackageManager PackageInstaller PackageInstallerSession AndroidRuntime DEBUG libc Eris
+2026-12-29T04:15:12.537933+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell pm path dev.imaterial.cornelia.eris
+2026-12-29T04:15:12.626527+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /data/app/~~lvUzYCmM0KWCOZthivod6w==/dev.imaterial.cornelia.eris-BhBE7DQM7PESgYBUM1vNfA==/base.apk D:/Temp/Eris-Phase4A2-4B2-QA-3139a90d/post-install-attempt.apk
+2026-12-29T04:15:12.936097+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell cat /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/translations/installed-state.json
+2026-12-29T04:18:39.815824+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1404 817
+2026-12-29T04:18:49.860103+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 850 714 850 300 370
+2026-12-29T04:18:53.584939+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 850 732 850 420 360
+2026-12-29T04:18:57.314884+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 460 490
+2026-12-29T04:19:00.792769+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 50 72
+2026-12-29T04:19:04.518373+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 163 157
+2026-12-29T04:19:05.127526+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1506 863
+2026-12-29T04:19:31.753012+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 956 618
+2026-12-29T04:19:50.660041+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 460 490
+2026-12-29T04:19:51.281861+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 52 72
+2026-12-29T04:19:51.796115+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 158 367
+2026-12-29T04:19:55.738812+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1427 314
+2026-12-29T04:19:56.262998+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1513 860
+2026-12-29T04:20:58.542018+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 956 618
+2026-12-29T04:21:00.642999+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -l /sdcard/Documents/eris-signing.p12
+2026-12-29T04:21:11.550503+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Documents/eris-signing.p12 C:\Users\Cornelia\AppData\Local\Eris-QA-3139a90d-key-backup\eris-signing.p12
+2026-12-29T04:21:11.723076+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 uninstall dev.imaterial.cornelia.eris
+2026-12-29T04:21:11.889023+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell pm list packages dev.imaterial.cornelia.eris
+2026-12-29T04:21:12.007001+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 install senbei-debug/app-debug.apk
+2026-12-29T04:21:12.304971+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell pm path dev.imaterial.cornelia.eris
+2026-12-29T04:21:12.435861+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell pm path jp.co.cygames.princessconnectredive
+2026-12-29T04:21:12.565959+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell monkey -p dev.imaterial.cornelia.eris -c android.intent.category.LAUNCHER 1
+2026-12-29T04:21:16.362146+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell pm path dev.imaterial.cornelia.eris
+2026-12-29T04:21:16.446972+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /data/app/~~yJlOPzwoGap2-WBvTZUXpg==/dev.imaterial.cornelia.eris-vM7uztC5YJbdmVqRcu-MPg==/base.apk installed-ci-base.apk
+2026-12-29T04:21:20.009560+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 790 1522
+2026-12-29T04:21:23.326796+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 410 1300 405 660 450
+2026-12-29T04:21:26.924801+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 150 735
+2026-12-29T04:21:29.836708+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 160 480
+2026-12-29T04:21:37.591006+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 785 1045
+2026-12-29T04:21:40.667014+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 566 1522
+2026-12-29T04:21:45.152077+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 330 1525
+2026-12-29T04:21:48.171125+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 200 255
+2026-12-29T04:21:51.294777+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 240 522
+2026-12-29T04:21:55.258080+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 830 555
+2026-12-29T04:21:55.349116+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input keyevent 4
+2026-12-29T04:21:55.765809+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 335 1522
+2026-12-29T04:21:56.162732+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 310 255
+2026-12-29T04:22:01.243643+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -l /sdcard/Download
+2026-12-29T04:22:07.019908+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -la /sdcard/Android/media/jp.co.cygames.princessconnectredive
+2026-12-29T04:22:07.104773+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell "ls -l /sdcard/*.zip; sha256sum /sdcard/Download/*330.xapk"
+2026-12-29T04:22:13.405898+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -la /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris
+2026-12-29T04:22:13.490009+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-pre-qa.json
+2026-12-29T04:22:13.573239+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 815 937
+2026-12-29T04:22:13.662125+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 160 1155
+2026-12-29T04:22:20.627866+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 push lean-ci/qa-lean-bundle.zip /sdcard/Documents/qa-lean-bundle.zip
+2026-12-29T04:22:21.330140+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell sha256sum /sdcard/Documents/qa-lean-bundle.zip
+2026-12-29T04:22:21.454960+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 95 146
+2026-12-29T04:22:21.898064+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input keyevent 4
+2026-12-29T04:22:25.667932+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 160 1155
+2026-12-29T04:22:28.950047+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 450 485
+2026-12-29T04:22:35.685140+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 840 345
+2026-12-29T04:22:36.064683+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 840 435
+2026-12-29T04:22:44.289146+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 785 615
+2026-12-29T04:22:44.754975+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 140 394
+2026-12-29T04:22:45.207993+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 53 72
+2026-12-29T04:22:48.360985+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 130 415
+2026-12-29T04:22:51.958135+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 400 490
+2026-12-29T04:22:54.072849+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 440 1320 440 550 450
+2026-12-29T04:22:58.176976+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 268 925
+2026-12-29T04:23:01.577017+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 190 730
+2026-12-29T04:23:05.703811+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 834 560
+2026-12-29T04:23:05.790832+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input keyevent 4
+2026-12-29T04:23:06.258063+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 565 1525
+2026-12-29T04:23:09.519786+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 426 1010
+2026-12-29T04:23:31.511633+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell dumpsys activity activities
+2026-12-29T04:23:35.671921+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 753 896
+2026-12-29T04:23:43.794828+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell pm path jp.co.cygames.princessconnectredive
+2026-12-29T04:23:47.715942+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 782 1415
+2026-12-29T04:24:01.996918+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell dumpsys activity activities
+2026-12-29T04:24:02.115859+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -v threadtime -s AndroidRuntime Eris ErisBridge ActivityTaskManager DEBUG
+2026-12-29T04:24:06.367938+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -v threadtime -s AndroidRuntime Eris ErisBridge ActivityTaskManager DEBUG
+2026-12-29T04:24:06.466940+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log ci-live-eris.log
+2026-12-29T04:24:13.230678+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 790 755
+2026-12-29T04:24:23.373916+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell wm size
+2026-12-29T04:24:28.951839+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell wm size
+2026-12-29T04:24:29.103113+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell dumpsys activity activities
+2026-12-29T04:24:31.686845+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 800 835
+2026-12-29T04:24:42.339743+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell screenrecord --bugreport --time-limit 55 /sdcard/eris-qa-tutorial.mp4
+2026-12-29T04:24:42.579217+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/eris-qa-tutorial.mp4 ci-tutorial.mp4
+2026-12-29T04:24:51.650980+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell screenrecord --size 1280x720 --bit-rate 2500000 --time-limit 35 /sdcard/eris-qa-tutorial-720.mp4
+2026-12-29T04:25:05.194894+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log ci-live-eris.log
+2026-12-29T04:25:10.322663+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:12.490500+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:19.554948+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:20.911795+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:22.233762+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:23.569375+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:24.894187+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:26.227735+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:26.876127+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/eris-qa-tutorial-720.mp4 ci-tutorial-720.mp4
+2026-12-29T04:25:27.554134+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:28.857872+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1190 805
+2026-12-29T04:25:34.138130+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log ci-live-eris.log
+2026-12-29T04:25:44.900800+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log ci-live-eris.log
+2026-12-29T04:25:49.677704+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 1297 822
+2026-12-29T04:25:57.291913+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am start -W -n dev.imaterial.cornelia.eris/.MainActivity
+2026-12-29T04:25:57.928065+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 334 1524
+2026-12-29T04:26:01.843788+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 749 601
+2026-12-29T04:26:05.560631+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 749 436
+2026-12-29T04:26:09.980119+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input keyevent 4
+2026-12-29T04:26:10.404836+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 684
+2026-12-29T04:26:14.880871+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 770 214
+2026-12-29T04:26:15.354176+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 813 520
+2026-12-29T04:26:19.150366+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 740 435
+2026-12-29T04:26:25.943923+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-debug-before.json
+2026-12-29T04:26:26.036896+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 766 904
+2026-12-29T04:26:26.378195+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-debug-reset.json
+2026-12-29T04:26:31.087707+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 766 1318
+2026-12-29T04:26:31.443056+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-debug-undo.json
+2026-12-29T04:26:31.521937+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 334 1525
+2026-12-29T04:26:31.833894+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 255
+2026-12-29T04:26:32.170164+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 841 346
+2026-12-29T04:26:32.493308+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 435
+2026-12-29T04:26:37.212078+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-story-before.json
+2026-12-29T04:26:37.291671+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 769 1468
+2026-12-29T04:26:37.643979+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-story-reset.json
+2026-12-29T04:26:42.640787+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 766 1318
+2026-12-29T04:26:42.989125+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-story-undo.json
+2026-12-29T04:26:43.069896+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 435
+2026-12-29T04:26:43.397767+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 413 1338 414 1000 420
+2026-12-29T04:26:50.369759+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 813 620
+2026-12-29T04:26:50.724994+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-graphics-before.json
+2026-12-29T04:26:50.951110+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 85 754
+2026-12-29T04:26:51.266114+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-graphics-dim-click.json
+2026-12-29T04:26:51.344042+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 837
+2026-12-29T04:26:51.666959+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-graphics-reset.json
+2026-12-29T04:26:51.900968+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1318
+2026-12-29T04:26:52.223175+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-graphics-undo.json
+2026-12-29T04:26:56.135058+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 813 620
+2026-12-29T04:26:56.489132+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 255
+2026-12-29T04:27:01.657221+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 811 352
+2026-12-29T04:27:02.011992+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-basic-before.json
+2026-12-29T04:27:02.093827+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1024
+2026-12-29T04:27:02.412656+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-basic-reset.json
+2026-12-29T04:27:02.629493+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1318
+2026-12-29T04:27:02.965882+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-basic-undo.json
+2026-12-29T04:27:08.094053+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 811 352
+2026-12-29T04:27:08.437467+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 793 1521
+2026-12-29T04:27:08.751731+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 450 1360 450 270 480
+2026-12-29T04:27:09.783968+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 450 1360 450 320 480
+2026-12-29T04:27:15.162566+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 1064
+2026-12-29T04:27:15.507967+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-appearance-before.json
+2026-12-29T04:27:15.724993+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1282
+2026-12-29T04:27:16.061142+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-appearance-reset.json
+2026-12-29T04:27:16.289704+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1318
+2026-12-29T04:27:16.640762+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-appearance-undo.json
+2026-12-29T04:27:34.642071+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 1064
+2026-12-29T04:27:34.983362+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-final.json
+2026-12-29T04:27:35.102090+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 334 1525
+2026-12-29T04:27:41.161069+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 255
+2026-12-29T04:27:41.534667+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 435
+2026-12-29T04:27:41.882823+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-module-on.json
+2026-12-29T04:27:54.907660+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell id
+2026-12-29T04:27:54.987864+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -l /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/translations
+2026-12-29T04:28:02.347743+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell "test -w /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json && echo writable || echo read-only"
+2026-12-29T04:28:13.952889+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am force-stop dev.imaterial.cornelia.eris
+2026-12-29T04:28:14.089815+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 push config-sentinel.json /sdcard/Documents/qa-config-fixture.json
+2026-12-29T04:28:14.190845+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell "cat /sdcard/Documents/qa-config-fixture.json > /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json"
+2026-12-29T04:28:14.297201+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell "sha256sum /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json"
+2026-12-29T04:28:14.407882+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am start -W -n dev.imaterial.cornelia.eris/.MainActivity
+2026-12-29T04:28:23.214032+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 811 352
+2026-12-29T04:28:23.566789+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-basic-before.json
+2026-12-29T04:28:23.639050+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1024
+2026-12-29T04:28:23.956613+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-basic-reset.json
+2026-12-29T04:28:24.032759+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1318
+2026-12-29T04:28:24.343869+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-basic-undo.json
+2026-12-29T04:28:24.412652+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 811 352
+2026-12-29T04:28:24.733120+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 749 601
+2026-12-29T04:28:25.049150+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-debug-before.json
+2026-12-29T04:28:25.122791+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 766 904
+2026-12-29T04:28:25.440740+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-debug-reset.json
+2026-12-29T04:28:25.516621+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 766 1318
+2026-12-29T04:28:25.824791+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-debug-undo.json
+2026-12-29T04:28:25.899062+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 334 1525
+2026-12-29T04:28:26.219770+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 255
+2026-12-29T04:28:26.527921+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 841 346
+2026-12-29T04:28:26.855707+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 435
+2026-12-29T04:28:34.148115+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-story-before.json
+2026-12-29T04:28:34.225659+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 769 1468
+2026-12-29T04:28:34.573664+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-story-reset.json
+2026-12-29T04:28:34.654628+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 766 1318
+2026-12-29T04:28:34.969964+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-story-undo.json
+2026-12-29T04:28:35.040840+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 531
+2026-12-29T04:28:35.361703+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-module-manual-off.json
+2026-12-29T04:28:35.436667+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 531
+2026-12-29T04:28:35.753056+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-module-manual-on.json
+2026-12-29T04:28:35.827015+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 842 435
+2026-12-29T04:28:36.146434+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 813 620
+2026-12-29T04:28:36.474198+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-graphics-before.json
+2026-12-29T04:28:36.549857+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 837
+2026-12-29T04:28:36.859736+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-graphics-reset.json
+2026-12-29T04:28:36.933670+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1318
+2026-12-29T04:28:37.246147+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-graphics-undo.json
+2026-12-29T04:28:37.319007+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 813 620
+2026-12-29T04:28:37.641813+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 793 1521
+2026-12-29T04:28:37.953938+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 450 1360 450 270 480
+2026-12-29T04:28:38.985150+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input swipe 450 1360 450 320 480
+2026-12-29T04:28:50.627895+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 1064
+2026-12-29T04:28:50.971074+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-appearance-before.json
+2026-12-29T04:28:51.046047+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1282
+2026-12-29T04:28:51.358604+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-appearance-reset.json
+2026-12-29T04:28:51.435739+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 765 1318
+2026-12-29T04:28:51.761013+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-custom-appearance-undo.json
+2026-12-29T04:28:51.834749+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell input tap 814 1064
+2026-12-29T04:28:52.140852+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am force-stop dev.imaterial.cornelia.eris
+2026-12-29T04:28:52.251627+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 push config-pre-qa.json /sdcard/Documents/qa-config-fixture.json
+2026-12-29T04:28:52.353070+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell "cat /sdcard/Documents/qa-config-fixture.json > /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json"
+2026-12-29T04:28:52.441923+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell "sha256sum /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json"
+2026-12-29T04:28:52.546012+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json config-restored.json
+2026-12-29T04:28:52.621837+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell am start -W -n dev.imaterial.cornelia.eris/.MainActivity
+2026-12-29T04:28:53.616686+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -v threadtime -s PackageManager PackageInstaller AndroidRuntime Eris ErisBridge ActivityTaskManager DEBUG
+2026-12-29T04:31:56.468912+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -b all -v threadtime
+2026-12-29T04:32:03.790991+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -b all -v threadtime
+2026-12-29T04:32:23.687691+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -b crash -v threadtime
+2026-12-29T04:32:23.765735+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 logcat -d -b main -b system -b events -v threadtime -T "12-29 04:27:00.000"
+2026-12-29T04:32:24.084742+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -la /sdcard/Android/media/jp.co.cygames.princessconnectredive
+2026-12-29T04:32:29.858883+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell dumpsys activity exit-info jp.co.cygames.princessconnectredive
+2026-12-29T04:32:29.943216+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell ls -la /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris
+2026-12-29T04:32:37.787384+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log ci-kokkoro-eris.log
+2026-12-29T04:32:37.875938+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.prev.log ci-kokkoro-eris-prev.log
+2026-12-29T04:32:37.954940+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/media/jp.co.cygames.princessconnectredive/Eris/config.json ci-kokkoro-config.json
+2026-12-29T04:32:38.030060+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 shell dumpsys activity exit-info jp.co.cygames.princessconnectredive
+2026-12-29T04:32:45.884054+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/data/jp.co.cygames.princessconnectredive/files/tombstone_02 ci-kokkoro-tombstone-02.txt
+2026-12-29T04:32:45.984646+07:00 C:\[Emulator]\MuMuPlayerGlobal\nx_main\adb.exe -s 127.0.0.1:16384 pull /sdcard/Android/data/jp.co.cygames.princessconnectredive/files/tombstone_00 ci-kokkoro-tombstone-00.txt

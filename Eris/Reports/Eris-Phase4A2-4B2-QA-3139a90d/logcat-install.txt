@@ -1,0 +1,456 @@
+--------- beginning of main
+
+12-29 04:10:48.643   681   681 I libc    : malloc_limit: Allocation limit enabled, max size 536870912 bytes
+
+12-29 04:10:48.657   729   729 I libc    : malloc_limit: Allocation limit enabled, max size 134217728 bytes
+
+12-29 04:10:48.666   658   658 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+
+12-29 04:10:48.670   480   760 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.usb.gadget@1.0::IUsbGadget/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:48.680   658   658 I AndroidRuntime: Using default boot image
+
+12-29 04:10:48.680   658   658 I AndroidRuntime: Leaving lock profiling enabled
+
+12-29 04:10:48.726   727   727 I libc    : malloc_limit: Allocation limit enabled, max size 1246239940 bytes
+
+12-29 04:10:48.775   479   826 W libc    : Unable to set property "ctl.interface_start" to "aidl/activity": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:48.851   480   834 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.atrace@1.0::IAtraceDevice/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.063   480   865 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.power.stats@1.0::IPowerStats/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.063   480   866 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.memtrack@1.0::IMemtrack/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.129   835   835 W PackageManager: Could not find package com.android.companiondevicemanager
+
+--------- beginning of system
+
+12-29 04:10:49.147   835   835 D PackageManager: Directories scanned as system partitions: [/system:0, /system/product:1048576, /system/system_ext:2097152, /apex/com.android.ondevicepersonalization:41943040, /apex/com.android.profiling:41943040, /apex/com.android.extservices:41943040, /apex/com.android.tzdata:41943040, /apex/com.android.adbd:41943040, /apex/com.android.permission:41943040, /apex/com.android.apex.cts.shim:41943040, /apex/com.android.rkpd:41943040, /apex/com.android.sdkext:41943040, /apex/com.android.appsearch:41943040, /apex/com.android.os.statsd:41943040, /apex/com.android.adservices:41943040, /apex/com.android.i18n:41943040, /apex/com.android.ipsec:41943040, /apex/com.android.wifi:41943040, /apex/com.android.mediaprovider:41943040, /apex/com.android.resolv:41943040, /apex/com.android.scheduling:41943040, /apex/com.android.conscrypt:41943040, /apex/com.android.art:41943040, /apex/com.android.configinfrastructure:41943040, /apex/com.android.btservices:41943040, /apex/com.android.tethering:41943040, /apex/com.android.runtime:41943040, /apex/com.android.media:41943040, /apex/com.android.media.swcodec:41943040]
+
+12-29 04:10:49.147   835   835 D PackageManager: Keeping known cache e2989025999e8efdcd2ab7d89d167c698d2569a5
+
+12-29 04:10:49.152   835   894 I PackageManager: /system/apex/com.android.adservices.apex changed; collecting certs
+
+12-29 04:10:49.154   835   898 I PackageManager: /system/apex/com.android.btservices.apex changed; collecting certs
+
+12-29 04:10:49.154   835   895 I PackageManager: /system/apex/com.android.apex.cts.shim.apex changed; collecting certs
+
+12-29 04:10:49.154   835   897 I PackageManager: /system/apex/com.android.art.apex changed; collecting certs
+
+12-29 04:10:49.154   835   899 I PackageManager: /system/apex/com.android.configinfrastructure.apex changed; collecting certs
+
+12-29 04:10:49.154   835   894 I PackageManager: /system/apex/com.android.extservices.apex changed; collecting certs
+
+12-29 04:10:49.154   835   897 I PackageManager: /system/apex/com.android.media.apex changed; collecting certs
+
+12-29 04:10:49.155   835   893 I PackageManager: /system/apex/com.android.adbd.apex changed; collecting certs
+
+12-29 04:10:49.155   835   900 I PackageManager: /system/apex/com.android.conscrypt.apex changed; collecting certs
+
+12-29 04:10:49.155   835   895 I PackageManager: /system/apex/com.android.ipsec.apex changed; collecting certs
+
+12-29 04:10:49.155   835   896 I PackageManager: /system/apex/com.android.appsearch.apex changed; collecting certs
+
+12-29 04:10:49.155   835   894 I PackageManager: /system/apex/com.android.media.swcodec.apex changed; collecting certs
+
+12-29 04:10:49.155   835   895 I PackageManager: /system/apex/com.android.mediaprovider.apex changed; collecting certs
+
+12-29 04:10:49.156   835   900 I PackageManager: /system/apex/com.android.os.statsd.apex changed; collecting certs
+
+12-29 04:10:49.156   835   894 I PackageManager: /system/apex/com.android.permission.apex changed; collecting certs
+
+12-29 04:10:49.156   835   893 I PackageManager: /system/apex/com.android.ondevicepersonalization.apex changed; collecting certs
+
+12-29 04:10:49.156   835   895 I PackageManager: /system/apex/com.android.profiling.apex changed; collecting certs
+
+12-29 04:10:49.156   835   894 I PackageManager: /system/apex/com.android.resolv.apex changed; collecting certs
+
+12-29 04:10:49.157   835   900 I PackageManager: /system/apex/com.android.rkpd.apex changed; collecting certs
+
+12-29 04:10:49.157   835   895 I PackageManager: /system/apex/com.android.scheduling.apex changed; collecting certs
+
+12-29 04:10:49.157   835   894 I PackageManager: /system/apex/com.android.sdkext.apex changed; collecting certs
+
+12-29 04:10:49.157   835   900 I PackageManager: /system/apex/com.android.tethering.apex changed; collecting certs
+
+12-29 04:10:49.157   835   895 I PackageManager: /system/apex/com.android.tzdata.apex changed; collecting certs
+
+12-29 04:10:49.158   835   893 I PackageManager: /system/apex/com.android.runtime.apex changed; collecting certs
+
+12-29 04:10:49.158   835   899 I PackageManager: /system/apex/com.android.wifi.apex changed; collecting certs
+
+12-29 04:10:49.158   835   898 I PackageManager: /system/apex/com.android.i18n.apex changed; collecting certs
+
+12-29 04:10:49.166   835   835 D PackageManager: No files in app dir /system/system_ext/overlay
+
+12-29 04:10:49.168   835   835 W PackageManager: Failed to parse /system/framework/oat: Missing base APK in /system/framework/oat
+
+12-29 04:10:49.168   835   835 W PackageManager: Failed to parse /system/framework/x86: Missing base APK in /system/framework/x86
+
+12-29 04:10:49.168   835   835 W PackageManager: Failed to parse /system/framework/x86_64: Missing base APK in /system/framework/x86_64
+
+12-29 04:10:49.185   835   835 W PackageManager: Failed to scan /system/product/priv-app/GmsCore: Package com.google.android.gms at /system/product/priv-app/GmsCore ignored: updated version 264934038 better than this 262031038
+
+12-29 04:10:49.188   835   835 W PackageManager: Skipping provider name com.android.gallery3d.provider (in package com.android.gallery3d): name already used by com.android.gallery3d
+
+12-29 04:10:49.193   835   835 D PackageManager: No files in app dir /system/system_ext/app
+
+12-29 04:10:49.194   835   835 D PackageManager: No files in app dir /apex/com.android.profiling/priv-app
+
+12-29 04:10:49.194   835   835 D PackageManager: No files in app dir /apex/com.android.profiling/app
+
+12-29 04:10:49.195   835   835 D PackageManager: No files in app dir /apex/com.android.extservices/app
+
+12-29 04:10:49.195   835   835 D PackageManager: No files in app dir /apex/com.android.tzdata/priv-app
+
+12-29 04:10:49.195   835   835 D PackageManager: No files in app dir /apex/com.android.tzdata/app
+
+12-29 04:10:49.195   835   835 D PackageManager: No files in app dir /apex/com.android.adbd/priv-app
+
+12-29 04:10:49.195   835   835 D PackageManager: No files in app dir /apex/com.android.adbd/app
+
+12-29 04:10:49.196   835   835 D PackageManager: No files in app dir /apex/com.android.permission/app
+
+12-29 04:10:49.198   835   835 D PackageManager: No files in app dir /apex/com.android.rkpd/app
+
+12-29 04:10:49.198   835   835 D PackageManager: No files in app dir /apex/com.android.sdkext/priv-app
+
+12-29 04:10:49.198   835   835 D PackageManager: No files in app dir /apex/com.android.sdkext/app
+
+12-29 04:10:49.199   835   835 D PackageManager: No files in app dir /apex/com.android.appsearch/app
+
+12-29 04:10:49.199   835   835 D PackageManager: No files in app dir /apex/com.android.os.statsd/priv-app
+
+12-29 04:10:49.199   835   835 D PackageManager: No files in app dir /apex/com.android.os.statsd/app
+
+12-29 04:10:49.200   835   835 D PackageManager: No files in app dir /apex/com.android.i18n/priv-app
+
+12-29 04:10:49.200   835   835 D PackageManager: No files in app dir /apex/com.android.i18n/app
+
+12-29 04:10:49.200   835   835 D PackageManager: No files in app dir /apex/com.android.ipsec/priv-app
+
+12-29 04:10:49.200   835   835 D PackageManager: No files in app dir /apex/com.android.ipsec/app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.mediaprovider/app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.resolv/priv-app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.resolv/app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.scheduling/priv-app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.scheduling/app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.conscrypt/priv-app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.conscrypt/app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.art/priv-app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.art/app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.configinfrastructure/priv-app
+
+12-29 04:10:49.203   835   835 D PackageManager: No files in app dir /apex/com.android.btservices/priv-app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.tethering/app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.runtime/priv-app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.runtime/app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.media/priv-app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.media/app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.media.swcodec/priv-app
+
+12-29 04:10:49.205   835   835 D PackageManager: No files in app dir /apex/com.android.media.swcodec/app
+
+12-29 04:10:49.206   835   835 I PackageManager: Finished scanning system apps. Time: 59 ms, packageCount: 104 , timePerPackage: 0 , cached: 105
+
+12-29 04:10:49.211   835   835 W PackageManager: Relax SCAN_REQUIRE_KNOWN requirement for package com.google.android.gms
+
+12-29 04:10:49.215   835   835 I PackageManager: Finished scanning non-system apps. Time: 9 ms, packageCount: 6 , timePerPackage: 1 , cached: 5
+
+12-29 04:10:49.215   835   835 E PackageManager: There should probably be exactly one setup wizard; found 0: matches=[]
+
+12-29 04:10:49.215   835   835 W PackageManager: Missing required system package: .
+
+12-29 04:10:49.215   835   835 W PackageManager: Missing required system package: .
+
+12-29 04:10:49.217   835   835 I PackageManager: Time to scan packages: 0.07 seconds
+
+12-29 04:10:49.217   835   835 V PackageManager: reconcileAppsData for null u0 0x3 migrateAppData=true
+
+12-29 04:10:49.229   835   835 V PackageManager: reconcileAppsData finished 18 packages
+
+12-29 04:10:49.231   835   835 I PackageManager: Fix for b/169414761 is applied
+
+12-29 04:10:49.231   835   903 W PackageManager: Could not find package com.android.companiondevicemanager
+
+12-29 04:10:49.239   479   909 W libc    : Unable to set property "ctl.interface_start" to "aidl/sensor_privacy": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.configinfrastructure
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.appsearch
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.adservices
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.scheduling
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.permission
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.profiling
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.art
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.tethering
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.btservices
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.media.swcodec
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.conscrypt
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.adbd
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.i18n
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.rkpd
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.wifi
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.runtime
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.apex.cts.shim
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.resolv
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.sdkext
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.tzdata
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.os.statsd
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.extservices
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.ipsec
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.media
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.sdksandbox
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.mediaprovider
+
+12-29 04:10:49.242   835   904 W PackageManager: Skipping preparing app data for com.android.ondevicepersonalization
+
+12-29 04:10:49.255   480   920 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.light@2.0::ILight/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.269   835   904 I PackageManager: Deferred reconcileAppsData finished 92 packages
+
+12-29 04:10:49.325   480   960 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.oemlock@1.0::IOemLock/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.387   480  1017 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.soundtrigger@2.0::ISoundTriggerHw/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.388   480  1020 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.thermal@1.0::IThermal/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.389   480  1021 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.usb@1.0::IUsb/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.419   480  1047 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.authsecret@1.0::IAuthSecret/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.422   480  1049 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.power.stats@1.0::IPowerStats/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.450   480  1063 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.boot@1.0::IBootControl/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.475   480  1068 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.thermal@2.0::IThermal/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.475   480  1069 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.thermal@1.1::IThermal/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:49.475   480  1070 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.thermal@1.0::IThermal/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:10:53.277   835   854 V PackageManager: reconcileAppsData for null u0 0x2 migrateAppData=false
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.configinfrastructure
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.appsearch
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.adservices
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.scheduling
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.permission
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.profiling
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.art
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.tethering
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.btservices
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.media.swcodec
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.conscrypt
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.adbd
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.i18n
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.rkpd
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.wifi
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.runtime
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.apex.cts.shim
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.resolv
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.sdkext
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.tzdata
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.os.statsd
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.extservices
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.ipsec
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.media
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.sdksandbox
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.mediaprovider
+
+12-29 04:10:53.281   835   854 W PackageManager: Skipping preparing app data for com.android.ondevicepersonalization
+
+12-29 04:10:53.296   835   854 V PackageManager: reconcileAppsData finished 110 packages
+
+12-29 04:10:53.299   835   835 I PackageManager: Post-boot bg-dexopt scheduled in 600000ms.
+
+12-29 04:14:53.962   480  2043 W libc    : Unable to set property "ctl.interface_start" to "android.hardware.gnss@2.1::IGnss/default": PROP_ERROR_HANDLE_CONTROL_MESSAGE (0x20)
+
+12-29 04:14:54.085  2047  2047 W libc    : UPDATE_PROPERTIES SystemPropertiesExt::HookPropertyInit called!
+
+12-29 04:14:54.085  2047  2047 W libc    : UPDATE_PROPERTIES SystemPropertiesExt::Abandon called!
+
+12-29 04:14:54.098  2047  2047 E libc    : cached properties read for : debug.atrace.tags.enableflags after abandon ? 1
+
+12-29 04:14:55.066  2169  2169 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+
+12-29 04:14:55.069  2169  2169 I AndroidRuntime: Using default boot image
+
+12-29 04:14:55.069  2169  2169 I AndroidRuntime: Leaving lock profiling enabled
+
+12-29 04:14:55.160  2169  2169 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+
+12-29 04:14:56.230  2169  2169 D AndroidRuntime: Shutting down VM
+
+--------- beginning of crash
+
+12-29 04:14:57.038  2169  2169 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x723a9e6f1d80 in tid 2169 (Shutdown thread), pid 2169 (Shutdown thread)
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : Revision: '0'
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : ABI: 'x86_64'
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : Timestamp: 2026-12-29 04:14:57.049549420+0700
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : Process uptime: 3s
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : Cmdline: uiautomator
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : pid: 2169, tid: 2169, name: Shutdown thread  >>> uiautomator <<<
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : uid: 2000
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000723a9e6f1d80
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :     rax 0000000000000000  rbx 0000723d64d7189c  rcx 0000000000000001  rdx 0000000000000002
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :     r8  0000000000000020  r9  0000000000020002  r10 0000000000000001  r11 0000000000000206
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :     r12 0000000000001000  r13 00000000000005b4  r14 0000723a9e6f1d80  r15 00000000000088e0
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :     rdi 0000723a9eab8c08  rsi 0000000000001000
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :     rbp 00007ffcae758800  rsp 00007ffcae758798  rip 0000723a9e6f1d80
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : 4 total frames
+
+12-29 04:14:57.079  2208  2208 F DEBUG   : backtrace:
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #00 pc 0000723a9e6f1d80  <unknown>
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #01 pc 000000000005846f  /apex/com.android.runtime/lib64/bionic/libc.so (__cxa_finalize+287) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #02 pc 000000000005c83f  /apex/com.android.runtime/lib64/bionic/libc.so (exit+31) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+
+12-29 04:14:57.079  2208  2208 F DEBUG   :       #03 pc 00000000000520dc  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+124) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+
+12-29 04:14:57.384   835   891 W PackageManager: Existing package dev.imaterial.cornelia.eris signatures do not match newer version; ignoring!
+
+12-29 04:14:57.386   835   891 D PackageInstallerSession: Marking session 1028812513 as failed: INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package dev.imaterial.cornelia.eris signatures do not match newer version; ignoring!
+
+12-29 04:14:57.386   835   891 I PackageInstallerSession: Session [1028812513] was destroyed because of [Session marked as failed: INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package dev.imaterial.cornelia.eris signatures do not match newer version; ignoring!]
+
+12-29 04:14:57.732  2231  2231 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+
+12-29 04:14:57.734  2231  2231 I AndroidRuntime: Using default boot image
+
+12-29 04:14:57.734  2231  2231 I AndroidRuntime: Leaving lock profiling enabled
+
+12-29 04:14:57.804  2231  2231 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+
+12-29 04:14:58.841  2231  2231 D AndroidRuntime: Shutting down VM
+
+12-29 04:14:59.651  2231  2231 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x7fea7847ad80 in tid 2231 (Shutdown thread), pid 2231 (Shutdown thread)
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : Revision: '0'
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : ABI: 'x86_64'
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : Timestamp: 2026-12-29 04:14:59.661561495+0700
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : Process uptime: 3s
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : Cmdline: uiautomator
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : pid: 2231, tid: 2231, name: Shutdown thread  >>> uiautomator <<<
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : uid: 2000
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x00007fea7847ad80
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :     rax 0000000000000000  rbx 00007fedd75aa89c  rcx 0000000000000001  rdx 0000000000000002
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :     r8  0000000000000020  r9  0000000000020002  r10 0000000000000001  r11 0000000000000206
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :     r12 0000000000001000  r13 00000000000005b4  r14 00007fea7847ad80  r15 00000000000088e0
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :     rdi 00007fea78841c08  rsi 0000000000001000
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :     rbp 00007ffdef5e7380  rsp 00007ffdef5e7318  rip 00007fea7847ad80
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : 4 total frames
+
+12-29 04:14:59.683  2248  2248 F DEBUG   : backtrace:
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #00 pc 00007fea7847ad80  <unknown>
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #01 pc 000000000005846f  /apex/com.android.runtime/lib64/bionic/libc.so (__cxa_finalize+287) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #02 pc 000000000005c83f  /apex/com.android.runtime/lib64/bionic/libc.so (exit+31) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+
+12-29 04:14:59.683  2248  2248 F DEBUG   :       #03 pc 00000000000520dc  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+124) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+

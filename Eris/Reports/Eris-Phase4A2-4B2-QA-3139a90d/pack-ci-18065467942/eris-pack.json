@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "imaterialc-priconne-en",
+  "name": "PriconneRe-TL (English)",
+  "language": "en",
+  "language_name": "English",
+  "version": "2026.12.28+89f94f1",
+  "author": "ImaterialC / PriconneRe-TL Team",
+  "license": "MIT",
+  "credits": [
+    "ImaterialC/PriconneRe-TL translators, editors, and contributors"
+  ],
+  "upstream_repo": "https://github.com/ImaterialC/PriconneRe-TL",
+  "upstream_commit": "89f94f17f387b5aafa69801909caef812f49bd88",
+  "min_runtime_version": "0.1.0",
+  "target_game": {
+    "package": "jp.co.cygames.princessconnectredive",
+    "unity_major": 6000
+  },
+  "generated_at": "2026-12-28T16:03:46Z",
+  "counts": {
+    "master_tables": 354,
+    "master_entries": 176170,
+    "const_text": 5508,
+    "ui_paths": 1,
+    "ui_path_entries": 67889,
+    "story_dict": 191904,
+    "stories": 2363,
+    "text_settings": 431,
+    "fonts": 0,
+    "bundles": 347,
+    "atlas_pngs": 1,
+    "atlas_jsons": 1,
+    "texture2d": 78
+  },
+  "tiers": {
+    "core": {
+      "archive": "eris-pack-en-core.zip",
+      "size_bytes": 24194724,
+      "sha256": "773174a9666dafdbe41983958a0eae388161fc51b1a96051df008b1a9b02feba",
+      "required": true,
+      "file_count": 2719,
+      "checksums_file": "pack-checksums.core.json"
+    },
+    "textures": {
+      "archive": "eris-pack-en-textures.zip",
+      "size_bytes": 10186997,
+      "sha256": "31abb09171f9b8def67f10d0e64b9394df546972f94fb92092c3bb7fea72303c",
+      "required": false,
+      "file_count": 81,
+      "checksums_file": "pack-checksums.textures.json"
+    }
+  }
+}
