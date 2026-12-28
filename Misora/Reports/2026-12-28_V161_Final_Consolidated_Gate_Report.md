@@ -1,14 +1,16 @@
-# Misora Editor `v1.6.1` — Final Consolidated Gate Verification Report
+# Misora Editor `v1.6.1` — Final Consolidated Gate Verification Report (MERGED)
 
-- **Date:** 2026-12-28 (Asia/Jakarta)
+- **Date:** 2026-12-28 / 2026-12-29 (Asia/Jakarta)
 - **Target Repo:** `ImaterialC/Misora-Editor`
-- **Branch:** `release/v161-marathon` (branched off `origin/main@34f6521945f2398203b51a0d2f1e9a69b9cc3597`)
-- **Pushed Verified HEAD:** `b4b16dcdc6033fb2320a62df1e339cac59aa29d0` (`__version__ = "1.6.1"`)
+- **Status:** **MERGED TO `main` — HOSTED CI GREEN (`PR #82`)**
+- **Merge Commit on `main`:** `9ef3dff03fedb76c9f1da420fb303fc33cb7c8e2` (`__version__ = "1.6.1"`)
+- **Final Audited PR Head:** `2d804336b1e768248a40ea7818c379d7d3d0638d` (branched off `34f6521945f2398203b51a0d2f1e9a69b9cc3597`)
 - **Execution Plan:** `Misora/Plans/2026-12-28_V161_Full_Marathon_Execution_Plan.md` (`9b45986e9f4d2de6fa3747adb4bc4ad83b5ccb74`)
+- **CI Repair & Main Hygiene Record:** `Misora/Reports/2026-12-29_PR82_CI_and_Main_Hygiene.md` (`783491e872b5648ee33f95652ab266e7154ada20`)
 
 ---
 
-## 1. Complete Commit Chain (`origin/main@34f65219..b4b16dcd`)
+## 1. Complete Commit Chain (`34f65219..9ef3dff0`)
 
 | Order | Commit SHA | Summary |
 |---|---|---|
@@ -21,10 +23,22 @@
 | Live-Tk Fix | `515deba27d446f796e219044ac2a7eeb319aa8d7` | Fixed 3 genuine UI defects caught by first Final Gate pass: Dual View provenance height/alignment (`src_top == tgt_top`) & clean `lbl_dual_src_actor`, `pa01_layout.py` teardown `TclError` guards, and synchronous `live_preview.render_now()` + `preview_frame` safe-area line |
 | Commit A | `32f4b2b4ce04d229452fba33b44fd4556adf3db3` | Reconciled tests (`test_v154_adv_live_tk`, `test_v15_s09`, `test_pa05b`, `test_mecab_ruby`, etc.), added `tests/test_v161_headless_contract.py` (suite #47 in `.github/workflows/ci-headless.yml`) & `tests/test_v161_theme_live_tk.py`, synced all release docs |
 | Commit B | `b4b16dcdc6033fb2320a62df1e339cac59aa29d0` | Regenerated N-4 `docs/architecture/MISORA_SYMBOL_INDEX.md` (`--check` `CHECK PASS`) |
+| CI Fix | `2d804336b1e768248a40ea7818c379d7d3d0638d` | Test-only cross-platform path fix in `tests/test_v161_headless_contract.py::test_custom_cli_registry_and_identity_guards` (use `Path.cwd()` for POSIX/Windows absolute path parity + absolute traversal guard; 0 runtime/workflow edits) |
+| Merge | `9ef3dff03fedb76c9f1da420fb303fc33cb7c8e2` | Merged PR #82 into `main` |
 
 ---
 
-## 2. Local Verification Evidence (`b4b16dcd`, Windows 11, Python 3.12, `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning`)
+## 2. Hosted CI & Post-Merge Verification (`2d804336` & `main@9ef3dff0`)
+
+- **PR #82 Hosted CI (`2d804336`, Run #52348306610):** **PASS** (47 suites / 628 tests — `ubuntu-latest`: 617 PASS / 11 SKIP; `windows-latest`: 622 PASS / 6 SKIP; `0 FAIL / 0 ERROR`).
+- **PR Mirror (`publish / publish`, Run #52348307310):** **PASS**.
+- **Merged `main` Hosted CI (`9ef3dff0`, Run #52348531267):** **PASS** (47 suites / 628 tests + N-4 parity `CHECK PASS`).
+- **Merged `main` Mirror (Run #52348531874) & Google Drive Backup (Run #52348531289):** **PASS**.
+- **Repository Hygiene:** `main` is now the sole remote branch (`9ef3dff0`); 97 obsolete non-main remote branches & 45 local branches removed after creating verified backup bundle `D:/Misora-PR82-merged-9ef3dff0.bundle` (`SHA-256: 61FB7BD870B586CF37673ADA11C8F08E59135E283B2B47447209022A73355F6E`) and audit archive `D:/Misora-audit-fd1c5720.zip`. Local `main` and `origin/main` are synced (`0` ahead, `0` behind); untracked user assets (`AtlasAdv` image), stashes, and detached worktrees were preserved untouched.
+
+---
+
+## 3. Local Verification Evidence (`b4b16dcd` + `2d804336`, Windows 11, Python 3.12)
 
 ### A. Static, Governance & Hygiene Gates
 - **UTF-8-SIG in-memory compile:** `PASS` — 280 tracked Python files.
@@ -33,12 +47,9 @@
 - **Rule 22 & Version Parity:** `PASS` — `import core` loads neither `tkinter` nor `UnityPy`; `__init__.__version__ == misora.__version__ == "1.6.1"`.
 - **N-4 Symbol Index:** `CHECK PASS: docs/architecture/MISORA_SYMBOL_INDEX.md` (exit 0).
 - **Doc Byte Caps:** `PROJECT_STATE.md` **12,541 bytes** (`<= 15,360`), `AGENTS.md` **5,125 bytes** (`<= 6,144`).
-- **Bytecode Hygiene:** `0` `.pyc` files in worktree; `git ls-files '*.pyc'` empty; `git status -s` clean.
+- **Bytecode Hygiene:** `0` `.pyc` files; `git ls-files '*.pyc'` empty.
 
-### B. Full Headless CI Matrix (47 Suites, Re-Run on Commit B `b4b16dcd`)
-- **Result:** **628 tests in 39.518s — `OK (skipped=6)`** (`622 PASS / 6 SKIP / 0 FAIL / 0 ERROR`).
-
-### C. Isolated Live Windows Tk Suites (1 Process Per Suite)
+### B. Isolated Live Windows Tk Suites (1 Process Per Suite)
 | Suite | Result | Duration | Notes |
 |---|---|---|---|
 | `tests.test_v154_adv_live_tk` | **8/8 PASS** | 60.597s | Inline `Size:`/`Type:`, tooltip provenance, `adv_default_edit_scope`, shared-range confirmation, locked sibling, Undo/Redo, 125% narrow contrast |
@@ -49,7 +60,7 @@
 | `tests.test_v161_theme_live_tk` | **1/1 PASS** | 14.785s | Bidirectional `Light -> Dark -> Light -> Dark` verifying `btn_tab_search`, `btn_lock_box`, `btn_pin_speaker`, `btn_prev`/`btn_next`, `DarkMenuBar` vs native menu, `XUAT Cache` pills, Options `TSpinbox`/`TNotebook.Tab` |
 | `tests.test_v15_s09_core_fixes_54d` | `test_probe_5` & `test_probe_5b` **PASS** | — | Pre-existing `test_probe_2` (`'Pecorine' != 'Kokkoro'`) remains documented baseline debt (`docs/project/TEST_DEBT.md` #2) |
 
-### D. Measured `PERF-01` / `T-12` Benchmarks (`DEC-06`)
+### C. Measured `PERF-01` / `T-12` Benchmarks (`DEC-06`)
 - **Commit B run (`core.xuat_index.build_xuat_index`, 60 files × 40 lines = 2,400 pairs):** cold **`125.85 ms`** → warm (`previous=idx1`) **`53.97 ms`** (**~2.33× speedup**, `entries=2400`, `health=ok`).
 - **First-pass run (60 files × 50 lines = 3,000 entries/hits):**
   - `build_xuat_index`: `175.85 ms` cold → `120.74 ms` warm (`-31.3%`).
@@ -57,9 +68,8 @@
 
 ---
 
-## 3. Explicitly `UNVERIFIED` / Manual-Only Items
+## 4. Explicitly `UNVERIFIED` / Manual-Only Items
 
-- **Hosted CI (`ubuntu-latest`, `windows-latest`, `publish`):** Pending PR CI run completion (must pass 3/3 GREEN before merge).
 - **Native Windows 125% OS DPI (`GetDpiForWindow == 120`):** Visual QA sign-off remains open in `docs/project/MANUAL_QA.md`.
 - **Live *Princess Connect! Re:Dive* Client Checks:** `PA-04`, `SUB-02`, and native `36`/`85` live-client verification remain manual-only.
 - **Pristine Custodian Deployment:** External `MISORA_PRISTINE_PIN` & custodian-signed Ed25519 manifests remain operator-provisioned; missing proof fails closed as designed.
