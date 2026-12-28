@@ -1,6 +1,6 @@
 # Start here · Yuni's Lexicon
 
-**Checkpoint 2026-12-28 · Foundation documentation published · No implementation phase started.**
+**Checkpoint 2026-12-28 · YL-01 local implementation · Testing and source delivery pending.**
 
 This brief is self-contained for a successor without chat history or local disk access. The owner works in Indonesian. Respond in Indonesian unless asked otherwise. Use English for the portal and project documents. The translation direction is Japanese to English only.
 
@@ -21,9 +21,11 @@ Compare the live main branch with [foundation commit 525117e](https://github.com
 - A public repo can hold aggregate evidence. Keep personal data, tokens, individual ballots and game text private. Check artwork permissions and Official Global evidence before publication. Local read-only TXT and Unity3D audit follows an accepted decision. The source folders may contain unrelated local edits. Re-inventory before use.
 - Public metadata, design and release evidence are distinct. Explicitly label mock counts, live results, hypotheses and unverified behavior.
 
-## Next assignment if requested
+## YL-01 · [HANDOFF: READY FOR TESTING & CHORES]
 
-YL-01 is the proposed starting point. Build only the local read-only HTML character catalog from an approved source pin, with JP and EN search, reviewed display fields, expandable candidate details and fallback portraits. Show unavailable community state honestly. No fake votes, external login, cloud setup, source edits or game extraction. See the plan for exit evidence and role boundaries. Until the owner requests implementation, stay in documentation or discussion scope.
+- Changes: Local Yuni main based on 525117ed788fcfc10e6a396b5641c719ef73cd97. No Yuni source commit or deployment. The owner workstation has the implementation. Web-only agents can review the design until source delivery. In tools/build_catalog.py, load_catalog reads pinned PriconneRe-TL 89f94f17f387b5aafa69801909caef812f49bd88 with its v4 reader and an explicit character field allowlist. build atomically assembles web/page.html, web/library.svg, web/catalog.css and web/catalog.js into standalone index.html. render, renderEntry and details support bilingual search, related names, filters, sorting, list and card views. Initials, unverified Global entries and offline community status are intentional.
+- Test Focus: Open index.html without network. Check Japanese IME, slash shortcut, keyboard expansion, mobile cards, theme and empty states. Compare Kyaru, Karyl, キャル, 希留耶, #1001, Kuuka, Rin, linked groups and alias ambiguity against the pin. Inspect output for disallowed fields. Verify a failed import preserves prior HTML in a disposable workspace.
+- Remaining Chores: node --check web/catalog.js passed. python tools/build_catalog.py PATH_TO_PRICONNERE_TL produced 194 entries and Windows received the open request. Browser rendering, interactions, accessibility, fault handling and full upstream validation are UNVERIFIED. Testing, lint, source docs, generated artifact policy and source delivery remain separate. No game extraction, account or hosting setup. Continue with YL-01 verification when requested. YL-02 is outside this handoff.
 
 **Copyable prompt for any web or coding assistant**
 
