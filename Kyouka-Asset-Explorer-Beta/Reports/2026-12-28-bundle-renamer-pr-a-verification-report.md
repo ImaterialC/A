@@ -1,6 +1,6 @@
 # Wishlist 2026-12-22 PR A verification
 
-**PASS for local verification.** The v1.0.152 feature branch was pushed and verified on the remote. Local GitHub CLI has no authenticated account, so PR creation, hosted Windows, Ubuntu and publish checks, squash merge, and post-merge Riri teardown remain pending.
+**PASS.** PR A passed local and hosted verification and was squash-merged to main as v1.0.152.
 
 - Worktree: D:\Kyouka-renamer-a
 - Branch: feat/canonical-bundle-renamer-and-reuse
@@ -8,6 +8,20 @@
 - Verified live main before version bump and push: b675ad007ebdabd4d91d559647261c91936d10e9 (1.0.151)
 - References: blueprint Rev 4 at 4af7b1dc and implementation handoff at a57623b6
 - The forbidden-path diff was empty. All source verification and edits used the isolated worktree.
+
+## Hosted CI and merge
+
+[PR #207](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/pull/207) targeted main at b675ad007ebdabd4d91d559647261c91936d10e9. The connected GitHub account opened and merged the PR because the local shell still reported gh as unauthenticated.
+
+Before merge, all three checks reported success on b0930900e21291757a09112d79fe958786001403.
+
+- [Validate (windows-latest)](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/52237603625/job/161539436456)
+- [Validate (ubuntu-latest)](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/52237603625/job/161539435894)
+- [publish / publish](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/52237604029/job/161539437969)
+
+Verified origin/main at [73a9214d5a6a23e2a17b13499da42e41299ae4f9](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/commit/73a9214d5a6a23e2a17b13499da42e41299ae4f9). Its tree matched the tested PR head, its version was 1.0.152, and the squash diff passed git diff --check. [Windows and Ubuntu validation passed on main](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/52238036513).
+
+The remote feature branch was already absent after merge. Its stale local tracking ref was pruned, and the local feature branch and clean worktree were retained. Riri teardown was outside this release verification.
 
 ## Regression and quality gates
 
