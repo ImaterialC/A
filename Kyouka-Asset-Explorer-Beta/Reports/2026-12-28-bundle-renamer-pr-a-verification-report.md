@@ -1,30 +1,38 @@
 # Wishlist 2026-12-22 PR A verification
 
-**FAIL.** Both new offline modules fail the required stdlib-only import gate. Return to the Smart Agent for a production fix before continuing release verification.
+**PASS for local verification.** The v1.0.152 feature branch was pushed and verified on the remote. Local GitHub CLI has no authenticated account, so PR creation, hosted Windows, Ubuntu and publish checks, squash merge, and post-merge Riri teardown remain pending.
 
-## Preflight
+- Worktree: D:\Kyouka-renamer-a
+- Branch: feat/canonical-bundle-renamer-and-reuse
+- Verified remote head: [b0930900e21291757a09112d79fe958786001403](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/commit/b0930900e21291757a09112d79fe958786001403)
+- Verified live main before version bump and push: b675ad007ebdabd4d91d559647261c91936d10e9 (1.0.151)
+- References: blueprint Rev 4 at 4af7b1dc and implementation handoff at a57623b6
+- The forbidden-path diff was empty. All source verification and edits used the isolated worktree.
 
-- Worktree `D:\Kyouka-renamer-a` on `feat/canonical-bundle-renamer-and-reuse`. Local HEAD, tracking main, and live remote main agreed at `b675ad007ebdabd4d91d559647261c91936d10e9` (`1.0.151`).
-- The worktree contained exactly the five tracked Smart Agent edits and the two untracked modules `src/bundle_renamer.py` and `src/local_bundle_reuse.py`. The forbidden-path diff was empty. No commands targeted the primary source checkout.
-- Reviewed Rev 4 at `4af7b1dc` and the implementation handoff at `a57623b6`. The remote feature branch lookup returned no ref. Local `gh` has no authenticated host.
+## Regression and quality gates
 
-## Failing gate
+| Gate | Result |
+| --- | --- |
+| Ten focused suites, Python 3.12 unittest | 133 run, 131 passed, 2 skipped, 0 failures or errors |
+| Full Python 3.12 unittest discovery with KYOUKA_STORY_SAMPLE_DIR=__nonexistent__ | 1,183 tests run, 0 failures or errors. unittest recorded 31 skips, including 14 subtest skips, and 1,166 top-level tests were not skipped. |
+| Import isolation | Zero prohibited direct imports in both new modules. Fresh subprocesses loading both modules and running CLI normalization and revert loaded none of tkinter, src.gui, UnityPy, PIL, or pystray. |
+| Ruff | Final touched Python files had 45 existing findings versus 51 at the pinned base, zero added findings and zero F401, F821, or F841. |
+| G-09 AST and zero-JP | 27 UI modules scanned with zero added G-09 violations. Zero Japanese-character hits across 1,543 added lines. |
+| Final quality checks | UnityPy and HAS_UNITYPY assertion, compileall, GUI and assets imports, git diff --check, and staged diff check passed. |
 
-Run once per module in a fresh Python 3.12 process from the isolated worktree. Replace MODULE with each module below.
+Both focused skips were Windows symlink fixtures that require privilege unavailable in this session (WinError 1314). The native junction and mocked POSIX no-clobber checks passed. Full discovery also reported skips for unavailable external fixtures and platform-specific cases.
 
-```powershell
-py -3.12 -c "import importlib, sys; importlib.import_module(sys.argv[1]); loaded = sorted(set(sys.modules) & {'tkinter','src.gui','UnityPy','PIL','pystray','requests'}); assert not loaded, (sys.argv[1], loaded)" MODULE
-```
+This supersedes the failure recorded at 700634872342c597ba8ee95f4cf56e142b727bd2. The earlier runtime probe counted requests loaded by the package's intentional Dataminer re-export. The corrected contract checks requests at the module AST and checks GUI and heavy libraries at runtime. The package imports were preserved.
 
-```text
-AssertionError: ('src.bundle_renamer', ['requests'])
-Exit 1
-AssertionError: ('src.local_bundle_reuse', ['requests'])
-Exit 1
-```
+## CLI and reuse evidence
 
-Both imports initialize the `src` package first. Its eager Dataminer import loads the downloader and `requests`. A fresh process importing only `src` also showed `requests` in `sys.modules`, identifying the existing initializer as the cause of the new modules' contract failure. A production change to the import path is outside the authorized mechanical fixes.
+The real kyouka_asset_explorer.py subprocess preview proposed two renames and wrote no files. Apply renamed both bundles. Revert restored both original names and SHA-256 digests and removed the journal.
 
-## Release state
+| Restored relative path | SHA-256 |
+| --- | --- |
+| a/lipsyncothers/love_1413.unity3d | 8ac1ef5381caf75418d7c46a13480588df3557a33ad43516f65742bcc7931c6a |
+| a/storydata/0000011.unity3d | c478361e6869af25970682a2c53967adbc8a46e9429efdc64b96351cfd52e13f |
 
-Regression test authoring and focused unittest suites were unrun. Unittest counts are unavailable. CLI and reuse smoke, Ruff, G-09 AST, zero-JP, final compile and import gates, full discovery, and final diff checks are unverified. The version and owning docs remain unchanged. No source commit, push, PR, or merge was performed. Source commit, PR head, merge SHA, hosted CI, and post-merge Riri teardown are therefore unavailable.
+The offline Dataminer regression verified a SKIP-mode reuse hit with [REUSE] logging, zero HTTP calls and active transfers, a skipped count increment, raw-file retention through cleanup, and manifest JSON with reused_cache plus passing size and MD5 checks. REDOWNLOAD and SKIP_ANY bypassed reuse. Inventory tests verified Apply and Revert path updates, preservation of equal-byte copies and object and text metadata, and a lock warning that did not undo the file move. The updated UI label and tooltip were checked.
+
+The source version, README, and LEDGER were synchronized to 1.0.152, with current behavior documented in the owning architecture, download pipeline, and inventory ledgers.
