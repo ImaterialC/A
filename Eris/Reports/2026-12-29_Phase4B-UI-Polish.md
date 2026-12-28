@@ -1,0 +1,10 @@
+# Eris Phase 4B UI polish · 2026-12-29
+
+[PR #15](https://github.com/ImaterialC/Eris/pull/15) · `fix/phase4b-ui-polish` · head [9a564d18343da3400e545fef0ef79931caea78a4](https://github.com/ImaterialC/Eris/commit/9a564d18343da3400e545fef0ef79931caea78a4) · base `5625fc81955f377174022a98d423d3fb176b5c16`
+
+[HANDOFF: READY FOR TESTING & CHORES]
+- Changes: `MainActivity.applyOrientation`, `AppPreferences` and Advanced persist Portrait (default) or Auto. Landscape uses the supplied `Landscape.png` as WebP and scrolls the status header. `ErisCards.LaunchGameFab` uses the installed JP icon or Play. About uses the Eris avatar. All ten launcher mipmaps fill their masks. `InstalledGame.inspect` checks the Eris application class and provider in the JP package manifest. `ErisAppViewModel.refresh` updates the banner and pack warnings. Match game changes Eris preferences only. Packs remain in place. `patcher-ci.yml` adds `:app:testDebugUnitTest` to the Senbei-free debug job.
+- Test Focus: On MuMu Android 15, check cold starts, rotation and preference persistence, both splashes, icon masks, Launch with and without JP, stock APKs, both mismatch directions, repatching, folder grants, config, pack imports and logs. Detection infers the patch mode from the manifest. It cannot confirm the runtime’s actual fallback folder.
+- Remaining Chores: [Patcher CI](https://github.com/ImaterialC/Eris/actions/runs/52345799997) queued at handoff. Builds, R8, APK checks, the three `RuntimeConfigStoreTest` cases, lint and device behavior are UNVERIFIED. No local Gradle runs. User documentation remains pending.
+
+**Static checks passed** · 10 XML files and workflow YAML parsed. PR triggers, both Senbei flags, application ID, provider authority, Priconne-only grep and whitespace checked. All five densities have opaque 48 dp legacy and 108 dp adaptive layers. Both WebPs decoded (481 × 1080 portrait and 2424 × 1080 landscape). The 22 changed files are confined to `patcher/app/src/main/` and the workflow. Eris main and protected paths are unchanged.
