@@ -1,79 +1,115 @@
-# Project Eris — Implementation Plan (Draft Rev 1): `StoryAuto` Stall Fix, Observability & QA Velocity Polish
+# Project Eris — Implementation Plan (Rev 2 — Tempered & Execution-Ready): `StoryAuto` Stall Fix, `C2`/`C3` Observability & QA Velocity Polish
 
 - **Date:** 2026-12-29 (WIB)
-- **Status:** **DRAFT (Rev 1 — Lead Skeleton for Smart Agent Verification & Expansion in `/plan` Mode)**
-- **Author:** Lead Project AI *(open for Senior AI critique, empirical correction against `libil2cpp.so` v330, and refinement into Rev 2 before any coding)*
+- **Status:** **READY FOR DIRECT EXECUTION (Rev 2 — Tempered against exact source @ `1742c515` and live `eris.log` @ `ac484c89`)**
+- **Author:** Lead Project AI *(Smart Agent retains full Senior-AI latitude to adjust design if `libil2cpp.so` disassembly reveals a cleaner or safer solution)*
 - **Target Repo Baseline:** `ImaterialC/Eris` `main@1742c5155791a3b4ed36bff4a08f94c9ec4dadd6` (PR #18 merged)
-- **Verified QA & Triage Sources (`ImaterialC/A`):**
-  - Full QA Report (`#0 Eris_Test`, Android 15): `ImaterialC/A@ac484c89` — `Eris/Reports/2026-12-29_Phase4A2-4B2-FullQA-1742c515/report.md` & `eris.log`
+- **Branch Target:** `fix/story-auto-stall-and-qa-polish` (fresh worktree off `origin/main@1742c515`, single cohesive PR so both `Runtime CI` and `Patcher CI` validate the full fix)
+- **Pinned Evidence (`ImaterialC/A`):**
+  - Full QA Report & live `eris.log` (`#0 Eris_Test`, Android 15): `ImaterialC/A@ac484c89` — `Eris/Reports/2026-12-29_Phase4A2-4B2-FullQA-1742c515/{report.md,eris.log}`
   - Lead Triage: `ImaterialC/A@df0d3234` — `Eris/Reports/2026-12-29_FullQA-1742c515-Triage-and-AutoStall-Fix.md`
-  - Phase 4A Rev 2 Spec (§6 `mod_story_instant_auto`): `ImaterialC/A@1f9f5159` — `Eris/Plans/2026-12-28_Phase4A-StorySwap-and-Modular-Runtime-Plan.md`
+  - PR #18 Handoff (ELF `.eh_frame_hdr` + load bias proof): `ImaterialC/A@84e4d530` — `Eris/Reports/2026-12-29_Tutorial-Story-Crash-Fix-Handoff.md`
+  - Phase 4A Rev 2 Spec (§6): `ImaterialC/A@1f9f5159` — `Eris/Plans/2026-12-28_Phase4A-StorySwap-and-Modular-Runtime-Plan.md`
 
 ---
 
-## 1. Problem Statement & Verified Evidence
+## 1. Forensic Evidence & Exact Target RVAs (JP `12.10.0` / `330`, Unity `6000.0.75f1`)
 
-On `main@1742c515`, live Android 15 QA (`#0 Eris_Test`, JP `12.10.0` / `330`) confirmed:
-- **PASS:** P0 tutorial crash fixed (`Story 21` & `Story 22` Wave 1/2 clean, zero `SIGABRT`), Full Stories binary swap live (`Verified 2367 Android bundles`, `storydata_2000007` selected & rendered EN), and single-completion instant reveal (`FinishTypeWrite(true)` + `completion count=1` across pages `1..8`).
-- **FAIL (`C2 Auto advance`):** After closing Back log and enabling in-game Auto on `page=8` (`06:29:00`), Auto stalled on the exact same Kokkoro dialogue line through `06:30:56` (**~102 seconds**, exceeding both `auto_max_wait_ms=12000` and `auto_voice_timeout_ms=64163`).
-  - During that stall, `StoryScene.updateAutoPlayStory()` ran **8,192+ times** and called `onClickNextCommand(true)` **4,096+ times** (~60 fps).
-  - `StoryHook::Next()` suppressed every native `onClickNextCommand(true)` call, yet `Drive(false)` produced **zero `[StoryAuto] advance`** and **zero `Fallback(...)`** logs.
-- **Minor QA / CI Friction Observed in the Same Run:**
-  1. `A3`: Immediately after importing the Full Stories ZIP through Eris UI, `PackPills` continued showing the stale `Lean Stories (JSON)` badge until the app was reopened (`pack-import.png` -> `pack-full.png`).
-  2. `CI`: Merging runtime-only PR #18 to `main` did not trigger `.github/workflows/patcher-ci.yml` because `on.push.paths` omits `runtime/**`, blocking automated QA until a manual workflow dispatch ran.
-  3. `Hygiene`: PR #18 left a duplicate `kMinInlineHookBytes` block at the bottom of `runtime/src/platform/android/hook_engine_dobby.cpp`.
+### A. `StoryAuto` Stall (`C2 FAIL` on `page=8`)
+From `ImaterialC/A@ac484c89` (`eris.log`, `PID 5560`, `storydata_2000007.unity3d` selected):
+- `06:29:00.523`: `[StoryAuto] revealed page=8 frame=2618`.
+- QA opened Back log, closed Back log, enabled in-game Auto (`~06:29:14`), and held through `06:30:56` (**~102 seconds**, exceeding both `auto_max_wait_ms = 12000` and `auto_voice_timeout_ms = 64163`).
+- `StoryScene.updateAutoPlayStory()` executed at **~60 Hz** throughout the entire scene (`count=4096` -> `8192` over `68 s` = `60.2 Hz`, even while Auto was OFF).
+- `StoryScene.onClickNextCommand(true)` fired **4,096+ times** (`06:29:16` -> `06:30:50`) and was suppressed every frame by `StoryHook::Next()` (`page.token == 8`, `self == page.scene`, `autoScene == self`, `get_IsAutoPlay() == true`).
+- `Drive(false)` logged **ZERO** `[StoryAuto] advance` and **ZERO** `Fallback(...)`.
 
----
+**Because `Fallback(...)` never fired, the stall MUST be one (or both) of exactly two mechanisms in `runtime/src/hooks/story_hook.cpp`:**
+1. **`StoryScene.Update()` never fired (or didn't match `page.scene`):** `Update()` has no `api::Observed(...)` log, so `Drive(false)` may never have been invoked at all after `revealed`.
+2. **`Sample()` succeeded, but `t.blocked` stayed `true` permanently**, freezing `elapsed_` at `0` (blocking both `read_ms_` and the `auto_voice_timeout_ms` watchdog while `Next()` kept suppressing native Auto):
+   - **`backlog` latched `true`:** `PartsDialogStoryLog.StartShow()` set `backlog = true`, and closing Back log on JP 330 did not call `PartsDialogStoryLog.StartHide()`.
+   - **`StoryMenu.get_IsOpen()` == `true` while the Auto menu drawer stays expanded:** In Priconne, tapping `MENU` -> `AUTO` can leave `StoryMenu` expanded while `updateAutoPlayStory()` actively advances stories.
+   - **`IsWaitTouchFeedPage()` or `IsEnableFeedPage()` returning `false`** on JP 330 during the Auto-eligible window.
 
-## 2. Workstreams & Target Outcomes
+**Exact `libil2cpp.so` (`BuildId ffab832de070e0b9ccf8bbf0e8dc7c8a71ce9703`, load bias `0x400023200000` in `eris.log`) RVAs to inspect first (step 0 before editing C++):**
 
-### Workstream A — Fix `mod_story_instant_auto` Stall & Add `C2`/`C3` Observability (`runtime/`)
-1. **Empirical `libil2cpp.so` (v330) Root-Cause Verification (REQUIRED BEFORE FINALIZING DESIGN):**
-   - Verify whether `StoryScene.Update()` actually fires per frame on JP 330 (currently has no `Observed` log), vs. `StoryScene.updateAutoPlayStory()` which is empirically proven to fire every frame.
-   - Audit all four terms of `t.blocked = backlog || open || !waiting || !enabled` in `runtime/src/hooks/story_hook.cpp::Sample()` against JP 330 `libil2cpp.so` methods:
-     - `PartsDialogStoryLog.StartShow` / `StartHide` (verify whether closing the Back log calls `StartHide` or closes via another method, leaving `backlog` permanently latched `true`).
-     - `StoryMenu.get_IsOpen()` (verify whether the top/side story menu bar stays "open" while Auto is toggled ON).
-     - `StoryManager.IsWaitTouchFeedPage()` and `StoryManagerBase<T>.IsEnableFeedPage()` (verify exact return values during the native `updateAutoPlayStory` -> `onClickNextCommand(true)` window).
-2. **Deterministic Fix & Anti-Stall Safety:**
-   - Ensure `Drive(false)` is reliably ticked on the active `StoryScene` frame loop without double-advancing.
-   - Replace any fragile boolean latch (like `backlog` if `StartHide` is missed) with a verified live state query or complete lifecycle tracking so `t.blocked` accurately reflects pause/backlog without permanently freezing `elapsed_`.
-   - Ensure `StoryHook::Next()` cannot silently suppress native Auto forever if `Drive` is stalled or unready.
-3. **Non-Spammy `DEBUG` Observability for `C2` / `C3` Verification:**
-   - Because `StoryCommandVo.OnPlayEnd` (8 B) is intentionally unhooked (`PR #18`), emit concise **state-transition-only** `DEBUG` logs from `StoryAuto` / `story_hook.cpp` (never per-frame):
-     - Reveal summary: `page`, `frame`, `chars`, `read_ms`, `expect_voice`, `playing`.
-     - Blocker state change: `blocked=0|1` with individual reason flags (`backlog`, `menu`, `wait`, `feed`) only when the mask changes.
-     - Voice polling transition: `IsVoicePlay()` transitions (`playing=1 -> 0` + elapsed ms) and watchdog timeout release, so `C3` (`40` vs `60 ms/char` and post-voice pad) can be verified cleanly from `eris.log`.
-4. **Cleanup:** Remove duplicate `kMinInlineHookBytes` in `runtime/src/platform/android/hook_engine_dobby.cpp`.
-5. **Invariants:** Keep `runtime/src/{core,data,hook,hooks,il2cpp,modules,unity}/` strictly platform-neutral C++17, keep `< 16`-byte ARM64 Dobby hook guards intact, keep `TutorialStoryManager` native, and preserve `enabled=false` default stock parity.
+| Symbol | `libil2cpp.so` RVA | What to Verify |
+| :--- | :--- | :--- |
+| `StoryScene.Update()` | `0x049b7918` | Confirm whether Unity invokes it per frame on `StoryScene` and whether it calls `updateAutoPlayStory()`. |
+| `StoryScene.updateAutoPlayStory()` | `0x049b7950` | Inspect the exact gates Priconne itself checks before calling `onClickNextCommand(true)` (authoritative ground truth for pause/backlog/menu/choice/feed eligibility). |
+| `StoryScene.onClickNextCommand(bool)` | `0x049b9720` | Confirm exact side effects of `(true)` vs `(false)` and whether any guard runs inside it. |
+| `StoryMenu.get_IsOpen()` | `0x049b4c1c` | Verify whether `IsOpen` means "expanded top/side menu bar (which stays open when user taps Auto!)" vs "blocking modal". |
+| `PartsDialogStoryLog.StartShow()` / `StartHide()` | `0x04374a18` / `0x04374c7c` | Verify the actual close/hide path of the Back log dialog on JP 330 (and whether a live active/visible property or dialog reference avoids fragile show/hide latches). |
+| `StoryManager.IsWaitTouchFeedPage()` | `0x048bb4a4` | Confirm exact return value during Auto-eligible wait vs busy animation/choice states. |
+| `StoryManagerBase<T>.IsEnableFeedPage()` | `0x081c2948` | Confirm exact return value during Auto-eligible wait vs blocked states. |
 
-### Workstream B — Immediate `PackPills` Refresh After Local Pack Import (`patcher/app/`)
-- Inspect `ErisAppViewModel.install()` and `work()` in `patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/ErisAppViewModel.kt`.
-- Ensure `pack = withContext(Dispatchers.IO) { storage.installed() }` (and any dependent `SystemHealth` state) updates immediately as part of `install()` completion—before the completion Snackbar/UI settles—so `PackPills` immediately display `Full Stories (2,367)` without requiring an app reopen, while keeping `refresh()` safe and race-free.
+### B. Stale `PackPills` After Local Import (`A3` in `patcher/app/`)
+From `ErisAppViewModel.kt` (`3139a90d`):
+- `ErisApp.kt` invokes `vm.refresh()` on `LifecycleResumeEffect` when returning from the SAF `OpenMultipleDocuments` picker, concurrently with `vm.install(it)`.
+- `install()` does not cancel `refreshJob` and sets `message = "Installed ..."` before `finally` launches `refresh()` (which runs APK/keystore/config I/O before updating `pack`). As a result, the UI renders `"Installed ..."` while `pack` still holds the stale Lean `PackCapabilities`, and an in-flight resume `refresh()` can even overwrite `pack` with stale pre-install state.
 
-### Workstream C — Automatic Combined APK Build on `main` Runtime Merges (`.github/workflows/patcher-ci.yml`)
-- Update `.github/workflows/patcher-ci.yml` so pushes to `main` touching `runtime/**` automatically build and publish the combined `eris-android-app-debug` APK (evaluate whether `pull_request` should remain scoped to `patcher/**` or also cover `runtime/**` when both change).
+### C. Missing Combined APK Build on `main` Runtime Merges & Duplicate Constant
+- `.github/workflows/patcher-ci.yml` `on.push.paths` lists only `patcher/**` and `.github/workflows/patcher-ci.yml` — omitting `runtime/**`.
+- `runtime/src/platform/android/hook_engine_dobby.cpp` has a duplicate `kMinInlineHookBytes` definition at the bottom of the file (lines 87–96, leftover from PR #18).
 
 ---
 
-## 3. Open Design Questions for Smart Agent (`/plan` Review & Expansion)
+## 2. Sharp Implementation Specification (3 Cohesive Workstreams, 1 PR)
 
-Smart Agent should verify against live code / `libil2cpp.so` and explicitly decide (or push back on):
-1. **Exact Root Cause of the `page=8` Stall:** Which exact condition(s) prevented `Drive(false)` from advancing while `onClickNextCommand(true)` fired 4,096+ times? (Cite exact `libil2cpp.so` / `Assembly-CSharp.dll` evidence, not guesses.)
-2. **Tick Source & Deduplication:** Should `Drive(false)` run from `StoryScene.Update`, from post-native `updateAutoPlayStory`, or from a verified single per-frame hook? What happens when Auto is toggled OFF -> ON mid-page?
-3. **Live Blocker Truth vs. Paired Hooks:** Can `PartsDialogStoryLog` / `StoryMenu` visibility be queried live (e.g., via `Behaviour.get_isActiveAndEnabled` / `GameObject.get_activeInHierarchy` or dialog property) instead of relying on paired `StartShow`/`StartHide` booleans?
-4. **PR Packaging:** Confirm whether bundling Workstreams A + B + C in one lean PR (`fix/story-auto-stall-and-qa-polish`) is cleanest (so both `Runtime CI` and `Patcher CI` run together and merge produces a ready combined APK), or if splitting is preferable.
-5. **Lean Unit Test Scope:** Specify exact new test cases in `runtime/tests/test_story_modules.cpp` (and `patcher/app/src/test/` if appropriate) without synthetic test bloat.
+### Workstream A — Runtime: Fix `StoryAuto` Stall, Add `C2`/`C3` Transition Observability & Cleanup (`runtime/`)
+
+1. **Step 0 — Verify Against `libil2cpp.so` (v330):**
+   - Disassemble/inspect the 7 RVAs in §1A to prove the exact cause of the `page=8` stall (whether tick starvation, `backlog` latch, `StoryMenu.get_IsOpen()`, or `IsWaitTouchFeedPage`/`IsEnableFeedPage`). Record the exact proof in the handoff report.
+2. **Reliable Per-Frame Tick (`story_hook.cpp`):**
+   - Drive `Drive(false)` from the proven per-frame `StoryScene` tick verified in Step 0 (e.g., if `StoryScene.Update` is proven live, log `api::Observed("StoryScene.Update", self)`; if `updateAutoPlayStory` is the proven 60 Hz frame tick—or if `Update` does not run—invoke `Drive(false)` post-native inside `Auto()` after restoring `autoScene`, strictly deduplicated so `Drive(false)` executes at most once per Unity `frameCount` or tick).
+   - Keep `StoryHook::Next()` suppression strictly scoped to active, non-stalled ownership (never trap native Auto in an unrecoverable suppression loop if the timer module is inactive or unable to tick).
+3. **Accurate, Non-Latching Blocker Detection (`story_hook.cpp` + `mod_story_instant_auto.{h,cpp}`):**
+   - Replace/fix whichever blocker term(s) Step 0 proves faulty:
+     - **Backlog:** Do not rely on a fragile `StartShow`/`StartHide` boolean latch if JP 330 can close `PartsDialogStoryLog` via another path. Track live visibility/active state (e.g., `PartsDialogStoryLog` active-in-hierarchy / `IsUnityObjectAlive` + complete close/hide/disable hooks, or whatever live gate `updateAutoPlayStory` itself checks) so closing Back log ALWAYS clears the backlog blocker.
+     - **StoryMenu / Feed gates:** Align `t.blocked` with the real blocking semantics proved in Step 0 (specifically: do NOT freeze Auto solely because the non-blocking `MENU` bar containing the `AUTO` button remains expanded if Priconne itself considers the page unblocked!).
+     - Keep pause/backlog/choice safety intact: Auto MUST freeze while Back log or a blocking modal is actually open, MUST cancel on manual tap / skip / exit / choice, and MUST NOT force choice buttons.
+4. **Non-Spammy State-Transition `DEBUG` Observability (`mod_story_instant_auto.{h,cpp}` & `story_hook.cpp`):**
+   - Emit concise `DEBUG` logs **strictly on state transitions** (never per-frame):
+     - On reveal: `[StoryAuto] revealed page=%llu frame=%d chars=%zu read_ms=%d expect_voice=%d playing=%d`
+     - On blocker-mask change: `[StoryAuto] blocked page=%llu mask=0x%x (backlog=%d menu=%d wait=%d feed=%d)` (only when the bitmask changes)
+     - On `IsVoicePlay()` transition: `[StoryAuto] voice page=%llu playing=%d elapsed_ms=%lld` (only when `playing` changes `0->1` or `1->0`) and on watchdog expiry: `[StoryAuto] voice_timeout page=%llu elapsed_ms=%lld`
+     - On advance: `[StoryAuto] advance page=%llu frame=%d elapsed_ms=%lld read_ms=%d`
+     - On cancel: `[StoryAuto] cancel page=%llu reason=%s` (distinguishing `manual`, `choice`, `skip`, `exit`, `new_page`, `fallback`)
+5. **Cleanup (`runtime/src/platform/android/hook_engine_dobby.cpp`):**
+   - Remove the duplicate `kMinInlineHookBytes` block at the bottom of the file (keep the top anonymous-namespace guard intact).
+6. **Lean Unit Tests (`runtime/tests/test_story_modules.cpp`):**
+   - Add focused host tests covering: reveal/read-ms + voice polling `0->1->0` + post-voice pad transition telemetry, blocker-mask enter/leave (pause during backlog -> clean resume -> advance without permanent latch), and `40` vs `60 ms/char` deadline verification.
+7. **Hard Invariants:**
+   - Keep `runtime/src/{core,data,hook,hooks,il2cpp,modules,unity}/` strictly platform-neutral C++17 (zero Android/POSIX/Win32 headers).
+   - Keep `< 16`-byte ARM64 Dobby hook guards intact (`test_eh_frame` passing); do NOT re-hook `StoryCommandVo.OnPlayEnd` (8 B) or `PreinAssetFileExists` (8 B).
+   - Keep `TutorialStoryManager` native and `mod_story_instant_auto.enabled = false` by default.
+
+### Workstream B — Android App: Race-Free Immediate `PackPills` Refresh After Install (`patcher/app/`)
+
+- In `patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/ErisAppViewModel.kt`:
+  - Prevent a concurrent resume `refresh()` (triggered when returning from the SAF document picker) from overwriting `pack` with stale pre-install state while `install()` is running or finishing (e.g., cancel/serialize `refreshJob` cleanly or guard `pack` updates with a lock/generation token).
+  - Immediately after `storage.install(...)` succeeds inside `install()`, reload `pack = withContext(Dispatchers.IO) { storage.installed() }` BEFORE setting `message` and releasing `busy = false`, so `PackPills` (`Full Stories (2,367)`, `Textures`, etc.) and `SystemHealth` (`canSwap`, `StorySwap` banner) update synchronously on the completion frame without reopening Eris.
+  - Keep `applicationId`, Priconne-only hygiene, and AGPL `senbei-bridge` isolation untouched.
+
+### Workstream C — CI: Auto-Build Combined APK on `main` Runtime Merges (`.github/workflows/patcher-ci.yml`)
+
+- Under `on.push.paths` (which already targets `branches: [main]`), add `- "runtime/**"`.
+- Leave `on.pull_request.paths` scoped to `patcher/**` and `.github/workflows/patcher-ci.yml` so pure runtime PRs stay lean on `Runtime CI`, while:
+  - Every `main` merge touching `runtime/**` automatically builds and uploads the updated combined `eris-android-app-debug` APK, AND
+  - This combined PR (which touches both `runtime/**` and `patcher/app/**`) runs BOTH `Runtime CI` and `Patcher CI` automatically.
 
 ---
 
-## 4. Verification & Acceptance Criteria (Post-Implementation)
+## 3. Verification & Acceptance Gate
 
-1. **Automated CI (Exact PR Head + Post-Merge `main`):**
-   - `Runtime CI`: Host ASan/UBSan CTest (all suites incl. new `StoryAuto` tests) + NDK r27c `arm64-v8a` (16 KB ELF) & `x86_64` PASS.
-   - `Patcher CI`: `:app:testDebugUnitTest` + debug & unsigned R8 release PASS, producing the combined APK automatically on `main`.
-2. **Live MuMu `#0 Eris_Test` (Android 15, JP `12.10.0` / `330`) Acceptance:**
-   - `A3`: Local Full Stories import updates `PackPills` to `Full Stories (2,367)` immediately without reopening Eris.
-   - `C1`: Binary swap active (`storydata_2000007` and/or `storydata_2000005`, EN text rendered, zero 32/31 rejection on swapped bundle).
-   - `C2`: `StoryAuto` advances cleanly across multiple pages with Auto ON (zero stall after opening/closing Back log), pauses cleanly while Back log/menu is open, resumes cleanly on close, cancels cleanly on manual tap, and respects choices without forcing them.
-   - `C3`: `eris.log` timestamps prove `40` vs `60 ms/char` deadline shift on unvoiced dialogue and voiced lines wait for `IsVoicePlay()` end + `auto_post_voice_pad_ms`.
-   - Regression: Tutorial `Story 21`/`22` remains crash-free (`0` `SIGABRT`), and `enabled=false` retains stock behavior.
+### Automated CI (Exact PR Head)
+- `Runtime CI`: `Host Core Tests (ASan/UBSan)` (5/5 CTest), `Android NDK r27 (arm64-v8a)` (16 KB ELF + exports), `Android NDK r27 (x86_64)` — ALL PASS.
+- `Patcher CI`: 6/6 active jobs PASS (including `:app:testDebugUnitTest` without Senbei and debug + unsigned R8 release with Senbei).
+- Static checks: `git diff --check`, platform-neutrality grep across shared `runtime/src/`, Priconne-only grep across `patcher/app/src/`, and YAML parse of `.github/workflows/patcher-ci.yml`.
+
+### Post-Merge Live Acceptance on MuMu `#0 Eris_Test` (Android 15, JP `12.10.0` / `330`)
+1. **CI Auto-Build:** Merging to `main` automatically produces the combined `eris-android-app-debug` artifact without manual `workflow_dispatch`.
+2. **`A3` Instant UI Refresh:** Importing the Full Stories pack (`18092315026`) immediately refreshes `PackPills` to `Full Stories (2,367)` without reopening Eris.
+3. **`C1` Binary Swap:** `storydata_2000007` (and `storydata_2000005` if reachable) plays swapped EN binary cleanly (`selected script, no writes`).
+4. **`C2` Auto Advance & Safety:** Auto advances cleanly across multiple pages (including after opening & closing Back log and while `MENU` bar is open if appropriate), pauses while Back log is open, cancels cleanly on manual tap, and respects choices.
+5. **`C3` Controlled Timing:** `eris.log` `[StoryAuto]` transition logs verify `40` vs `60 ms/char` on unvoiced dialogue and `IsVoicePlay()` `1->0` + `auto_post_voice_pad_ms` wait on voiced dialogue.
+6. **Regression:** Tutorial `Story 21`/`22` remains crash-free (`0` `SIGABRT`) and `enabled=false` retains stock behavior.
