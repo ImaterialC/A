@@ -1,117 +1,175 @@
-# Misora Editor `v1.6.2` — Bundle Integrity Checker, Translation Completeness Inspector & Canonical Kyouka Auto-Rename Plan (Rev 2)
+# Misora Editor `v1.6.2` — Draft Implementation Plan: Bundle Integrity Checker, Installed Translation Inspector & Canonical Kyouka Auto-Rename (Rev 3)
 
 - **Date:** 2026-12-29 (Asia/Jakarta)
-- **Status:** AUTHORIZED FOR CODE-FIRST EXECUTION (Owner GO, 2026-12-29)
-- **Target Repo:** `ImaterialC/Misora-Editor` (`main@9ef3dff03fedb76c9f1da420fb303fc33cb7c8e2`, `__version__ = "1.6.1"`)
-- **Worktree & Branch:** Isolated worktree `D:\Misora-Editor-v162` on branch `release/v162-integrity-and-inspection` off `origin/main@9ef3dff03fedb76c9f1da420fb303fc33cb7c8e2`
-- **Version Bump (`DEC-31`):** `1.6.1` -> `1.6.2` (Batch 1)
+- **Status:** GUIDING IMPLEMENTATION PLAN (Rev 3 — Live-Source Verified; Open for Senior AI Refinement & Expansion During Execution)
+- **Target Repo:** `ImaterialC/Misora-Editor`
+- **Verified Baseline:** `origin/main@0f818e3109186f630ce5b6cd44b72ec155fc2dff` (`__version__ = "1.6.1"`, 47 registered CI suites)
+- **Worktree & Branch:** Isolated worktree `D:\Misora-Editor-v162` on branch `release/v162-integrity-and-inspection` branched from `origin/main@0f818e3109186f630ce5b6cd44b72ec155fc2dff`
+- **Next Version (`DEC-31`):** `1.6.1` -> `1.6.2`
+
+> **Execution Philosophy (Explicit Owner Mandate):** This Implementation Plan is a **guiding architecture and problem/outcome contract**, NOT a rigid line-by-line script. The executing Senior AI (Smart Agent) has **full engineering freedom** to spot hidden gaps, challenge assumptions in this plan, choose cleaner data structures/module boundaries, and expand edge-case protections during implementation while preserving the hard invariants in Section 1.
 
 ---
 
-## 1. Two Distinct Yet Interrelated Tools + Kyouka Auto-Rename
+## 1. Hard Invariants (Non-Negotiable Boundaries)
 
-Owner confirmed two **separate, purpose-built tools** that share common bundle/CDN/backup primitives and cross-link cleanly in both **Misora Auto Story (`story.bat`)** and **Desktop GUI (`Tools` menu)**:
+1. **Zero Destructive Asset Deletion:** NEVER delete, move, or reject user datamine/research assets (including `assets/AtlasAdv [48D3C5B6AD].png` or any local CDN/reference files). Corrupted or incomplete installed bundles are **backed up / quarantined**, never permanently unlinked.
+2. **Rule 22 & Standalone Worker Isolation:**
+   - `import core` (and importing new core modules) must load **neither `tkinter` nor `UnityPy`** at module scope (lazy `UnityPy` inside functions only).
+   - `core/story_worker.py` stays 100% pure stdlib (`0` `core.*` imports).
+3. **UI Architecture & AST Locks:**
+   - Single `tk.Tk()` root (`MisoraApp`); all dialogs use `tk.Toplevel(parent=...)`.
+   - Zero runtime module-scope `import misora` inside `ui/**` (route host symbols through `ui/legacy_seam.py`).
+   - Preserve exact 9-mixin MRO and all `MOD-01..13` `ui/mixins/*` callable-count / `tk.*Var` AST locks (especially `ChromeMixin` 16 callables / 16 Tk vars when adding entries to the `Tools` menu — route handlers via `MisoraApp` / `ui/kernels/` rather than adding methods to `ChromeMixin`).
+   - Preserve Batch 1 (`v1.6.1`) Dark/Daylight theme parity (zero white glares in Dark Mode, zero sticky dark controls in Daylight) and `NO-02` (`assets/preview_frames.py` / `misora.py` guard).
+4. **Python 3.12 & Zero-Bytecode Hygiene:**
+   - Run checks with `PYTHONDONTWRITEBYTECODE=1` and `py -3.12 -B -W error::SyntaxWarning` (`0` new `.pyc` files).
+   - Never touch `D:\Misora-Editor` destructively; all work lives in isolated `D:\Misora-Editor-v162`.
 
-| Dimension | Tool 1 — Bundle Integrity & Health Checker (`core/bundle_integrity.py`) | Tool 2 — Installed Translation Completeness Inspector (`core/translation_inspector.py`) |
+---
+
+## 2. Verified Source Baseline & Gaps to Solve
+
+| Area | Verified Current Behavior (`main@0f818e31`) | Concrete Gap for `v1.6.2` |
 |---|---|---|
-| **Primary Question** | *"Is this installed `.unity3d` technically healthy, readable by the game, canonically named, and structurally valid vs CDN?"* | *"Is this already-installed `.unity3d` actually fully translated, or does it still have leftover Japanese or accidentally blanked dialogue boxes?"* |
-| **Detects** | Corrupt/0-byte/truncated UnityFS, AST/TypeTree parse failure, `DEF-01` round-trip failure, non-target object/CAB/TruthVersion drift vs `D:\CDN`, leaked `[[G_...]]` (`XU003`), broken ruby/NGUI tags, duplicate conflicts, and **bare Kyouka filenames (`0000021.unity3d` -> `storydata_0000021.unity3d`)**. | Remaining untranslated Japanese (`UNTRANSLATED_JP` across dialogue, narration, Box 0 metadata, choices, locations, LipSync rows, Movie cues), **missing/blanked boxes (`MISSING_EMPTY`)** — verified against pristine JP CDN so genuinely empty JP boxes are NEVER falsely accused! |
-| **CDN Interaction** | Auto-syncs missing CDN originals via Kyouka (`--mode skip --no-convert`) before comparing container, `path_id`, non-target hashes, and AST skeleton. | Lazy CDN lookup **ONLY** when an installed box is empty/blank AND not yet proven in Misora's persistent ledger (plus optional Kyouka sync for missing CDN IDs). |
-| **Persistent Cache / Skip Ledger** | Shares canonical path/stat fingerprint utilities; focuses on active structural audit. | **Persistent Misora Inspection Ledger (`translation_inspection_ledger.json`):**<br>1. **Proven-Empty JP Cache** keyed by `(sid, cdn_sha256/md5)` — once a blank box is proven empty in JP CDN, future inspections never re-open CDN for it.<br>2. **Verified-Clean Bundle Cache** keyed by `(rel_path, size, mtime_ns, sha256)` — bundles already proven 100% clean are **never re-parsed** on subsequent runs unless the file on disk actually changes! |
-| **Recovery Options** | 1. **Auto-Rename** (`0000021.unity3d` -> `storydata_0000021.unity3d`)<br>2. **Repair vs CDN** (rebuild onto pristine CDN container)<br>3. **Restore from Verified Backup** (`.unity3d` backup or Tier-2/XUAT rebuild)<br>4. **Quarantine & Re-translate** (Auto Story run or Open CDN in Editor) | 1. **Auto-Fill / Repair from XUAT / BackUp Translation** (if exact matches exist) or **Open in Editor** (jumping directly to first JP/blank box)<br>2. **Restore from Verified Backup** (if a cleaner/translated backup exists)<br>3. **Quarantine & Re-translate** (queue into Auto Story `story.bat` or open pristine CDN in Editor)<br>4. **Hand-off to Tool 1** if an installed file fails parsing (`CORRUPT`) or is `MISNAMED`. |
+| **Installed Bundle Scanner** | `core/story_config.py::_scan_redirected_resources()` checks filename regex + `size > 0` (flags 0-byte separately). | Does not detect corrupted `UnityFS`/LZ4/LZMA containers, broken binary AST/TypeTree, `DEF-01` round-trip failures, CDN TruthVersion/non-target drift, leaked `[[G_...]]` (`XU003`), or misnamed Kyouka bare-ID files already sitting in `RedirectedResources/`. |
+| **Kyouka Bare Filenames** | `core/story_family.py` accepts bare `0000021.unity3d` as CDN *input* (`ADV.source_names()`), and Auto Story outputs `storydata_0000021.unity3d`. | 1. Desktop GUI **Inject** (`core/inject_workflow.py::build_inject_plan`) writes `valid_dest_dir / d.path.name` -> opening Kyouka's bare `0000021.unity3d` and injecting to `RedirectedResources` writes unreadable `0000021.unity3d` instead of `storydata_0000021.unity3d`.<br>2. `_scan_redirected_resources()` ignores bare Kyouka dumps already sitting inside `RedirectedResources/`. |
+| **Installed Translation Completeness** | No dedicated post-install audit exists to find already-installed bundles that still contain Japanese lines or accidentally blanked boxes. | Translators need a **separate** completeness inspector that (a) detects remaining JP, (b) adjudicates blank boxes against pristine JP CDN before accusing them, (c) records proven-empty JP slots permanently so CDN isn't re-parsed, and (d) caches proven-clean installed bundles so unchanged clean files aren't re-parsed on future runs. |
 
 ---
 
-## 2. Detailed Specification by Component
+## 3. Pillar A — Canonical Kyouka Bare-Filename Resolver & Auto-Rename
 
-### 2.1 Canonical Kyouka Bare-Filename Auto-Rename (`core/story_family.py` + `core/inject_workflow.py`)
-- Add `canonical_install_filename(path_or_name, *, doc_kind=None, asset_name=None, doc=None) -> tuple[str, str | None]` in `core/story_family.py`:
-  - `0000021.unity3d` (7-digit bare ADV) -> **`storydata_0000021.unity3d`** (cross-checked against `TextAsset.m_Name` / `doc_kind` when loaded so unrelated numeric files are never misrenamed).
-  - `movie_900672401.unity3d` -> **`storydata_movie_900672401.unity3d`**.
-  - `lipsync_love_1812.unity3d` / `love_1812.unity3d` (when `doc_kind == "lipsync_others"`) -> **`lipsyncothers_lipsync_love_1812.unity3d`**.
-  - Already-canonical names return unchanged (`reason=None`).
-- **Desktop GUI Inject Auto-Rename (`core/inject_workflow.py` + `ui/dialogs/inject_dialog.py`):**
-  - When `mode == "destination"` targeting `RedirectedResources`, `build_inject_plan()` automatically computes the canonical destination filename (`storydata_0000021.unity3d`) and surfaces an explicit preview status (`Auto-renamed: 0000021.unity3d -> storydata_0000021.unity3d`).
-  - Collision checks run on the **post-rename** canonical destination path so `0000021.unity3d` and `storydata_0000021.unity3d` never silently overwrite each other.
-  - Preserve `in_place` mode as-is (in-place saves never rename the user's source file).
-- **Installed Scanner Discovery (`core/bundle_integrity.py` & `core/translation_inspector.py`):**
-  - Recursively discovers BOTH canonical (`storydata_<7d>.unity3d`, `storydata_movie_<9d>.unity3d`, `lipsyncothers_lipsync_<cat>_<id>.unity3d`) AND misnamed Kyouka bare-ID bundles (`<7d>.unity3d`, `movie_<9d>.unity3d`, `lipsync_<cat>_<id>.unity3d`) inside `RedirectedResources/` (honoring dot-dirs, `_disabled`, `_backup`, and symlink/reparse exclusions).
+### 3.1 Shared Resolver (`core/story_family.py`)
+- Provide a pure helper (e.g., `canonical_install_filename(path_or_name, *, doc_kind=None, asset_name=None, doc=None) -> tuple[str, str | None]` and bare-filename classifier for installed discovery):
+  - **ADV (`story`):** `0000021.unity3d` (7-digit bare dump) -> **`storydata_0000021.unity3d`** (cross-checked against `doc_kind` / `TextAsset.m_Name` when loaded so non-story numeric files are never misrenamed).
+  - **Movie (`movie_subtitle`):** `movie_900672401.unity3d` -> **`storydata_movie_900672401.unity3d`**.
+  - **LipSync (`lipsync_others`):** `lipsync_love_1812.unity3d` or `love_1812.unity3d` (when confirmed `lipsync_others` / translatable category) -> **`lipsyncothers_lipsync_love_1812.unity3d`**.
+  - Already-canonical filenames pass through unchanged (`reason = None`).
 
-### 2.2 Tool 1 — Bundle Integrity & Health Checker (`core/bundle_integrity.py`, Rule 22)
-- **Stage 0 — Pristine CDN Pre-Sync:** Check `cdn_root` (`D:\CDN`) for every installed bundle's ID; optionally invoke `core/story_kyouka.py::sync_story_bundles()` for missing IDs only (`--mode skip --no-convert`), degrading cleanly to `cdn_missing` if offline/unconfigured.
-- **Stage 1 — 6-Layer Audit (Bounded `ThreadPoolExecutor` + Cooperative Cancellation):**
-  - **L1 Filename & Duplicate Check:** Detect `MISNAMED` and `DUPLICATE_CONFLICT` across subfolders (`RedirectedResources/` root vs `Auto/Misora/`).
-  - **L2 Container Check:** Non-0-byte, non-reparse regular file, `UnityPy.load()` decompression, expected `TextAsset` / `MonoBehaviour` present.
-  - **L3 Binary / TypeTree Parse & Round-Trip:** Strict `StoryDocument.from_binary()` + `to_binary()` (`DEF-01`), `SubtitleData` exact `float32` timings, or `LipSyncOthersData` `m_Script` + TypeTree parity.
-  - **L4 Pristine CDN Comparison:** Compare `asset_name`, `path_id`, non-target object SHA-256 hashes, and AST skeleton (box/segment counts, recognizing registered `PA-04` continuation boxes so valid continuations are not false-flagged).
-  - **L5 Structural Content Sanity:** Unresolved `[[G_...]]` / `XU003` placeholder leaks or broken `[rub:...]` / NGUI tags.
-  - **L6 Backup Discovery & Pre-Verification:** Locate and verify candidate backups (`backups/*.bak_*.unity3d`, Tier-2 `BackUp Translation` / XUAT, Auto Story receipts) so Misora never offers a corrupt backup.
-- **Verdicts:** `OK`, `MISNAMED`, `REPAIRABLE`, `CORRUPT`, `DUPLICATE_CONFLICT` (plus `cdn_missing` advisory flag when CDN original unavailable).
-- **3-Way Recovery (All Mutating Actions Backup Original First; Never Permanently Delete User Files):**
-  1. **Auto-Rename / Repair vs CDN:** Atomic collision-safe rename for `MISNAMED`; for `REPAIRABLE`, transplant verified translations from installed bundle onto a fresh pristine CDN container, verify 7 atomic gates (`DEF-01` + non-target SHA-256), and replace atomically (`publish_file_atomic` / `os.replace` + fsync). Disabled on unreadable `CORRUPT` bundles with exact parse error.
-  2. **Restore from Backup:** Restore user-selected verified `.unity3d` backup or rebuild from verified Tier-2 / XUAT `BackUp Translation` onto pristine CDN.
-  3. **Quarantine & Re-translate:** Move broken file safely to `backups/corrupt_quarantine/<timestamp>/` (stopping game crashes without losing evidence) and queue a fresh Auto Story run or open pristine CDN in Misora Editor.
+### 3.2 Desktop GUI Inject Integration (`core/inject_workflow.py` + `ui/dialogs/inject_dialog.py`)
+- In `build_inject_plan()` when `mode == "destination"` (and target is a `.unity3d` bundle):
+  - Resolve the canonical game-readable destination filename automatically.
+  - Perform filename collision detection on the **post-rename** canonical path (preventing `0000021.unity3d` and `storydata_0000021.unity3d` from clobbering each other).
+  - Surface a clear visible notice in `InjectDialog` whenever auto-rename triggers (e.g., `Auto-renamed for game: 0000021.unity3d → storydata_0000021.unity3d`).
+  - Keep `in_place` mode untouched (never silently rename the user's raw source file on in-place save).
 
-### 2.3 Tool 2 — Installed Translation Completeness Inspector (`core/translation_inspector.py`, Rule 22)
-- **Purpose:** Strictly separate from structural health; inspects installed bundles in `RedirectedResources/` for **untranslated Japanese** or **genuinely missing/blanked translations**.
-- **Smart Empty-Box Adjudication (Zero False Accusations):**
+### 3.3 Installed Discovery & Safe Auto-Rename
+- Both Tool 1 and Tool 2 discover canonical AND misnamed bare-ID bundles recursively inside `RedirectedResources/` (honoring PrincessRedirector exclusions: dot-dirs, `_disabled`, `_backup`, symlinks/reparse points).
+- Auto-renaming a `MISNAMED` installed bundle:
+  - Verifies internal asset identity first (confirming it truly is that story/movie/lipsync asset).
+  - If the canonical target filename does not exist: atomic rename in-place (preserving folder).
+  - If the canonical target filename ALREADY exists: fail closed as `DUPLICATE_CONFLICT` and show both files' health/metadata instead of silently overwriting.
+
+---
+
+## 4. Pillar B — Tool 1: Installed Bundle Integrity & Health Checker (`core/bundle_integrity.py`)
+
+**Core question:** *"Is every installed `.unity3d` in `RedirectedResources/` technically healthy, game-readable, canonically named, and structurally compatible with pristine CDN?"*
+
+### 4.1 Stage 0 — Ensure Pristine CDN Originals (Auto-Download Missing Only)
+- Map every discovered installed bundle to its expected pristine source in `cdn_root` (`D:\CDN\a\<group>\assetbundle\`).
+- When `--sync-cdn` / GUI *"Ensure pristine CDN originals first"* is enabled and one or more installed IDs are missing locally from `D:\CDN`:
+  - Call `core/story_kyouka.py::sync_story_bundles()` strictly for the missing IDs (`--mode skip --no-convert`).
+  - If Kyouka is unconfigured or offline, degrade gracefully: still run L1/L2/L3/L5/L6 self-checks offline and mark CDN-dependent checks `cdn_missing`.
+
+### 4.2 Stage 1 — 6-Layer Bounded Parallel Audit (`ThreadPoolExecutor` + Cooperative `cancel_event`)
+1. **L1 Filename & Duplicates:** Canonical vs Kyouka bare-ID (`MISNAMED`) and duplicate IDs across subfolders (`DUPLICATE_CONFLICT`).
+2. **L2 Container Health:** Regular non-reparse file, `size > 0`, `UnityPy.load()` decompression succeeds, expected `TextAsset` or `MonoBehaviour` (`SubtitleData` / `LipSyncOthersData`) exists without ambiguity.
+3. **L3 Binary / TypeTree Parse & Round-Trip:**
+   - ADV: `StoryDocument.from_binary()` + `to_binary()` round-trip (`DEF-01` empty-arg `" "` sentinel parity).
+   - Movie: `SubtitleDocument` parse + exact IEEE-754 `float32` timing parity.
+   - LipSync: `LipSyncOthersData` `m_Script` + TypeTree parity.
+4. **L4 Pristine CDN Comparison (when CDN original present):**
+   - Same `asset_name` & signed 64-bit `path_id`.
+   - Non-target Unity objects raw-byte parity (detecting broken repacks or wrong-version containers).
+   - Structural AST / row skeleton comparison vs pristine CDN (recognizing registered `PA-04` continuation boxes via `misora_artificial_boxes.json` so valid continuations are NOT false-flagged as corruption!).
+5. **L5 Structural Content Sanity:** Unresolved `[[G_...]]` (`XU003`) placeholder leaks or broken `[rub:...]` / NGUI tag syntax.
+6. **L6 Candidate Backup Discovery & Pre-Verification:** Locate candidate backups (`backups/*.bak_*.unity3d`, Tier-2 `BackUp Translation` / XUAT, Auto Story receipts/returns) and pre-verify backup container/parse health so Misora never offers a corrupt backup!
+
+### 4.3 Verdicts & 3-Way Recovery Actions (Never Silent Overwrite; Always Backup First)
+- **Verdicts:** `OK`, `MISNAMED`, `REPAIRABLE`, `CORRUPT`, `DUPLICATE_CONFLICT` (+ advisory `cdn_missing` flag).
+- **Recovery Actions:**
+  1. **Diperbaiki (`Repair vs CDN` / `Auto-Rename`):**
+     - `MISNAMED` -> collision-guarded atomic rename to canonical filename.
+     - `REPAIRABLE` -> use **pristine CDN `.unity3d`** as clean base container, transplant verified translations from the installed bundle (matching exact structural layout, or safe aligned transplant with preview summary if CDN `TruthVersion` shifted), run full atomic save verification (`DEF-01` + non-target SHA-256), backup original broken file, and atomically replace.
+     - Unreadable `CORRUPT` -> disable Repair with exact parse error and steer user to Option 2 or 3.
+  2. **Restorasi dari Backup (`Restore from Backup`):**
+     - Present pre-verified healthy `.unity3d` backups newest-first (timestamp, folder, size, verified status).
+     - Also support rebuilding onto the pristine CDN bundle from verified **Tier-2 / XUAT `BackUp Translation`** (`JP=EN`) when no `.unity3d` backup exists.
+  3. **Terjemahkan Ulang (`Quarantine & Re-translate`):**
+     - Move the corrupt bundle safely into `backups/corrupt_quarantine/<timestamp>/` (stopping game crashes while preserving the evidence).
+     - **Auto Story CLI:** Directly queue a fresh v4 run (`lib.create(...)` + dispatch choice) from pristine CDN.
+     - **Desktop GUI:** Offer either handoff to `story.bat new --ids <ids>` or opening the pristine CDN bundle(s) straight in Misora Editor.
+
+---
+
+## 5. Pillar C — Tool 2: Installed Translation Completeness Inspector (`core/translation_inspector.py`)
+
+**Core question:** *"Which already-installed `.unity3d` files in the game still contain untranslated Japanese or accidentally blanked boxes — without falsely accusing legitimately empty JP boxes and without wasting time re-parsing already-proven clean files?"*
+
+### 5.1 What Tool 2 Inspects (Cleanly Distinct from Tool 1)
+- **Untranslated Japanese (`UNTRANSLATED_JP`):**
+  - Strip NGUI tags, `{playername}`, and protected tokens before testing for Japanese characters (`[ぁ-ゖァ-ヺ一-鿿㐀-䶿ｦ-ﾝ]`).
+  - Cover ADV (`PRINT`/`TAG` dialogue & narration, Box 0 `title`/`subtitle`/`summary`, `CHOICE` `11`, `PLACE` `100`; track untranslated speaker nameplates separately as informational or optional toggle so intentional JP honorifics/unvoiced names can be distinguished cleanly), LipSyncOthers (translatable enabled rows only), and Movie Subtitles (all cues).
+- **Empty / Blank Box Adjudication (`MISSING_EMPTY` vs `LEGIT_JP_EMPTY` — Zero False Accusations):**
   - Whenever an installed box/segment/row is empty or whitespace-only (including `DEF-01` `" "` sentinel):
-    1. Check **Misora Inspection Ledger (`pristine_empty_slots`)** first for `(sid, cdn_fingerprint)`: if that exact slot index was already proven empty in pristine JP, **immediately classify as `LEGIT_JP_EMPTY` (0 CDN parse, 0 warning!)**.
-    2. Otherwise, open the pristine JP CDN bundle **once**, extract all empty/blank slots for that `sid` across the whole episode, and persist `pristine_empty_slots[sid] = {"cdn_sha256": ..., "empty_slots": [...]}` atomically into the ledger:
-       - If the slot is ALSO empty in JP CDN -> `LEGIT_JP_EMPTY` (clean!).
-       - If the slot has non-empty JP text in CDN while installed is empty -> flag as **`MISSING_EMPTY`** (includes original JP snippet for immediate review!).
-    3. If CDN original is missing (and user hasn't synced CDN yet), classify conservatively as `UNVERIFIED_EMPTY_NO_CDN` (never blindly accuse as corrupt/missing!) and offer `Sync CDN via Kyouka` to prove it.
-- **Persistent Verified-Clean Skip Cache (`verified_bundles` in Misora Inspection Ledger):**
-  - Stored atomically (`write_bytes_atomic` + `fsync`, strict JSON) at `<work_dir>/.local/translation_inspection_ledger.json` (or `<app_dir>/misora_inspection_ledger.json` fallback when `work_dir` unset).
-  - Entry key: canonical relative path under `RedirectedResources/`.
-  - Entry fingerprint: `{"size": int, "mtime_ns": int, "sha256": str, "cdn_sha256": str | None, "status": "CLEAN", "verified_at": str, "schema_version": 1}`.
-  - **Fast-Skip Rule:** On subsequent inspections, if an installed file's `(size, mtime_ns)` matches its cached `CLEAN` record (with optional `--deep` / `"Re-check All"` checkbox to force full re-parse, or SHA-256 check when `mtime_ns` is within 2 s), **skip `UnityPy.load()` and AST parsing completely** and report `CLEAN (Cached)`! Any edit, re-inject, or size/mtime change automatically invalidates that single file's cache entry and re-inspects it.
-- **Japanese & Completeness Detection Rules (Reuse `core/story_worker.py` / `core/lipsync_others.py` Standards):**
-  - Strip NGUI markup, `{playername}`, and protected tokens before checking for Japanese characters (`[ぁ-ゖァ-ヺ一-鿿㐀-䶿ｦ-ﾝ]`).
-  - Inspect:
-    - **ADV:** Dialogue/Narration boxes (`PRINT` / `TAG`), Box 0 metadata (`title`, `subtitle`, `summary`), `CHOICE` (`11`), `PLACE` (`100`), and optionally flag untranslated Japanese speaker nameplates separately (`untranslated_speakers` informational vs dialogue body).
-    - **LipSyncOthers:** Translatable enabled rows (`love` / `shiori` / `gacha`, skipping dummy/placeholder rows per `inspect_lipsync_bundle`).
-    - **Movie Subtitles:** All subtitle cues (`SubtitleDocument.rows`).
-  - Skip registered synthetic `PA-04` continuation boxes with `DEF-01` `" "` only if intentional, or verify against actual text.
-- **Verdicts:**
-  - `CLEAN` (or `CLEAN_CACHED` when skipped via verified ledger) — 0 untranslated JP, 0 missing-empty boxes (all blank boxes proven `LEGIT_JP_EMPTY`).
-  - `UNTRANSLATED_JP` — Contains `N` remaining Japanese box(es)/row(s) (reports exact box numbers & preview snippets).
-  - `MISSING_EMPTY` — Contains `M` blanked box(es) that are non-empty in JP CDN (reports exact box numbers & original JP snippets).
-  - `MIXED_INCOMPLETE` — Both `UNTRANSLATED_JP` and `MISSING_EMPTY`.
-  - `UNVERIFIED_EMPTY_NO_CDN` — Has blank box(es) and CDN original is not yet locally available to confirm.
-  - `PARSE_ERROR_OR_MISNAMED` — Hand-off link straight to **Tool 1 (Bundle Integrity Checker)**.
-- **Recovery Options for Incomplete Installed Bundles:**
-  1. **Repair / Auto-Fill from XUAT & Backups** (re-apply verified XUAT / `BackUp Translation` matches for the untranslated/blank boxes onto the bundle via safe atomic save) OR **Open in Misora Editor** (jumps straight to the first untranslated/blank box!).
-  2. **Restore from Verified Backup** (lists backups that are healthier/more complete).
-  3. **Quarantine & Re-translate** (quarantines the incomplete installed bundle cleanly and queues a fresh Auto Story run in `story.bat` — or opens pristine CDN in Editor).
+    1. **Check Misora's Persistent Ledger (`pristine_empty_slots`) FIRST:** If `(sid, cdn_fingerprint)` already proves this exact slot is empty in pristine JP, immediately mark `LEGIT_JP_EMPTY` (**0 CDN opens, 0 warning**).
+    2. **Otherwise, check pristine JP CDN ONCE:** Open the pristine JP bundle in `D:\CDN`, extract ALL genuinely empty slots across that episode, and persist them into `pristine_empty_slots[sid]` atomically:
+       - Empty in JP too -> `LEGIT_JP_EMPTY` (clean!).
+       - Non-empty JP text in CDN while installed is blank -> flag **`MISSING_EMPTY`** (attaching the original JP snippet + slot/box #).
+    3. **If CDN original is absent:** Conservatively report `UNVERIFIED_EMPTY_NO_CDN` (never falsely accuse!) and offer Kyouka CDN sync for that ID.
+- **Cross-Tool Hand-Off:** If Tool 2 encounters an unreadable/corrupt or misnamed file during scanning, classify it as `PARSE_ERROR` / `MISNAMED` with a 1-click jump to **Tool 1 (Bundle Integrity Checker)**.
+
+### 5.2 Persistent Misora Inspection Ledger (`translation_inspection_ledger.json`)
+- **Storage:** Atomic `write_bytes_atomic` + `fsync` JSON (`schema_version = 1`) stored under `<work_dir>/.local/translation_inspection_ledger.json` (fallback `<app_dir>/misora_inspection_ledger.json` when `work_dir` is unset), strictly bounded and fail-closed on malformed JSON (resets cleanly with warning rather than crashing).
+- **Two Persistent Tables:**
+  1. **`pristine_empty_slots`:** Keyed by `sid`, storing `{"cdn_sha256": "...", "empty_slots": [...]}` (plus slot addressing invariant—Senior AI is encouraged to pick the most stable slot key across ADV/LipSync/Movie, e.g., box/segment or record-field index!). Invalidates automatically if `cdn_sha256` changes on a future CDN `TruthVersion` update.
+  2. **`verified_bundles` (Verified-Clean Fast-Skip Cache):** Keyed by canonical relative path under `RedirectedResources/`, storing `{"size": int, "mtime_ns": int, "sha256": str, "cdn_sha256": str | None, "status": "CLEAN", "legit_empty_count": int, "verified_at": str}`:
+     - On subsequent inspections, if `(size, mtime_ns)` matches a `CLEAN` entry (with optional SHA-256 tiebreak if `mtime_ns` is within 2 seconds of `now` to avoid clock-tick races), **skip `UnityPy.load()` and AST parsing completely** and report **`CLEAN_CACHED`**!
+     - Any edit, re-inject, replacement, or CDN update invalidates that file's entry automatically.
+     - Expose `--deep` / GUI `"Force full re-scan"` and `"Clear Proven Cache"` controls for explicit full re-audits.
+
+### 5.3 Verdicts & Recovery Options for Incomplete Installed Bundles
+- **Verdicts:** `CLEAN`, `CLEAN_CACHED`, `UNTRANSLATED_JP`, `MISSING_EMPTY`, `MIXED_INCOMPLETE`, `UNVERIFIED_EMPTY_NO_CDN`, `NEEDS_INTEGRITY_CHECK` (hand-off to Tool 1).
+- **Recovery Options (Parallel to Tool 1, Tailored to Translation Completeness):**
+  1. **Auto-Fill / Repair from XUAT & BackUp Translation** (apply exact verified matches for the JP/blank slots via atomic bundle save) OR **Open in Misora Editor** (jumping directly to the first untranslated/blank box!).
+  2. **Restore from Verified Backup** (list backups that are verified healthy & more complete).
+  3. **Quarantine & Re-translate** (quarantine incomplete installed file safely into `backups/incomplete_quarantine/<timestamp>/` and queue a fresh Auto Story run or open pristine CDN in Editor).
 
 ---
 
-## 3. Execution Schedule (2 Code-First Smart Agent Batches -> 1 Final Gate)
+## 6. Dual Entry Points (Auto Story CLI & Desktop GUI)
 
-### Batch 1 — Core Engines, Kyouka Auto-Rename & Auto Story CLI (`story.bat`)
-- **Version:** Bump `__init__.__version__` (`1.6.1` -> `1.6.2`).
-- **Modules:**
-  - `core/story_family.py`: `canonical_install_filename()` + bare-ID recognition helpers.
-  - `core/inject_workflow.py` & `ui/dialogs/inject_dialog.py`: automatic canonical rename on `destination` Inject into `RedirectedResources` + post-rename collision guard + clear preview label.
-  - `core/bundle_integrity.py` *(NEW, Rule 22)*: Tool 1 engine (6-layer parallel check, CDN Kyouka pre-sync, 3-way recovery: Auto-Rename, Repair vs CDN, Restore Backup, Quarantine + Re-translate).
-  - `core/translation_inspector.py` *(NEW, Rule 22)*: Tool 2 engine (remaining JP + CDN-verified empty-box adjudication + persistent `translation_inspection_ledger.json` caching `pristine_empty_slots` and `verified_bundles` fast-skip + 3-way recovery).
-  - `core/story_workflow.py` & `core/story_launcher.py`:
-    - CLI actions: `check-integrity [--type adv|lipsync|movie|all] [--sync-cdn] [--fix-names]` and `inspect-translations [--type adv|lipsync|movie|all] [--sync-cdn] [--deep]`.
-    - Launcher menu: **`7 Check Installed Integrity`** and **`8 Inspect Installed Translations`** (distinct options, cleanly cross-linked).
-- **Checkpoint Commit:** `feat(v1.6.2): batch 1 — bundle integrity checker, translation completeness inspector with persistent skip ledger & Kyouka auto-rename`
+1. **Misora Auto Story (`story.bat`, `core/story_launcher.py`, `core/story_workflow.py`):**
+   - CLI subcommands:
+     - `story.bat check-integrity [--type adv|lipsync|movie|all] [--sync-cdn] [--fix-names]`
+     - `story.bat inspect-translations [--type adv|lipsync|movie|all] [--sync-cdn] [--deep]`
+   - Interactive Launcher menu items:
+     - **`7 Check Installed Integrity`** (Tool 1)
+     - **`8 Inspect Installed Translations`** (Tool 2)
+   - Both interactive flows present crisp summary counts, list affected files, offer batch or per-file recovery menus, and smoothly cross-link if Tool 2 finds corrupt/misnamed bundles or Tool 1 finishes repairing a bundle that still needs translation inspection.
+2. **Misora Desktop GUI (`Tools` Menu -> 2 Dedicated Modals):**
+   - Add two menu entries under `Tools` (`ui/mixins/chrome.py` — keeping `ChromeMixin` strictly at its 16-callable / 16-TkVar AST lock by delegating command callbacks to `MisoraApp` / `ui/kernels/`):
+     - **`Check Installed Bundle Integrity...`** -> `ui/dialogs/bundle_integrity_dialog.py` *(NEW)*
+     - **`Inspect Installed Translations...`** -> `ui/dialogs/translation_inspector_dialog.py` *(NEW)*
+   - Both modals use a single `tk.Toplevel(parent=app)`, cancellable background worker + queue polling (Rule 15), calm `v1.6.1` Dark/Daylight theme parity, filterable `ttk.Treeview`, detail/diff pane, recovery action buttons, **"Open in Editor"** (jumping to first offending box in Tool 2), and a direct cross-link button between Tool 1 and Tool 2.
 
-### Batch 2 — Desktop GUI Modals & Menu Wiring (`Tools` Menu)
-- **Modules:**
-  - `ui/dialogs/bundle_integrity_dialog.py` *(NEW, zero `import misora`)*: Tool 1 GUI modal (scope selector, Kyouka CDN pre-sync toggle, cancellable background scan, filterable Treeview, CDN diff/error inspector, Auto-Rename / Repair vs CDN / Restore Backup / Re-translate / Open in Editor / cross-link to Tool 2).
-  - `ui/dialogs/translation_inspector_dialog.py` *(NEW, zero `import misora`)*: Tool 2 GUI modal (cached-skip summary `"X skipped (already proven clean), Y inspected"`, `"Force full re-scan (--deep)"` toggle, `"Clear Proven Cache"` action, Kyouka CDN pre-sync toggle, filterable Treeview showing JP count / Missing-Empty count / Legit-JP-Empty count, preview pane showing box # + JP vs current text, Auto-Fill from XUAT / Restore Backup / Re-translate / Open & Jump to First Incomplete Box / cross-link to Tool 1).
-  - `ui/kernels/document_io_kernel.py` / `ui/kernels/tool_host_kernel.py` *(NEW if cleaner)*, `ui/mixins/chrome.py` (add `Tools` menu commands ONLY — preserve `ChromeMixin` 16/16 AST lock!), `misora.py`.
-  - Full Batch 1 Dark/Daylight theme parity (`TSpinbox`, `TCombobox`, `Treeview`, calm plum accents).
-- **Checkpoint Commit:** `feat(v1.6.2): batch 2 — GUI dialogs for Bundle Integrity Checker & Installed Translation Inspector`
+---
 
-### Final Consolidated Gate (Chores Agent — 1× After Batch 2)
-- Add pure-headless contract suite `tests/test_v162_integrity_and_translation_inspection.py` (registered as suite #48 in `.github/workflows/ci-headless.yml`) covering:
-  - Kyouka bare-ID auto-rename (`0000021.unity3d` -> `storydata_0000021.unity3d`, `movie_...`, `lipsync_...`) across GUI Inject + collision refusal + Integrity Checker.
-  - Tool 1 all 5 verdicts (`OK`, `MISNAMED`, `REPAIRABLE`, `CORRUPT`, `DUPLICATE_CONFLICT`), CDN repair transplant, verified backup restore, quarantine + re-translate, and Kyouka missing-CDN sync mock.
-  - Tool 2 `UNTRANSLATED_JP`, `MISSING_EMPTY`, `LEGIT_JP_EMPTY` (verified vs JP CDN, zero false accusation), persistent `pristine_empty_slots` cache proving 2nd run does 0 CDN opens, persistent `verified_bundles` cache proving 2nd run does 0 `UnityPy` parses on unchanged clean files, cache invalidation on file edit, `--deep` override, and recovery actions.
-- Update governance suite-count pins (`47 -> 48`), run all 48 headless CI suites + isolated Live Windows Tk checks, sync release docs (`CHANGELOG.md`, `PROJECT_STATE.md`, `ARCHITECTURE.md`, `TECHNICAL_SPEC.md`, `MILESTONES.md`, `FEATURES.md`, `MANUAL_QA.md`), regenerate N-4 (`CHECK PASS`), push `release/v162-integrity-and-inspection` -> PR -> Hosted CI 3/3 GREEN -> merge!
+## 7. Open Design Questions & Blind Spots for Senior AI to Evaluate Freely
+
+The Senior AI (Smart Agent) is **explicitly invited to challenge, refine, or improve** these areas during implementation:
+1. **Slot Addressing Stability in `pristine_empty_slots`:** Should empty slots be indexed by `(box_index, seg_index)` + `Box 0`/`choice`/`location` semantic key, or by `story_packet.source_fields()` ordinal, and how should `PA-04` registered continuation boxes (which legitimately carry `DEF-01` `" "` until edited) interact with `MISSING_EMPTY` detection?
+2. **Japanese Detection False Positives:** How to cleanly handle intentional Japanese punctuation (`「」`, `…`, `♪`), sound effects, emoticons/kaomoji (`(；´Д｀)`), or character/skill names that legitimately keep a single symbol without spamming `UNTRANSLATED_JP` — while still catching real untranslated JP dialogue?
+3. **CDN Sync Ergonomics & Timeouts:** When `RedirectedResources/` has hundreds of installed bundles and dozens are missing from `D:\CDN`, should Kyouka sync chunk IDs cleanly with progress feedback and allow cancelling before starting the scan?
+4. **Repair Transplant Strategy on Drifted CDN (`TruthVersion` Change):** When pristine CDN has the same box count vs a slightly shifted box count (e.g., Cygames patched 1 line), what is the cleanest fail-closed boundary between safe auto-transplant vs steering the user to Backup / Re-translate?
+5. **Modular Split & Batching:** Feel free to structure the implementation cleanly across 2 focused local checkpoints (Batch 1: core engines + Kyouka auto-rename + CLI; Batch 2: GUI modals + menu wiring) or suggest a cleaner module breakdown if appropriate.
+
+---
+
+## 8. Execution & Verification Roadmap
+
+1. **Batch 1 (Smart Agent — Core + Kyouka Auto-Rename + Auto Story CLI):** Bump `__version__ = "1.6.2"`, implement Pillar A (`story_family`, `inject_workflow`, `inject_dialog`), Pillar B (`core/bundle_integrity.py`), Pillar C (`core/translation_inspector.py`), and `story.bat` CLI/Launcher Opsi 7 & 8. Fast gate only (UTF-8-SIG compile, AST zero-`import misora`, fresh-process Rule 22, `0` `.pyc`) -> 1 local checkpoint commit.
+2. **Batch 2 (Smart Agent — Desktop GUI Modals & `Tools` Menu):** Implement `ui/dialogs/bundle_integrity_dialog.py`, `ui/dialogs/translation_inspector_dialog.py`, host kernel wiring, and `Tools` menu entries (preserving `ChromeMixin` 16/16 AST lock & Dark/Daylight parity). Fast gate only -> 1 local checkpoint commit.
+3. **Final Consolidated Gate (Chores Agent — 1×):** Add suite #48 (`tests/test_v162_integrity_and_translation_inspection.py`), verify all 48 headless CI suites + isolated Live Windows Tk suites, sync docs & regenerate N-4 (`CHECK PASS`), push `release/v162-integrity-and-inspection` -> PR -> Hosted CI 3/3 GREEN -> merge!
