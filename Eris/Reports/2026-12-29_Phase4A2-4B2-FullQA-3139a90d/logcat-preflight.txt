@@ -1,0 +1,20 @@
+Crash buffer (preflight)
+Focused main/system (preflight)
+12-29 05:59:17.027  1503  1574 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.prev.log to set project id.: Operation not supported on transport endpoint
+12-29 05:59:17.028  1503  1574 W MediaProvider: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.prev.log
+12-29 05:59:17.028  1503  1574 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.prev.log
+12-29 05:59:17.029  1503  1574 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_master.json to set project id.: Operation not supported on transport endpoint
+12-29 05:59:17.029  1503  1574 W MediaProvider: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_master.json
+12-29 05:59:17.029  1503  1574 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_master.json
+12-29 05:59:17.030  1503  1574 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_ui_paths.json to set project id.: Operation not supported on transport endpoint
+12-29 05:59:17.030  1503  1574 W MediaProvider: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_ui_paths.json
+12-29 05:59:17.030  1503  1574 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_ui_paths.json
+12-29 05:59:17.030  1503  1574 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_const_text.json to set project id.: Operation not supported on transport endpoint
+12-29 05:59:17.030  1503  1574 W MediaProvider: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_const_text.json
+12-29 05:59:17.030  1503  1574 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_const_text.json
+12-29 05:59:17.031  1503  1574 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_stories/storytimeline_2000005.json to set project id.: Operation not supported on transport endpoint
+12-29 05:59:17.031  1503  1574 W MediaProvider: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_stories/storytimeline_2000005.json
+12-29 05:59:17.031  1503  1574 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/Dumps/dumped_stories/storytimeline_2000005.json
+12-29 05:59:17.068  1503  1574 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log to set project id.: Operation not supported on transport endpoint
+12-29 05:59:17.068  1503  1574 W MediaProvider: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log
+12-29 05:59:17.068  1503  1574 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/eris.log
