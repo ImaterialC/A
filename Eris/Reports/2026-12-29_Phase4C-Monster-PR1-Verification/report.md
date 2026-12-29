@@ -59,6 +59,13 @@ The GitHub CLI also had no authenticated session. The following SHA-256 hashes a
 
 ## MuMu #0 and handoff
 
-**Unverified.** Eris_Test at 127.0.0.1:16384 needs an APK and embedded runtime matched to a published PR-1 head. No APK was installed, no device configuration was changed and no UI dump was taken. The trace-free control, cold debug runs with custom font off/on, Sagittarius 301803 and Yui 600201 opens and reopens, and separate trials remain pending. There is no U+25BA Font.HasCharacter result or Android glyph verdict.
+**PR-1 unverified.** Eris_Test at 127.0.0.1:16384 needs an APK and embedded runtime matched to a published PR-1 head. The initial verification made no device changes. See the follow-up baseline below. The trace-free control, cold debug runs with custom font off/on, Sagittarius 301803 and Yui 600201 opens and reopens, and separate trials remain pending. There is no U+25BA Font.HasCharacter result or Android glyph verdict.
 
 **Smart Agent escalation.** Reconcile the missing branch with the eight-file local handoff and identify the reviewed immutable source head, including both new probe files. Then verification can match Runtime CI and Patcher CI on that head, confirm JP 330 Build ID **ffab832de070e0b9ccf8bbf0e8dc7c8a71ce9703**, and run the MuMu matrix before Lead review. The compiler replay found no candidate defect in the exercised cases.
+
+## Follow-up MuMu baseline control
+
+- Attempted an in-place install of the IDM `eris-android-app-debug.zip` APK on Eris_Test. Android returned `INSTALL_FAILED_UPDATE_INCOMPATIBLE` because the Eris app signatures differ. The installed Eris app and game data stayed in place.
+- Pulled the installed Priconne JP 330 ARM64 split. Its `liberis.so` SHA-256 exactly matched the runtime embedded in the IDM APKs (`8e4c67ba20915b8a712b3a699c9ddb338275b182e0bdb00e90a562a2f086ea1f`). The installed `libil2cpp.so` Build ID was `ffab832de070e0b9ccf8bbf0e8dc7c8a71ce9703`. The runtime loaded the emulator's existing English pack at corpus commit `89f94f17f387b5aafa69801909caef812f49bd88`.
+- Cold-launched at 20:01:29 emulator time. The active config directory had no `monster_detail.trace`. The game reached Home. Opened, closed and reopened Monster Details for Kokkoro (Princess)'s Shadow in Tower of Luna. English text and a scrollbar appeared. Several words broke mid-word in a narrow text column. A triangular marker was visible in the rendered text. The crash buffer was empty and the game process remained running. Screenshots and input used ADB, with no UI dump or config writes.
+- This establishes a baseline on the matching installed runtime. Sagittarius 301803, Yui 600201, trial, and PR-1 `Font.HasCharacter` remain unverified.
