@@ -44,7 +44,9 @@ This is read-only research. The counts below describe an offline replay of compi
 
 For Yui’s base first skill 1002002, [Character/Akari.txt line 21](https://github.com/ImaterialC/PriconneRe-TL/blob/b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6/src/BepInEx/Translation/en/Text/Character/Akari.txt#L21) wins with “Deals moderate M.DMG to an enemy directly in front.” [0_MasterDB/Skills_Shared.txt line 27](https://github.com/ImaterialC/PriconneRe-TL/blob/b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6/src/BepInEx/Translation/en/Text/0_MasterDB/Skills_Shared.txt#L27) has “Deals medium magic damage to 1 enemy directly ahead.” The lookup key is shared Japanese text. The source file name need not match the character.
 
-A separate lookup with just tracked 0_MasterDB hits 2,450 descriptions. Of these, 1,621 differ from current selection. Another 428 existing hits need sources outside 0_MasterDB. A change of priority would affect the playable skills too. Prefer a shared translation per cell. Do not make Shadow-specific copies.
+A separate lookup with just tracked `0_MasterDB` hit 2,450 descriptions. Of these, 1,621 differed from the current selection and 829 agreed. Another 428 existing hits needed sources outside `0_MasterDB`. These are offline lookup counts. A compiler replay must establish how many preferred entries pass validation and resolve uniquely.
+
+The [agreed priority](./2026-12-29_Phase4C-Monster-and-Shadow-Descriptions.md#compiler-and-content) gives `0_MasterDB` first choice for skill descriptions and keeps the existing lookup as fallback. The compiler emits one shared value per cell. For 1002002, the preferred source is `Skills_Shared.txt` for both playable and Shadow use.
 
 Of 425 enemy names ending in のシャドウ, 421 join a skill row through the prefab and 321 through their own unit ID. The following counts are **distinct JP-bearing skill IDs** per slot, all accepted. They overlap and are not a census of actual battle selections.
 
