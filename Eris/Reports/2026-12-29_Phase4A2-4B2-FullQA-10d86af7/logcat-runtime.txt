@@ -1,0 +1,19 @@
+12-29 07:46:53.170   840  1909 I WindowManager: finishDrawing of relaunch: Window{c7d03c3 u0 dev.imaterial.cornelia.eris/dev.imaterial.cornelia.eris.MainActivity} 927ms
+12-29 07:46:53.172   840   860 W system_server: Failed to determine oat file name for dex location /data/app/~~ikNKJskD6fGbE8PjZ-O1kA==/dev.imaterial.cornelia.eris-0VUuxWn-8txhndtSo0ECgA==/base.apk: Dalvik cache directory does not exist
+12-29 07:46:53.172   840   860 W ziparchive: Unable to open '/data/app/~~ikNKJskD6fGbE8PjZ-O1kA==/dev.imaterial.cornelia.eris-0VUuxWn-8txhndtSo0ECgA==/base.dm': No such file or directory
+12-29 07:46:53.175   840   860 I ActivityTaskManager: Displayed dev.imaterial.cornelia.eris/.MainActivity for user 0: +1s257ms
+12-29 07:46:53.201   840  1909 D CoreBackPreview: Window{c7d03c3 u0 dev.imaterial.cornelia.eris/dev.imaterial.cornelia.eris.MainActivity}: Setting back callback null
+12-29 07:46:53.230   840  1649 D CoreBackPreview: Window{75073c u0 dev.imaterial.cornelia.eris/dev.imaterial.cornelia.eris.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@62e261a, mPriority=0, mIsAnimationCallback=false, mOverrideBehavior=0}
+12-29 07:46:53.339   840   860 V WindowManager:         {WCT{RemoteToken{f33f3b9 Task{a21de03 #72 type=standard A=10065:dev.imaterial.cornelia.eris}}} m=CHANGE f=NONE p=WCT{RemoteToken{3cbe6b1 DefaultTaskDisplayArea@370499}} leash=Surface(name=Task=72)/@0xff92a3b sb=Rect(0, 0 - 1600, 900) eb=Rect(0, 0 - 900, 1600) epz=Point(900, 1600) d=2 r=1->0:0 taskParent=-1},
+12-29 07:46:53.597  1941  1941 I l.cornelia.eris: type=1400 audit(0.0:269): avc:  denied  { call } for  scontext=u:r:zygote:s0 tcontext=u:r:shell:s0 tclass=binder permissive=1 app=dev.imaterial.cornelia.eris
+12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:270): avc:  denied  { read } for  name="u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
+12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:271): avc:  denied  { open } for  path="/dev/__properties__/u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
+12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:272): avc:  denied  { getattr } for  path="/dev/__properties__/u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
+12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:273): avc:  denied  { map } for  path="/dev/__properties__/u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
+12-29 07:46:53.639   840  1649 D CoreBackPreview: Window{3171275 u0 Splash Screen dev.imaterial.cornelia.eris EXITING}: Setting back callback null
+12-29 07:46:53.646   840   951 I ImeTracker: dev.imaterial.cornelia.eris:fb3126ef: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-29 07:46:53.651  1941  1941 I ImeTracker: dev.imaterial.cornelia.eris:fb3126ef: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-29 07:46:54.523  2098  2098 I crash_dump64: obtaining output fd from tombstoned, type: kDebuggerdTombstoneProto
+12-29 07:46:54.523   512   512 I tombstoned: received crash request for pid 1958
+12-29 07:46:54.579   512   512 E tombstoned: Tombstone written to: tombstone_02
+12-29 07:46:57.814  1941  2105 D ProfileInstaller: Installing profile for dev.imaterial.cornelia.eris

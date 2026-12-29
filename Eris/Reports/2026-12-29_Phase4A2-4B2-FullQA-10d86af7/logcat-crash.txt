@@ -1,0 +1,23 @@
+--------- beginning of crash
+12-29 07:46:54.472  1958  1958 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x754c1b8d3d80 in tid 1958 (Shutdown thread), pid 1958 (Shutdown thread)
+12-29 07:46:54.577  2098  2098 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 07:46:54.577  2098  2098 F DEBUG   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+12-29 07:46:54.577  2098  2098 F DEBUG   : Revision: '0'
+12-29 07:46:54.577  2098  2098 F DEBUG   : ABI: 'x86_64'
+12-29 07:46:54.577  2098  2098 F DEBUG   : Timestamp: 2026-12-29 07:46:54.525923795+0700
+12-29 07:46:54.577  2098  2098 F DEBUG   : Process uptime: 4s
+12-29 07:46:54.577  2098  2098 F DEBUG   : Cmdline: uiautomator
+12-29 07:46:54.577  2098  2098 F DEBUG   : pid: 1958, tid: 1958, name: Shutdown thread  >>> uiautomator <<<
+12-29 07:46:54.577  2098  2098 F DEBUG   : uid: 2000
+12-29 07:46:54.577  2098  2098 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000754c1b8d3d80
+12-29 07:46:54.577  2098  2098 F DEBUG   :     rax 0000000000000000  rbx 0000754ee953289c  rcx 0000000000000001  rdx 0000000000000002
+12-29 07:46:54.577  2098  2098 F DEBUG   :     r8  0000000000000020  r9  0000000000020002  r10 0000000000000001  r11 0000000000000206
+12-29 07:46:54.577  2098  2098 F DEBUG   :     r12 0000000000001000  r13 00000000000005b4  r14 0000754c1b8d3d80  r15 00000000000088e0
+12-29 07:46:54.577  2098  2098 F DEBUG   :     rdi 0000754c1bc9ac08  rsi 0000000000001000
+12-29 07:46:54.577  2098  2098 F DEBUG   :     rbp 00007ffe7e7cf870  rsp 00007ffe7e7cf808  rip 0000754c1b8d3d80
+12-29 07:46:54.577  2098  2098 F DEBUG   : 4 total frames
+12-29 07:46:54.577  2098  2098 F DEBUG   : backtrace:
+12-29 07:46:54.577  2098  2098 F DEBUG   :       #00 pc 0000754c1b8d3d80  <unknown>
+12-29 07:46:54.577  2098  2098 F DEBUG   :       #01 pc 000000000005846f  /apex/com.android.runtime/lib64/bionic/libc.so (__cxa_finalize+287) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 07:46:54.577  2098  2098 F DEBUG   :       #02 pc 000000000005c83f  /apex/com.android.runtime/lib64/bionic/libc.so (exit+31) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-29 07:46:54.577  2098  2098 F DEBUG   :       #03 pc 00000000000520dc  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+124) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)

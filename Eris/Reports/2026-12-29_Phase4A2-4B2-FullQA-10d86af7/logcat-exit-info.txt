@@ -1,0 +1,40 @@
+Package dev.imaterial.cornelia.eris
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588
+Package jp.co.cygames.princessconnectredive
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588
+  package: jp.co.cygames.princessconnectredive
+    Historical Process Exit for uid=0
+        ApplicationExitInfo #0:
+          timestamp=2026-12-29 00:11:12.196 pid=15672 realUid=99002 packageUid=10063 definingUid=10032 user=0
+          process=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=1 (EXIT_SELF) subreason=0 (UNKNOWN) status=0
+          importance=100 pss=0.00 rss=0.00 description=null state=empty trace=null
+    Historical Process Exit for uid=10063
+        ApplicationExitInfo #0:
+          timestamp=2026-12-29 00:13:07.734 pid=16079 realUid=10063 packageUid=10063 definingUid=10063 user=0
+          process=jp.co.cygames.princessconnectredive reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=6
+          importance=100 pss=0.00 rss=0.90GB description=null state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-29 00:11:12.274 pid=15431 realUid=10063 packageUid=10063 definingUid=10063 user=0
+          process=jp.co.cygames.princessconnectredive reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=6
+          importance=100 pss=0.00 rss=0.95GB description=null state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-29 00:08:15.650 pid=14564 realUid=10063 packageUid=10063 definingUid=10063 user=0
+          process=jp.co.cygames.princessconnectredive reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=400 pss=0.00 rss=773MB description=stop jp.co.cygames.princessconnectredive due to installPackageLI state=empty trace=null
+        ApplicationExitInfo #3:
+          timestamp=2026-12-28 23:59:44.383 pid=14047 realUid=10063 packageUid=10063 definingUid=10063 user=0
+          process=jp.co.cygames.princessconnectredive reason=10 (USER REQUESTED) subreason=23 (STOP APP) status=0
+          importance=100 pss=0.00 rss=0.00 description=fully stop jp.co.cygames.princessconnectredive/0 by user request state=empty trace=null
+        ApplicationExitInfo #4:
+          timestamp=2026-12-28 23:57:00.531 pid=13541 realUid=10063 packageUid=10063 definingUid=10063 user=0
+          process=jp.co.cygames.princessconnectredive reason=10 (USER REQUESTED) subreason=23 (STOP APP) status=0
+          importance=100 pss=0.00 rss=0.00 description=fully stop jp.co.cygames.princessconnectredive/0 by user request state=empty trace=null
+        ApplicationExitInfo #5:
+          timestamp=2026-12-28 23:53:09.781 pid=13213 realUid=10063 packageUid=10063 definingUid=10063 user=0
+          process=jp.co.cygames.princessconnectredive reason=14 (FREEZER) subreason=20 (FREEZER BINDER TRANSACTION) status=0
+          importance=400 pss=0.00 rss=175MB description=Sync transaction while frozen state=empty trace=null
+Package com.android.commands.uiautomator
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588
