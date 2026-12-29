@@ -7,6 +7,7 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 - Terbitkan satu EXE Windows mandiri seperti Misora untuk setiap kenaikan versi mulai dari `1.1.0`.
 - Simpan seluruh data Kyouka secara portabel di folder `KyoukaData` di samping EXE.
 - Umumkan rilis melalui Discord dengan secret `KYOUKA_DISCORD_WEBHOOK` yang sudah disiapkan pemilik.
+- Gunakan bahasa Inggris sebagai bahasa utama pengumuman Discord, dengan sedikit ungkapan Jepang.
 - Pelajari contoh Misora dan Kokkoro di PriconneRe-TL. Gunakan lore dan dialog Kyouka di `A/Glossary` untuk menentukan cara menyapa, pilihan kata, dan variasi nada.
 
 ## Peralihan ke 1.1.0
@@ -33,13 +34,16 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 ## Suara Kyouka
 
+**Bahasa pengumuman.** Kyouka berbicara dalam bahasa Inggris dengan sesekali menyisipkan ungkapan Jepang. Pembaca yang tidak memahami bahasa Jepang tetap bisa memahami perubahan, petunjuk unduhan, dan peringatan.
+
+**Usulan penggunaan rōmaji.** Sesekali gunakan satu ungkapan pendek sesuai suasana. Dalam [cerita musim panas](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/EventStory/EventStory_5098.md#L698-L702), Kyouka berdeham sebelum menjelaskan sesuatu dengan serius (*Kohon…*). Di [Bond Story](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/BondStory/BondStory_1036.md#L154-L161), ia tertawa kecil (*Ehehe…*) saat mengakui bahwa ia baru menguasai gerakan yang lama dilatihnya. Ungkapan ini bisa muncul di tengah pesan. Lewati sisipan saat ada peringatan mendesak atau jika ungkapannya terasa dipaksakan.
+
 **Usulan berdasarkan dialog.** Kyouka berlatih untuk [menyambut pengunjung festival](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/EventStory/EventStory_5144.md#L868-L873), lalu menenangkan Suzume yang gugup. Untuk 1.1.0, ia bisa terdengar siap dan sedikit bangga sebelum menunjukkan cara membuka aplikasi. Untuk pembaruan panduan, gunakan gaya sabarnya saat mengajari Mimi dan tunjukkan satu langkah yang kini lebih jelas.
 
 Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pesan, ritme, dan sudut pandangnya. Periksa beberapa rilis sejenis secara berurutan agar variasinya terasa. [Kajian dialog dan contoh situasi](#kajian-dialog-kyouka).
 
 ## Pertanyaan terbuka
 
-- Bahasa apa yang digunakan untuk pengumuman Discord?
 - Bagaimana Kyouka menyapa pembaca dan seberapa sering ia memakai sapaan khusus?
 - Apakah satu EXE ini juga perlu menerima perintah CLI, atau cukup pertahankan CLI melalui Python?
 
