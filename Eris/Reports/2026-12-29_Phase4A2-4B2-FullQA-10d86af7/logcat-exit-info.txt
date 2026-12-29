@@ -1,9 +1,12 @@
-Package dev.imaterial.cornelia.eris
+Captured after page 22 failed to resume. Guest deployment timestamp: 2026-12-29T07:52:23+0700.
+
+dev.imaterial.cornelia.eris
 ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
-Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588
-Package jp.co.cygames.princessconnectredive
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 07:52:23.449
+
+jp.co.cygames.princessconnectredive
 ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
-Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588
+Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 07:52:23.449
   package: jp.co.cygames.princessconnectredive
     Historical Process Exit for uid=0
         ApplicationExitInfo #0:
@@ -35,6 +38,3 @@ Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588
           timestamp=2026-12-28 23:53:09.781 pid=13213 realUid=10063 packageUid=10063 definingUid=10063 user=0
           process=jp.co.cygames.princessconnectredive reason=14 (FREEZER) subreason=20 (FREEZER BINDER TRANSACTION) status=0
           importance=400 pss=0.00 rss=175MB description=Sync transaction while frozen state=empty trace=null
-Package com.android.commands.uiautomator
-ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
-Last Timestamp of Persistence Into Persistent Storage: 2026-12-29 06:19:41.588

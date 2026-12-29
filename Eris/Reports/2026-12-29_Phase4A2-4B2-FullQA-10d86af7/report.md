@@ -1,37 +1,61 @@
 # Eris Android 15 acceptance QA for main 10d86af7
 
-**Acceptance blocked during preflight.** At `2026-12-29 07:46:54.525923795 +07:00`, the Android `uiautomator` process (PID `1958`) crashed with `SIGSEGV` (`SEGV_MAPERR`) on its shutdown thread. The scoped `shell uiautomator dump` command returned exit status `139`. Android wrote `tombstone_02`. The crash log names `uiautomator`, and `dumpsys activity activities` still listed the existing Eris `MainActivity` as resumed on display 2. The requested stop-on-crash rule ended the run before APK installation, game launch, or repatch. [Crash log](logcat-crash.txt) · [Runtime excerpt](logcat-runtime.txt) · [Eris screen after the crash](preflight-after-crash.png)
+**Acceptance failed at C2.** Auto advanced through consecutive English dialogue and continued with `MENU` open. Back log paused the story, but closing it left Auto off and page 22 stayed on screen. QA stopped at that failure. This report supersedes the [preflight-only report](https://github.com/ImaterialC/A/blob/8577fecfcd5c675bbac4eca4a53791e7f9739627/Eris/Reports/2026-12-29_Phase4A2-4B2-FullQA-10d86af7/report.md).
 
-| Gate | Result | Evidence |
+| Check | Result | Evidence |
 | --- | --- | --- |
-| Target merge and automatic Patcher CI | PASS | PR #19 is merged. GitHub reported `main` at `10d86af722663c1aa5c00c1478a0e700976f022c`. The exact-head Patcher CI run `52415871093` had event `push`, branch `main`, and conclusion `success`. |
-| Emulator and installed game | PASS | `MuMuManager.exe info -v 0` returned powered-off instance `0` named `Eris_Test`. `control -v 0 launch` brought it to `start_finished`. The manager reported `127.0.0.1:16384`, which scoped every ADB command. Android release `15`, boot complete `1`, active landscape viewport `1600x900`, density `240`, and `jp.co.cygames.princessconnectredive` `12.10.0` (`versionCode=330`) were verified. All MuMu actions targeted instance `0`. |
-| Input artifact provenance | PASS | The automatic Patcher CI archives and pinned Pack CI archive matched the published digests. The APK contained Senbei JNI and the runtime matched the separately published `liberis.so`. Pack CI logged `FULL_STORIES=true`. The nested core contained 2,367 Android story bundles. |
-| Device tooling preflight | FAIL | `uiautomator` crashed while inspecting the already installed Eris UI. The crash buffer contained one fresh `SIGSEGV` record from the shell tool. |
-| Exact Eris APK install and v330 repatch | UNVERIFIED | The pre-existing Eris APK read back as `058c084092665e8189bb6aabc65b77614e307f57079222cae530702350cfa587`. Installation of the candidate, pullback of the resulting APK, and repatch/runtime verification were unrun. |
-| A3 immediate PackPills refresh | UNVERIFIED | The pre-existing Eris showed `Full Stories (2,367)` and `Textures`. The installed story index matched the pinned archive. The on-completion refresh with textures enabled requires an import on the candidate APK. |
-| C1 binary swap | UNVERIFIED | Candidate gameplay, `selected` / `selected script, no writes`, and English dialogue were unobserved. |
-| C2 StoryAuto | UNVERIFIED | Candidate multi-page advance, open `MENU`, Back log hold/resume, manual cancellation, and choice handling were unobserved. |
-| C3 controlled timing | UNVERIFIED | Candidate 40 vs 60 ms/char telemetry, unvoiced advance, and voice completion plus 300 ms pad were unobserved. |
-| Tutorial regression and required hooks | UNVERIFIED | Candidate Tutorial Stories 21 and 22, both battle waves, and checks for `SIGABRT`, `Il2CppExceptionWrapper`, and required hook skips were unrun. Activity exit-info shows historical Priconne exits with status `6` at `00:13:07` and `00:11:12`, before this run. |
+| Candidate APK and v330 repatch | PASS | Installed APK and the runtime pulled from the updated ARM64 split both match CI. |
+| A3 immediate PackPills refresh | PASS | Completion screens show `Full Stories (2,367)` with `No textures`, then `Textures`, in the same Eris process. |
+| C1 binary swap | PASS | Story `2000007` was selected from the verified 2,367-bundle index. The runtime reported `selected script, no writes`, and English dialogue rendered. |
+| C2 consecutive Auto advances and open MENU | PASS | Three consecutive dialogue groups advanced automatically. Page 10 advanced with `menu=1` and `mask=0x0`. |
+| C2 Back log pause | PASS | Page 22 was blocked for 6.6 seconds. Screenshots at the beginning and end of the hold were byte-identical. |
+| C2 Back log resume | FAIL | `StartHide` cleared the mask, but the Auto indicator disappeared and there was no page 22 advance. |
+| C2 manual cancel | PASS | A dialogue tap produced `cancel page=15 reason=manual`. |
+| C2 choices | UNVERIFIED | No choice appeared before the stop. |
+| C3 40 ms/char and voice wait | PASS | Sampled unvoiced timing met the read budget. Two voiced pages waited 300 ms and 318 ms after voice completion. |
+| C3 40 vs 60 ms/char | UNVERIFIED | The C2 stop prevented the 60 ms/char UI change and cold restart. |
+| Crash and required-hook regression | PASS | Through the stop, there were zero fresh app crashes, unexpected app exits, or `< 16 B` required-hook skips. |
+| Tutorial battle regression | UNVERIFIED | The save resumed after the tutorial battles. Candidate battle waves and Tutorial Stories 21/22 were not replayed. |
 
-## Artifact provenance
+## Device and artifact identity
 
-| Payload | Run / artifact | SHA-256 |
+MuMu Manager reported existing instance `0`, `Eris_Test`, already running. Every ADB command used `-s 127.0.0.1:16384`. Android release was `15`, landscape was `1600x900` at `240 DPI`, and Priconne JP `jp.co.cygames.princessconnectredive` was `12.10.0` (`versionCode=330`). All emulator actions targeted instance 0. The Eris source checkout was read-only. UI actions used screenshots and input commands.
+
+The preflight verified the merge and successful automatic `push` run of Patcher CI on `main@10d86af722663c1aa5c00c1478a0e700976f022c`. Pack CI logged `FULL_STORIES=true`. The resumed run verified the cached payloads and the Full Stories copy in Android Documents. [PR #19](https://github.com/ImaterialC/Eris/pull/19) · [Patcher CI 52415871093](https://github.com/ImaterialC/Eris/actions/runs/52415871093) · [Pack CI 52392739664](https://github.com/ImaterialC/Eris/actions/runs/52392739664)
+
+| Payload | Artifact | SHA-256 |
 | --- | --- | --- |
-| Senbei-enabled debug APK archive | [Automatic Patcher CI 52415871093](https://github.com/ImaterialC/Eris/actions/runs/52415871093), `18100267447` | `8afb923cbf75f698597057de2d597e48384eea8dd98186a5704ab1b67be402ac` |
-| Extracted `app-debug.apk` | `18100267447` | `de0c18138accd40de55cf749d1d07670bfdd27cc29d8994c80ca784409020a97` |
-| ARM64 runtime archive | Same automatic run, `18100486400` | `ce45fbcb37e5e3404460482666106840b720b693dd71353d1cf717e88d55b723` |
-| APK embedded and separately published ARM64 `liberis.so` | `18100267447` and `18100486400` | `8e4c67ba20915b8a712b3a699c9ddb338275b182e0bdb00e90a562a2f086ea1f` |
-| Full Stories ZIP, downloaded and existing guest copy in Documents | [Pack CI 52392739664](https://github.com/ImaterialC/Eris/actions/runs/52392739664), `18092315026` | `398d489a5f783441570a1fee576f37810888c01d95fd41afdc38a643c74e195f` |
-| `story_bundles/android/scripts.json`, archive and pre-existing installation | `18092315026` | `805326b2a599768156f3490a9a0c90400f4136065ca26d7d4203d855a2545bc7` |
-| Supplied manual Patcher CI debug archive | [Run 52418357728](https://github.com/ImaterialC/Eris/actions/runs/52418357728), `18099614674` | `8c32c1e166a4dc75876c0d52a0b13d862510b69cf0ba2d8dc9b5603dfb7ed991` |
-| Supplied manual Pack CI archive | [Run 52418332688](https://github.com/ImaterialC/Eris/actions/runs/52418332688), `18101132386` | `1cfe8b759364923b5f35b839e9360925c5a3f2606bfd4d7eb5bc0262b868b7f3` |
+| Patcher CI debug archive | `18100267447` | `8afb923cbf75f698597057de2d597e48384eea8dd98186a5704ab1b67be402ac` |
+| Candidate `app-debug.apk`, extracted and pulled after install | `18100267447` | `de0c18138accd40de55cf749d1d07670bfdd27cc29d8994c80ca784409020a97` |
+| ARM64 `liberis.so`, CI and pulled installed split | `18100267447`, also published in `18100486400` | `8e4c67ba20915b8a712b3a699c9ddb338275b182e0bdb00e90a562a2f086ea1f` |
+| Full Stories ZIP, host cache and guest Documents | `18092315026` | `398d489a5f783441570a1fee576f37810888c01d95fd41afdc38a643c74e195f` |
+| Stock local v330 XAPK used by Senbei | Local patch input | `ce5cc7a4780c26e449b0fc89bb4b680a3bddc0e4fee20d83c49fc7d4ea461259` |
+| Patched ARM64 split pulled from Priconne | Device output | `e81e92ae99ae59ddec59c0133dbb8a648ef8126d3456d8c855f112dc5baa0301` |
 
-The automatic-run artifacts were downloaded to host scratch outside Git. The two supplied archives were checked for provenance and were unused in device QA. [PR #19](https://github.com/ImaterialC/Eris/pull/19)
+The candidate APK had a different signer from the previously installed Eris APK. The password-protected signing-key backup in Android Documents was verified against the existing game certificate before uninstalling only Eris. After installing the candidate, its UI showed `Key matches` with the restored key. Eris ran one on-device Senbei repatch and Android accepted the in-place v330 update. [Restored key](key-restored.png) · [Patch completion](patch-outcome.png)
 
-## Preserved device state and evidence
+## A3 and C1 evidence
 
-The initial and post-crash `config.json` snapshots both hashed to `642170401b14c914ff4df59000266e0469ab0a3b9463f5ab5be58bc78ae5617a`. No configuration write or restore was needed. Full Stories remained installed. The existing Eris key backups were present in Android Documents, and the existing Eris screen displayed `Key matches`. The stop left both packages installed and used no uninstall, signing-key operation, repatch, or retry. The Eris source checkout was read-only throughout. [Config snapshot](config-preflight.json)
+Starting with Full Stories and textures installed, two imports of the same verified ZIP, first with `Include textures` off and then on, updated the pill while the `Installed` message was still visible. Eris PID `2633` was identical before and after both imports. [Textures off](a3-first-import.png) · [Textures on](a3-second-import.png)
 
-The on-device `eris.log` and `eris.prev.log` are historical. Their runtime start timestamps are `06:28:08` and `06:21:50`, before the `07:46:54` tooling crash. The focused crash and runtime excerpts have 23 and 19 lines, respectively. [Existing Eris log](eris.log) · [Previous Eris log](eris.prev.log) · [Activity exit-info](logcat-exit-info.txt)
+At 07:56:09 the runtime reported `[Story] Verified 2367 Android bundles`. At 07:56:36 it logged `sync storydata_2000007.unity3d bundle=0x7fe3bbc6d1a0 selected` and `[Story] session=1 id=2000007 ... selected script, no writes`. [Native log](eris.log#L396) · [English dialogue before Auto](auto-start.png) · [English dialogue after advances](auto-after.png)
+
+## C2 and C3 runtime evidence
+
+At 40 ms/char, three consecutive dialogue groups ended on internal pages 4, 8 and 10 and advanced at 07:56:56, 07:57:07 and 07:57:13. Interim page IDs were superseded by new dialogue lines. The page 10 advance followed `mask=0x0 (backlog=0 menu=1 wait=1 feed=0)`. On a separate Back log interaction, a dialogue tap canceled page 15 at 07:57:37 with `reason=manual`. [Native log](eris.log#L435)
+
+For the Back log resume check, the UI showed `Auto-on` and page 19 advanced automatically at 08:00:05. Page 22 was revealed at 08:00:07, with 100 characters and `read_ms=4450`. Opening Back log at 08:00:12.074 set `mask=0x1 (backlog=1 menu=1 wait=1 feed=0)`. Closing it at 08:00:18.696 restored `mask=0x0`. With no further game input, the menu showed `Auto` and the dialogue remained on page 22 in the follow-up screenshots. The native log records no page 22 advance. This establishes a resume failure on the exercised route. [Auto enabled](auto-reenabled.png) · [Back log held](backlog-auto-held.png) · [Dialogue after close](backlog-stalled.png) · [Timestamped runtime excerpt](logcat-runtime.txt)
+
+| Page | Characters | Calculated read (ms) | Voice ended (ms) | Advance (ms) | Voice pad (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4, unvoiced | 91 | 4,090 | — | 4,094 | — |
+| 8, voiced | 113 | 4,970 | 5,865 | 6,165 | 300 |
+| 10, voiced | 54 | 2,610 | 3,832 | 4,150 | 318 |
+
+Each read budget matches `clamp(450 + chars * 40, 1000, 12000)`. Both voiced pages were revealed with `expect_voice=1 playing=1` and reached `playing=0` before advancing. [Timing telemetry](eris.log#L435)
+
+## Crash scope and final state
+
+Guest deployment started at `2026-12-29T07:52:23+07:00`. The fresh crash buffer was empty. App-specific exit-info had no new records, and the fresh runtime log showed only the intentional package-manager stops during Eris replacement and the v330 update. The log contained no `SIGABRT`, `Il2CppExceptionWrapper`, or `< 16 B` hook skip. It recorded 64 installed hooks and one `CriMana.Player.SetFile` skip with a null target. Eris PID `2633` and Priconne PID `3610` were present at the end. [Crash buffer check](logcat-crash.txt) · [App exit-info](logcat-exit-info.txt) · [Native log](eris.log)
+
+Full Stories stayed installed with textures. At the stop, the pulled config still matched the original byte for byte, with `auto_ms_per_char=40`, debug logging, bundle swap enabled, and StoryAuto enabled. Its SHA-256 was `642170401b14c914ff4df59000266e0469ab0a3b9463f5ab5be58bc78ae5617a`. QA ended without a further input, repatch, or config write. [Active config at stop](config-failure.json)

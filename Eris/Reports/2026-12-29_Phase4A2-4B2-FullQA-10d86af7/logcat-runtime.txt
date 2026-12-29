@@ -1,19 +1,52 @@
-12-29 07:46:53.170   840  1909 I WindowManager: finishDrawing of relaunch: Window{c7d03c3 u0 dev.imaterial.cornelia.eris/dev.imaterial.cornelia.eris.MainActivity} 927ms
-12-29 07:46:53.172   840   860 W system_server: Failed to determine oat file name for dex location /data/app/~~ikNKJskD6fGbE8PjZ-O1kA==/dev.imaterial.cornelia.eris-0VUuxWn-8txhndtSo0ECgA==/base.apk: Dalvik cache directory does not exist
-12-29 07:46:53.172   840   860 W ziparchive: Unable to open '/data/app/~~ikNKJskD6fGbE8PjZ-O1kA==/dev.imaterial.cornelia.eris-0VUuxWn-8txhndtSo0ECgA==/base.dm': No such file or directory
-12-29 07:46:53.175   840   860 I ActivityTaskManager: Displayed dev.imaterial.cornelia.eris/.MainActivity for user 0: +1s257ms
-12-29 07:46:53.201   840  1909 D CoreBackPreview: Window{c7d03c3 u0 dev.imaterial.cornelia.eris/dev.imaterial.cornelia.eris.MainActivity}: Setting back callback null
-12-29 07:46:53.230   840  1649 D CoreBackPreview: Window{75073c u0 dev.imaterial.cornelia.eris/dev.imaterial.cornelia.eris.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@62e261a, mPriority=0, mIsAnimationCallback=false, mOverrideBehavior=0}
-12-29 07:46:53.339   840   860 V WindowManager:         {WCT{RemoteToken{f33f3b9 Task{a21de03 #72 type=standard A=10065:dev.imaterial.cornelia.eris}}} m=CHANGE f=NONE p=WCT{RemoteToken{3cbe6b1 DefaultTaskDisplayArea@370499}} leash=Surface(name=Task=72)/@0xff92a3b sb=Rect(0, 0 - 1600, 900) eb=Rect(0, 0 - 900, 1600) epz=Point(900, 1600) d=2 r=1->0:0 taskParent=-1},
-12-29 07:46:53.597  1941  1941 I l.cornelia.eris: type=1400 audit(0.0:269): avc:  denied  { call } for  scontext=u:r:zygote:s0 tcontext=u:r:shell:s0 tclass=binder permissive=1 app=dev.imaterial.cornelia.eris
-12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:270): avc:  denied  { read } for  name="u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
-12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:271): avc:  denied  { open } for  path="/dev/__properties__/u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
-12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:272): avc:  denied  { getattr } for  path="/dev/__properties__/u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
-12-29 07:46:53.597  1958  1958 I uiautomator: type=1400 audit(0.0:273): avc:  denied  { map } for  path="/dev/__properties__/u:object_r:qemu_sf_lcd_density_prop:s0" dev="tmpfs" ino=427 scontext=u:r:shell:s0 tcontext=u:object_r:qemu_sf_lcd_density_prop:s0 tclass=file permissive=1
-12-29 07:46:53.639   840  1649 D CoreBackPreview: Window{3171275 u0 Splash Screen dev.imaterial.cornelia.eris EXITING}: Setting back callback null
-12-29 07:46:53.646   840   951 I ImeTracker: dev.imaterial.cornelia.eris:fb3126ef: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
-12-29 07:46:53.651  1941  1941 I ImeTracker: dev.imaterial.cornelia.eris:fb3126ef: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
-12-29 07:46:54.523  2098  2098 I crash_dump64: obtaining output fd from tombstoned, type: kDebuggerdTombstoneProto
-12-29 07:46:54.523   512   512 I tombstoned: received crash request for pid 1958
-12-29 07:46:54.579   512   512 E tombstoned: Tombstone written to: tombstone_02
-12-29 07:46:57.814  1941  2105 D ProfileInstaller: Installing profile for dev.imaterial.cornelia.eris
+Focused package lifecycle and StoryAuto excerpt since 12-29 07:52:23.000 (guest UTC+07:00).
+
+12-29 07:52:23.363   840   874 I ActivityManager: Force stopping dev.imaterial.cornelia.eris appid=10065 user=0: deletePackageX
+12-29 07:52:23.408   840   896 I ActivityManager: Force stopping dev.imaterial.cornelia.eris appid=10065 user=0: pkg removed
+12-29 07:55:14.458   840   874 I ActivityManager: Force stopping jp.co.cygames.princessconnectredive appid=10063 user=-1: installPackageLI
+12-29 07:55:14.880   840   896 I ActivityManager: Force stopping jp.co.cygames.princessconnectredive appid=10063 user=0: pkg removed
+
+12-29 07:56:07.957  3610  3662 I Eris    : [330] instance System.Void PartsDialogStoryLog.StartShow() 0x400027574a18 offset0 resolved only
+12-29 07:56:07.958  3610  3662 I Eris    : [330] instance System.Void PartsDialogStoryLog.StartHide() 0x400027574c7c offset0 resolved only
+12-29 07:56:36.097  3610  3662 I Eris    : [330] sync storydata_2000007.unity3d bundle=0x7fe3bbc6d1a0 selected
+12-29 07:56:36.696  3610  3662 I Eris    : [Story] session=1 id=2000007 list=0x7fe34161fe10 selected script, no writes
+12-29 07:56:38.156  3610  3662 D Eris    : [StoryAuto] revealed page=1 frame=991 chars=18 read_ms=1170 expect_voice=1 playing=1
+12-29 07:56:38.916  3610  3662 D Eris    : [StoryAuto] revealed page=3 frame=1037 chars=46 read_ms=2290 expect_voice=1 playing=1
+12-29 07:56:40.383  3610  3662 D Eris    : [StoryAuto] revealed page=4 frame=1125 chars=91 read_ms=4090 expect_voice=0 playing=1
+12-29 07:56:56.829  3610  3662 D Eris    : [StoryAuto] advance page=4 frame=2111 elapsed_ms=4094 read_ms=4090
+12-29 07:56:58.380  3610  3662 D Eris    : [StoryAuto] revealed page=5 frame=2204 chars=20 read_ms=1250 expect_voice=1 playing=1
+12-29 07:56:59.280  3610  3662 D Eris    : [StoryAuto] revealed page=6 frame=2258 chars=59 read_ms=2810 expect_voice=1 playing=1
+12-29 07:57:01.518  3610  3662 D Eris    : [StoryAuto] revealed page=8 frame=2392 chars=113 read_ms=4970 expect_voice=1 playing=1
+12-29 07:57:01.712  3610  3662 D Eris    : [StoryAuto] blocked page=8 mask=0x0 (backlog=0 menu=0 wait=1 feed=0)
+12-29 07:57:07.577  3610  3662 D Eris    : [StoryAuto] voice page=8 playing=0 elapsed_ms=5865
+12-29 07:57:07.877  3610  3662 D Eris    : [StoryAuto] advance page=8 frame=2774 elapsed_ms=6165 read_ms=4970
+12-29 07:57:08.469  3610  3662 D Eris    : [StoryAuto] revealed page=9 frame=2809 chars=13 read_ms=1000 expect_voice=1 playing=1
+12-29 07:57:08.980  3610  3662 D Eris    : [StoryAuto] revealed page=10 frame=2840 chars=54 read_ms=2610 expect_voice=1 playing=1
+12-29 07:57:09.179  3610  3662 D Eris    : [StoryAuto] blocked page=10 mask=0x0 (backlog=0 menu=1 wait=1 feed=0)
+12-29 07:57:13.010  3610  3662 D Eris    : [StoryAuto] voice page=10 playing=0 elapsed_ms=3832
+12-29 07:57:13.328  3610  3662 D Eris    : [StoryAuto] advance page=10 frame=3100 elapsed_ms=4150 read_ms=2610
+12-29 07:57:13.337  3610  3662 D Eris    : [StoryAuto] revealed page=11 frame=3100 chars=36 read_ms=1890 expect_voice=1 playing=1
+12-29 07:57:13.832  3610  3662 D Eris    : [StoryAuto] revealed page=12 frame=3130 chars=70 read_ms=3250 expect_voice=1 playing=1
+12-29 07:57:15.031  3610  3662 D Eris    : [StoryAuto] revealed page=13 frame=3202 chars=70 read_ms=3250 expect_voice=1 playing=1
+12-29 07:57:15.147  3610  3662 D Eris    : [StoryAuto] revealed page=14 frame=3209 chars=82 read_ms=3730 expect_voice=1 playing=1
+12-29 07:57:15.553  3610  3662 D Eris    : [StoryAuto] revealed page=15 frame=3233 chars=103 read_ms=4570 expect_voice=0 playing=1
+12-29 07:57:19.310  3610  3662 I Eris    : [330] #6144 observed PartsDialogStoryLog.StartShow count=1 owner=0x7fe341a01d80
+12-29 07:57:19.332  3610  3662 D Eris    : [StoryAuto] blocked page=15 mask=0x1 (backlog=1 menu=1 wait=1 feed=0)
+12-29 07:57:32.097  3610  3662 I Eris    : [330] #7685 observed PartsDialogStoryLog.StartHide count=1 owner=0x7fe341a01d80
+12-29 07:57:32.112  3610  3662 D Eris    : [StoryAuto] blocked page=15 mask=0x0 (backlog=0 menu=1 wait=1 feed=0)
+12-29 07:57:37.040  3610  3662 D Eris    : [StoryAuto] cancel page=15 reason=manual
+12-29 07:57:37.724  3610  3662 D Eris    : [StoryAuto] revealed page=16 frame=4554 chars=20 read_ms=1250 expect_voice=1 playing=1
+12-29 07:57:38.932  3610  3662 D Eris    : [StoryAuto] revealed page=18 frame=4627 chars=23 read_ms=1370 expect_voice=1 playing=1
+12-29 07:57:39.699  3610  3662 D Eris    : [StoryAuto] revealed page=19 frame=4673 chars=52 read_ms=2530 expect_voice=0 playing=1
+12-29 07:57:51.890  3610  3662 I Eris    : [330] #10139 observed PartsDialogStoryLog.StartShow count=2 owner=0x7fe341a01d80
+12-29 07:57:51.896  3610  3662 D Eris    : [StoryAuto] blocked page=19 mask=0x1 (backlog=1 menu=1 wait=1 feed=0)
+12-29 07:57:58.363  3610  3662 I Eris    : [330] #10918 observed PartsDialogStoryLog.StartHide count=2 owner=0x7fe341a01d80
+12-29 07:57:58.377  3610  3662 D Eris    : [StoryAuto] blocked page=19 mask=0x0 (backlog=0 menu=1 wait=1 feed=0)
+12-29 08:00:05.345  3610  3662 D Eris    : [StoryAuto] advance page=19 frame=13410 elapsed_ms=2531 read_ms=2530
+12-29 08:00:05.462  3610  3662 D Eris    : [StoryAuto] revealed page=20 frame=13417 chars=19 read_ms=1210 expect_voice=1 playing=1
+12-29 08:00:06.231  3610  3662 D Eris    : [StoryAuto] revealed page=21 frame=13463 chars=56 read_ms=2690 expect_voice=1 playing=1
+12-29 08:00:07.630  3610  3662 D Eris    : [StoryAuto] revealed page=22 frame=13547 chars=100 read_ms=4450 expect_voice=1 playing=1
+12-29 08:00:07.828  3610  3662 D Eris    : [StoryAuto] blocked page=22 mask=0x0 (backlog=0 menu=0 wait=1 feed=0)
+12-29 08:00:12.074  3610  3662 I Eris    : [330] #27124 observed PartsDialogStoryLog.StartShow count=3 owner=0x7fe341a01d80
+12-29 08:00:12.080  3610  3662 D Eris    : [StoryAuto] blocked page=22 mask=0x1 (backlog=1 menu=1 wait=1 feed=0)
+12-29 08:00:18.696  3610  3662 I Eris    : [330] #27921 observed PartsDialogStoryLog.StartHide count=3 owner=0x7fe341a01d80
+12-29 08:00:18.710  3610  3662 D Eris    : [StoryAuto] blocked page=22 mask=0x0 (backlog=0 menu=1 wait=1 feed=0)
