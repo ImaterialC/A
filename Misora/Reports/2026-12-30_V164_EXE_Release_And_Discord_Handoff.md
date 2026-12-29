@@ -1,0 +1,18 @@
+# Misora v1.6.4 · Windows EXE releases and Discord · 2026-12-30
+
+[HANDOFF: READY FOR TESTING & CHORES]
+
+- Changes: Local checkpoint `3a8d2ad107f4bd4176c04edd2ad9d75fe7672152` on `release/v164-auto-release-discord` in `D:\Misora-Editor-v164`, based on `81751ec8cb44aaa7aea6cee5fb1de506edeb97a5`. Clean worktrees. No source push, PR, merge, release or Discord post.
+  - Adapted the [release plan](../Plans/2026-12-29_V163_Auto_GitHub_Release_And_Misora_Discord_Announcer_Plan.md) and [announcer design](../Plans/2026-12-29_V163_Detailed_Implementation_And_Lore_Plan.md) to the owner's automatic merge and EXE-only choice. Root `__init__.py` advances 1.6.3 to 1.6.4 under DEC-31.
+  - `.github/workflows/ci-headless.yml` supports reuse and separates main pushes by SHA. `.github/workflows/release.yml` builds the successful main push SHA, including direct pushes, and skips existing tags. **Create new release → Run workflow** defaults to preview on main. Publication uploads only the unsigned x64 desktop EXE, with SHA-256 in the notes. The job then announces directly. Operator-published releases use a separate event. See [GitHub trigger behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+  - `tools/release/` adds `__init__.py` (read_repo_version), `build_exe.py` (build), `requirements.txt`, `release_notes.py` (generate, published_release), `misora_greetings.json` and `misora_announce.py` (greeting, payload, send). No ZIP, separate CLI, checksum asset or forced replacement.
+  - `core/boot_guard.py` (application_directory), `misora.py`, `core/story_config.py` and `ui/dialogs/xuat_snapshots.py` keep frozen state under `%LOCALAPPDATA%\Misora`. `core/story_kyouka.py` and `ui/mixins/shell_integration.py` distinguish external Python from the file association EXE.
+- Test Focus: Rapid merges, failed CI, PRs, repeated versions, SHA binding, preview isolation, upload failure, large changelogs, manual publication, Discord mentions, WIB birthdays, Unicode limits, missing webhook and rejected delivery. Check Discord before retrying an unconfirmed send. Smoke-test a clean Windows machine without installed Python for desktop startup, assets, bundle save, restart persistence, backups and associations. Check external tool prerequisites separately.
+- Remaining Chores: Only the in-memory command below ran on Windows x64 CPython 3.12.10. All 11 staged Python files compiled. No tests, lint, workflow or JSON validation, EXE build, runtime QA, hosted CI or webhook check ran.
+  - Add focused coverage, update suite counts, run the full gates, regenerate the N-4 symbol index and run its `--check` before merge. Update CHANGELOG, project state and T-14 scope. Review redistribution licenses, antivirus and signing.
+  - Confirm Actions write access for publication and set [MISORA_DISCORD_WEBHOOK](https://github.com/ImaterialC/Misora-Editor/settings/secrets/actions) before merging. Fallback `DISCORD_WEBHOOK`. If both are absent, the job warns and skips Discord. Optional variables are `MISORA_DISCORD_ROLE_ID` and `MISORA_DISCORD_AVATAR_URL`. Webhook configuration is unverified. The first successful main run can publish immediately.
+  - Rollback by withholding the branch or disabling the release workflow and reverting the checkpoint after integration. Preserve existing tags, releases and user files.
+
+```powershell
+python -B -W error::SyntaxWarning -c "import pathlib,subprocess,sys; paths=[pathlib.Path(p) for p in subprocess.check_output(['git','diff','--cached','--name-only','--','*.py'],encoding='utf-8').splitlines()]; [compile(p.read_bytes().decode('utf-8-sig'),str(p),'exec') for p in paths]; print(sys.version, 'compiled',len(paths),'files')"
+```
