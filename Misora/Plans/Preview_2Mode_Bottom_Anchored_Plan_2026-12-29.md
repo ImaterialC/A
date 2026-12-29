@@ -5,7 +5,7 @@
 Fix the broken Dialogue Preview layout where the preview canvas is buried off-screen inside the scrollable `gd_canvas` and shrinks unreadably whenever the window or pane resizes.
 
 This redesign delivers:
-1. **Fixed Game-Accurate Preview Size (Zero Resize Shrink):** Decouple `frame_w`, `frame_h`, and `preview_px` from `canvas.winfo_width()` / `canvas.winfo_height()` so the calibrated Princess Connect dialogue box (`760 × 142` at `5.35:1`) stays constant-size regardless of window/pane resizing, using horizontal scroll/clipping when the viewport is narrower than the game frame.
+1. **Fixed Game-Accurate Preview Size & Authentic Game Visuals (Zero Resize Shrink):** Decouple `frame_w`, `frame_h`, and `preview_px` from `canvas.winfo_width()` / `canvas.winfo_height()` and calibrate the clean-room Pillow assets (`assets/preview_frames.py`) + renderer (`ui/kernels/theme_style_kernel.py`) directly to the real *Princess Connect! Re:Dive* dialogue box (`820 × 134` at `6.12:1` aspect ratio, pearl-white `#F7F6F7` fill, bronze-gold double rim `#8A7153`/`#DFBA85`/`#9E855D`, pastel sakura-pink gradient nameplate `#F2AFC8 → #DC729D`, `#2F363E` dialogue text, `#EF9CB9` pink triangle arrow, and **zero musical note `♪`** on the nameplate). If the viewport is narrower than the fixed game frame, allow horizontal scroll/clipping rather than shrinking the game box.
 2. **Two Explicit Preview Modes (`off` → `split` → `legacy` → `off`):**
    - **Mode 1 (`split` — 1st click on `Preview`):** Editable Dialogue above, fixed-height bottom-anchored Preview dock at the bottom edge of `gd_scroll_wrap` (above the Bottom Dock / Raw Commands drawer, outside `gd_canvas`) so it is always visible without scrolling.
    - **Mode 2 (`legacy` — full-area read-only Preview):** Replaces the editor cleanly inside `gd_scroll_wrap` under **3 explicit conditions**:
@@ -32,8 +32,9 @@ This redesign delivers:
 > All edits, static/AST/Rule-22 checks, and the local commit will occur inside `D:\Misora-Editor-preview-2mode`, leaving `D:\Misora-Editor` completely clean.
 
 > [!NOTE]
-> **Additional 1-File Touch (`ui/kernels/adv_host_kernel.py`):**
-> To guarantee **immediate** synchronous Preview updates when editing `CHANGE_WINDOW` / `TEXT_SIZE` in `AdvInspector` (`_refresh_native_adv`) and when editing via Quick Edit (`_on_quick_edit_changed`) in both Mode 1 and Mode 2, this plan includes a minimal 4-line hook in `ui/kernels/adv_host_kernel.py`. No other files outside your target list will be modified.
+> **Two Focused Companion Touches (`assets/preview_frames.py` & `ui/kernels/adv_host_kernel.py`):**
+> - `assets/preview_frames.py`: Calibrate the clean-room Pillow Normal frame (`#F7F6F7` pearl-white fill + `#8A7153`/`#DFBA85`/`#9E855D` double bronze-gold rim, removing oversized yellow corner diamonds), sakura-pink gradient nameplate (`#F2AFC8 → #E787AE → #DC729D` with bronze-gold rim & subtle end scroll flourishes), and `#EF9CB9` triangle arrow to match the actual *Princess Connect! Re:Dive* client screenshots (`NO-02` clean-room Pillow only).
+> - `ui/kernels/adv_host_kernel.py`: Add minimal hooks in `_refresh_native_adv` and `_on_quick_edit_changed` so `CHANGE_WINDOW` / `TEXT_SIZE` and Quick Edit update the Preview synchronously in both Mode 1 and Mode 2.
 
 ---
 
@@ -95,13 +96,13 @@ stateDiagram-v2
 ### Preview State Machine & Layout Controller
 
 #### [MODIFY] [live_preview.py](file:///d:/Misora-Editor/ui/live_preview.py)
-- Define calibrated fixed game-frame constants (single source of truth):
-  - `PREVIEW_FRAME_W = 760`
-  - `PREVIEW_FRAME_H = 142` (`round(760 / 5.35)`)
-  - `PREVIEW_STAGE_PAD_X = 16` (`792px` natural stage width)
-  - `PREVIEW_STAGE_PAD_TOP = 20` (clears `-14px` nameplate protrusion with `6px` breathing room)
-  - `PREVIEW_STAGE_PAD_BOTTOM = 14`
-  - `PREVIEW_DOCK_HEIGHT = 180`
+- Define calibrated fixed game-frame constants (measured directly from the actual *Princess Connect! Re:Dive* game client `1253 × 204` → `6.14:1`):
+  - `PREVIEW_FRAME_W = 820`
+  - `PREVIEW_FRAME_H = 134` (`6.12:1` aspect ratio matching the real game box)
+  - `PREVIEW_STAGE_PAD_X = 16` (`852px` natural stage width)
+  - `PREVIEW_STAGE_PAD_TOP = 26` (clears `-18px` nameplate protrusion with `8px` top breathing room)
+  - `PREVIEW_STAGE_PAD_BOTTOM = 16`
+  - `PREVIEW_DOCK_HEIGHT = 176` (`134 + 26 + 16`)
   - `MIN_SPLIT_EDITOR_H = 160` (ruler + horizontal scrollbar + ~4 visible editable lines)
   - `MIN_SPLIT_VIEWPORT_W = 520` (normal Dialogue) / `MIN_SPLIT_DUAL_W = 760` (Dual View active)
 - Implement mode inspection & control helpers:
@@ -156,11 +157,20 @@ stateDiagram-v2
 
 ---
 
-### Fixed-Size Game-Accurate Renderer & Editor Resize
+### Fixed-Size Game-Accurate Renderer, Clean-Room Assets & Editor Resize
+
+#### [MODIFY] [preview_frames.py](file:///d:/Misora-Editor/assets/preview_frames.py)
+- Keep 100% pure Pillow clean-room drawing (`NO-02` compliant) while matching actual *Princess Connect! Re:Dive* colors & visual geometry:
+  - `get_dialogue_frame_image(..., window_type=1)`: sleek rounded pearl-white frame (`#F9F7F8` → `#F2F0F3` subtle vertical fill, `#F7F6F7` center passing `cg > 230`) with authentic bronze-gold double rim (`#8A7153` outer, `#DFBA85` champagne-gold band, `#9E855D` inner hairline, `#FFFFFF` inner rim); remove oversized corner diamonds. Preserve `window_type=2` (`Feeling` thought cloud) and `window_type=3` (`Emphasis` burst).
+  - `get_dialogue_nameplate_image(...)`: smooth sakura-pink vertical gradient (`#F2AFC8` top → `#E787AE` mid → `#DC729D` bottom — keeping pink RGB dominance `r > 150`, `r > g + 40`, `r > b + 20`), bronze-gold double border (`#8A7153` / `#DFBA85`), subtle gold left/right end curls.
+  - `get_dialogue_triangle_image(...)`: default soft pastel pink `#EF9CB9` with `#FFFFFF` outline.
 
 #### [MODIFY] [theme_style_kernel.py](file:///d:/Misora-Editor/ui/kernels/theme_style_kernel.py)
 - In `_render_dialogue_preview_frame(self, speaker, raw_text)`:
-  - Replace viewport-shrinking `frame_w`/`frame_h` math with fixed constants (`PREVIEW_FRAME_W = 760`, `PREVIEW_FRAME_H = 142`, `pad_x = 46`, `pad_y = 27`, `win_w = 668`, `max_inner_h = 88`).
+  - Replace viewport-shrinking `frame_w`/`frame_h` math with fixed game-accurate constants (`PREVIEW_FRAME_W = 820`, `PREVIEW_FRAME_H = 134`, `pad_x = round(frame_w * 0.065) = 53`, `pad_y = round(frame_h * 0.20) = 27`, `win_w = 714`, `max_inner_h = 80`).
+  - **Completely remove the over-engineered musical note `♪`** (`if getattr(box, "voice_cue", None): sp_clean += "   ♪"` deleted!) so the nameplate renders the exact actor name (`sp_clean`) identically to the actual game and `Actor:` field.
+  - Apply measured game colors: Normal box fill `#F7F6F7`, dialogue text `#2F363E`, nameplate fill `#E787AE` with single crisp `#FFFFFF` text item (`len(text_items) == 1`), bronze-gold border `#8A7153`, triangle arrow `#EF9CB9`.
+  - Calibrate nameplate placement to actual game proportions: `plate_x1 = frame_x + round(frame_w * 0.044)` (`+36px`), `plate_y1 = frame_y - 18`, `plate_h = 27`, `plate_w = min(frame_w - 64, max(round(frame_w * 0.30), int(f.measure(sp_clean)) + 44))`.
   - Keep `base_px` and `preview_px = max(7, min(96, round(base_px * q / 23)))` strictly dependent on `PREVIEW_FRAME_W`, `PREVIEW_FRAME_H`, `d_fam`, and `q` (`TEXT_SIZE` `36` or Tier Ruler `q23..q9` auto-resize) — zero dependence on `winfo_width()`/`winfo_height()`.
   - Keep `CHANGE_WINDOW` (`1=Normal`, `2=Feeling`, `3=Emphasis` via `assets.preview_frames.get_dialogue_frame_image`), `Q-18` Canvas Ruby (`ui.preview_ruby`), `preview_frame`/`preview_capsule`/`preview_nameplate`/`preview_arrow` tags, and `NO-02` intact. Explicitly call `canvas.tag_raise("preview_nameplate")` after drawing the capsule so the nameplate always sits cleanly on top of the frame rim and never clips behind it.
   - Center `frame_x` / `frame_y` within `dialogue_preview_canvas` when larger than the game frame (`frame_x = max(PREVIEW_STAGE_PAD_X, (eff_w - frame_w) // 2)`, `frame_y = max(PREVIEW_STAGE_PAD_TOP, (eff_h - frame_h + 8) // 2)`).
@@ -209,7 +219,7 @@ stateDiagram-v2
 
 Per the hard constraints (**STOP BEFORE RUNNING TESTS**: do NOT run `unittest`, do NOT regenerate N-4, do NOT merge to `main`, and do NOT push), execution will run ONLY the 4 authorized verification gates inside `D:\Misora-Editor-preview-2mode` with `PYTHONDONTWRITEBYTECODE=1` and `py -3.12 -B -W error::SyntaxWarning`:
 
-1. **BOM-Safe UTF-8-SIG In-Memory Compile:** Compile all touched `.py` files (`ui/live_preview.py`, `ui/kernels/theme_style_kernel.py`, `ui/mixins/panels.py`, `ui/kernels/document_io_kernel.py`, `ui/kernels/box_edit_kernel.py`, `ui/kernels/adv_host_kernel.py`, `misora.py`) via `compile(Path(p).read_text(encoding="utf-8-sig"), p, "exec")`.
+1. **BOM-Safe UTF-8-SIG In-Memory Compile:** Compile all touched `.py` files (`assets/preview_frames.py`, `ui/live_preview.py`, `ui/kernels/theme_style_kernel.py`, `ui/mixins/panels.py`, `ui/kernels/document_io_kernel.py`, `ui/kernels/box_edit_kernel.py`, `ui/kernels/adv_host_kernel.py`, `misora.py`) via `compile(Path(p).read_text(encoding="utf-8-sig"), p, "exec")`.
 2. **AST & Architecture Lock Check:**
    - Zero runtime module-scope `import misora` / `from misora import ...` across all `ui/**/*.py`.
    - `PanelsMixin` AST lock: exact 13 callables, exact 2 `tk.*Var` (`var_dialogue_box_sel`, `speaker_var`), zero `super()`, `btn_dash` parented to `self` and unmapped.
