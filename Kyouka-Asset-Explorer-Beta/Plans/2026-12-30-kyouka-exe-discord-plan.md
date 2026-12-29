@@ -4,7 +4,7 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 ## Ruang lingkup
 
-- Terbitkan EXE Windows untuk setiap kenaikan versi mulai dari `1.1.0`. Gunakan alur Misora-Editor sebagai acuan.
+- Terbitkan satu EXE Windows mandiri seperti Misora untuk setiap kenaikan versi mulai dari `1.1.0`.
 - Umumkan rilis melalui Discord dengan secret `KYOUKA_DISCORD_WEBHOOK` yang sudah disiapkan pemilik.
 - Pelajari contoh Misora dan Kokkoro di PriconneRe-TL. Gunakan lore dan dialog Kyouka di `A/Glossary` untuk menentukan cara menyapa, pilihan kata, dan variasi nada.
 
@@ -18,19 +18,25 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 ## Bentuk unduhan
 
-[Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/tools/release/build_exe.py#L14-L15) menyediakan satu EXE grafis. Pengguna cukup mengganti satu berkas saat memperbarui. ZIP berisi EXE dan dependensi perlu diekstrak, tetapi aplikasi bisa langsung memuat dependensi dari folder itu saat dibuka.
+**Satu EXE seperti [Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/tools/release/build_exe.py#L14-L15).** Pengguna bisa mengunduh dan membuka Kyouka tanpa mengekstrak ZIP atau memasang Python. Saat memperbarui, pengguna cukup mengganti EXE. Alat konversi eksternal yang opsional tetap perlu dibedakan dari kebutuhan untuk membuka aplikasi.
+
+**Usulan penyimpanan.** Pisahkan ikon dan katalog bawaan dari data yang ditulis aplikasi. Seperti [Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/boot_guard.py#L17-L22), simpan pengaturan, cache, dan basis data di `%LOCALAPPDATA%\Kyouka` agar tetap tersedia saat EXE dipindah atau diganti. Alternatif portabel memakai subfolder `KyoukaData` di samping EXE dan membutuhkan izin tulis di sana. Unduhan dan ekspor tetap mengikuti folder keluaran pilihan pengguna. Hindari penulisan data ke folder ekstraksi sementara.
+
+**Kompatibilitas.** [Sinkronisasi Story di Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/story_kyouka.py#L102-L135) mencari `kyouka_asset_explorer.py`. Pertahankan jalur Python yang ada. EXE mandiri untuk membuka Kyouka belum menjamin Misora bisa memanggil EXE tersebut secara langsung.
 
 **Usulan pengujian.** Di Windows tanpa Python, buka dua kali dari folder kerja berbeda. Pastikan pengaturan, basis data dan hasil unduhan tetap ada setelah pembaruan. Periksa ikon dan katalog alias, lalu jalankan dan batalkan konversi paralel tanpa membuka jendela aplikasi tambahan. [Lokasi data](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/config.py#L96) dan [proses pekerja](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/dataminer_workers.py#L307) perlu diperiksa dalam bentuk EXE.
 
 ## Suara Kyouka
 
-Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pesan, ritme, dan sudut pandangnya. Periksa beberapa rilis sejenis secara berurutan agar variasinya terasa. [Kajian dialog dan contoh situasi](https://github.com/ImaterialC/A/blob/main/Kyouka-Asset-Explorer-Beta/Plans/2026-12-30-kyouka-exe-discord-plan.md#kajian-dialog-kyouka).
+**Usulan berdasarkan dialog.** Kyouka berlatih untuk [menyambut pengunjung festival](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/EventStory/EventStory_5144.md#L868-L873), lalu menenangkan Suzume yang gugup. Untuk 1.1.0, ia bisa terdengar siap dan sedikit bangga sebelum menunjukkan cara membuka aplikasi. Untuk pembaruan panduan, gunakan gaya sabarnya saat mengajari Mimi dan tunjukkan satu langkah yang kini lebih jelas.
+
+Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pesan, ritme, dan sudut pandangnya. Periksa beberapa rilis sejenis secara berurutan agar variasinya terasa. [Kajian dialog dan contoh situasi](#kajian-dialog-kyouka).
 
 ## Pertanyaan terbuka
 
-- Apakah pengguna perlu satu berkas EXE atau boleh mengunduh ZIP berisi EXE dan berkas pendukung?
+- Di mana EXE menyimpan pengaturan, cache, dan basis data secara permanen?
 - Bahasa dan sapaan apa yang cocok untuk pembaca Discord Kyouka?
-- Apakah pengguna CLI juga memerlukan EXE tersendiri, atau cukup jalur Python yang sudah ada?
+- Apakah satu EXE ini juga perlu menerima perintah CLI, atau cukup pertahankan CLI melalui Python?
 
 ## Kajian dialog Kyouka
 
