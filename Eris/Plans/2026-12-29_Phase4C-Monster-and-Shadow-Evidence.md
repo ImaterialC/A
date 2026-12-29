@@ -32,6 +32,21 @@ This is read-only research. The counts below describe an offline replay of compi
 
 [db_hook.cpp](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/hooks/db_hook.cpp) registers SQL table hashes against built-ins plus overlays, tracks query and row state, uses projected integer IDs with bound-ID fallback, and substitutes a managed string in `Query.GetText` when master translation is enabled. It records the translated output. A miss keeps the original and can queue a dump. This happens when the game loads a row. A warm cached object can avoid a new query. Changing a pack need not invalidate it.
 
+### Enemy comment precedence
+
+**One legacy comment wins on these pins.** For unit 314807 the same JP key appears in [Enemy/ChadYuuki.txt line 1](https://github.com/ImaterialC/PriconneRe-TL/blob/b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6/src/BepInEx/Translation/en/Text/Enemy/ChadYuuki.txt#L1) and [0_MasterDB/Enemies.txt line 1381](https://github.com/ImaterialC/PriconneRe-TL/blob/b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6/src/BepInEx/Translation/en/Text/0_MasterDB/Enemies.txt#L1381). The master map wins today. After decoding, the JP has 66 LF characters, the current English 69 and the preferred English 70. Both translations retain multiline text and use ASCII headings. The preferred version adds a blank line after `[All Phases]`, spaces all 42 `►` markers (currently none have a following space), changes a divider and revises prose. Neither English value contains `【】` or `・`. This is a real wording and spacing difference. It does **not** establish widespread newline loss or a rendering defect on Android.
+
+| Projected comment column | JP cells | Accepted today | Same preferred value | Different preferred value | Current fallback only | Still missing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| unit_enemy_data[12] | 2,185 | 1,952 | 1,947 | 1 | 4 | 233 |
+| enemy_comment_override[1] | 262 | 0 | 0 | 0 | 0 | 262 |
+
+**How to reproduce.** Extract the pinned DB with the pinned deobfuscator. Replay the tracked corpus through `parse_translation_corpus`, keeping source paths and line numbers at pair registration. For each JP comment compare the usual primary/global/stripped/regex lookup and [builder guards](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/compiler/eris_compiler/builders/master.py) with a separate index of normalized `0_MasterDB/` literals. Try the normalized key first, then its trimmed form. All 1,948 preferred hits came from `0_MasterDB/Enemies.txt` (1,926 direct, 22 trimmed). No preferred comment conflicted or failed validation. The four fallback-only comments come from [2_MasterDB/Enemies.txt lines 2533–2545](https://github.com/ImaterialC/PriconneRe-TL/blob/b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6/src/BepInEx/Translation/en/Text/2_MasterDB/Enemies.txt#L2533-L2545) for 680701, 680901, 681001 and 681101. Exclude local edits when reproducing this baseline.
+
+**Local sensitivity check, separate from the pin.** Replacing only the tracked `0_MasterDB/Enemies.txt` input in the replay with the modified local copy (SHA-256 `c34b9a6fbdb8705766f1f0acee33db18881027a525c1470b53237dd46da5e6d1`) yielded 2,144/2,185 unit comments and 253/262 overrides. The sole competing winner was still 314807. The additional hits come from content changes. Recompute the backlog against the actual release corpus.
+
+**Decision.** Apply the same priority to both comment columns as to skill descriptions. This adds no coverage on the pinned input. It makes the maintained wording predictable as new translations arrive. Recheck 314807 in the actual pack and on screen, including its authored bullets. An override lookup must stay on the selected override text. Missing content and NGUI layout remain separate issues.
+
 ### Case checks
 
 - **Sagittarius 301803.** Comment and UB 3018031 hit. Skills 3018032–35 miss. The DB has `【スキル{0}】` but [2_MasterDB/Enemies.txt line 3800](https://github.com/ImaterialC/PriconneRe-TL/blob/b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6/src/BepInEx/Translation/en/Text/2_MasterDB/Enemies.txt#L3800) has the rendered `【スキル１】` and `[Skill 1]`. Rows 6 and 7 are empty. Across all 38 misses, reversing only paired, anchored headings with matching digits and identical JP bodies yielded 17 distinct unambiguous template candidates. This is a feasibility result. No entries have been added. Preserve `{0}` until the game supplies its slot and check sort order, heading digits and line breaks on device.
@@ -46,7 +61,7 @@ For Yui’s base first skill 1002002, [Character/Akari.txt line 21](https://gith
 
 A separate lookup with just tracked `0_MasterDB` hit 2,450 descriptions. Of these, 1,621 differed from the current selection and 829 agreed. Another 428 existing hits needed sources outside `0_MasterDB`. These are offline lookup counts. A compiler replay must establish how many preferred entries pass validation and resolve uniquely.
 
-The [agreed priority](./2026-12-29_Phase4C-Monster-and-Shadow-Descriptions.md#compiler-and-content) gives `0_MasterDB` first choice for skill descriptions and keeps the existing lookup as fallback. The compiler emits one shared value per cell. For 1002002, the preferred source is `Skills_Shared.txt` for both playable and Shadow use.
+The [proposed column policy](./2026-12-29_Phase4C-Monster-and-Shadow-Descriptions.md#compiler-and-content) gives `0_MasterDB` first choice for skill descriptions and keeps the existing lookup as fallback. The compiler emits one shared value per cell. For 1002002, the preferred source is `Skills_Shared.txt` for both playable and Shadow use.
 
 Of 425 enemy names ending in のシャドウ, 421 join a skill row through the prefab and 321 through their own unit ID. The following counts are **distinct JP-bearing skill IDs** per slot, all accepted. They overlap and are not a census of actual battle selections.
 
@@ -150,6 +165,12 @@ All 358 distinct suffix names passed wildcard UI guards with the same English in
 
 The existing name `sr:` rule can leave optional `$2` unresolved on a bare name because expansion uses the last matched capture. The unresolved reference guard then rejects it. A versioned synthetic probe retained JP inside the English possessive. Do not import this rule unchanged.
 
+## Module and QA boundaries
+
+The [4C kickoff](../Handovers/2026-12-29_Phase4A-4B-Complete_Phase4C-Kickoff_Handover.md#L76) groups Unit Skill Detail and Monster Detail under `mod_skill_boss_layout`. The [4B settings spec](./2026-12-29_Phase4B-Interconnected-UX-and-Reset-Defaults-Spec.md#L81) calls for isolated module resets. At `10d86af7` neither this ID nor `mod_monster_detail` occurs in runtime, compiler or patcher sources. Only Story is registered in the [registry](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/modules/registry.cpp). A dedicated Monster Detail key can be chosen before shipping, with no existing key to migrate on this baseline.
+
+[Runtime CI](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/.github/workflows/runtime-ci.yml) builds Android with NDK r27c and Release CMake flags. [Patcher CI](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/.github/workflows/patcher-ci.yml#L1-L18) includes `runtime/**` on main pushes but omits it from pull request paths. Compiler and runtime changes alone therefore need a separate dispatch on the reviewed branch for the patcher APK. The debug APK packages a Release native build. A C++ debug-only probe could disappear from QA.
+
 ## Prefab and font constraints
 
 PC prefab reads through manifest `4acc7b19ebf41508fdb9e0198cc488efb3cc9fa3` distinguish three targets.
@@ -159,3 +180,5 @@ PC prefab reads through manifest `4acc7b19ebf41508fdb9e0198cc488efb3cc9fa3` dist
 - Monster list bundle `3f8c119f5c961a07af4491317b5bf320871ac6aa` has MonsterNameLabel 450 × 24 at font 22 and ModeNameLabel 170 × 22 at font 16. Include these in name fit checks. Android prefab parity is unverified.
 
 The [compiler profile](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/compiler/profiles/priconne-retl-en.json) selects font_base.unity3d (SHA-256 `4c539a3d915879dc18131f08a199005cf3e72e7ca89885ea40b897ff0f6e4d84`). The format 4 Unicode and Windows character maps in the three pinned Nunito font bundles lack ►, ▶, ・ and →. They include • (glyph 836), › (868) and * (833). System fallback may change actual rendering. [font_manager.cpp](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/unity/font_manager.cpp#L318-L324) resolves Font.HasCharacter but its existing probe checks あ on the default font. Verify the bound font, measured glyph and visible result on Android. Existing Boss body bullets can have the same missing glyph issue.
+
+**Why a cold stock run matters.** [Label styling](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/hooks/ui_hook.cpp#L215-L322) can replace fonts and materials. The [hooked UIFont getter](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/hooks/ui_hook.cpp#L596-L612) can also mutate a shared font before the plate binds. A pre-bind read with replacement enabled cannot establish the original JP font. Compare separate cold runs and inspect the [resolved font fields](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/il2cpp/metadata_resolver.cpp#L124-L133) without calling that getter. The [IL2CPP invocation API](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/il2cpp/il2cpp_api.h#L82-L87) allows a checked call without patching a font method. Stock U+25BA coverage, continued access during font replacement and actual marker rendering are all **unverified**.

@@ -2,15 +2,32 @@
 
 Players should be able to read a Boss’s full mechanics or a Shadow’s actual skills in English, at a legible size, down to the last line. Keep the game’s selection of comments, overrides, levels and skill variants. Reuse the English text already available to other screens.
 
-[Implementation phases](#proposed-implementation-phases) · [Acceptance checks](#independent-acceptance-checks) · [Binary, DB and PC evidence](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md)
+[First coding handoff](#first-coding-handoff) · [Implementation phases](#proposed-implementation-phases) · [Acceptance checks](#independent-acceptance-checks) · [Binary, DB and PC evidence](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md)
 
 **Agreed delivery boundary.** Design both tracks together and release them independently. Monster Detail may ship first. Shared Phase 4C work owns residual names outside the dialog. A missing dynamic name rule cannot block Monster Detail.
 
-**Agreed translation priority.** Prefer `0_MasterDB` for `skill_data.description` and keep existing translations as fallback. Playable units and Shadows that read the same skill get the same English wording. This applies to base, skill+ and 6-star rows, as well as enemy skills in that column.
+**Agreed translation priority.** Prefer `0_MasterDB` with existing translations as fallback. The revised plan applies this to `skill_data.description` and, following the [comment audit](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#enemy-comment-precedence), to `unit_enemy_data.comment` and `enemy_comment_override.comment`. Playable units and Shadows that read the same skill get the same English wording. This applies to base, skill+ and 6-star rows, as well as enemy skills in that column.
 
 **Agreed release rule.** Track missing comments and encounter overrides in a separate translation backlog. Monster Detail can ship with gaps if the dialog keeps the correct Japanese text readable alongside translated blocks. Losing a previously available translation or showing the wrong mechanics still blocks release.
 
 **Agreed marker default and controls.** Ship the Android patcher field and runtime configuration together. Both default to `►` (U+25BA). A fresh install, an older config without this setting and a reset must all show `►` in the editor and beside each dynamic Shadow skill.
+
+## First coding handoff
+
+**Proceed authorizes PR-1 only.** The phases below describe the whole project. The first coding pass delivers two separable changes in Eris, with one handoff.
+
+| PR-1 work | Stop at |
+| --- | --- |
+| Phase 2, source priority only | In `xunity_parser.py` and `builders/master.py`, retain preferred literals and select validated values for the three specified columns. Preserve current fallback and the pack format. |
+| Phase 1, observation only | Add the opt-in JP 330 trace described [below](#1--prove-the-android-path-before-changing-text) and bounded return diagnostics in the existing DB hook. Include the stock glyph probe. Forward every game call unchanged. |
+
+Defer numbered heading repair, translation edits, backlog publication, new test code, layout changes, scrollbar work, marker drawing, assets, persistent settings, Kotlin UI, Unit Skill Detail and outside names. No general telemetry framework. The compiler can be evaluated independently if a device route fails.
+
+**Coding stops here.** Follow the workspace coding rule. At most one syntax or type check, no retries, tests, builds, mass formatting, source documentation or source delivery. Push one concise Markdown handoff to `ImaterialC/A` covering changes, test focus, remaining chores and unverified items. End with `[HANDOFF: READY FOR TESTING & CHORES]` and the report URL. No automatic continuation into QA or phase 3.
+
+**Testing and Chores own verification.** Use the pinned inputs for a before/after pack diff and a few targeted cases in the existing suite. Exercise 314807, one trimmed key, the four fallback IDs, Yui, an invalid or conflicting preference, and a missing override. Check unrelated columns by diff. Use GitHub Actions for the NDK and JDK builds. [Patcher CI needs a manual dispatch](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#module-and-qa-boundaries) on the reviewed branch for this change set. Match its run SHA to Runtime CI and the compiler revision before using its APK to patch JP 330 for MuMu. Record the game Build ID, runtime, APK and pack hashes, settings and traces. A green build alone cannot select a layout path.
+
+**Next decision.** Return the pack diff and [MuMu observations](#1--prove-the-android-path-before-changing-text) for review. If a route lacks uncut text, row identity or trustworthy metrics, narrow the next pass to that missing evidence. Only a separately authorized phase 3 uses the verified route. Heading repair and missing translations can proceed independently in later work.
 
 ## In scope
 
@@ -24,7 +41,7 @@ Players should be able to read a Boss’s full mechanics or a Shadow’s actual 
 [Investigation evidence](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md) includes binary identity, method spans and calls, PC source deltas, DB coverage and the outside-dialog inventory. These are static and offline results. Android visual and call traces remain open.
 
 - All three client loaders reach the existing `Query.GetText` hook. All nonblank JP skill IDs found through the Shadow and playable prefab joins matched English. Rebuilding a Shadow skill list from IDs would risk changing the game’s selection.
-- The compiler misses 38 numbered skill rows, 233 unit comments and all 262 overrides. Seventeen exact template pairs can address the numbered rows. Missing comments need separate content work. Never replace an encounter override with a different unit description.
+- On the pinned corpus the compiler misses 38 numbered skill rows, 233 unit comments and all 262 overrides. Seventeen exact template pairs can address the numbered rows. Missing comments need separate content work. Never replace an encounter override with a different unit description.
 - All 425 Shadow name rows matched. Some other uses remove a suffix or add punctuation. Verify their output before adding a dynamic rule.
 - Android still splits English at 22 units. Translating a row early fixes dictionary matching but leaves the layout problem. The PC getter observation does not transfer to Android, where the Boss getter has a direct caller.
 
@@ -46,9 +63,9 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 **Keep the current pack contract.** Continue using the projected table, row and column. Keep translation in the DB path. Avoid a second runtime dictionary, XUAT callback emulation, Harmony takeover and reconstruction from chopped text.
 
-**Select wording once at compile time.** Keep the source path when parsing `0_MasterDB/` literals, before the maps merge. For `skill_data.description` only (projected column 46), try a unique normalized match first. If absent, conflicting or invalid, run the existing master, global and regex lookup. Check both results for blank or unchanged text, unresolved backreferences and placeholder parity. Keep the current order for names, comments, overrides and UI text.
+**Select wording once at compile time.** Preserve a separate index of active `0_MasterDB/` literals before the maps merge. Consult it only for `skill_data.description` (46), `unit_enemy_data.comment` (12) and `enemy_comment_override.comment` (1). Match the table and projected column together. Use the parser’s player-name and newline normalization. Try the exact normalized key, then its trimmed form only if absent. Accept a single distinct valid value. For an absent, conflicting or rejected preference, run the unchanged master/global, stripped and regex lookup. Apply the builder checks to both paths for blank or unchanged values, unresolved backreferences and placeholder parity. Leave names, UI lookup and all other columns untouched.
 
-**Audit the change by cell.** Yui’s first skill 1002002 should now read “Deals medium magic damage to 1 enemy directly ahead.” The [offline comparison](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#translation-priority-and-skill-coverage) found 1,621 differences and 428 matches that rely on fallback. Record the selected source, alternatives, rejection reasons and misses. Confirm the actual change count with a pack comparison.
+**Audit the change by cell.** Yui’s first skill 1002002 should now read “Deals medium magic damage to 1 enemy directly ahead.” The [offline comparison](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#translation-priority-and-skill-coverage) found 1,621 differences and 428 matches that rely on fallback. Record the selected source, alternatives, rejection reasons and misses. Confirm the actual change count with a pack comparison. For [comments](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#enemy-comment-precedence), expect only unit 314807 to change. Preserve all 1,952 hits, including the four supplied by `2_MasterDB`. Expect zero new overrides on these pins. Use the QA comparison for provenance and counts without adding a runtime dictionary or shipping an audit file.
 
 **Repair numbered headings narrowly.** Prefer explicit `【スキル{0}】` → `[Skill {0}]` full-description pairs in the translation corpus. If working only in Eris, derive candidates offline only on a missed skill description. Require matching JP and EN heading numbers, exact body identity on the JP side, one unique English template and intact placeholders, tags and line breaks. Reject disagreement. Preserve the game’s sort metadata, native slot expansion and support delimiter. No broad numeral replacement or pack schema change.
 
@@ -58,7 +75,7 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 ### Native layout
 
-**Prove the path first.** Add a capability-gated Monster Detail path under `mod_skill_boss_layout` using the existing registry, typed resolver and platform services. Start with read-only traces on ordinary and trial dialogs. Correlate row hits with builder inputs, before/after line counts and binding events. Distinguish cold loads from warm cache reuse. Log identifiers and counts rather than complete text. Treat guest and special modes as separate cases until their bindings are verified.
+**Give Monster Detail its own switch.** Use `mod_monster_detail` in the registry, config and Android section. Treat `mod_skill_boss_layout` as the [roadmap grouping](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#module-and-qa-boundaries) for two dialogs. No shipped key at the pin requires an alias or migration. A single switch would couple independent hooks, failures and resets. Give `PartsDialogUnitSkillDetail` its own lifecycle when scoped. Share pure measurement helpers and compiled skill wording. Turning off Monster Detail leaves both intact. PR-1 introduces no public settings.
 
 **Use the fewest proven interception points.** Start with an outer detail builder scope and a nested Shadow builder scope. Capture plain wrapper input before splitting. The wrapper’s x0 can hold a string or a boolean, so never use it as a dialog pointer. Validate the actual plate and controller references. A second embedded label shares the same name. Keep state per thread, scoped and re-entry safe. Preserve the original arguments and return value as fallback. Add comment handling only for colored paths that need it. Avoid hooking the Boss getter, individual skills or generic Unity text setters for translation.
 
@@ -77,11 +94,11 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 ### Shadow marker settings and rendering
 
-**Use one setting.** The proposed Eris equivalent of PC `ShadowBulletSymbol = ►` is `modules.mod_skill_boss_layout.shadow_bullet_symbol` in `config.json`. Extend the [native config reader and writer](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/core/config.cpp) and [Android config store](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/data/RuntimeConfigStore.kt) with the same UTF-8 default and validation. Preserve valid custom values on upgrade.
+**Keep reset local.** Use `modules.mod_monster_detail.enabled` for the independent layout switch. Reset only this module’s fields. The proposed Eris equivalent of PC `ShadowBulletSymbol = ►` is `modules.mod_monster_detail.shadow_bullet_symbol` in `config.json`. Extend the [native config reader and writer](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/core/config.cpp) and [Android config store](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/data/RuntimeConfigStore.kt) with the same UTF-8 default and validation. Preserve valid custom values on upgrade.
 
 **Edit in the patcher.** Add a single-line “Shadow bullet symbol” field under Monster Detail on the [settings screen](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/screens/HomeScreen.kt#L63). Follow existing save, restart, reset and undo behavior. Trim surrounding spaces. Reject blanks, markup, controls and multiline values. Keep invalid edits out of the file. For invalid manual values use `►` in memory and preserve unrelated settings.
 
-**Verify the visible default.** The [bundled fonts lack ►](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). Check the actual font, glyph and measured width on the marker label. If the active font cannot render U+25BA, use a verified font on that label alone. If necessary, ship a compatible font asset containing U+25BA. Keep the body font and translation keys unchanged. Check bullets inside authored comments separately.
+**Try existing fonts first.** The [bundled Nunito fonts lack ►](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). Use the phase 1 comparison to shortlist the active font or the stock JP font for the marker alone. If stock works, verify that the original font remains obtainable with replacement enabled, keep its compatible material on this label and exclude only that marker from restyling. Confirm a visible glyph, width, baseline and reuse under the release settings. Keep the body font unchanged. Coordinate an extra asset with Phase 4C-2 only if existing options fail. Test authored bullets separately, including 314807.
 
 **Handle unsupported custom symbols.** If a symbol is missing or too wide for a single marker line, render `►` without overwriting the saved preference. If the default asset also fails, keep the skill readable with a supported emergency marker and log the failure. A substitute does not pass the default rendering check.
 
@@ -93,36 +110,47 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 ## Proposed implementation phases
 
-Start by tracing one Boss and one Shadow on JP 330. Use the [pinned investigation](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#inputs-and-method) as the baseline. Compiler work and the independent name checks can run alongside the device trace.
+Use the [pinned investigation](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#inputs-and-method) as the baseline. Phase numbers describe dependencies. The [first coding handoff](#first-coding-handoff) covers the probe and compiler priority only.
 
 | Work | Prerequisite | What it delivers |
 | --- | --- | --- |
-| 1 · Android call trace | Identify the installed binary and pack | Verified interception points and a choice of where to measure text |
-| 2 · Compiler | Identify the DB and corpus | Shared skill translations, numbered Boss skills and a separate comment backlog |
+| 1 · Android call trace | PR-1 probe, CI artifacts and JP 330 MuMu | QA identifies surviving calls and when measurements become reliable. |
+| 2 · Compiler | Pinned DB and corpus | PR-1 sets priority. Later work repairs numbered headings and tracks missing content separately. |
 | 3 · Native layout | Phase 1 confirms the path | Measured, scrollable rows with safe plate reuse |
-| 4 · Marker and settings | Settings work can start immediately. Visual checks need phase 3. | One visible hanging marker and matching patcher and runtime controls |
+| 4 · Marker and settings | Phase 1 font findings and phase 3 measurements | One visible hanging marker and matching patcher and runtime controls |
 | 5 · Monster Detail release | Phases 2, 3 and 4 pass together | Device evidence and a tested way to disable the change |
 | Outside names · Independent | Identify the pack and affected labels | Verified name coverage and only the extra rules proven necessary |
 
 ### 1 · Prove the Android path before changing text
 
-**Trace the smallest useful case.** Under Phase 4C-1, use the [registry](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/modules/registry.cpp), existing DB diagnostics and a diagnostic mode that returns original results. Compare Sagittarius 301803 and Yui 600201 from a cold start and on reopen. Include the trial route. Record the build ID, pack version, selected skill IDs, projected columns, hit status and line counts. Allow a cached object to bypass the DB on reopen.
+**Opt in only on the QA install.** Verify the installed ARM64 Build ID against the [pinned binary](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#inputs-and-method) before enabling the probe. Use a temporary `monster_detail.trace` file beside `config.json` and `log_level=debug` at launch. Both are required. Default runs install no additional detours. Remove the file and restart for a control run. Keep this diagnostic out of the public settings and retire it after evidence collection. Use the existing resolver and hook service. Reject unknown or sub-16-byte spans locally, verify typed signatures and leave incomplete installs inert.
 
-**Decide where to intervene.** Check [typed candidates and surviving calls](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#candidate-targets) on the installed build. Follow `createDetailStringList` through `createShadowSkillDescription` or the Boss branch to `noColorStringToLineStringList`, then through controller `Initialize` and `callbackContentSetData` to the live plate. Record where final font metrics, tags and clipping bounds become reliable. Check the Android marker template, support delimiter and newline conversion.
+**Trace only what changes the decision.** Watch Sagittarius 301803 (comment and UB 3018031) and Yui 600201 (comment and playable 1002001, 1002002, 1002003, 1002011 and 1002012). Compare cold open, reopen and trial. Limit detailed events to the first two opens per watched case per run, with a fixed event cap and a truncation flag. Run trial separately. Log counts and fingerprints, never full text. Keep unobserved routes marked unverified.
+
+| Point | Minimum observations |
+| --- | --- |
+| Existing `Hook_Query_GetText` | For watched cells, record table, projected column, ID and actual translated return vs original, including a failed string allocation. A DB hit alone cannot identify a selected skill. A warm cache can skip the hook. |
+| `createDetailStringList` and nested `createShadowSkillDescription` | Scope events per thread and call. Distinguish a standard builder from a Shadow block. Record selected IDs only where directly observable. |
+| `noColorStringToLineStringList` | Record uncut input length, breaks, prefix, a local comparison fingerprint and resulting line count. Forward x0 untouched even if it resembles a receiver. Never use it for identity. |
+| Controller `Initialize` and plate `SetText` | Associate the returned list with its consumer after the builder returns. Match rows in order through verified managed identities, never text alone. Sample actual plate bounds, font, spacing, pitch and clipping when available. Clear short-lived handles at expiry. |
+
+These are five candidate detours plus the existing DB hook. Check the [typed candidates and surviving calls](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#candidate-targets) on the installed build. Observe the effect of `callbackContentSetData` through `SetText`. Defer a callback or colored-wrapper detour until a specific gap requires it. Avoid guest, accessor and per-skill hooks. Compare the uncut input to the expected pack wording after native formatting. Record unknowns where the Android marker, support delimiter or newline conversion cannot be established.
+
+**Check the original JP font before adding assets.** Use the same pack and case in two cold launches, first `enable_custom_font=false`, then `true`. On the verified plate’s DetailLabel, inspect live `mTrueTypeFont` or `mFont → mDynamicFont` before and after binding, bypassing the [mutating getter](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). On the Unity thread outside tracking locks, resolve the exact instance `UnityEngine.Font.HasCharacter(System.Char)` returning Boolean. Use checked invocation for U+25BA and a known visible comparison glyph such as `A` on each distinct live font. Record font identity and yes/no/unknown. Bitmap-only, ambiguous binding, failed control, missing overload or invocation error means unknown. Retain no raw font pointer. A positive result qualifies a candidate for phase 4. It cannot prove that the stock font survives replacement or that the glyph draws correctly.
 
 **Pass or stop.** Require the expected text before splitting, a proven link to the final rows and unchanged stock behavior. If a known DB hit disappears before formatting, diagnose the query, cache or formatter first. If the wrapper is bypassed, require another verified source of uncut text before proceeding on that route. Leave unproven routes stock. Never compensate with a short detour, hard-coded RVA or inferred receiver.
 
 ### 2 · Deliver the compiler changes independently
 
-**Compare two builds from the same inputs.** Replay the pinned compiler first. Then change source selection in `xunity_parser.py` and `builders/master.py` using the [column-specific rules](#compiler-and-content). Compare emitted cells, including alternatives and rejection reasons. Keep the projected schema and DB hook stable. Check Yui 1002002 on both surfaces and Mifuyu 1169013 through the playable join.
+**PR-1 verification.** Run the pinned compiler and PR-1 build on identical inputs using the [column-specific rules](#compiler-and-content). Compare emitted cells, including alternatives and rejection reasons. Keep the projected schema and DB return behavior stable. Check Yui 1002002 on both surfaces and Mifuyu 1169013 through the playable join.
 
-**Verify the separate heading repair.** Check the 17 candidate templates against all 38 numbered misses, including Sagittarius 3018032–35. The target on these pins is 2,916 accepted descriptions with all 2,878 earlier hits retained. Check the actual `{0}` placeholder, sort tags and line breaks. The full build still needs to confirm these targets.
+**Later heading repair.** Check the 17 candidate templates against all 38 numbered misses, including Sagittarius 3018032–35. The target on these pins is 2,916 accepted descriptions with all 2,878 earlier hits retained. Check the actual `{0}` placeholder, sort tags and line breaks. The full build still needs to confirm these targets. PR-1 should retain the baseline 2,878 skill hits and may still have all 38 numbered misses.
 
-**Pass or isolate.** Require an explained diff for every changed cell and no unrelated priority changes. Keep ambiguous templates in JP and report the affected IDs for exact corrections before accepting the heading repair. Reject any loss of prior coverage. Publish the comment backlog separately. A baseline mismatch calls for reconciling inputs before comparing counts.
+**Pass or isolate.** Require an explained diff for every changed cell and no unrelated priority changes. Keep ambiguous templates in JP and report the affected IDs for exact corrections before accepting the heading repair. Reject any loss of prior coverage. Publish the comment backlog separately against the intended release corpus. The [local sensitivity check](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#enemy-comment-precedence) shows why the tracked input matters. A baseline mismatch calls for reconciling inputs before comparing counts.
 
 ### 3 · Wrap and scroll using the game’s rows
 
-**Start with plain text.** Add the builder scopes and measured word wrapping under `mod_skill_boss_layout`. Keep layout and lifecycle code in platform-neutral C++17. Use the existing Android hook service. First demonstrate a Boss paragraph and a Shadow skill with the stock marker. Add the colored path once its span handling is proven. Keep UI styling scoped to owned rows in `ui_hook.cpp`.
+**Start with plain text.** Promote only proven probe bindings to production scopes and implement measured word wrapping under `mod_monster_detail`. Keep layout and lifecycle code in platform-neutral C++17. Use the existing Android hook service. First demonstrate a Boss paragraph and a Shadow skill with the stock marker. Add the colored path once its span handling is proven. Keep UI styling scoped to owned rows in `ui_hook.cpp`.
 
 **Choose one layout path from the trace.**
 
@@ -137,9 +165,9 @@ Start by tracing one Boss and one Shadow on JP 330. Use the [pinned investigatio
 
 ### 4 · Ship the marker and editor together
 
-**Connect the settings.** Under Phase 4C-3, implement the [shared marker setting](#shadow-marker-settings-and-rendering) in the native module config and Kotlin store, view model and settings field. Check old configurations, invalid manual input, reset, undo and unrelated settings before integrating with the dialog. Coordinate any extra font asset with Phase 4C-2.
+**Connect the settings.** Under Phase 4C-3, implement the [shared marker setting](#shadow-marker-settings-and-rendering) in the native module config and Kotlin store, view model and settings field. Check old configurations, invalid manual input, reset, undo and unrelated settings before integrating with the dialog. Use the phase 1 font results before requesting any Phase 4C-2 asset.
 
-**Verify the rendering.** Use phase 3 measurements to reserve the gutter and bind the marker only on the first line. Compare a dynamic Yui skill with prewritten 216501 and a Boss body bullet. After changing the symbol and restarting, only generated markers should change. Confirm alignment after scrolling offscreen and back.
+**Verify the rendering.** Use phase 3 measurements to reserve the gutter and bind the marker only on the first line. Compare a dynamic Yui skill with prewritten 216501 and a Boss body bullet. After changing the symbol and restarting, only generated markers should change. Verify the 42 authored bullets in 314807 remain intact and independent of this setting. Confirm alignment after scrolling offscreen and back.
 
 **Pass or correct.** Require a screenshot showing the actual default `►` with the release font setup, plus a supported custom symbol and an unsupported one. If the default fails, fix marker font coverage before release. Keep the saved value intact during fallback.
 
@@ -159,7 +187,8 @@ Start by tracing one Boss and one Shadow on JP 330. Use the [pinned investigatio
 
 | Track | Cases | Required result |
 | --- | --- | --- |
-| Shared skills | Yui 1002002, identical entries, missing, conflicting and invalid preferred entries, no valid translation | Prefer valid `0_MasterDB` wording on both surfaces. Preserve all 2,878 baseline hits, including the 428 fallback cases. Keep JP on unresolved misses. Other columns retain their priority. |
+| Shared skills | Yui 1002002, identical entries, missing, conflicting and invalid preferred entries, no valid translation | Prefer valid `0_MasterDB` wording on both surfaces. Preserve all 2,878 baseline hits, including the 428 fallback cases. Keep JP on unresolved misses. Only the two comment columns also opt in. |
+| Comments | 314807, trimmed 200803, 680701/680901/681001/681101 and all overrides | Only 314807 changes on the pins. Preserve 1,952 unit hits and all authored breaks and bullets of the selected value. Keep 233 unit misses and 262 override misses on the backlog. |
 | Monster Detail | Sagittarius, Wild Griffon, Dark Gargoyle, Goblin Guard, an override hit and a miss | Correct selection, skill numbers and order, preserved headings, no synthetic duplicates or lost lines. |
 | Monster Detail | Missing override 105790401, empty and null overrides, JP comment with translated skills | Show the selected text in full and keep the English skills. Reconcile missing cells with the backlog. Use a supplied translation fixture to exercise an override hit while the pinned corpus has none. |
 | Monster Detail | Yui base and 6-star, Mifuyu enhanced second skill, static 216501, zero and empty slots | Correct IDs and shared wording. One marker per dynamic skill, none on blank entries. |
