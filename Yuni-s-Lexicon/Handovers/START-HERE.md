@@ -1,6 +1,6 @@
 # Start here · Yuni's Lexicon
 
-**Checkpoint 2026-12-29 · YL-01 skill and profile translation comparison · Testing and source delivery pending.**
+**Checkpoint 2026-12-29 · YL-01 profile translations, skill effects and evolution · Testing and source delivery pending.**
 
 This brief is self-contained for a successor without chat history or local disk access. The owner works in Indonesian. Respond in Indonesian unless asked otherwise. Use English for the portal and project documents. The translation direction is Japanese to English only.
 
@@ -23,9 +23,9 @@ Compare the live main branch with [foundation commit 525117e](https://github.com
 
 ## YL-01 · [HANDOFF: READY FOR TESTING & CHORES]
 
-- Changes: Local Yuni based on 525117ed788fcfc10e6a396b5641c719ef73cd97 retains the [glossary audit](https://github.com/ImaterialC/A/blob/e2a8ada8ffcb92842182038c5beb52e2c4ad6c52/Yuni-s-Lexicon/Handovers/START-HERE.md) at PriconneRe-TL pin 89f94f17f387b5aafa69801909caef812f49bd88. tools/build_catalog.py fan_translations reads working-tree 0_MasterDB TXT including unpublished edits over b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6. Exact literals take priority over line-break-only matching. web/catalog.js masterText and showContent, web/page.html and web/catalog.css add the per-panel Fan Translation / Original JP switch, bilingual skill search, TXT line tooltips and JP fallback. Scope covers skill names and descriptions, profile catch copy, unit comment and self text.
-- Test Focus: Compare original and translated fields on base, alternate and group units. Check switching across tabs, shared literals, escaped line breaks, conflicts, missing values, regex exclusion, keyboard focus, small screens and tooltip accuracy. Counts describe nonempty DB fields with local literal matches. Runtime regex coverage and translation quality remain unknown.
-- Remaining Chores: Combined JS syntax check passed. Local private HTML rebuilt and Windows received the open request. Matched 2,374/2,391 skill names, 2,384/2,387 skill descriptions and 870/897 profile texts. Browser behavior and visual rendering UNVERIFIED. Testing, lint, source documentation and delivery pending. Keep the generated snapshot private. No translation edits or public deployment.
+- Changes: Local Yuni on 525117e extends the [previous comparison build](https://github.com/ImaterialC/A/blob/eb47564ce80f281d811aa80ededef3fe45a63c25/Yuni-s-Lexicon/Handovers/START-HERE.md). In tools/build_catalog.py, fan_translations reads 0_MasterDB first and uses unambiguous Character entries for missing profile fields. skill_effects links marked TXT rules to sibling Leave-it-to-Mimi/data/skill_effects/state.json (--skill-state) by DB digest, group marker, pattern and unit/slot/skill identity. web/catalog.js profile, skillChains, skillList and skillEffects, web/catalog.css and web/page.html show one card per slot family, selectable stages, bilingual search and in-battle placeholders. Inputs remain read-only.
+- Test Focus: Hiyori (New Year) #108701, Hiyori Happy Stamp → Hiyori So Happy Stamp and Paw-Paw Charge → + → ++. Check stage-specific icons, descriptions and effects, search by #1087022 (digits only), language retention, JP fallback, real names, overrides, shared omissions, stale or absent Mimi state, narrow layouts and keyboard access.
+- Remaining Chores: Combined JS syntax passed. Private HTML rebuilt and Windows open requested. Build matched 885/897 profile descriptions, 950/956 distinct Japanese profile strings (846 MasterDB and 104 Character), 2,374/2,391 skill names, 2,384/2,387 skill descriptions and 2,387/2,397 effect slots. Investigate unmatched entries. Battle values are not simulated. Browser rendering, interaction and translation accuracy UNVERIFIED. Tests, lint, source docs and delivery pending. Keep HTML private.
 
 **Copyable prompt for any web or coding assistant**
 
