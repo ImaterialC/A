@@ -2,6 +2,8 @@
 
 Players should be able to read a Boss’s full mechanics or a Shadow’s actual skills in English, at a legible size, down to the last line. Keep the game’s selection of comments, overrides, levels and skill variants. Reuse the English text already available to other screens.
 
+[Implementation phases](#proposed-implementation-phases) · [Acceptance checks](#independent-acceptance-checks) · [Binary, DB and PC evidence](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md)
+
 **Agreed delivery boundary.** Design both tracks together and release them independently. Monster Detail may ship first. Shared Phase 4C work owns residual names outside the dialog. A missing dynamic name rule cannot block Monster Detail.
 
 **Agreed translation priority.** Prefer `0_MasterDB` for `skill_data.description` and keep existing translations as fallback. Playable units and Shadows that read the same skill get the same English wording. This applies to base, skill+ and 6-star rows, as well as enemy skills in that column.
@@ -88,6 +90,70 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 1. Verify exact DB, path, wildcard and ConstText results on enemy lists, battle timelines and dungeon details. Check already-English names before any suffix removal. Treat authored missions, music and effect descriptions as complete entries.
 2. Keep the existing UI priority and guarded story behavior. Only if a full name still misses on an observed label, use `mod_ui_regex` with a bounded, anchored whole-name rule, literal suffix filter and known English names or variant aliases. Use the shared bounded cache keyed by context and pack generation. Leave unknown names intact. Preserve punctuation and do not process sentences, descriptions or translated outputs again.
 3. Check whether the exact path already covers every observed surface. If so, ship verification and any needed exact entries without a new rule. Keep independent TP, literal and description rules until their own replacements are proven.
+
+## Proposed implementation phases
+
+Start by tracing one Boss and one Shadow on JP 330. Use the [pinned investigation](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#inputs-and-method) as the baseline. Compiler work and the independent name checks can run alongside the device trace.
+
+| Work | Prerequisite | What it delivers |
+| --- | --- | --- |
+| 1 · Android call trace | Identify the installed binary and pack | Verified interception points and a choice of where to measure text |
+| 2 · Compiler | Identify the DB and corpus | Shared skill translations, numbered Boss skills and a separate comment backlog |
+| 3 · Native layout | Phase 1 confirms the path | Measured, scrollable rows with safe plate reuse |
+| 4 · Marker and settings | Settings work can start immediately. Visual checks need phase 3. | One visible hanging marker and matching patcher and runtime controls |
+| 5 · Monster Detail release | Phases 2, 3 and 4 pass together | Device evidence and a tested way to disable the change |
+| Outside names · Independent | Identify the pack and affected labels | Verified name coverage and only the extra rules proven necessary |
+
+### 1 · Prove the Android path before changing text
+
+**Trace the smallest useful case.** Under Phase 4C-1, use the [registry](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/modules/registry.cpp), existing DB diagnostics and a diagnostic mode that returns original results. Compare Sagittarius 301803 and Yui 600201 from a cold start and on reopen. Include the trial route. Record the build ID, pack version, selected skill IDs, projected columns, hit status and line counts. Allow a cached object to bypass the DB on reopen.
+
+**Decide where to intervene.** Check [typed candidates and surviving calls](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#candidate-targets) on the installed build. Follow `createDetailStringList` through `createShadowSkillDescription` or the Boss branch to `noColorStringToLineStringList`, then through controller `Initialize` and `callbackContentSetData` to the live plate. Record where final font metrics, tags and clipping bounds become reliable. Check the Android marker template, support delimiter and newline conversion.
+
+**Pass or stop.** Require the expected text before splitting, a proven link to the final rows and unchanged stock behavior. If a known DB hit disappears before formatting, diagnose the query, cache or formatter first. If the wrapper is bypassed, require another verified source of uncut text before proceeding on that route. Leave unproven routes stock. Never compensate with a short detour, hard-coded RVA or inferred receiver.
+
+### 2 · Deliver the compiler changes independently
+
+**Compare two builds from the same inputs.** Replay the pinned compiler first. Then change source selection in `xunity_parser.py` and `builders/master.py` using the [column-specific rules](#compiler-and-content). Compare emitted cells, including alternatives and rejection reasons. Keep the projected schema and DB hook stable. Check Yui 1002002 on both surfaces and Mifuyu 1169013 through the playable join.
+
+**Verify the separate heading repair.** Check the 17 candidate templates against all 38 numbered misses, including Sagittarius 3018032–35. The target on these pins is 2,916 accepted descriptions with all 2,878 earlier hits retained. Check the actual `{0}` placeholder, sort tags and line breaks. The full build still needs to confirm these targets.
+
+**Pass or isolate.** Require an explained diff for every changed cell and no unrelated priority changes. Keep ambiguous templates in JP and report the affected IDs for exact corrections before accepting the heading repair. Reject any loss of prior coverage. Publish the comment backlog separately. A baseline mismatch calls for reconciling inputs before comparing counts.
+
+### 3 · Wrap and scroll using the game’s rows
+
+**Start with plain text.** Add the builder scopes and measured word wrapping under `mod_skill_boss_layout`. Keep layout and lifecycle code in platform-neutral C++17. Use the existing Android hook service. First demonstrate a Boss paragraph and a Shadow skill with the stock marker. Add the colored path once its span handling is proven. Keep UI styling scoped to owned rows in `ui_hook.cpp`.
+
+**Choose one layout path from the trace.**
+
+| Observation | Action |
+| --- | --- |
+| Final metrics are stable at the wrapper | Return validated lines before native list assembly. |
+| Metrics arrive at controller initialization | Replace only a complete list whose captured blocks match the native rows in order. |
+| Text or marker height exceeds the 24-unit pitch | Stop the fixed-row rollout. Evaluate the [terminal TEXT approach](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#installed-pc-behavior-versus-the-xuat-pin) against Android recycling and scrolling before selecting it. |
+| Row identity or fit remains uncertain | Keep or restore the stock list and report the failed capability. |
+
+**Pass or restore.** Compare exact fit and one-line overflow with zero, one and multiple tag rows. Verify the last line remains visible after drag release. Add the scoped scrollbar repair only if native refresh fails. Recycle a TEXT plate into a header, tags and a hidden item. Require clean geometry, no stale decoration and a single safe return to stock after a simulated binding loss.
+
+### 4 · Ship the marker and editor together
+
+**Connect the settings.** Under Phase 4C-3, implement the [shared marker setting](#shadow-marker-settings-and-rendering) in the native module config and Kotlin store, view model and settings field. Check old configurations, invalid manual input, reset, undo and unrelated settings before integrating with the dialog. Coordinate any extra font asset with Phase 4C-2.
+
+**Verify the rendering.** Use phase 3 measurements to reserve the gutter and bind the marker only on the first line. Compare a dynamic Yui skill with prewritten 216501 and a Boss body bullet. After changing the symbol and restarting, only generated markers should change. Confirm alignment after scrolling offscreen and back.
+
+**Pass or correct.** Require a screenshot showing the actual default `►` with the release font setup, plus a supported custom symbol and an unsupported one. If the default fails, fix marker font coverage before release. Keep the saved value intact during fallback.
+
+### 5 · Verify and release Monster Detail
+
+**Integrate on the same build.** Run the [shared skill and Monster Detail checks](#independent-acceptance-checks) on MuMu Android 15 and a physical non-root ARM64 phone under Phase 4C-4. Record the APK, runtime, pack and game build identities, active hooks and spans, cold and warm traces, screenshots and drag results. Repeat Tutorial Story 21/22 to catch adjacent-method damage. Mark any unobserved path as unverified.
+
+**Check recovery independently.** With the new pack installed, disable layout and restart. Expect stock layout with the translated DB content intact. With layout enabled and the outside-name rule off, repeat the Boss and Shadow cases. If wording regresses, restore the previous pack and restart to clear cached rows. If layout regresses, disable the module independently. Missing comment translations stay on the backlog.
+
+### Independent Phase 4C track · Shadow names
+
+**Verify first.** Compare actual pack output against the [358 distinct names and 425 rows](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#shadow-text-beyond-the-dialog). Capture the input and displayed result at the enemy list, battle timeline and dungeon label with Monster Detail disabled. Test a variant, a duo, suffix removal and the dungeon question mark. Keep the four missed mission rows as two complete source sentences for translation.
+
+**Release on its own evidence.** If exact entries cover every observed label, close the track with those results. For a confirmed dynamic miss, use the [bounded name rule](#proposed-design-for-names-outside-monster-detail) after the shared Phase 4C-1 matcher is available. Compare enabled and disabled output for each affected label. Reject a rule that rewrites prose, unknown units or already-English text. Remove only that rule on regression. This track has no dependency on phases 1–5.
 
 ## Independent acceptance checks
 
