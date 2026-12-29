@@ -1,8 +1,8 @@
 # Start here · Yuni's Lexicon
 
-**Checkpoint 2026-12-29 · [YL-01 completeness audit](../Reports/2026-12-29-yl01-completeness-audit.md) · Source published at c09a301. Public rollout pending.**
+**Checkpoint 2026-12-30 · [YL-01 profile correction and Global scope](../Reports/2026-12-29-yl01-completeness-audit.md#profile-correction-and-global-scope--2026-12-30) · Source published at c09a301. Public rollout pending.**
 
-The audit supersedes the delivery and verification status below. Targeted Chrome checks covered the private snapshot and an in-memory expansion candidate. Confirm the approved upstream SHA before updating the pin. Prioritize profile identity and portrait mapping before publishing a separate public build.
+The audit supersedes the delivery and verification status below. Targeted Chrome checks covered the private snapshot and an in-memory expansion candidate. Upstream master now includes 2622d355. Yuni still pins 89f94f1. Story headers have full English coverage and all 47 distinct substantive self texts have translations. Global coverage is optional and evidence-based. Prioritize profile identity and portrait mapping before publishing a separate public build.
 
 This brief is self-contained for a successor without chat history or local disk access. The owner works in Indonesian. Respond in Indonesian unless asked otherwise. Use English for the portal and project documents. The translation direction is Japanese to English only.
 

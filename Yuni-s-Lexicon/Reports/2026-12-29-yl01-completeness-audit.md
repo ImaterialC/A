@@ -2,6 +2,24 @@
 
 **Hold public deployment of the local preview.** The expansion fits the current catalog reader. It cannot repair missing profile content, identity routing or artwork by itself. This review changed no application files, source data, release settings or Discord messages.
 
+## Profile correction and Global scope · 2026-12-30
+
+**The story header has full English coverage.** The earlier 170/358 figure measures populated self-introduction rows after excluding obvious placeholders. It should never be used as the English completion rate or the coverage of the story header.
+
+Rechecked Yuni c09a301 with its pinned roster resolver, the same JP master and the local English TXT at [PriconneRe-TL 2622d355](https://github.com/ImaterialC/PriconneRe-TL/tree/2622d355d2c760680676dd59ca5740d082c930a3). Remote master now points to this expansion commit. Yuni's build pin and preview remain unchanged. The earlier remote observation below is historical.
+
+| Source | English matches including Yuni's Character fallback | Relationship to base character |
+|---|---:|---|
+| `unit_profile.catch_copy` · short story header | 358/358 rows, 135/135 unique texts | 223/224 individual variants match |
+| `unit_profile.self_text` · longer first-person profile line | 170/170 substantive rows, 47/47 unique texts | All 123 substantive individual variants repeat their base text |
+| `unit_data.comment` · unit-specific description | 357/358 rows | All 224 individual variants differ from their base |
+
+The supplied Kokkoro screenshot matches [Profiles.txt line 120](https://github.com/ImaterialC/PriconneRe-TL/blob/2622d355d2c760680676dd59ca5740d082c930a3/src/BepInEx/Translation/en/Text/0_MasterDB/Profiles.txt#L120) exactly. Six of seven Kokkoro units share this header. The only exception across the entire individual roster is #137601 (嚮導幼君), with [line 48](https://github.com/ImaterialC/PriconneRe-TL/blob/2622d355d2c760680676dd59ca5740d082c930a3/src/BepInEx/Translation/en/Text/0_MasterDB/Profiles.txt#L48). All seven share the same self text at line 160. Local interop metadata distinguishes both fields and exposes catchCopyLabel and catchCopyText on PartsStoryCharacterPlate. No live client trace established where or whether self_text appears in an episode.
+
+Of the 101 blank individual variant self texts, 61 have blank bases, 25 have a test placeholder, four have an unknown marker and 11 have substantive base text. The other 76 blanks are 71 bases and five groups. Repeated strings are stored explicitly. Blanks alone do not establish deduplication or an intended fallback. Recommend showing the header on every card, keeping comments unit-specific, and presenting self text once per base with a source label if linked from a variant. Preserve raw states in audit mode. Exclude blanks and placeholders from translation debt.
+
+**Official Global is optional.** The owner designated the 20220510 archive as the preferred source. Its masterdata_master_0003.cdb was located but its records were not verified. Do not infer language, completeness or the applicable release from folder dates. A separate read-only cross-check against 20230330/redive_en_mask.db found 115 unit_profile rows, including 84 blank self texts. Its three Kokkoro profiles have the same story header and blank self text. The archive has 114 matching profile IDs in the current roster and 115 matching unit_data IDs. These overlaps are research leads only. Do not replace the designated archive, infer official spellings from avoid, or make 100% Global coverage a release requirement. Keep unverified entries blank and attach evidence to confirmed names.
+
 ## Evidence and boundaries
 
 - Reviewed the [expansion notice](../Comms/2026-12-29_Glossary_v4_Expansion_Notice.md), [maintenance report](../../PriconneRe-TL/Reports/2026-12-29_Glossary_v4_Expansion_Complete.md), [community contract](https://github.com/ImaterialC/Yuni-s-Lexicon/blob/c09a301782e1ae170332a1063cf1a4aa99a25bf7/docs/COMMUNITY.md) and [publication plan](../Plans/discord-publication.md). Source delivery has advanced since the previous handover. Yuni local and remote HEAD matched [c09a301](https://github.com/ImaterialC/Yuni-s-Lexicon/tree/c09a301782e1ae170332a1063cf1a4aa99a25bf7), including tools and web files.
