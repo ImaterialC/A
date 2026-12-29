@@ -1,6 +1,8 @@
 # Start here · Yuni's Lexicon
 
-**Checkpoint 2026-12-29 · YL-01 profile translations, skill effects and evolution · Testing and source delivery pending.**
+**Checkpoint 2026-12-29 · [YL-01 completeness audit](../Reports/2026-12-29-yl01-completeness-audit.md) · Source published at c09a301. Public rollout pending.**
+
+The audit supersedes the delivery and verification status below. Targeted Chrome checks covered the private snapshot and an in-memory expansion candidate. Confirm the approved upstream SHA before updating the pin. Prioritize profile identity and portrait mapping before publishing a separate public build.
 
 This brief is self-contained for a successor without chat history or local disk access. The owner works in Indonesian. Respond in Indonesian unless asked otherwise. Use English for the portal and project documents. The translation direction is Japanese to English only.
 
@@ -21,7 +23,7 @@ Compare the live main branch with [foundation commit 525117e](https://github.com
 - A public repo can hold aggregate evidence. Keep personal data, tokens, individual ballots and game text private. Check artwork permissions and Official Global evidence before publication. Local read-only TXT and Unity3D audit follows an accepted decision. The source folders may contain unrelated local edits. Re-inventory before use.
 - Public metadata, design and release evidence are distinct. Explicitly label mock counts, live results, hypotheses and unverified behavior.
 
-## YL-01 · [HANDOFF: READY FOR TESTING & CHORES]
+## YL-01 · Historical implementation handoff
 
 - Changes: Local Yuni on 525117e extends the [previous comparison build](https://github.com/ImaterialC/A/blob/eb47564ce80f281d811aa80ededef3fe45a63c25/Yuni-s-Lexicon/Handovers/START-HERE.md). In tools/build_catalog.py, fan_translations reads 0_MasterDB first and uses unambiguous Character entries for missing profile fields. skill_effects links marked TXT rules to sibling Leave-it-to-Mimi/data/skill_effects/state.json (--skill-state) by DB digest, group marker, pattern and unit/slot/skill identity. web/catalog.js profile, skillChains, skillList and skillEffects, web/catalog.css and web/page.html show one card per slot family, selectable stages, bilingual search and in-battle placeholders. Inputs remain read-only.
 - Test Focus: Hiyori (New Year) #108701, Hiyori Happy Stamp → Hiyori So Happy Stamp and Paw-Paw Charge → + → ++. Check stage-specific icons, descriptions and effects, search by #1087022 (digits only), language retention, JP fallback, real names, overrides, shared omissions, stale or absent Mimi state, narrow layouts and keyboard access.
