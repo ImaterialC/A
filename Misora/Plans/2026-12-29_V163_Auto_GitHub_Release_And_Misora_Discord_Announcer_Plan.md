@@ -1,88 +1,57 @@
-# Misora Editor `v1.6.3` — Automated GitHub Release & Lore-Accurate Misora Discord Announcer Plan
+# Misora Editor `v1.6.3` — Automated GitHub Release & Lore-Accurate Misora Discord Announcer Plan (Rev 2)
 
 - **Date:** 2026-12-29 (Asia/Jakarta)
-- **Status:** GUIDING IMPLEMENTATION PLAN (Ready for Owner Review / Execution)
+- **Status:** GUIDING IMPLEMENTATION PLAN (Rev 2 — Owner Requirements Locked; Lore & Dialogue Authored Exclusively by Smart Agent from `D:\A\Glossary\` + `D:\CDN`)
 - **Target Repo:** `ImaterialC/Misora-Editor` (`main@8b3ac73acfa8f1c2f90d2686c63a77246210ab2c`, `__version__ = "1.6.2"`, 48 registered CI suites)
+- **Worktree & Branch:** `D:\Misora-Editor-v163` on branch `release/v163-auto-release-discord` off `origin/main@8b3ac73acfa8f1c2f90d2686c63a77246210ab2c`
 - **Reference Architecture:** `ImaterialC/PriconneRe-TL` `.github/workflows/release.yml` + `.github/scripts/{initialize.ps1, make_changelog.ps1, make_announce.ps1, kokkoro_greetings.psd1, character_birthdays.psd1, test_changelog.ps1}`
 - **Next Version (`DEC-31`):** `1.6.2` -> `1.6.3`
 
 ---
 
-## 1. Objective & Design Principles
+## 1. Non-Negotiable Owner Requirements (Rev 2)
 
-Bring `PriconneRe-TL`'s battle-tested release automation and dynamic lore-greeting Discord announcer to **Misora: Story Editor**, tailored cleanly for a Python desktop application and **Misora's** authentic *Princess Connect! Re:Dive* personality:
-
-1. **Automated GitHub Releases (`.github/workflows/release.yml`):**
-   - **Auto-Trigger on `main` Version Bump:** Whenever a push/merge to `main` advances `__init__.__version__` and tag `v<version>` does not yet exist on GitHub, automatically run the release pipeline (after passing the 48+ headless CI gate first!).
-   - **Manual `workflow_dispatch` Control:** Supports `test_mode` (dry-run preview uploading `RELEASE_NOTE` + `DISCORD_PREVIEW.txt` + `RELEASE_META.json` without creating a release or pinging Discord), `misora_message` (`"auto"` default or custom 1-line override), `small_note` (optional extra note above changelog), `notify_discord` (boolean, default `true`), and `force_update` (re-upload assets/notes for an existing tag).
-   - **Clean Portable Release Artifact:** Packages `Misora-Editor_v<version>.zip` + `Misora-Editor_v<version>.zip.sha256` containing only clean runtime files (excluding `.git`, `.github`, `tests`, `__pycache__`, `*.pyc`, `misora_config.json`, `backups`, `story_work`, local user datamine/research files such as `assets/AtlasAdv*`, and temporary files).
-   - **GitHub 125,000-Char Release Body Guard:** Enforces a `120,000`-char cap with clean `<details>` balancing and attaches full `CHANGELOG_v<version>.md` as a release asset if ever exceeded (matching `PriconneRe-TL@1ecc8397`).
-
-2. **Discord Release Announcer (Avatar: `Misora` + Authentic Lore Voice):**
-   - Sends directly via Discord Webhook (`secrets.DISCORD_WEBHOOK`) using pure Python stdlib `urllib.request` (zero third-party GitHub Action dependency).
-   - **Identity Payload:**
+1. **100% Lore-Faithful Voice Authored by Smart Agent (NOT Lead Web AI):**
+   - Smart Agent MUST inspect the canonical local lore & glossary corpus at **`D:\A\Glossary\`** and extracted CDN story files in **`D:\CDN`** (read-only!) to author ALL of Misora's greeting lines, tone, honorifics/address forms, character references, and event reactions.
+   - Do NOT rely on guessed or generic anime tropes. Every voice rule, nickname, and relationship must match `D:\A\Glossary\` and actual extracted CDN stories.
+2. **Dedicated Catchphrase / *"Serifu"* Dictionary (`misora_serifu.json` or `Serifu` section in `misora_greetings.json`):**
+   - Include a structured dictionary of Misora's canonical catchphrases (*serif* / *serifu*), such as `"dorururururu~♪"` and other verified Misora lines/verbal tics extracted from `D:\A\Glossary\` and CDN stories, woven naturally into greetings and announcements.
+3. **Restricted Birthday Scope — Misora's Own Circle + Yui ONLY (Different from Kokkoro):**
+   - Unlike Kokkoro (who greets the entire *Princess Connect! Re:Dive* cast), **Misora ONLY greets birthdays for her own circle + Yui**!
+   - Smart Agent MUST verify exact circle members, official English spellings, and birthday dates (`MM-DD`) directly from `D:\A\Glossary\` (and cross-check dates against `PriconneRe-TL/.github/scripts/character_birthdays.psd1` if helpful) — covering Misora herself (`10-19`), her own circle (Rage Legion / verified close circle members in `D:\A\Glossary\`), and **Yui** (`04-05`), excluding unrelated cast members.
+4. **Dedicated Discord Avatar (`fav_push_notif_118201.png`) & Separate Channel / Push Notification from Kokkoro:**
+   - **Webhook & Channel Isolation:** Misora's release announcer posts to its **own separate Discord channel** via `ImaterialC/Misora-Editor`'s repository secret `MISORA_DISCORD_WEBHOOK` (falling back to `DISCORD_WEBHOOK` if set, and gracefully skipping without failing the GitHub Release when unset), with optional `MISORA_DISCORD_ROLE_ID` repo variable (completely independent from `PriconneRe-TL` / Kokkoro).
+   - **Discord Avatar & Username:**
      - `"username": "Misora"`
-     - `"avatar_url"`: constructed dynamically from `${{ github.repository }}` -> `assets/misora_chibi.png` on `main` (overridable via repository variable `vars.DISCORD_AVATAR_URL` without touching code).
-     - Optional role ping via repository variable `vars.DISCORD_ROLE_ID` (omitted cleanly if unset; never hardcodes `PriconneRe-TL`'s role ID).
-   - **Strict Discord Budget:** Enforces `<= 2,000` UTF-16 code units total (including optional role mention + greeting + body + footer links), zero lone UTF-16 surrogates, and deterministic trim order (never trimming warning banners or download/release footer links).
-   - **Graceful Secret Handling:** If `secrets.DISCORD_WEBHOOK` is not yet configured in the repository, skips Discord notification with a clear warning instead of failing the GitHub Release!
+     - `"avatar_url"`: points to the committed Misora push-notification icon **`assets/fav_push_notif_118201.png`** on `main` (overridable via `vars.MISORA_DISCORD_AVATAR_URL`). *(Note: User supplied `fav_push_notif_118201.png`; Smart Agent checks if it exists locally or prompts/uses the exact path placed in `assets/fav_push_notif_118201.png`.)*
+5. **Exact 3-Part Discord Announcement Structure (Strict `<= 2,000` UTF-16 Budget):**
+   1. **Misora's Lore Words + Serifu + Active Event:** Misora's deterministic WIB (UTC+7) lore greeting + catchphrase (*serifu*) + active calendar/holiday event or circle/Yui birthday (if applicable).
+   2. **Misora Application Update Log Summary:** Concise, readable summary of what changed in `Misora: Story Editor v<version>` (extracted from `CHANGELOG.md` `## [<version>]` section, with git commit fallback).
+   3. **Direct Links to the Misora-Editor GitHub Release Repo:** Release page (`releases/tag/v<version>`), direct portable ZIP download (`releases/download/v<version>/Misora-Editor_v<version>.zip`), and Git compare link (`compare/<prev>...v<version>`).
 
 ---
 
-## 2. Misora's Lore Voice & Dynamic Greeting Engine (Mirroring Kokkoro's System)
+## 2. Automated GitHub Release Architecture (`.github/workflows/release.yml` + `tools/release/`)
 
-Instead of Kokkoro's humble keigo (*"Aruji-sama..."*), Misora speaks in her canonical *Princess Connect! Re:Dive* personality — **cheerful, playful, teasing, energetic, slightly mischievous/chaotic, yet weirdly enthusiastic and helpful** (`Aha~♪`, `Fufufu~`, `Ehehe~`, `Surprise~♪`, addressing the user as **`Kishi-kun`** / **`Knight-kun`**, referencing **Rage Legion**, **Landosol**, **Astraea**, **Zane**, **Ranpha**, **Kariza**, **Azold**, and **Miroku**).
+Use **pure Python 3.12 stdlib** under `tools/release/` (fast on `ubuntu-latest` and Windows, Rule 22 compliant, natively unit-tested):
 
-### Priority & Additive Composition (WIB / UTC+7 Deterministic Seed from Release Tag)
-1. **Calendar Events (Deterministic WIB date, additive short notes up to 2 secondary events):**
-   - **Misora's Birthday (`10-19`, Window `H-6 / H / H+1`, Priority 100):** Celebrates her own birthday playfully (`"Aha~♪ Knight-kun, my birthday is coming up on October 19! You didn't forget, did you~? 🎂"`).
-   - **Rage Legion Birthdays (Window `H-1 / H`, Priority 96):** Ranpha (`10-14`), Zane (`10-24`), Azold (`10-28`) — teasing remarks about her fellow Legion members.
-   - **Major Holidays & Anniversaries (Window `H-3 / H / H+1`, Priorities 56–92):** JP Anniversary (`02-15`), New Year (`01-01`), Christmas (`12-25`), Valentine (`02-14`), White Day (`03-14`), Halloween (`10-31`), Tanabata (`07-07`), Golden Week (`05-03`), Hanami (`03-25`), Obon (`08-15`), Tsukimi (`09-15`).
-2. **Release Context Detection (When no calendar event dominates, or when a breaking/critical note is present):**
-   - `Critical` (breaking config/migration notice in release notes)
-   - `Major` (large multi-area release or minor version bump `X.Y.0`)
-   - `UI` (Desktop GUI / Dark Mode / Preview / Layout updates)
-   - `AutoStory` (`story.bat` / Auto Story CLI / Kyouka / Integrity updates)
-   - `MTL` (MTL Drawer / MeCab / Offline Plugins / XUAT updates)
-   - `Bugfix` / `Maintenance` (focused fixes or housekeeping)
-   - `Seasons` (`Spring` / `Summer` / `Autumn` / `Winter`) + `Default` Misora lore pool
-3. **Character Birthdays Footnote (`character_birthdays.json`):**
-   - Day-of birthday lookup for other *Princess Connect! Re:Dive* characters (reusing the verified calendar dates from `PriconneRe-TL`, excluding Misora & Rage Legion which have dedicated top-priority templates), phrased in Misora's playful style (`"Oh, by the way~ I heard today is Kokkoro-chan's birthday! 🎂"`), with compact fallback when 3+ characters share a date.
-4. **Anti-Repeat Deterministic Selection:**
-   - Seeded deterministically from `(release_tag, previous_tag)` so the same tag always yields the exact same greeting and consecutive releases never repeat the exact same pool index.
-
----
-
-## 3. Clean Pure-Python Architecture (`tools/release/` — Rule 22, Cross-Platform, Unit-Tested)
-
-Using **pure Python 3.12 stdlib** instead of PowerShell gives Misora fast `ubuntu-latest` execution, zero PowerShell quoting quirks, and native `unittest` coverage inside `ci-headless.yml`:
-
-| File | Responsibility |
+| Component | Responsibility |
 |---|---|
-| `.github/workflows/release.yml` *(NEW)* | Triggers on `push` to `main` (paths `__init__.py` / `CHANGELOG.md` or tag `v*`) + `workflow_dispatch`; runs headless CI gate first; builds `Misora-Editor_v<ver>.zip` + `.sha256`; generates `RELEASE_NOTE` & Discord payload; creates/updates GitHub Release (`gh release create/edit/upload`); posts to `secrets.DISCORD_WEBHOOK` as `Misora`. |
-| `tools/release/__init__.py` *(NEW)* | Package init (pure stdlib). |
-| `tools/release/release_notes.py` *(NEW)* | Reads `__init__.__version__`, resolves `previous_tag` via `git`, extracts `## [<version>]` from `CHANGELOG.md` (with git log fallback), builds Download + SHA-256 header table, classifies release context (`UI` / `AutoStory` / `MTL` / `Major` / `Bugfix` / `Maintenance`), enforces GitHub's 125k char limit, and writes `RELEASE_NOTE` + `RELEASE_META.json`. |
-| `tools/release/misora_announce.py` *(NEW)* | Loads `misora_greetings.json` & `character_birthdays.json`, resolves WIB date + deterministic anti-repeat greeting + additive notes + birthday footnote, formats Discord body within strict `<= 2,000` UTF-16 budget (surrogate-safe), writes `DISCORD_PAYLOAD.json`, and sends via `urllib.request` (supporting `--dry-run`). |
-| `tools/release/package_zip.py` *(NEW)* | Deterministic portable ZIP builder (`Misora-Editor_v<ver>.zip`) + `.sha256` generator with explicit allow/exclude filter (zero `.git`, `.pyc`, `tests`, local configs, or datamine/user assets). |
-| `tools/release/misora_greetings.json` *(NEW)* | Misora's lore greeting templates (Calendar, Rage Legion, Holidays, Seasons, Contexts, Default). |
-| `tools/release/character_birthdays.json` *(NEW)* | *Princess Connect! Re:Dive* character birthday lookup (`MM-DD` -> names). |
-| `tests/test_v163_release_and_discord_announcer.py` *(NEW, Suite #49)* | Pure-headless tests: CHANGELOG extraction, 125k truncation & `<details>` balancing, ZIP exclude hygiene & SHA-256, Misora Oct 19 H-6/H/H+1 + Rage Legion + holiday additive merge, 500-date fuzz asserting `<= 2,000` UTF-16 & 0 lone surrogates, webhook payload (`username == "Misora"`, `avatar_url`, optional role mention), and graceful skip when webhook secret is empty. |
+| `.github/workflows/release.yml` *(NEW)* | Triggers on `push` to `main` (auto-releases ONLY when `__init__.__version__` has no existing `v<version>` GitHub Release — anti-loop guard!) AND `workflow_dispatch` (`test_mode`, `misora_message`, `small_note`, `notify_discord`, `force_update`). Runs headless CI gate first -> packages portable ZIP + `.sha256` -> generates `RELEASE_NOTE` (enforcing GitHub's 125k char cap with balanced `<details>` & full `CHANGELOG_v<ver>.md` attachment if exceeded) -> creates/updates GitHub Release -> posts Discord notification as `Misora` to Misora's dedicated webhook. |
+| `tools/release/__init__.py` *(NEW)* | Package marker (pure stdlib). |
+| `tools/release/release_notes.py` *(NEW)* | Reads `__init__.__version__`, resolves previous release tag via `git`, extracts `## [<version>]` from `CHANGELOG.md` (with commit fallback), generates Download + SHA-256 header table, classifies release context (`Critical` / `Major` / `UI` / `AutoStory` / `MTL` / `Bugfix` / `Maintenance`), enforces 125k cap, and outputs `RELEASE_NOTE` + `RELEASE_META.json`. |
+| `tools/release/package_zip.py` *(NEW)* | Deterministic portable ZIP builder (`Misora-Editor_v<ver>.zip`) + `.sha256` generator with explicit exclude filters (never shipping `.git`, `.github`, `tests`, `__pycache__`, `*.pyc`, `misora_config.json`, `backups`, `story_work`, `Audit_*`, or local research assets `assets/AtlasAdv*`). |
+| `tools/release/misora_greetings.json` *(NEW — Authored by Smart Agent)* | Smart Agent-authored Misora lore greetings, **serifu / catchphrase dictionary** (`"dorururururu~♪"`, etc.), Misora's birthday (`10-19`, H-6/H/H+1), **Misora's circle + Yui ONLY** birthdays, holidays/events, seasons, and Misora app update contexts — 100% grounded in `D:\A\Glossary\` + `D:\CDN`. |
+| `tools/release/misora_announce.py` *(NEW)* | Deterministic WIB (UTC+7) greeting + serifu + event/birthday resolver with anti-repeat seeding `(tag, prev_tag)`, strict `<= 2,000` UTF-16 budget & zero lone surrogates, 3-part Discord announcement formatter, `--dry-run` preview, and stdlib `urllib.request` webhook sender (`username = "Misora"`, `avatar_url = assets/fav_push_notif_118201.png` on `main`, optional role ping, graceful skip when secret unset). |
+| `tests/test_v163_release_and_discord_announcer.py` *(NEW — Suite #49, Chores Gate)* | Pure-headless tests covering CHANGELOG extraction, 125k truncation & `<details>` balancing, ZIP exclude hygiene & SHA-256, circle+Yui-only birthday gating (verifying unrelated cast members are NOT greeted!), serifu dictionary integration, 500-date fuzz (`<= 2,000` UTF-16 & `0` lone surrogates), webhook payload (`username == "Misora"`, `avatar_url`, separate channel/role env), and graceful no-secret skip. |
 
 ---
 
-## 4. Operator Setup Checklist (1-Time in GitHub Repo Settings)
+## 3. Hard Invariants & Safety
 
-After merging `v1.6.3`:
-1. **`Settings -> Secrets and variables -> Actions -> Secrets`:** Add **`DISCORD_WEBHOOK`** (Discord channel webhook URL).
-2. *(Optional)* **`Settings -> Secrets and variables -> Actions -> Variables`:**
-   - `DISCORD_ROLE_ID`: Discord role ID if you want Misora to ping a role (`<@&ROLE_ID>`). Leave blank for no ping.
-   - `DISCORD_AVATAR_URL`: Custom image URL if you want an avatar other than `assets/misora_chibi.png`.
-3. **Test safely first:** Run `Actions -> Create new release -> Run workflow` with **`test_mode = true`** to inspect the generated `RELEASE_NOTE` and Misora's exact Discord message before publishing live!
-
----
-
-## 5. Hard Invariants & Safety
-
-- **NEVER delete or modify** `assets/AtlasAdv [48D3C5B6AD].png` or any user research/datamine files (and exclude `assets/AtlasAdv*` from public release ZIPs automatically).
-- **Preserve all existing Misora invariants:** Rule 22, 9-mixin MRO, `ui/mixins/*` AST locks, `0` runtime `import misora` in `ui/**`, `PYTHONDONTWRITEBYTECODE=1`, `0` `.pyc`, `PROJECT_STATE.md <= 15,360 B`, `AGENTS.md <= 6,144 B`, and N-4 `CHECK PASS`.
-- **Anti-Loop Release Guard:** Auto-release on `main` push checks `gh release view "v<version>"` first and exits cleanly as a no-op if `v<version>` already exists (so docs-only commits or re-pushes without a `__version__` bump never spam GitHub Releases or Discord!).
+- **NEVER delete, move, or modify** any user datamine, research, or local asset files (`assets/AtlasAdv [48D3C5B6AD].png`, `D:\A\Glossary\`, `D:\CDN\`, etc.).
+- Keep `tools/release/` 100% pure Python 3.12 stdlib (zero third-party deps, zero `tkinter`, zero `UnityPy`), preserve Rule 22, 9-mixin MRO, `ui/mixins/*` AST locks, `0` runtime `import misora` in `ui/**`, `PYTHONDONTWRITEBYTECODE=1`, and `0` new `.pyc`.
+- **Operator Setup (1-Time in GitHub Settings after merge):**
+  1. Add repository Secret **`MISORA_DISCORD_WEBHOOK`** pointing to Misora's dedicated Discord channel (separate from Kokkoro/`PriconneRe-TL`).
+  2. *(Optional)* Add repository Variables **`MISORA_DISCORD_ROLE_ID`** (separate role ping if desired) and/or **`MISORA_DISCORD_AVATAR_URL`** (override if needed).
+  3. Test with `Actions -> Create new release -> Run workflow` (`test_mode = true`) before live release.
