@@ -124,6 +124,8 @@ stateDiagram-v2
   - `on_viewport_configure(app)` & `on_dialogue_content_changed(app, *, immediate: bool = False)`:
     - Coalesces `<Configure>` resize/sash events via the existing single `_live_preview_timer` (already cleaned up in `lifecycle_prefs_kernel.py`) so zero new timer leaks can occur.
     - Re-evaluates Conditions 2 & 3 dynamically on text edits, box switches, and viewport resizes.
+  - **Live Actor → Nameplate sync in `render_now(app)`:**
+    - Resolve live speaker as `app.speaker_var.get() if app._widget_owner_matches("speaker") else box.speaker` (matching how `txt_dialogue` is read live for text) so the Preview nameplate always matches the `Actor:` input identically, even while typing.
   - Update `install_box_wheel(app)` surfaces from `(app.gd_canvas, app.continuous_wrap)` to `(app.gd_scroll_wrap, app.continuous_wrap)` so `Ctrl+MouseWheel` box navigation also works over the bottom-anchored and full-area Preview.
 
 ---
@@ -160,7 +162,7 @@ stateDiagram-v2
 - In `_render_dialogue_preview_frame(self, speaker, raw_text)`:
   - Replace viewport-shrinking `frame_w`/`frame_h` math with fixed constants (`PREVIEW_FRAME_W = 760`, `PREVIEW_FRAME_H = 142`, `pad_x = 46`, `pad_y = 27`, `win_w = 668`, `max_inner_h = 88`).
   - Keep `base_px` and `preview_px = max(7, min(96, round(base_px * q / 23)))` strictly dependent on `PREVIEW_FRAME_W`, `PREVIEW_FRAME_H`, `d_fam`, and `q` (`TEXT_SIZE` `36` or Tier Ruler `q23..q9` auto-resize) — zero dependence on `winfo_width()`/`winfo_height()`.
-  - Keep `CHANGE_WINDOW` (`1=Normal`, `2=Feeling`, `3=Emphasis` via `assets.preview_frames.get_dialogue_frame_image`), `Q-18` Canvas Ruby (`ui.preview_ruby`), `preview_frame`/`preview_capsule`/`preview_nameplate`/`preview_arrow` tags, and `NO-02` intact.
+  - Keep `CHANGE_WINDOW` (`1=Normal`, `2=Feeling`, `3=Emphasis` via `assets.preview_frames.get_dialogue_frame_image`), `Q-18` Canvas Ruby (`ui.preview_ruby`), `preview_frame`/`preview_capsule`/`preview_nameplate`/`preview_arrow` tags, and `NO-02` intact. Explicitly call `canvas.tag_raise("preview_nameplate")` after drawing the capsule so the nameplate always sits cleanly on top of the frame rim and never clips behind it.
   - Center `frame_x` / `frame_y` within `dialogue_preview_canvas` when larger than the game frame (`frame_x = max(PREVIEW_STAGE_PAD_X, (eff_w - frame_w) // 2)`, `frame_y = max(PREVIEW_STAGE_PAD_TOP, (eff_h - frame_h + 8) // 2)`).
   - Compute `scrollregion` to cover the full fixed frame plus any intentional text/ruby bleed; pack `self.preview_scroll_x` at `side="bottom", fill="x"` ONLY when `canvas_w > 1 and scroll_w > canvas_w + 2`, otherwise `pack_forget()` and reset `xview_moveto(0.0)`.
 - In `_hide_dialogue_preview_and_restore_editor`:
