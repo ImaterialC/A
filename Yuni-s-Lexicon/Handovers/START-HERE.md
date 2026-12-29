@@ -1,6 +1,6 @@
 # Start here · Yuni's Lexicon
 
-**Checkpoint 2026-12-28 · YL-01 full glossary audit and base character suggestions · Testing and source delivery pending.**
+**Checkpoint 2026-12-29 · YL-01 skill and profile translation comparison · Testing and source delivery pending.**
 
 This brief is self-contained for a successor without chat history or local disk access. The owner works in Indonesian. Respond in Indonesian unless asked otherwise. Use English for the portal and project documents. The translation direction is Japanese to English only.
 
@@ -23,9 +23,9 @@ Compare the live main branch with [foundation commit 525117e](https://github.com
 
 ## YL-01 · [HANDOFF: READY FOR TESTING & CHORES]
 
-- Changes: Local Yuni based on 525117ed788fcfc10e6a396b5641c719ef73cd97 reads PriconneRe-TL 89f94f17f387b5aafa69801909caef812f49bd88. [Prior roster and poll handoff](https://github.com/ImaterialC/A/blob/0abdc3ff136dc4f4d64fb5242d672322bf41af90/Yuni-s-Lexicon/Handovers/START-HERE.md). tools/build_catalog.py embeds all nine manifest files and the manifest in the private HTML. roster and local_icons match story names exactly to unit_data then unit_enemy_data, choosing the first available PNG by unit ID. web/audit.js createAudit adds field search, notes, translation guidance, Calls to Yuuki and source details. web/page.html, web/catalog.css and web/catalog.js renderEntry and seeCharacter route alternate units to each base character. Only Characters accepts local suggestions. Reactions remain per spelling. No source delivery, deployment, Discord, public votes or canonical edits.
-- Test Focus: Compare all source fields, rules, unit exceptions, aliases, speaker hints and voice entries against the pin. Check individual, duo and trio links, form focus, voting and reset on reload. Review portrait identity, initial fallback, narrow layouts, escaping, keyboard navigation and artwork rights before public use.
-- Remaining Chores: Combined JavaScript syntax check passed. The local build generated index.html and Windows received the open request. Counts were 129 base characters, 358/358 unit portraits, 14/45 NPC and story portraits, 38/38 skill icon types and 2,397 skills. All 4 locations and 56 terms in the pinned files are included. Keep HTML and game data private. Browser behavior, audit fidelity and artwork accuracy remain UNVERIFIED. Next authorized stage is YL-01 testing, lint, source docs and delivery. Web-only agents have this handoff until source delivery.
+- Changes: Local Yuni based on 525117ed788fcfc10e6a396b5641c719ef73cd97 retains the [glossary audit](https://github.com/ImaterialC/A/blob/e2a8ada8ffcb92842182038c5beb52e2c4ad6c52/Yuni-s-Lexicon/Handovers/START-HERE.md) at PriconneRe-TL pin 89f94f17f387b5aafa69801909caef812f49bd88. tools/build_catalog.py fan_translations reads working-tree 0_MasterDB TXT including unpublished edits over b8de1bd1784a531ba7f7151ce1aa774cea5cc9f6. Exact literals take priority over line-break-only matching. web/catalog.js masterText and showContent, web/page.html and web/catalog.css add the per-panel Fan Translation / Original JP switch, bilingual skill search, TXT line tooltips and JP fallback. Scope covers skill names and descriptions, profile catch copy, unit comment and self text.
+- Test Focus: Compare original and translated fields on base, alternate and group units. Check switching across tabs, shared literals, escaped line breaks, conflicts, missing values, regex exclusion, keyboard focus, small screens and tooltip accuracy. Counts describe nonempty DB fields with local literal matches. Runtime regex coverage and translation quality remain unknown.
+- Remaining Chores: Combined JS syntax check passed. Local private HTML rebuilt and Windows received the open request. Matched 2,374/2,391 skill names, 2,384/2,387 skill descriptions and 870/897 profile texts. Browser behavior and visual rendering UNVERIFIED. Testing, lint, source documentation and delivery pending. Keep the generated snapshot private. No translation edits or public deployment.
 
 **Copyable prompt for any web or coding assistant**
 
