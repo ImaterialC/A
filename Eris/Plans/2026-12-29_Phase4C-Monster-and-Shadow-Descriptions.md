@@ -8,10 +8,12 @@ Players should be able to read a Boss’s full mechanics or a Shadow’s actual 
 
 **Agreed release rule.** Track missing comments and encounter overrides in a separate translation backlog. Monster Detail can ship with gaps if the dialog keeps the correct Japanese text readable alongside translated blocks. Losing a previously available translation or showing the wrong mechanics still blocks release.
 
+**Agreed marker default and controls.** Ship the Android patcher field and runtime configuration together. Both default to `►` (U+25BA). A fresh install, an older config without this setting and a reset must all show `►` in the editor and beside each dynamic Shadow skill.
+
 ## In scope
 
 - Boss comments, encounter overrides, prewritten enemy descriptions and numbered Boss skills.
-- Dynamic Shadows that reuse playable base, skill+ and 6-star descriptions. Give synthesized skill markers a configurable hanging indent such as `ShadowBulletSymbol = ►`.
+- Dynamic Shadows that reuse playable base, skill+ and 6-star descriptions. Show one configurable marker per skill and align wrapped lines with the first word.
 - Word wrapping, readable font size, headers and tags, drag scrolling, visible overflow feedback, plate reuse and safe fallback on JP 330 ARM64.
 - A separate design for Shadow names and related text outside Monster Detail, aligned with the [Phase 4C roadmap](https://github.com/ImaterialC/A/blob/cc8f377e7958b0a96587286c3531f068e076295f/Eris/Plans/2026-12-28_Phase4-Master-Roadmap-and-Wishlist.md) and [kickoff handover](../Handovers/2026-12-29_Phase4A-4B-Complete_Phase4C-Kickoff_Handover.md).
 
@@ -71,9 +73,15 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 **Handle lifecycle and failure.** Resolve typed methods, exact fields and known ARM64 spans ≥16 bytes before enabling changes. Keep partially installed detours inert. Reject missing or ambiguous identities and unknown spans locally. Use managed calls with exception checks, rooted temporary lists and strings, weak ownership for long-lived UI references and write barriers for managed field writes. Release state at close, rebind, invalidation or module reset. Restore owned geometry and retire clones. If substitution has occurred, replay the retained native model once after callbacks unwind. No retry loop.
 
-**Expose a local marker setting.** Proposed key `modules.mod_skill_boss_layout.shadow_bullet_symbol` defaults to ►. Trim surrounding whitespace and reject markup, controls and multiline values. Measure custom symbols in the actual font. The [bundled fonts lack ►](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). Try a verified marker font for the requested glyph, then a supported • or ASCII `*` if needed. Verify body bullets separately and keep their source intact. Keep marker changes out of keys, body text and global ConstText.
+### Shadow marker settings and rendering
 
-**Apply settings on game restart.** Extend the [native config reader and writer](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/core/config.cpp) and preserve unrelated settings. The [Android config store](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/data/RuntimeConfigStore.kt) currently defines only the story module. An editor field would need matching defaults, validation, reset and undo. Both routes use the same `config.json` value and [restart behavior](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/screens/HomeScreen.kt#L129).
+**Use one setting.** The proposed Eris equivalent of PC `ShadowBulletSymbol = ►` is `modules.mod_skill_boss_layout.shadow_bullet_symbol` in `config.json`. Extend the [native config reader and writer](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/core/config.cpp) and [Android config store](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/data/RuntimeConfigStore.kt) with the same UTF-8 default and validation. Preserve valid custom values on upgrade.
+
+**Edit in the patcher.** Add a single-line “Shadow bullet symbol” field under Monster Detail on the [settings screen](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/screens/HomeScreen.kt#L63). Follow existing save, restart, reset and undo behavior. Trim surrounding spaces. Reject blanks, markup, controls and multiline values. Keep invalid edits out of the file. For invalid manual values use `►` in memory and preserve unrelated settings.
+
+**Verify the visible default.** The [bundled fonts lack ►](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). Check the actual font, glyph and measured width on the marker label. If the active font cannot render U+25BA, use a verified font on that label alone. If necessary, ship a compatible font asset containing U+25BA. Keep the body font and translation keys unchanged. Check bullets inside authored comments separately.
+
+**Handle unsupported custom symbols.** If a symbol is missing or too wide for a single marker line, render `►` without overwriting the saved preference. If the default asset also fails, keep the skill readable with a supported emergency marker and log the failure. A substitute does not pass the default rendering check.
 
 ## Proposed design for names outside Monster Detail
 
@@ -89,12 +97,9 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 | Monster Detail | Sagittarius, Wild Griffon, Dark Gargoyle, Goblin Guard, an override hit and a miss | Correct selection, skill numbers and order, preserved headings, no synthetic duplicates or lost lines. |
 | Monster Detail | Missing override 105790401, empty and null overrides, JP comment with translated skills | Show the selected text in full and keep the English skills. Reconcile missing cells with the backlog. Use a supplied translation fixture to exercise an override hit while the pinned corpus has none. |
 | Monster Detail | Yui base and 6-star, Mifuyu enhanced second skill, static 216501, zero and empty slots | Correct IDs and shared wording. One marker per dynamic skill, none on blank entries. |
+| Monster Detail | Fresh install, older config, editor and manual changes, restart, reset and undo | Confirm visible `►` on Android with the shipped fonts. A supported custom symbol survives restart, reset restores `►` and undo restores the prior value. Other modules remain intact. |
 | Monster Detail | Long words, rich text, custom and unavailable glyphs, changed font, exact fit, one-line overflow, multiple tag rows | No mid-word breaks where a word fits, clipping or overlap. Thumb tracks drag. Last line reachable and still visible at rest. |
 | Monster Detail | Trial, close/reopen, fast rebind, warm cache, missing binding, bad span, module disabled | No stale marker or damage to HP, weakness, tags, native input or adjacent methods. Stock fallback works. |
 | Shared names | Base, variant, duo, unknown, already English, suffix removal, dungeon punctuation and mission prose | One correct transformation per verified surface. No JP stem plus English suffix or accidental sentence rewrite. Works with the layout module off. |
 
 For implementation, compare compiler output against the pinned replay, verify the selected methods on the installed build, and capture before/after screenshots and drag traces on Android 15 and physical ARM64. Each track must work with the other disabled. Keep device checks separate from host tests and binary inspection.
-
-## Open questions
-
-- Should marker customization be available in the Android editor at launch or through runtime config first?
