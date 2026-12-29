@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-29 (WIB)
 - **Target Repo:** `ImaterialC/Eris`
-- **Audience:** Local Chores / QA Agents (Windows PowerShell / Python / GitHub CLI)
+- **Audience:** Local Chores / QA Agents (Windows PowerShell 5.1/7 / Python / GitHub CLI)
 - **Purpose:** Enable local agents to search, match by exact commit SHA, optionally dispatch, download, extract, and SHA-256-verify GitHub Actions artifacts autonomously—without asking the owner to manually download ZIPs via browser/IDM.
 
 ---
@@ -74,9 +74,10 @@ $inFlight = $runs | Where-Object { $_.headSha -eq $targetSha -and $_.status -ne 
       Start-Sleep -Seconds 5
   }
   ```
-- **Wait for completion:**
+- **Wait for completion (compatible with Windows PowerShell 5.1 & 7):**
   ```powershell
-  $runId = ($match ?? $inFlight).databaseId
+  $targetRun = if ($match) { $match } else { $inFlight }
+  $runId = if ($targetRun) { $targetRun.databaseId } else { $null }
   if (-not $runId) {
       $runs = gh run list --repo $repo --workflow $workflow --branch $branch --limit 10 `
           --json databaseId,headSha,status,conclusion | ConvertFrom-Json
