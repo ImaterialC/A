@@ -11,7 +11,7 @@ d94d3c7cca897c7bfc7abbf99d49f4187a87518fd7f19a7eb179dd885e98026b  ./evidence/sha
 3a2e03bb4cbeece4e5f9641c89670fabf4e76ebda9238e88d1555a529fffb619  ./evidence/stress.json
 8c87a05449344a64f217d20951dbedebc5756944f9961b95d5b1bdb3d527ccd7  ./evidence/trial-stress.json
 72ec8474d4a72942052eea3c1745100e458809a4d543a547980a289e31457a52  ./evidence/vectors.json
-c587cc35bfc087ab939ef335dc01ffecdc90ec0bc32cece191f7b5705e7d5a56  ./modified/config/default_config.json
+ebe551d9f34caa30ad524c9d3d45da6efb59c070ef4bfc01320c4cafb4c6ba47  ./modified/config/default_config.json
 01f7dd24fdb89a15376866a96e5bb8cddeda57fb54ba0e7304dd3e9ec18c1580  ./modified/src/mimi/cli.py
 1660181d4777c2f11e31e4a662d8226dd10888d0b4213716c8f7026fe82b1f57  ./modified/src/mimi/extract/glossary_sync.py
 4aae9575ca1f5613f3b549caa003acc2c7c03976bbf6eb1739ebee07765e6c27  ./modified/src/mimi/extract/readonly.py
@@ -22,7 +22,7 @@ c587cc35bfc087ab939ef335dc01ffecdc90ec0bc32cece191f7b5705e7d5a56  ./modified/con
 f33a749be735828ecb7699c4301089dada9476838889c54c74b6a3c8efb8d54f  ./modified/src/mimi/xuat/exporter.py
 d8483a25d018187f90c6d2f7f83a716e0372e244a8853eecea3c0873f8e2b05b  ./modified/tests/test_sandbox_guards.py
 50348da8e8f7ac566ad9b7c0442a843c3d84a21ffb1d5acc48ed987cbabcc6d8  ./tools/observations.py
-71c8165b88128c34d96f0f3982045d2b0f8ca9fa02f8b3e9432049c79bfc2858  ./tools/replay.sh
+8d23f9275a169dba286a56cd620a1536266735bac0f30c4c9ce636a828e5587c  ./tools/replay.sh
 74236267b765e4024ad2c88d84cf9a477e4ac63249efe37e58a43ce2efca1b9a  ./tools/settings.json
 341bdd2905004d6941feb2e55dd03f805d4d8ca95e4a036c3728adac0dc69d4e  ./tools/share.py
 8ffbb488955095c8e810ddd828f1ac6e2646adb6aec0b24a9fc274204eaab8a5  ./tools/stress.py

@@ -9,7 +9,13 @@ echo "Disposable test root: $root"
 cd "$root"
 sha256sum "$zip" "$vectors"
 unzip -q "$zip" -x '*__pycache__*'
-db="$root/Kyouka-Asset-Explorer-Beta/master_cdb_derived.db"
+db="$root/Kyouka-Asset-Explorer/master_cdb_derived.db"
+# Older input archives may have a versioned directory name.
+if [[ ! -f "$db" ]]; then
+    candidates=("$root"/Kyouka-Asset-Explorer-*/master_cdb_derived.db)
+    [[ ${#candidates[@]} -eq 1 && -f "${candidates[0]}" ]] || { echo "Expected one Kyouka database" >&2; exit 1; }
+    db="${candidates[0]}"
+fi
 tl="$root/PriconneRe-TL"
 gloss="$tl/docs/glossary/glossary.json"
 schema="$tl/docs/glossary/glossary.schema.json"
