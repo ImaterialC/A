@@ -1,8 +1,8 @@
 # Start here · Yuni's Lexicon
 
-**Checkpoint 2026-12-30 · [YL-01 profile correction and Global scope](../Reports/2026-12-29-yl01-completeness-audit.md#profile-correction-and-global-scope--2026-12-30) · Source published at c09a301. Public rollout pending.**
+**Checkpoint 2026-12-30 · [Local profile and portrait implementation](../Reports/2026-12-30-yl01-profile-implementation.md) · Testing and source delivery pending.**
 
-The audit supersedes the delivery and verification status below. Targeted Chrome checks covered the private snapshot and an in-memory expansion candidate. Upstream master now includes 2622d355. Yuni still pins 89f94f1. Story headers have full English coverage and all 47 distinct substantive self texts have translations. Global coverage is optional and evidence-based. Prioritize profile identity and portrait mapping before publishing a separate public build.
+Local changes on c09a301 use glossary 2622d355. The private build has 53 story portraits. Verify inferred mappings and shared character profiles before delivery. The published Yuni source still reflects the previous checkpoint.
 
 This brief is self-contained for a successor without chat history or local disk access. The owner works in Indonesian. Respond in Indonesian unless asked otherwise. Use English for the portal and project documents. The translation direction is Japanese to English only.
 
