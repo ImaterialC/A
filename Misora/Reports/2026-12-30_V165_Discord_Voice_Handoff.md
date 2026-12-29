@@ -1,0 +1,7 @@
+# Misora Discord announcement handoff · 2026-12-30
+
+[HANDOFF: READY FOR TESTING & CHORES]
+
+- Changes: Local edits on Misora-Editor main at 4c7e6082, targeting 1.6.5 in root `__init__.py`. In `tools/release/`, `misora_announce.py` separates the optional role and event lines, rotates greetings by patch in each version series, and renders a heading, bullets and one row of labeled links. `release_notes.py` recognizes Discord changes after critical changes. `misora_greetings.json` expands 16 English greetings to 44 across nine contexts. The new lines are original dialogue inspired by [Bond Story 1182](../../Glossary/BondStory/BondStory_1182.md), home lines 1182007/1182009, CDN storydata_1182001 and profile 118201. The existing AGENTS.md edit is separate.
+- Test Focus: Preview short and long messages on desktop/mobile, optional role and missing links, manual releases and overrides, adjacent patch versions, calendar and birthday lines, critical precedence, UTF-16 limit and mention restrictions. Confirm preview sends nothing.
+- Remaining Chores: Windows PowerShell `python -B -` compiled the three edited Python files in memory and parsed the JSON once. No tests, lint, visual QA, build, CI or webhook send ran. Add focused tests and changelog entry, check version and index policy, run release gates before publication. Roll back by reverting only these four local edits if needed.
