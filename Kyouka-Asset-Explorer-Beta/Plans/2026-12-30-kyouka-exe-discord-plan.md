@@ -8,7 +8,7 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 - Simpan seluruh data Kyouka secara portabel di folder `KyoukaData` di samping EXE.
 - Umumkan rilis melalui Discord dengan secret `KYOUKA_DISCORD_WEBHOOK` yang sudah disiapkan pemilik.
 - Gunakan bahasa Inggris sebagai bahasa utama pengumuman Discord, dengan sedikit ungkapan Jepang.
-- Pelajari contoh Misora dan Kokkoro di PriconneRe-TL. Gunakan lore dan dialog Kyouka di `A/Glossary` untuk menentukan cara menyapa, pilihan kata, dan variasi nada.
+- Sesuaikan sapaan dengan isi rilis dan kepribadian Kyouka di `A/Glossary`. Gunakan Misora dan Kokkoro sebagai acuan untuk variasi pesan.
 
 ## Peralihan ke 1.1.0
 
@@ -28,13 +28,19 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 **Usulan penanganan kegagalan.** Jika folder tidak bisa ditulisi, tampilkan lokasi bermasalah dan minta pengguna memindahkan EXE beserta folder data ke lokasi yang bisa ditulisi. Khusus EXE, hindari mengambil konfigurasi lama dari [folder kerja saat peluncuran](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/config.py#L459-L471) secara otomatis. Pertahankan perilaku versi Python dan berkas lama pengguna.
 
-**Kompatibilitas.** [Sinkronisasi Story di Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/story_kyouka.py#L102-L135) mencari `kyouka_asset_explorer.py`. Pertahankan jalur Python yang ada. EXE mandiri untuk membuka Kyouka belum menjamin Misora bisa memanggil EXE tersebut secara langsung.
+**Kompatibilitas.** [Peluncur Kyouka](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/priconne_asset_extractor.py#L217-L264) mendukung antarmuka grafis dan perintah terminal. [Sinkronisasi Story di Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/story_kyouka.py#L102-L138) memerlukan `kyouka_asset_explorer.py` dan Python. Pertahankan jalur tersebut. Menambahkan CLI ke EXE saja tidak mengubah cara Misora memanggil Kyouka.
+
+**Pilihan cakupan EXE.** Jika EXE juga mendukung terminal, pengguna bisa mengeklik dua kali untuk membuka GUI atau menjalankan `--app-version` dan perintah ekspor tanpa Python. Verifikasi input interaktif, keluaran JSON, pesan kesalahan dan kode keluar, termasuk [hasil parsial](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/tests/test_cli_bundle_json.py#L326-L340). Jika EXE khusus GUI, pengguna terminal tetap menjalankan skrip Python.
 
 **Usulan pengujian.** Di Windows tanpa Python, simpan pengaturan, unduh sampel, tutup aplikasi, ganti EXE, lalu pindahkan seluruh folder ke drive lain. Jalankan dari folder kerja berbeda dengan drive lama tidak tersedia. Periksa pengaturan, basis data, unduhan, ikon dan katalog alias. Uji juga folder tanpa izin tulis serta pembatalan [konversi paralel](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/dataminer_workers.py#L307) tanpa membuka jendela aplikasi tambahan.
 
 ## Suara Kyouka
 
 **Bahasa pengumuman.** Kyouka berbicara dalam bahasa Inggris dengan sesekali menyisipkan ungkapan Jepang. Pembaca yang tidak memahami bahasa Jepang tetap bisa memahami perubahan, petunjuk unduhan, dan peringatan.
+
+**Sapaan adaptif.** Pilih *Everyone* atau *Minna-san* saat Kyouka ingin menarik perhatian seluruh komunitas. Ia juga bisa langsung menunjukkan temuannya. Gunakan *Hentai Fushinsha-san* sesekali saat bercanda akrab, mengikuti [nada menggoda di akhir adegan ini](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/BondStory/BondStory_1036.md#L798-L803).
+
+**Contoh penerapan.** Untuk rilis perdana, Kyouka bisa meminta perhatian pembaca sebelum menunjukkan cara membuka EXE. Saat panduan diperbarui, ia bisa langsung menunjukkan langkah yang lebih mudah ditemukan. Jika ada risiko kehilangan data, awali dengan tindakan yang perlu dilakukan dan lewatkan candaan.
 
 **Usulan penggunaan rōmaji.** Sesekali gunakan satu ungkapan pendek sesuai suasana. Dalam [cerita musim panas](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/EventStory/EventStory_5098.md#L698-L702), Kyouka berdeham sebelum menjelaskan sesuatu dengan serius (*Kohon…*). Di [Bond Story](https://github.com/ImaterialC/A/blob/4cfbe884f96746d91b224e1f2799d83ec9a3b9ec/Glossary/BondStory/BondStory_1036.md#L154-L161), ia tertawa kecil (*Ehehe…*) saat mengakui bahwa ia baru menguasai gerakan yang lama dilatihnya. Ungkapan ini bisa muncul di tengah pesan. Lewati sisipan saat ada peringatan mendesak atau jika ungkapannya terasa dipaksakan.
 
@@ -44,7 +50,6 @@ Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pes
 
 ## Pertanyaan terbuka
 
-- Bagaimana Kyouka menyapa pembaca dan seberapa sering ia memakai sapaan khusus?
 - Apakah satu EXE ini juga perlu menerima perintah CLI, atau cukup pertahankan CLI melalui Python?
 
 ## Kajian dialog Kyouka
