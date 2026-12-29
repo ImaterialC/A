@@ -6,6 +6,8 @@ Players should be able to read a Boss’s full mechanics or a Shadow’s actual 
 
 **Agreed translation priority.** Prefer `0_MasterDB` for `skill_data.description` and keep existing translations as fallback. Playable units and Shadows that read the same skill get the same English wording. This applies to base, skill+ and 6-star rows, as well as enemy skills in that column.
 
+**Agreed release rule.** Track missing comments and encounter overrides in a separate translation backlog. Monster Detail can ship with gaps if the dialog keeps the correct Japanese text readable alongside translated blocks. Losing a previously available translation or showing the wrong mechanics still blocks release.
+
 ## In scope
 
 - Boss comments, encounter overrides, prewritten enemy descriptions and numbered Boss skills.
@@ -46,7 +48,9 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 **Repair numbered headings narrowly.** Prefer explicit `【スキル{0}】` → `[Skill {0}]` full-description pairs in the translation corpus. If working only in Eris, derive candidates offline only on a missed skill description. Require matching JP and EN heading numbers, exact body identity on the JP side, one unique English template and intact placeholders, tags and line breaks. Reject disagreement. Preserve the game’s sort metadata, native slot expansion and support delimiter. No broad numeral replacement or pack schema change.
 
-**Keep the right mechanics on a miss.** Retain untranslated JP for that entry, preserve readable native layout and report the missing cell separately. Keep other translated blocks usable. Distinguish stored backslash-n from real LF, preserve intentional breaks and avoid converting either twice. Audit content gaps by unique source and affected ID. Do not use a translated base skill for a missing evolved one.
+**Keep the right mechanics on a miss.** Respect the game's selection even when the override is untranslated. An empty override stays empty. A null override allows the unit comment. Distinguish stored backslash-n from real LF, preserve intentional breaks and avoid converting either twice. Do not use a translated base skill for a missing evolved one.
+
+**Produce a separate comment backlog.** Group missing source text within each table and retain every affected `unit_id` or `enemy_id`. Keep the original text and escape sequences for translators. Report distinct texts and affected rows separately. For example, the 262 missing overrides contain 140 distinct texts. Reconcile the list on each compiler replay and distinguish offline misses from encounters observed on device.
 
 ### Native layout
 
@@ -67,7 +71,9 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 
 **Handle lifecycle and failure.** Resolve typed methods, exact fields and known ARM64 spans ≥16 bytes before enabling changes. Keep partially installed detours inert. Reject missing or ambiguous identities and unknown spans locally. Use managed calls with exception checks, rooted temporary lists and strings, weak ownership for long-lived UI references and write barriers for managed field writes. Release state at close, rebind, invalidation or module reset. Restore owned geometry and retire clones. If substitution has occurred, replay the retained native model once after callbacks unwind. No retry loop.
 
-**Expose a local marker setting.** Proposed key `modules.mod_skill_boss_layout.shadow_bullet_symbol` defaults to ►. Trim surrounding whitespace and reject markup, controls and multiline values. Measure custom symbols in the actual font. The [bundled fonts lack ►](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). Try a verified marker font for the requested glyph, then a supported • or ASCII `*` if needed. Verify body bullets separately and keep their source intact. Keep marker changes out of keys, body text and global ConstText. Follow existing runtime config and patcher preservation, reset and validation conventions. Re-evaluate on the next binding.
+**Expose a local marker setting.** Proposed key `modules.mod_skill_boss_layout.shadow_bullet_symbol` defaults to ►. Trim surrounding whitespace and reject markup, controls and multiline values. Measure custom symbols in the actual font. The [bundled fonts lack ►](./2026-12-29_Phase4C-Monster-and-Shadow-Evidence.md#prefab-and-font-constraints). Try a verified marker font for the requested glyph, then a supported • or ASCII `*` if needed. Verify body bullets separately and keep their source intact. Keep marker changes out of keys, body text and global ConstText.
+
+**Apply settings on game restart.** Extend the [native config reader and writer](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/runtime/src/core/config.cpp) and preserve unrelated settings. The [Android config store](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/data/RuntimeConfigStore.kt) currently defines only the story module. An editor field would need matching defaults, validation, reset and undo. Both routes use the same `config.json` value and [restart behavior](https://github.com/ImaterialC/Eris/blob/10d86af722663c1aa5c00c1478a0e700976f022c/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/screens/HomeScreen.kt#L129).
 
 ## Proposed design for names outside Monster Detail
 
@@ -81,6 +87,7 @@ MasterDB cell → eris-compile → master.json → Query.GetText → game cache
 | --- | --- | --- |
 | Shared skills | Yui 1002002, identical entries, missing, conflicting and invalid preferred entries, no valid translation | Prefer valid `0_MasterDB` wording on both surfaces. Preserve all 2,878 baseline hits, including the 428 fallback cases. Keep JP on unresolved misses. Other columns retain their priority. |
 | Monster Detail | Sagittarius, Wild Griffon, Dark Gargoyle, Goblin Guard, an override hit and a miss | Correct selection, skill numbers and order, preserved headings, no synthetic duplicates or lost lines. |
+| Monster Detail | Missing override 105790401, empty and null overrides, JP comment with translated skills | Show the selected text in full and keep the English skills. Reconcile missing cells with the backlog. Use a supplied translation fixture to exercise an override hit while the pinned corpus has none. |
 | Monster Detail | Yui base and 6-star, Mifuyu enhanced second skill, static 216501, zero and empty slots | Correct IDs and shared wording. One marker per dynamic skill, none on blank entries. |
 | Monster Detail | Long words, rich text, custom and unavailable glyphs, changed font, exact fit, one-line overflow, multiple tag rows | No mid-word breaks where a word fits, clipping or overlap. Thumb tracks drag. Last line reachable and still visible at rest. |
 | Monster Detail | Trial, close/reopen, fast rebind, warm cache, missing binding, bad span, module disabled | No stale marker or damage to HP, weakness, tags, native input or adjacent methods. Stock fallback works. |
@@ -90,5 +97,4 @@ For implementation, compare compiler output against the pinned replay, verify th
 
 ## Open questions
 
-- Should missing comment translations be tracked separately or block the first Monster Detail release?
 - Should marker customization be available in the Android editor at launch or through runtime config first?
