@@ -5,6 +5,7 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 ## Ruang lingkup
 
 - Terbitkan satu EXE Windows mandiri seperti Misora untuk setiap kenaikan versi mulai dari `1.1.0`.
+- Simpan seluruh data Kyouka secara portabel di folder `KyoukaData` di samping EXE.
 - Umumkan rilis melalui Discord dengan secret `KYOUKA_DISCORD_WEBHOOK` yang sudah disiapkan pemilik.
 - Pelajari contoh Misora dan Kokkoro di PriconneRe-TL. Gunakan lore dan dialog Kyouka di `A/Glossary` untuk menentukan cara menyapa, pilihan kata, dan variasi nada.
 
@@ -20,11 +21,15 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 **Satu EXE seperti [Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/tools/release/build_exe.py#L14-L15).** Pengguna bisa mengunduh dan membuka Kyouka tanpa mengekstrak ZIP atau memasang Python. Saat memperbarui, pengguna cukup mengganti EXE. Alat konversi eksternal yang opsional tetap perlu dibedakan dari kebutuhan untuk membuka aplikasi.
 
-**Usulan penyimpanan.** Pisahkan ikon dan katalog bawaan dari data yang ditulis aplikasi. Seperti [Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/boot_guard.py#L17-L22), simpan pengaturan, cache, dan basis data di `%LOCALAPPDATA%\Kyouka` agar tetap tersedia saat EXE dipindah atau diganti. Alternatif portabel memakai subfolder `KyoukaData` di samping EXE dan membutuhkan izin tulis di sana. Unduhan dan ekspor tetap mengikuti folder keluaran pilihan pengguna. Hindari penulisan data ke folder ekstraksi sementara.
+**Penyimpanan sepenuhnya portabel.** Saat pertama dibuka, EXE membuat `KyoukaData` di sampingnya. Pengaturan, cache, basis data, log, unduhan, dan ekspor bawaan berada di dalamnya. Pengguna dapat mengganti EXE tanpa menimpa data atau memindahkan keduanya bersama ke drive lain. Kyouka tidak menyimpan data permanen di AppData, folder kerja terminal, atau folder ekstraksi sementara.
+
+**Contoh perpindahan.** Saat pengguna memindahkan folder aplikasi dari `D:\Kyouka` ke `E:\Kyouka`, EXE membaca `E:\Kyouka\KyoukaData`. Jalur yang menunjuk ke dalam folder data perlu tetap relatif setelah pengguna menyimpan pengaturan. [GUI saat ini](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/gui.py#L5265-L5313) mengubah jalur keluaran menjadi absolut sebelum menyimpannya.
+
+**Usulan penanganan kegagalan.** Jika folder tidak bisa ditulisi, tampilkan lokasi bermasalah dan minta pengguna memindahkan EXE beserta folder data ke lokasi yang bisa ditulisi. Khusus EXE, hindari mengambil konfigurasi lama dari [folder kerja saat peluncuran](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/config.py#L459-L471) secara otomatis. Pertahankan perilaku versi Python dan berkas lama pengguna.
 
 **Kompatibilitas.** [Sinkronisasi Story di Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/story_kyouka.py#L102-L135) mencari `kyouka_asset_explorer.py`. Pertahankan jalur Python yang ada. EXE mandiri untuk membuka Kyouka belum menjamin Misora bisa memanggil EXE tersebut secara langsung.
 
-**Usulan pengujian.** Di Windows tanpa Python, buka dua kali dari folder kerja berbeda. Pastikan pengaturan, basis data dan hasil unduhan tetap ada setelah pembaruan. Periksa ikon dan katalog alias, lalu jalankan dan batalkan konversi paralel tanpa membuka jendela aplikasi tambahan. [Lokasi data](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/config.py#L96) dan [proses pekerja](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/dataminer_workers.py#L307) perlu diperiksa dalam bentuk EXE.
+**Usulan pengujian.** Di Windows tanpa Python, simpan pengaturan, unduh sampel, tutup aplikasi, ganti EXE, lalu pindahkan seluruh folder ke drive lain. Jalankan dari folder kerja berbeda dengan drive lama tidak tersedia. Periksa pengaturan, basis data, unduhan, ikon dan katalog alias. Uji juga folder tanpa izin tulis serta pembatalan [konversi paralel](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/dataminer_workers.py#L307) tanpa membuka jendela aplikasi tambahan.
 
 ## Suara Kyouka
 
@@ -34,8 +39,8 @@ Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pes
 
 ## Pertanyaan terbuka
 
-- Di mana EXE menyimpan pengaturan, cache, dan basis data secara permanen?
-- Bahasa dan sapaan apa yang cocok untuk pembaca Discord Kyouka?
+- Bahasa apa yang digunakan untuk pengumuman Discord?
+- Bagaimana Kyouka menyapa pembaca dan seberapa sering ia memakai sapaan khusus?
 - Apakah satu EXE ini juga perlu menerima perintah CLI, atau cukup pertahankan CLI melalui Python?
 
 ## Kajian dialog Kyouka
