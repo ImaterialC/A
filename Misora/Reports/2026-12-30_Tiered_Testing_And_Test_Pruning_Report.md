@@ -15,14 +15,19 @@ Replaced Misora's unconditional 50-suite headless CI list and 86 unmaintained No
   - **Tier 2 (`608` tests, 37 suites — Tier 1 + subsystems/CLI/UI mixins):** Story CLI/workflow, Glossary v4, Subtitles, LipSyncOthers, Bundle Integrity/Inspection, offline MTL/ATLAS/MeCab, Ruler/Snapshot/Presets, UI mixins, CI/runner files.
   - **Tier 3 (Manual / Hardware QA):** Windows 125% DPI, ATLAS 32-bit, local MeCab dict, live game client (`docs/project/MANUAL_QA.md`).
 
-## Verification Performed
+## Verification Performed (Clean Worktree off `43858b19`)
 
-- Quick syntax, hygiene, smoke, classification, `build_suite`, `--tier 0`, and `test_architecture_guard` check (`python -B -W error::SyntaxWarning`): **Passed**.
-  - `PROJECT_STATE.md` (`14,057 <= 15,360` bytes), `AGENTS.md` (`6,086 <= 6,144` bytes).
-  - `misora_config.default.json` valid JSON + `import assets; import assets.icon` OK.
-  - 39 `.py` files in `tests/` compile cleanly; `Tier0=0`, `Tier1=173` (14 suites), `Tier2=608` (37 suites), `all=608` (0 import errors).
-  - `tests.run_tier --tier 0 -v` exited `0`; `tests.test_architecture_guard` ran `4/4 OK` (`0.447s`).
-- **Unverified:** Full execution of Tier 1 (`173` tests), Tier 2 (`608` tests), `tools/generate_symbol_index.py --check`, and GitHub Actions Ubuntu/Windows CI runs (left per quota-efficiency hard-stop rule).
+- **Step A & B (Compile, Hygiene & Smoke):** **PASS** — `205` Python files compiled cleanly (`utf-8-sig`, in-memory), `PROJECT_STATE.md` (`14,057 <= 15,360` bytes), `AGENTS.md` (`6,086 <= 6,144` bytes), `misora_config.default.json` valid JSON object, `import assets; import assets.icon` OK, `0` `.pyc` files before & after run.
+- **Step C (N-4 Symbol Index Parity):** `CHECK PASS: docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- **Tier 0 (`python -B -W error::SyntaxWarning -m tests.run_tier --tier 0`):** exited `0` (skipped unit tests cleanly).
+- **Tier 1 (`python -B -W error::SyntaxWarning -m tests.run_tier --tier 1`):** `Ran 173 tests in 2.437s — OK` (`0` fail, `0` error, `0` skip).
+- **Tier 2 (`608` total tests, verified across two clean slices in the isolated worktree):**
+  - 36 suites (`TIER1 + TIER2` minus `tests.test_story_workflow_headless_contract`): `Ran 551 tests in 24.258s — OK (skipped=6)`.
+  - `tests.test_story_workflow_headless_contract` tests `1–56`: `56/56 ok`.
+  - `tests.test_story_workflow_headless_contract.StoryWorkflowLifecycleAndRoutesTests.test_lipsync_movie_cli_lifecycles_infer_family_and_preserve_data`: `Ran 1 test in 28.848s — OK`.
+  - **Combined Tier 2 total:** **608/608 (`602 PASS`, `6 SKIP`, `0 FAIL`, `0 ERROR`)**.
+- **Commit & Push:** Pushed directly to `origin/main` as commit `2e630a57` (`112 files changed, 426 insertions(+), 38,801 deletions(-)`). Temporary worktree and branch `chore/tiered-tests-and-pruning` were removed cleanly.
+- **Note on unrelated dirty working tree in `D:\Misora-Editor`:** Separate uncommitted edits in `core/story_apply.py`, `core/story_dashboard.py`, `core/story_dispatch.py`, `core/story_launcher.py`, `core/story_reset.py`, `core/story_web.py`, `core/story_worker.py`, `core/story_workflow.py`, `ui/dialogs/options_tabs/paths_tab.py`, and untracked `core/story_qc.py` caused 6 failures + 3 errors in the 2 Story CLI test files when tested directly in `D:\Misora-Editor`; those files were **left completely untouched** and were **not** committed.
 
 ## [HANDOFF: READY FOR TESTING & CHORES]
 
