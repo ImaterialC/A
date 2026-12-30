@@ -1,0 +1,18 @@
+# Gate A, first launch after repatch
+[2026-12-30 09:34:46] [INFO] [Boot] Storage initialized via 'jni-static-fields' at '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris'.
+[2026-12-30 09:34:48] [INFO] [Boot] Detected libil2cpp.so @ 0x7ac60cc6c9a1.
+[2026-12-30 09:34:49] [INFO] [Boot] Hook_il2cpp_init(IL2CPP Root Domain)
+[2026-12-30 09:34:51] [INFO] [Story] Verified 2367 Android bundles
+[2026-12-30 09:34:51] [INFO] [Boot] Runtime ready (backend=Dobby, hooks=65, path=il2cpp_init).
+
+# Gate B, cold launch with empty monster_detail.trace and debug logging
+[2026-12-30 09:35:43] [INFO] [Boot] Storage initialized via 'jni-static-fields' at '/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris'.
+[2026-12-30 09:35:44] [INFO] [Boot] Detected libil2cpp.so @ 0x7ac60896e9a1.
+[2026-12-30 09:35:44] [INFO] [Boot] Hook_il2cpp_init(IL2CPP Root Domain)
+[2026-12-30 09:35:44] [INFO] [330] instance System.Collections.Generic.List<System.String> PartsDialogMonsterDetail.createDetailStringList(JJJBDCNAJBB.FCHMBNEFNCJ,MNMMJNDCBKG.HMFABHEGAPI) 0x4000274e19d4 offset0 resolved only
+[2026-12-30 09:35:44] [INFO] [330] instance System.Collections.Generic.List<System.String> PartsDialogMonsterDetail.createShadowSkillDescription(MNMMJNDCBKG.HMFABHEGAPI,System.Int32) 0x4000274e2f24 offset0 resolved only
+[2026-12-30 09:35:44] [INFO] [330] instance System.Collections.Generic.List<System.String> PartsDialogMonsterDetail.noColorStringToLineStringList(System.String,System.Boolean) 0x4000274e351c offset0 resolved only
+[2026-12-30 09:35:44] [INFO] [330] instance System.Void PartsMonsterDetailTextController.Initialize(System.Collections.Generic.List<System.String>,System.Int32,System.Int32,Elements.PartsEnemyTag.TagUnitInfo) 0x4000275b712c offset0 resolved only
+[2026-12-30 09:35:44] [INFO] [330] instance System.Void PartsMonsterDetailTextPlate.SetText(System.String) 0x4000275b79f0 offset0 resolved only
+[2026-12-30 09:35:44] [WARN] [Monster] createDetailStringList missing or unsafe span=0. Probe disabled.
+[2026-12-30 09:35:45] [INFO] [Boot] Runtime ready (backend=Dobby, hooks=65, path=il2cpp_init).
