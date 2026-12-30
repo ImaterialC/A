@@ -1,0 +1,2 @@
+12-30 17:56:11.373  6095  6095 I ErisApplication: liberis.so loaded (primary=/storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris)
+# Crash buffer lines: 0

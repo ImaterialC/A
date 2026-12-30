@@ -1,0 +1,142 @@
+# Trace on, filtered probe output
+[2026-12-30 17:52:24] [DEBUG] [Monster] JP 330 probe enabled (mode=wildcard, maxUnits=16, maxOpens=32). Glyphs 1=yes 0=no -1=unknown.
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 enemy=750001201 listMatch=1 shadowArg=0 blocks=1 rows=43 truncated=0
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 block=0 shadow=0 indent=0 len=655 lf=21 prefix=005B hash=5da720ed lines=43 first=0
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=0 before label=0x7caab8da2640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=0 after label=0x7caab8da2640 len=22 hash=fd58ec1e size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=1 before label=0x7caab343b640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=1 after label=0x7caab343b640 len=23 hash=d141e2fa size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=2 before label=0x7caab2200640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=2 after label=0x7caab2200640 len=22 hash=0fd90aab size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=3 before label=0x7caab220e640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=3 after label=0x7caab220e640 len=22 hash=131f7451 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=4 before label=0x7caab1dcf640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=4 after label=0x7caab1dcf640 len=22 hash=9a34eb52 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=5 before label=0x7caab18b6640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=5 after label=0x7caab18b6640 len=22 hash=13c795c4 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=6 before label=0x7caab190b640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=6 after label=0x7caab190b640 len=23 hash=9cef083b size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=unknown
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=8 before label=0x7caab1427640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=8 after label=0x7caab1427640 len=16 hash=d8cc8bc1 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=9 before label=0x7caab1490640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=9 after label=0x7caab1490640 len=22 hash=5ac6306f size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=10 before label=0x7caab157c640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=10 after label=0x7caab157c640 len=21 hash=4b8dd610 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=unknown
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=12 before label=0x7caab15b8640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=12 after label=0x7caab15b8640 len=13 hash=77438fc6 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=13 before label=0x7caab168c640 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 row=13 after label=0x7caab168c640 len=22 hash=ccd6c6e9 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:54:29] [DEBUG] [Monster] unit=313802 open=1 plateSizes=43 lastPitch=24
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 enemy=720007001 listMatch=1 shadowArg=0 blocks=1 rows=18 truncated=0
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 block=0 shadow=0 indent=0 len=349 lf=4 prefix=005B hash=4b2aadbf lines=18 first=0
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=0 before label=0x7ca9863b2960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=0 after label=0x7ca9863b2960 len=22 hash=4799c0e8 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=1 before label=0x7ca9863d3960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=1 after label=0x7ca9863d3960 len=22 hash=fd09ce25 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=2 before label=0x7ca9863d8960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=2 after label=0x7ca9863d8960 len=23 hash=07e36b27 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=3 before label=0x7ca9863db960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=3 after label=0x7ca9863db960 len=22 hash=72a2946d size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=4 before label=0x7ca9863df960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=4 after label=0x7ca9863df960 len=22 hash=7fc27211 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=5 before label=0x7ca9863e3960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=5 after label=0x7ca9863e3960 len=12 hash=21206449 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=unknown
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=7 before label=0x7ca9863e8960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=7 after label=0x7ca9863e8960 len=22 hash=ea38f811 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=8 before label=0x7ca9863ed960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=8 after label=0x7ca9863ed960 len=22 hash=8c6c52da size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=9 before label=0x7ca9863f0960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=9 after label=0x7ca9863f0960 len=22 hash=ffe6a671 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=10 before label=0x7ca9863f5960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=10 after label=0x7ca9863f5960 len=17 hash=ff18deb9 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=11 before label=0x7ca9863fa960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=11 after label=0x7ca9863fa960 len=23 hash=3e82d97e size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=12 before label=0x7ca9863fd960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=12 after label=0x7ca9863fd960 len=22 hash=cb8ed023 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=13 before label=0x7ca986400960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 row=13 after label=0x7ca986400960 len=15 hash=6e010bdf size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:46] [DEBUG] [Monster] unit=302200 open=1 plateSizes=18 lastPitch=24
+[2026-12-30 17:55:49] [DEBUG] [Monster] db table=skill_data id=1020001 col=46 return=translated len=109 lf=0 hash=3abfe99a
+[2026-12-30 17:55:49] [DEBUG] [Monster] db table=skill_data id=1020002 col=46 return=translated len=55 lf=0 hash=34b1a40e
+[2026-12-30 17:55:49] [DEBUG] [Monster] db table=skill_data id=1020003 col=46 return=translated len=264 lf=0 hash=6a2d497a
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 enemy=720007004 listMatch=1 shadowArg=102001 blocks=4 rows=24 truncated=0
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 block=0 shadow=0 indent=0 len=58 lf=0 prefix=other hash=4dc9f10b lines=3 first=0
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 block=1 shadow=1 indent=1 len=110 lf=0 prefix=30FB hash=207711ff lines=5 first=4
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 block=2 shadow=1 indent=1 len=56 lf=0 prefix=30FB hash=d6dceaa3 lines=3 first=9
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 block=3 shadow=1 indent=1 len=265 lf=0 prefix=30FB hash=e5e98c65 lines=12 first=12
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 db table=skill_data id=1020003 col=46 return=translated len=264 lf=0 hash=6a2d497a
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 db table=skill_data id=1020002 col=46 return=translated len=55 lf=0 hash=34b1a40e
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 db table=skill_data id=1020001 col=46 return=translated len=109 lf=0 hash=3abfe99a
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=0 before label=0x7ca9863b2960 len=22 hash=4799c0e8 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=0 after label=0x7ca9863b2960 len=22 hash=7229013d size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=1 before label=0x7ca9863d3960 len=22 hash=fd09ce25 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=1 after label=0x7ca9863d3960 len=22 hash=825beea9 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=2 before label=0x7ca9863d8960 len=23 hash=07e36b27 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=2 after label=0x7ca9863d8960 len=14 hash=664ff0bf size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=unknown
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=4 before label=0x7ca9863df960 len=22 hash=7fc27211 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=4 after label=0x7ca9863df960 len=23 hash=70bbb133 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=5 before label=0x7ca9863e3960 len=12 hash=21206449 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=5 after label=0x7ca9863e3960 len=23 hash=4f211f76 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=6 before label=0x7ca9863e6960 len=0 hash=811c9dc5 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=6 after label=0x7ca9863e6960 len=23 hash=8f69f770 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=7 before label=0x7ca9863e8960 len=22 hash=ea38f811 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=7 after label=0x7ca9863e8960 len=23 hash=fc3ec67b size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=8 before label=0x7ca9863ed960 len=22 hash=8c6c52da size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=8 after label=0x7ca9863ed960 len=22 hash=bade5431 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=9 before label=0x7ca9863f0960 len=22 hash=ffe6a671 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=9 after label=0x7ca9863f0960 len=23 hash=70bbb133 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=10 before label=0x7ca9863f5960 len=17 hash=ff18deb9 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=10 after label=0x7ca9863f5960 len=23 hash=4f211f76 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=11 before label=0x7ca9863fa960 len=23 hash=3e82d97e size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=11 after label=0x7ca9863fa960 len=12 hash=945f4380 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=12 before label=0x7ca9863fd960 len=22 hash=cb8ed023 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=12 after label=0x7ca9863fd960 len=22 hash=3d4667e4 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=13 before label=0x7ca986400960 len=15 hash=6e010bdf size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 row=13 after label=0x7ca986400960 len=23 hash=899cdb69 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:49] [DEBUG] [Monster] unit=602001 open=1 plateSizes=24 lastPitch=24
+[2026-12-30 17:55:55] [DEBUG] [Monster] db table=skill_data id=1007001 col=46 return=translated len=93 lf=0 hash=6312a305
+[2026-12-30 17:55:55] [DEBUG] [Monster] db table=skill_data id=1007002 col=46 return=translated len=122 lf=0 hash=900c541b
+[2026-12-30 17:55:55] [DEBUG] [Monster] db table=skill_data id=1007003 col=46 return=translated len=35 lf=0 hash=640c24c3
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 enemy=720007003 listMatch=1 shadowArg=100701 blocks=4 rows=17 truncated=0
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 block=0 shadow=0 indent=0 len=60 lf=0 prefix=other hash=7fd5d459 lines=3 first=0
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 block=1 shadow=1 indent=1 len=94 lf=0 prefix=30FB hash=b3cd28f8 lines=5 first=4
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 block=2 shadow=1 indent=1 len=123 lf=0 prefix=30FB hash=cd27d158 lines=6 first=9
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 block=3 shadow=1 indent=1 len=36 lf=0 prefix=30FB hash=849452c2 lines=2 first=15
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 db table=skill_data id=1007003 col=46 return=translated len=35 lf=0 hash=640c24c3
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 db table=skill_data id=1007002 col=46 return=translated len=122 lf=0 hash=900c541b
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 db table=skill_data id=1007001 col=46 return=translated len=93 lf=0 hash=6312a305
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=0 before label=0x7ca9863b2960 len=22 hash=7229013d size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=0 after label=0x7ca9863b2960 len=22 hash=7229013d size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=1 before label=0x7ca9863d3960 len=22 hash=825beea9 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=1 after label=0x7ca9863d3960 len=22 hash=825beea9 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=2 before label=0x7ca9863d8960 len=14 hash=664ff0bf size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=2 after label=0x7ca9863d8960 len=16 hash=9175f3ed size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=unknown
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=4 before label=0x7ca9863df960 len=23 hash=70bbb133 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=4 after label=0x7ca9863df960 len=22 hash=1d6bfd05 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=5 before label=0x7ca9863e3960 len=23 hash=4f211f76 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=5 after label=0x7ca9863e3960 len=23 hash=4f211f76 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=6 before label=0x7ca9863e6960 len=23 hash=8f69f770 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=6 after label=0x7ca9863e6960 len=23 hash=20b37665 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=7 before label=0x7ca9863e8960 len=23 hash=fc3ec67b size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=7 after label=0x7ca9863e8960 len=23 hash=082dd83a size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=8 before label=0x7ca9863ed960 len=22 hash=bade5431 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=8 after label=0x7ca9863ed960 len=7 hash=01a25920 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=9 before label=0x7ca9863f0960 len=23 hash=70bbb133 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=9 after label=0x7ca9863f0960 len=22 hash=8bf98844 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=10 before label=0x7ca9863f5960 len=23 hash=4f211f76 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=10 after label=0x7ca9863f5960 len=23 hash=afec3c93 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=11 before label=0x7ca9863fa960 len=12 hash=945f4380 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=11 after label=0x7ca9863fa960 len=24 hash=6c4a8baf size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=12 before label=0x7ca9863fd960 len=22 hash=3d4667e4 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=12 after label=0x7ca9863fd960 len=23 hash=3a8a7e75 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=13 before label=0x7ca986400960 len=23 hash=899cdb69 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 row=13 after label=0x7ca986400960 len=23 hash=d4e5f643 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7cad7101df60 A=1 U25BA=1
+[2026-12-30 17:55:55] [DEBUG] [Monster] unit=600701 open=1 plateSizes=17 lastPitch=24
+# Trace-off relaunch
+[2026-12-30 17:56:12] [INFO] [DB] Loaded 1744 MasterDB table hash mappings.
+# Trace-off hook or probe matches: 0
