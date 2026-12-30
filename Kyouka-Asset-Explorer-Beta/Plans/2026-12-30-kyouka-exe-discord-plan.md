@@ -58,9 +58,55 @@ Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pes
 
 **Usulan variasi otomatis.** Siapkan beberapa cara bercerita untuk setiap situasi tanpa memerlukan layanan AI tambahan. Hindari pola yang baru dipakai, simpan teks terpilih per versi untuk percobaan ulang, dan sediakan pratinjau tanpa menghubungi Discord.
 
-## Pertanyaan terbuka
+## Tahapan implementasi yang diusulkan
 
-- Apakah perlu menguraikan urutan implementasi dan cara memeriksa tiap tahap sebelum meninjau rencana akhir?
+**Urutan kerja.** Kerjakan tahap 1–4 di cabang fitur dalam satu PR untuk 1.1.0. Tahap 3 bisa berjalan bersamaan dengan tahap 2 setelah format versi disepakati. Tahap 5 menguji gabungannya. Tahap 6 menerbitkan hasil untuk commit yang benar-benar masuk ke `main`. Dengan begitu, penggabungan pertama di seri 1.1.x sudah memiliki seluruh alur rilis. Ikuti pembagian tugas proyek. Setelah menulis kode, pelaksana menyerahkan laporan untuk pengujian dan pekerjaan lanjutan. Tim pengujian memeriksa bukti tiap tahap sebelum promosi.
+
+### 1. Buktikan satu EXE bisa melayani dua cara pakai
+
+Periksa ulang `main`, tag dan PR aktif. Pisahkan pekerjaan dari 14 berkas lokal yang sudah berubah di `chore/kyouka-release-name` saat pemeriksaan. Pastikan perubahan nama peluncur yang hendak disertakan memang tersedia di basis PR. Jangan menyertakan perubahan lokal tanpa meninjaunya.
+
+Gunakan `kyouka_asset_explorer.py` sebagai titik masuk bersama. Uji pengemasan satu berkas di Windows dengan Python 3.12, PyInstaller dan versi dependensi build yang tercatat. Panggil `multiprocessing.freeze_support()` sebelum memuat GUI atau memproses argumen agar proses konversi yang memakai `spawn` bisa dimulai secara terpisah.
+
+**Bukti lulus.** Jalankan pemeriksaan terminal di bagian Bentuk unduhan pada Windows tanpa Python terpasang, termasuk input melalui pipa, `--app-version`, `--cli`, ekspor JSON dan argumen tidak valid. Uji klik ganda, `--gui` dan pembatalan konversi paralel. Jika terminal kehilangan keluaran, kode keluar, atau kendali atas proses, perbaiki cara peluncuran sebelum menetapkan konfigurasi build.
+
+### 2. Pisahkan aset bawaan dan data portabel
+
+Gunakan lokasi EXE untuk menentukan `KyoukaData` dan lokasi paket untuk membaca ikon, gambar, `config/aliases.json` serta `config/event_aliases.json`. Telusuri pemakaian `APP_ROOT`, `runtime_state_path` dan jalur bawaan di pengaturan, GUI, CLI, cache, basis data, riwayat kegagalan serta ekspor. Pertahankan tujuan yang pengguna berikan secara eksplisit.
+
+Batasi pencarian otomatis data lama pada EXE. Uji dengan `master.db` dan konfigurasi pengecoh di folder kerja, terutama untuk sumber basis data lama yang diperiksa [CLI](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/cli.py#L1067-L1075) dan [GUI](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/gui.py#L3412-L3419). Pertahankan migrasi lama pada jalur Python.
+
+**Bukti lulus.** Bandingkan isi folder sebelum dan sesudah penggantian EXE serta perpindahan drive. Pastikan GUI dan CLI membaca data yang sama, dapat melanjutkan pekerjaan yang gagal, serta tidak mengubah berkas pengecoh. Uji lokasi dengan spasi dan karakter Jepang, folder tanpa izin tulis, dan konverter opsional yang tidak terpasang. Periksa bahwa pembatalan atau kegagalan konversi tetap menyisakan unduhan asli.
+
+### 3. Susun fakta dan pratinjau suara Kyouka
+
+Ambil versi dari `src/__init__.py` pada commit sasaran. Baca bagian opsional `Release notes` dari PR terkait, lalu gunakan perubahan sejak versi sebelumnya jika perlu. Untuk 1.1.0, gunakan perubahan PR peralihan agar tag lama tidak menarik seluruh riwayat proyek. Simpan fakta, tingkat urgensi, tautan rilis dan unduhan, serta sumber setiap klaim untuk ditinjau bersama pratinjau.
+
+Susun inventaris dialog Inggris orisinal menurut situasi dalam kajian. Variasikan urutan fakta, penjelasan, reaksi, sapaan dan penutup. Bandingkan dengan tiga pengumuman terakhir dan hindari pembuka atau pola yang sama berurutan. Simpan pilihan bersama versi agar pengiriman ulang memakai teks yang sama. Riwayat harus bertahan saat pelaksana GitHub Actions berganti.
+
+**Bukti lulus.** Tinjau pratinjau 1.1.0, tiga pembaruan panduan beruntun, rilis campuran seperti #208, perbaikan kecil, catatan kosong, judul ambigu, serta peringatan mendesak di hari ulang tahun. Setiap klaim harus bisa dilacak. Awali pesan mendesak dengan peringatan dan hilangkan humor. Periksa pula tautan, batas panjang, karakter khusus, pencegahan ping dan hasil identik saat mengulang versi yang sama.
+
+### 4. Hubungkan pemeriksaan, penerbitan, dan Discord
+
+Tambahkan pekerjaan rilis setelah kedua pemeriksaan dalam [Python quality checks](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/.github/workflows/quality.yml) berhasil. Pada PR, bangun EXE dan pratinjau tanpa akses webhook atau izin terbit. Pada push ke `main`, gunakan SHA pemicu yang sama untuk memeriksa kenaikan versi, membangun dan menguji ulang EXE, serta menyiapkan tag `vX.Y.Z`.
+
+**Urutan publikasi.** Cantumkan SHA-256 EXE di catatan rilis. Siapkan rilis draf, unggah EXE, periksa berkas lalu terbitkan. Unduh kembali aset terbit dan cocokkan ukuran serta SHA-256 sebelum mengumumkannya di Discord. Batasi izin menulis rilis pada pekerjaan penerbitan dan akses `KYOUKA_DISCORD_WEBHOOK` pada langkah pengiriman. Jangan simpan nilai secret di EXE, pratinjau, atau log.
+
+**Pemulihan.** Kunci proses per versi. Simpan SHA commit, SHA-256 EXE, pratinjau tetap dan status pengiriman di metadata rilis yang dapat dibaca kembali, lalu catat ID pesan saat terkonfirmasi. Gunakan kembali aset yang sudah terverifikasi saat mengulang. Jika tag mengarah ke SHA lain atau isi aset berbeda dari catatan, hentikan alur tanpa menimpa apa pun. Uji dua kenaikan berdekatan agar keduanya terbit dan versi lama tidak mengambil alih penanda rilis terbaru.
+
+**Jika Discord gagal.** Minta konfirmasi pengiriman beserta ID pesan. Bila webhook tidak tersedia atau kiriman ditolak, tandai pengumuman tertunda dan pertahankan EXE. Bila koneksi terputus setelah permintaan terkirim, periksa kanal sebelum mengulang karena pesan mungkin sudah masuk. Lewati pengiriman yang sudah dikonfirmasi. Uji alur ini dengan respons tiruan.
+
+### 5. Siapkan PR peralihan dan periksa hasilnya
+
+Terapkan pengecualian resmi 1.1.0 sekali, lalu tegakkan kenaikan satu patch per PR. Selaraskan berkas dan tes versi di bagian Peralihan ke 1.1.0. Dokumentasikan cara mengunduh, menjalankan CLI, memindahkan data, mengganti EXE dan memulihkan pengumuman tertunda di dokumen pemiliknya. Tinjau kembali `main` sebelum promosi agar versi tidak bertabrakan.
+
+**Bukti lulus.** Pelaksana pengujian menjalankan tes terarah untuk konfigurasi, migrasi, proses paralel, CLI, versi dan otomasi rilis. Lanjutkan dengan kompilasi, impor, seluruh rangkaian `unittest`, pengujian EXE Windows, dan simulasi tanpa webhook. Pastikan kegagalan CI, versi tetap atau turun, benturan tag, serta aset rusak menghentikan langkah yang sesuai. Lampirkan hasil, SHA, dan pratinjau pada PR. Tunggu CI pada commit terakhir PR sebelum penggabungan.
+
+### 6. Verifikasi rilis perdana dan pengulangan
+
+Sesudah penggabungan yang diizinkan, cocokkan SHA `main`, hasil CI, tag `v1.1.0`, versi EXE, dan pesan Discord. Catat URL rilis, SHA-256, ID pesan, dan hasil pemeriksaan unduhan. Jalankan kembali alur dengan versi yang sama untuk membuktikan rilis dan pengumuman yang sudah terkonfirmasi dilewati. Simulasikan pembaruan khusus dokumentasi 1.1.1 tanpa menerbitkan versi fiktif.
+
+**Kriteria selesai.** Pengguna memperoleh satu EXE 1.1.0 yang berfungsi dalam kedua mode dan tetap membaca datanya setelah dipindahkan. Satu pengumuman terkonfirmasi mengarah ke berkas yang diperiksa. Laporkan terpisah jika rilis tersedia tetapi Discord masih tertunda. Selama tahapan ini belum dijalankan, cakupan di atas merupakan rencana pengujian.
 
 ## Kajian dialog Kyouka
 
