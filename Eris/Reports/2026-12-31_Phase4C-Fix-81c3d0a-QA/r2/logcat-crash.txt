@@ -1,0 +1,1 @@
+adb -s 127.0.0.1:16384 logcat -b crash -d returned zero lines after QA (buffer cleared at start).
