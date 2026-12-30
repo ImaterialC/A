@@ -29,23 +29,41 @@ At the pinned baseline, [ErisPatchPipeline](https://github.com/ImaterialC/Eris/b
 
 **Proposed completion check.** For fresh defaults, verify the compatible runtime actually installed in the game, full core with Android story bundles, textures, and active story and texture settings. Preserve deliberate opt-outs on update. The [pack build](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/.github/workflows/pack-ci.yml#L311-L322) can produce a lean core. The current [readiness check](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/ErisAppViewModel.kt#L568-L591) alone cannot confirm complete English setup.
 
-## Proposed update behavior
+## How Install / Update All chooses an update
+
+**Decision · Automatically maintain the installed track.** Read the installed game’s signing certificate before downloading. Use the matching path for game and runtime updates, including a new bridge or runtime at the same JP version. Never change tracks because a download failed. Recheck identity before installation and keep translation updates independent.
 
 [Android update rules](https://developer.android.com/google/play/app-updates) require the same package, a compatible signing certificate and a version code at least as high as the installed one. The two tracks use independent keys. Replacing one with the other requires uninstalling the game, which erases local app data.
 
 The current [signature check](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/installer/SignaturePreflightCheck.kt#L11-L29) only compares the installed signer with the active local key. Identify the installed certificate before starting downloads or calling [KeystoreManager.material](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/crypto/KeystoreManager.kt#L61-L76), which can generate a new key.
 
-| Installed game | Proposed action from Install / Update All |
+| Installed game | Action from Install / Update All |
 | --- | --- |
 | Track A signed with the matching local key | Patch and sign locally again. Offer an encrypted key backup. |
 | Track B signed with the pinned release key | Fetch the verified Track B update and install unchanged. If unavailable, keep the current game and offer compatible pack updates only. |
 | Original JP release | Explain why an in-place patch is unavailable and how to protect account access before any manual reinstall. |
 | Missing local key or unrecognized signer | Stop game replacement. Offer restoration of a matching personal key where applicable. Never request the Track B private key or automatically uninstall. |
 
+**Proposed release identity.** Compare the JP version code and a monotonic Eris build revision for that version. A new runtime or bridge can require an update even if the game version is unchanged. Reject downgrades and conflicting hashes for the same revision. Test two successive releases on each track, a same-version rebuild, an unavailable Track B release, and a missing personal key. Check that local game data survives compatible updates and that wrong-key attempts stop before installation.
+
+## Track B distribution
+
+**Proposed publication channel.** Use a separate GitHub Releases repository for the game. Keep the primary Eris APK and existing pack feeds unchanged. Upload versioned files first, verify them, then publish a small release manifest for Eris. Include JP package and version, build revision, XAPK size and SHA-256, signer fingerprint, runtime and bridge identities, and storage mode. Check the signer against a trusted value shipped with Eris. Never trust a replacement key supplied by the download itself.
+
+**Rights and availability.** [Cygames’ terms, article 12](https://priconne-redive.jp/terms/) restrict modification, translation, transmission and external tools, and provide for account restrictions. Both tracks raise terms concerns. Track B also redistributes the game. No redistribution permission has been established. Review rights before public distribution. Separate hosting helps keep the app feed independent but grants no rights. [GitHub’s acceptable use rules](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) and [DMCA process](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy) apply to GitHub hosting.
+
+| Destination | Effect on players and maintainers |
+| --- | --- |
+| Dedicated GitHub Releases repository | Reuse release tooling. Keep game builds out of the app storefront. Each [release asset](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) must be under 2 GiB. |
+| Separate external host | Keep the same manifest contract. The operator manages access, bandwidth, availability and removals. |
+| Restricted pilot | Test with authorized participants only. [Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) require sign-in and read access and expire. A public update feed would still be needed for general use. |
+
+**Proposed announcements.** Show availability in Eris to Track B users. Keep the [existing Discord announcer](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/scripts/ci/announce_release.py#L15-L57) for app and pack releases only. Allow independent withdrawal of Track B downloads without disturbing Track A or translations. Removed builds must not be restored by the next scheduled run.
+
 ## Open questions
 
-1. Should Eris automatically select the matching game update for both tracks, or should Track B players obtain each new XAPK themselves?
-2. Where should Track B publish, and how should announcements handle redistribution risk and distinguish the two downloads?
+1. Which distribution channel should the Track B workflow target?
+2. For a fresh install, should Eris start with on-device patching or prefer a verified pre-patched build when available?
 
 ## Starting point
 
