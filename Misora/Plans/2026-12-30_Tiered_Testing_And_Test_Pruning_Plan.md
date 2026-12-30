@@ -107,7 +107,7 @@ flowchart TD
 
 ### Component 1: Risk-Tiered Test Runner & Architecture Guard
 
-#### [NEW] [run_tier.py](file:///d:/Misora-Editor/tests/run_tier.py)
+#### [NEW] `tests/run_tier.py`
 
 Add a stdlib-only risk-tiered unittest runner modeled directly on Kyouka's `tests/run_tier.py`:
 - `TIER1_MODULES` (**14 suites**, ~173 cases):
@@ -157,7 +157,7 @@ Add a stdlib-only risk-tiered unittest runner modeled directly on Kyouka's `test
 - `detect_changed_files(base: str | None)` → `git diff --name-only <base>...HEAD`, falling back to `git diff --name-only <base> HEAD`, then `HEAD~1 HEAD`; if unavailable (e.g. shallow/initial push), safely defaults to Tier `1`.
 - CLI interface: `python -B -W error::SyntaxWarning -m tests.run_tier [--tier auto|0|1|2|all] [--base REF] [-v]`.
 
-#### [NEW] [test_architecture_guard.py](file:///d:/Misora-Editor/tests/test_architecture_guard.py)
+#### [NEW] `tests/test_architecture_guard.py`
 
 Replaces all 13 `test_mod_01..13` extraction suites (3,392 lines → ~80 lines) with 4 fast in-process AST/structural checks:
 1. `test_ui_package_zero_module_scope_import_misora`: AST scan of every `ui/**/*.py` file confirming zero top-level `import misora` / `from misora ...`.
@@ -175,12 +175,12 @@ Update the hardcoded `.github/workflows/ci-headless.yml` module-registration ass
 
 | File | Line | Change |
 |---|---:|---|
-| [test_mecab_ruby_headless_contract.py](file:///d:/Misora-Editor/tests/test_mecab_ruby_headless_contract.py#L1230-L1235) | ~1230 | Keep `permissions: contents: read` check on `ci-headless.yml`; verify `tests.test_mecab_ruby_headless_contract` in `tests/run_tier.py` |
-| [test_pa02a_headless_contract.py](file:///d:/Misora-Editor/tests/test_pa02a_headless_contract.py#L580-L595) | ~582 | Verify `tests.test_pa02a_headless_contract` in `tests/run_tier.py` and `tests.run_tier` invoked by `ci-headless.yml` |
-| [test_pa03_headless_contract.py](file:///d:/Misora-Editor/tests/test_pa03_headless_contract.py#L400-L415) | ~402 | Verify `tests.test_pa03_headless_contract` in `tests/run_tier.py` |
-| [test_pa04_headless_contract.py](file:///d:/Misora-Editor/tests/test_pa04_headless_contract.py#L705-L720) | ~707 | Verify `tests.test_pa04_headless_contract` in `tests/run_tier.py` |
-| [test_pa05a_headless_contract.py](file:///d:/Misora-Editor/tests/test_pa05a_headless_contract.py#L750-L765) | ~753 | Verify `tests.test_pa05a_headless_contract` in `tests/run_tier.py` |
-| [test_pa05b_headless_contract.py](file:///d:/Misora-Editor/tests/test_pa05b_headless_contract.py#L785-L800) | ~787 | Verify `tests.test_pa05b_headless_contract` in `tests/run_tier.py` |
+| `tests/test_mecab_ruby_headless_contract.py` | ~1230 | Keep `permissions: contents: read` check on `ci-headless.yml`; verify `tests.test_mecab_ruby_headless_contract` in `tests/run_tier.py` |
+| `tests/test_pa02a_headless_contract.py` | ~582 | Verify `tests.test_pa02a_headless_contract` in `tests/run_tier.py` and `tests.run_tier` invoked by `ci-headless.yml` |
+| `tests/test_pa03_headless_contract.py` | ~402 | Verify `tests.test_pa03_headless_contract` in `tests/run_tier.py` |
+| `tests/test_pa04_headless_contract.py` | ~707 | Verify `tests.test_pa04_headless_contract` in `tests/run_tier.py` |
+| `tests/test_pa05a_headless_contract.py` | ~753 | Verify `tests.test_pa05a_headless_contract` in `tests/run_tier.py` |
+| `tests/test_pa05b_headless_contract.py` | ~787 | Verify `tests.test_pa05b_headless_contract` in `tests/run_tier.py` |
 
 ---
 
@@ -226,7 +226,7 @@ Update the hardcoded `.github/workflows/ci-headless.yml` module-registration ass
 
 ### Component 4: CI Workflow & Governance Documentation
 
-#### [MODIFY] [ci-headless.yml](file:///d:/Misora-Editor/.github/workflows/ci-headless.yml)
+#### [MODIFY] `.github/workflows/ci-headless.yml`
 
 1. Add `workflow_dispatch` `inputs.test_tier` (`choice`: `auto`, `0`, `1`, `2`, `all`; default `auto`).
 2. Enhance **Step B** (Tier 0 smoke guards) to also validate:
@@ -247,7 +247,7 @@ Update the hardcoded `.github/workflows/ci-headless.yml` module-registration ass
    ```
    - Keep **Step A** (BOM-safe compile), **Step C** (N-4 symbol index parity), and **Step E** (post-run zero-bytecode guard) intact so `release.yml` continues gating cleanly on `Pure-Python Headless CI`.
 
-#### [MODIFY] [AGENTS.md](file:///d:/Misora-Editor/AGENTS.md), [PROJECT_STATE.md](file:///d:/Misora-Editor/PROJECT_STATE.md), [TEST_DEBT.md](file:///d:/Misora-Editor/docs/project/TEST_DEBT.md)
+#### [MODIFY] `AGENTS.md`, `PROJECT_STATE.md`, `docs/project/TEST_DEBT.md`
 
 - **`AGENTS.md`** *(stay strictly within the 6,144-byte hygiene limit)*: Add concise Tier 0/1/2/3 verification policy (`python -B -W error::SyntaxWarning -m tests.run_tier`), clarify that Tier 0 changes (config, icons/assets, docs, version bumps) skip unit tests, and prohibit adding Tkinter widget tests or brittle AST-policing tests.
 - **`PROJECT_STATE.md`** *(stay strictly within the 15,360-byte hygiene limit)*: Update latest verification snapshot to reflect the new 37-suite tiered headless gate.
