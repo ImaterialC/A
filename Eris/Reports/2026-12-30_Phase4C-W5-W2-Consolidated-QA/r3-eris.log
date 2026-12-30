@@ -1,0 +1,16 @@
+[2026-12-30 18:09:55] [DEBUG] [Monster] unit=260301 open=1 enemy=720078004 listMatch=1 shadowArg=0 blocks=1 rows=33 truncated=0
+[2026-12-30 18:09:55] [DEBUG] [Monster] unit=260301 open=1 block=0 shadow=0 indent=0 len=676 lf=6 prefix=other hash=15c10246 lines=33 first=0
+[2026-12-30 18:09:55] [DEBUG] [Monster] unit=260301 open=1 row=0 after label=0x7c745a210320 len=22 hash=f5857424 size=520x28 pt=20 spacing=0.00,3.00 clip=-1.0x-1.0 font=0x7c77147d9f60 A=1 U25BA=1
+[2026-12-30 18:09:55] [DEBUG] [Monster] unit=260301 open=1 plateSizes=33 lastPitch=24
+[2026-12-30 18:10:27] [DEBUG] [Monster] unit=260301 open=2 enemy=720078004 listMatch=1 shadowArg=0 blocks=1 rows=33 truncated=0
+[2026-12-30 18:10:27] [DEBUG] [Monster] unit=260301 open=2 block=0 shadow=0 indent=0 len=676 lf=6 prefix=other hash=15c10246 lines=33 first=0
+[2026-12-30 18:10:27] [DEBUG] [Monster] unit=260301 open=2 row=0 after label=0x7c745a210320 len=22 hash=f5857424 size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7c77147d9f60 A=1 U25BA=1
+[2026-12-30 18:10:27] [DEBUG] [Monster] unit=260301 open=2 plateSizes=33 lastPitch=24
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 enemy=710077901 listMatch=1 shadowArg=104701 blocks=4 rows=17 truncated=0
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 block=0 shadow=0 indent=0 len=57 lf=0 prefix=other hash=e876513e lines=3 first=0
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 block=1 shadow=1 indent=1 len=53 lf=0 prefix=30FB hash=36ab412d lines=3 first=4
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 block=2 shadow=1 indent=1 len=92 lf=0 prefix=30FB hash=b47d1ce6 lines=5 first=7
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 block=3 shadow=1 indent=1 len=105 lf=0 prefix=30FB hash=8fe15864 lines=5 first=12
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 row=0 after label=0x7c745a210320 len=22 hash=7229013d size=520x28 pt=20 spacing=0.00,3.00 clip=566.0x304.0 font=0x7c77147d9f60 A=1 U25BA=1
+[2026-12-30 18:10:17] [DEBUG] [Monster] unit=604701 open=1 plateSizes=17 lastPitch=24
+[2026-12-30 18:12:04] [INFO] [Story] session=2 id=1058001 list=0x7c73e430e5a0 selected script, sanitized 2 quote escapes

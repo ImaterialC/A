@@ -1,0 +1,3 @@
+Target 127.0.0.1:16384
+Command adb logcat -b crash -d
+Crash buffer lines 0
