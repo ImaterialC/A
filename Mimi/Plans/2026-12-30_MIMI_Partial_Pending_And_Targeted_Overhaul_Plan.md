@@ -1,204 +1,176 @@
-# Partial Pending Scope & Targeted Overhaul (CLI + `mimi.bat`)
+# Mimi — Partial Pending dan tiga menu terjemahan ulang
 
-## Goal Description
+**Revisi 2 · 30 Desember 2026 · Rencana implementasi**
 
-Enable **Leave-it-to-Mimi** operators to:
-1. **Translate a targeted subset of missing/pending entries** (`UNTRANSLATED` / `STALE` / `FLAGGED` / `SEEDED`) directly from the interactive `mimi.bat` launcher (in addition to existing CLI flags), filtering by category, unit ID, ordinary vs. skill, or pack count.
-2. **Overhaul (re-translate) specific existing `0_MasterDB` translations**—especially character-persona dialogue such as **HomeScreen (`unit_comments.description`)** and **GuildHouse (`room_unit_comments.description`)**, or any chosen dialogue/category/table/unit subset—using the newly sharpened **Glossary v4** character voice profiles (`tone`, `calls_yuuki`, `tl_guidance`, `pronoun`, `self_ref_style`) from `docs/glossary/characters.json`.
+Acuan kode [Leave-it-to-Mimi @ 9926403](https://github.com/ImaterialC/Leave-it-to-Mimi/tree/9926403f0f07f99de6954e1ed92df943e6b83afc) dan [verifikasi Glossary v4](../Reports/2026-12-30_MIMI_Architecture_Token_GlossaryV4_Verification.md). Semua menu dan flag overhaul di bawah ini masih berupa rancangan.
 
-### Key Architectural Findings & Design Principles
+## Keputusan produk
 
-A deep audit of `Leave-it-to-Mimi` revealed four critical invariants that this design explicitly addresses:
-- **Non-destructive overhaul (zero in-game regression):** Marking 14,104 `HomeScreen` + `GuildHouse` rows as `STALE` up front would temporarily wipe untranslated-yet-pending lines out of `0_MasterDB/` whenever `auto-collect-apply` runs mid-way. Instead, overhaul dispatches keep existing `REVIEWED` rows live in `mimi.db` and `0_MasterDB/` and replace each row atomically **only when its newly verified translation is collected**.
-- **Authorized replacement across `importer.py` / `manifest.py` / `health.py`:** Normally `effective_key_rank(live) <= 4` blocks overwriting any `REVIEWED` row (`CONFLICT_UNRESOLVABLE`). Overhaul dispatches explicitly stamp `overhaul: true` in the frozen run manifest and `ops_receipts` context so `importer.py` permits replacing ranks `2` (`global_masterdb`) and `4` (`worker_*`) **only when the exact bound baseline (`prior_en_sha256`, `prior_status`, `prior_origin`) matches**, while keeping ranks `0` (`APPROVED`/`human`), `1` (`V4_AUTHORITATIVE_ORIGINS`), and `3` (`ALL_DETERMINISTIC_ORIGINS`) permanently protected.
-- **Wave-resumable Glossary v4 tracking (`overhaul_glossary_sha256`):** Overhauled translations record `"overhaul": true` and `"overhaul_glossary_sha256": glossary.tree_sha256` inside `translations.validation_json`. Running overhaul in multiple waves (e.g. `--max-packs 20` or unit-by-unit) automatically skips rows already overhauled under the active Glossary v4 revision, and automatically re-opens them if `docs/glossary/` is updated again later.
-- **Global MasterDB overwrite protection on future `auto-sync`:** Currently, `import_global_masterdb()` (`global_masterdb.py:1011-1017`) overwrites non-`APPROVED` `worker_*` rows whenever `auto_import_on_sync` re-runs after a MasterDB or Glossary update. Adding an `is_overhaul_protected(row)` guard to `global_masterdb.py` ensures overhauled rows (`status == 'REVIEWED'`, current `source_sha256`, `validation_json.overhaul == True`) are **never clobbered back to Global EN** on future `auto-sync` runs—even without manually editing `local_config.json`.
-- **Zero anchoring bias on the worker wire:** Because overhaul rows bind `prior_status="REVIEWED"` (not `FLAGGED`/`STALE`), `manifest.py` omits `prior_english_hint` from worker packets; workers translate cleanly from JP using the sharpened Glossary v4 voice profile and `scene`/`time`/`card` context.
+Operator memilih **apa yang ingin diterjemahkan ulang**, lalu langsung memilih **metode terjemahan** yang biasa dipakai. Tambahkan tiga pilihan sejajar di menu utama `mimi.bat`. Semua kebutuhan glossary masuk satu pilihan. HomeScreen, GuildHouse, dialog lain, profil, dan teks UI yang terkait glossary diproses bersama dalam satu job.
 
-```mermaid
-flowchart TD
-    A["mimi.bat Menu"] --> B["Option 1: Start / Resume Translation"]
-    A --> C["Option 6: Overhaul Translations (Glossary v4)"]
-    B --> B1["Scope: Full Backlog (default) or Partial Pending"]
-    B1 --> D["auto_start(..., overhaul=False)"]
-    C --> C1["Preset: HomeScreen+GuildHouse / HomeScreen / GuildHouse / All Dialogue / Custom"]
-    C1 --> C2["Source Filter: All non-protected / Global EN / Old Worker AI / Drafts"]
-    C2 --> C3["Optional Unit IDs & Max Packs + Worker Mode"]
-    C3 --> E["auto_start(..., overhaul=True, overhaul_origin=..., tables=...)"]
-    D --> F["Worker Loop (worker.py) + Fresh Glossary v4 Voice Profiles"]
-    E --> F
-    F --> G["Option 2: auto-collect-apply"]
-    G --> H{"overhaul_mode?"}
-    H -- "No" --> H1["Standard rank<=4 protection"]
-    H -- "Yes" --> H2["Replace rank 2/4 only on exact baseline match;\nstamp validation.overhaul + glossary_sha256;\nkeep rank 0/1/3 & failed rows intact"]
-    H2 --> I["Export to 0_MasterDB/ (LIFO undoable)"]
-    I --> J["Future auto-sync: global_masterdb skips overhaul-protected rows"]
+```text
+1. Start / Resume Translation
+2. Collect & Apply to Game
+3. Undo Last Apply
+4. Hard Delete / Reset
+5. Retry Isolated Entries
+6. Overhaul — Glossary
+7. Overhaul — Skill Effect (Regex)
+8. Overhaul — Skill Desc
+0. Exit
+Select [0-8]
 ```
 
----
+| Pilih | Cakupan otomatis | Layar berikutnya |
+|---|---|---|
+| **6 · Glossary** | Gabungan teks yang bergantung pada persona, sapaan, nama, atau istilah Glossary v4 | 1 Agent · 2 GitHub · 3 ZIP · 4 Hybrid · 0 Back |
+| **7 · Skill Effect** | Popup efek skill yang sudah terverifikasi, per grup regex | Pemilih metode yang sama |
+| **8 · Skill Desc** | Deskripsi skill yang sudah diterjemahkan, khusus `skill_data.description` | Pemilih metode yang sama |
 
-## User Review Required
+Contoh penggunaan sehari-hari
 
-> [!IMPORTANT]
-> **Behavior on soft-warning (`soft_flags`) during Overhaul:**
-> On a hard validation failure (`not vres.ok`) or worker `@hold`, an overhaul entry **preserves its existing `REVIEWED` translation** intact in `mimi.db` and `0_MasterDB/` (and records an isolation case for retry) instead of degrading it to `FLAGGED`.
-> For a **soft warning** (`vres.soft_flags`, which normally lands as `DRAFT`), this plan proposes **also preserving the existing `REVIEWED` row in `0_MasterDB/`** by routing soft-flagged overhaul candidates to an isolation/review entry instead of downgrading a live `REVIEWED` translation to `DRAFT` (which would temporarily revert that line to Japanese in-game). Confirm if you prefer this zero-regression behavior or prefer standard `DRAFT` downgrade.
+- **6 → 4** menjalankan satu job Hybrid untuk seluruh cakupan glossary. Operator tidak perlu mengulang proses untuk HomeScreen dan GuildHouse atau memilih asal Global EN / worker.
+- **7 → 1** mengirim grup efek ke Agent. Mimi merakit popup dan memverifikasi regex.
+- **8 → 3** membuat paket ZIP berisi deskripsi skill saja. Nama skill boleh muncul sebagai konteks.
 
-> [!NOTE]
-> **Safety Guard for CLI `--overhaul`:**
-> To prevent accidental full-DB overhaul of 100k+ entries, `mimi auto-start --overhaul` will fail closed (exit code `2`) unless at least one explicit scope filter is provided (`--category`, `--table`, or `--unit`).
+Setelah memilih metode, tampilkan ringkasan cakupan dan buka dashboard melalui alur `auto_start` yang sama. Tidak ada pemilihan preset, sumber terjemahan, tabel, unit, atau batas pack yang wajib dilewati. Gunakan **2** untuk collect dan apply seperti biasa. Satu dispatch hanya memiliki satu tujuan overhaul.
 
----
+## Batas ketiga pilihan
 
-## Open Questions
+### 6 · Glossary — satu seleksi lintas tabel
 
-1. **Overhaul preset list in `mimi.bat` Option 6:** Are these 5 presets right for your daily workflow?
-   - `1. HomeScreen + GuildHouse Comments` (`unit_comments.description`, `room_unit_comments.description`)
-   - `2. HomeScreen Comments only` (`unit_comments.description`)
-   - `3. GuildHouse Comments only` (`room_unit_comments.description`)
-   - `4. All Dialogue / Voice Tables` (all `context == "dialogue"` fields in `src/mimi/glossary/contexts.py`)
-   - `5. Custom Category / Table` (pick any category or `table.field`)
-2. **Soft-flag handling on overhaul rows:** Confirm zero-regression preservation (keep existing `REVIEWED` live and log isolation) vs. writing `DRAFT`.
+**Tujuan utama** adalah menerjemahkan ulang dari JP dengan pedoman Glossary v4 aktif, termasuk gaya bicara meski kalimatnya tidak memuat satu pun nama karakter.
 
----
+1. Ambil terjemahan ordinary yang memenuhi syarat penggantian. Sisihkan target khusus menu 7 dan 8 terlebih dahulu.
+2. Gabungkan bukti berikut dengan logika **ATAU** per entri, sebelum pengelompokan pack.
+   - **Penutur** — dialog memiliki penutur yang berhasil diresolusikan oleh jalur Assignment v4. Untuk `unit_comments.description` (HomeScreen) dan `room_unit_comments.description` (GuildHouse), gunakan unit, target percakapan bila tersedia, dan konteks scene/time/card. Pakai `tone`, `calls_yuuki`, `tl_guidance`, `pronoun`, dan `self_ref_style` yang tersedia.
+   - **Istilah atau sapaan** — Assignment pada JP entri tersebut menghasilkan token glossary, istilah aktif yang tidak dimask, atau aturan sapaan yang benar-benar berlaku. Perhitungkan alias, konteks, dan penyebutan terkonfirmasi untuk sumber yang sama. Ini juga menjangkau profil, UI, dan dialog di tabel lain.
+3. Satu entri dengan beberapa alasan hanya dihitung sekali. Satukan kunci ekspor yang sama sesuai pemeriksaan di bawah. Alasan pemilihan boleh tampil di ringkasan tanpa menjadi submenu.
+4. Gunakan logika bersama dari `ops/manifest.py::packet_assignment`, `glossary/assignment.py::Assignment.add` dan `glossary/contexts.py`. Label `dialogue`, kategori `Units`, kemunculan substring mentah, atau glossary milik entri lain dalam satu pack tidak cukup untuk memilih entri. Jangan menebak penutur dari pemilik unit pada dialog bersama. Laporkan identitas ambigu dan profil yang kurang lengkap. Pertahankan istilah yang tetap sah tanpa mengarang persona.
 
-## Proposed Changes
+**Contoh batas** — sapaan pendek HomeScreen dengan penutur terpetakan masuk meski tanpa nama. Deskripsi item dengan istilah aktif juga masuk. Teks UI tanpa hubungan glossary dilewati. Bila deskripsi skill memuat istilah yang sama, **8** menanganinya dan tetap memakai glossary aktif.
 
-### 1. Splitter & Table/Overhaul Filtering
+### 7 · Skill Effect — terjemahkan isi popup, pertahankan struktur regex
 
-#### [MODIFY] `src/mimi/workpack/splitter.py`
-- Add optional parameters to `plan_workpacks()` and `split_workpacks()`:
-  - `tables: Sequence[str] | None = None` — accepts `source_table` (e.g. `unit_comments`) or exact `source_table.field_path` specs (e.g. `unit_comments.description`), validated against active DB/schema fields and applied in SQL `WHERE`.
-  - `overhaul: bool = False`
-  - `overhaul_origin: str = "all"` (`"all" | "global" | "worker" | "draft"`)
-  - `include_current_glossary: bool = False`
-- When `overhaul=True`:
-  - Include `REVIEWED` and `DRAFT` alongside standard pending statuses as required by `overhaul_origin`:
-    - `"all"`: `REVIEWED` (non-protected, non-deterministic origins: `global_masterdb`, `worker_*`, `seed`, etc.) + `DRAFT` + pending (`UNTRANSLATED`/`STALE`/`FLAGGED`/`SEEDED`).
-    - `"global"`: rows where `tl_origin == "global_masterdb"` and `tl_status != "APPROVED"`.
-    - `"worker"`: rows where `tl_origin LIKE "worker_%"` (or non-global/non-deterministic/non-human `REVIEWED`/`DRAFT`).
-    - `"draft"`: rows where `tl_status == "DRAFT"`.
-  - Always exclude `is_protected_translation(...)` (`APPROVED`, `human`), `V4_AUTHORITATIVE_ORIGINS`, `ALL_DETERMINISTIC_ORIGINS`, and `reserved_from_llm_workpack` entries.
-  - Unless `include_current_glossary=True`, parse `t.validation_json` and skip rows where `validation.get("overhaul_glossary_sha256") == glossary.tree_sha256` and `tl_status == "REVIEWED"` and `tl_source_sha256 == source_sha256` (enabling resumable multi-wave overhauls).
-  - **Cross-scope shared-key safety:** Before packing, check each candidate's full `effective_ksha` group via `MaterializationContext`. If any sibling sharing the same `effective_ksha` is protected (`rank in (0, 1, 3)`) or outside the selected `--unit` / `--table` / `--category` filter while holding a live `REVIEWED` translation, skip that conflicting key with a warning (preventing `ExportConflictError` on partial unit overhauls).
-  - Set `exclude_mimi_done=False` when `overhaul=True`.
+- Sumber kerja adalah grup aktif `VERIFIED` di `data/skill_effects/state.json` dengan EN terisi dan asal worker Mimi yang dikenal. Pilih satu kali per `group_id`, termasuk grup multi-unit. Abaikan grup removed, held, pending, stale, terisolasi, manual, dan yang asalnya tidak bisa dipastikan.
+- Gunakan pack `skill_effects`, JP popup, klausa, placeholder, serta panduan istilah dari `_match_skill_glossary`. Worker menerjemahkan teks. Mimi mempertahankan pola JP, menangani perakitan `clauses_v2` sesuai metadata, lalu mengompilasi dan menguji hasil. Pertahankan dukungan bentuk legacy yang valid.
+- Pertahankan angka statis, slot `{n}`, syarat, dan urutan efek. Jika beberapa pemilik berbagi teks tetapi metadata durasi, radius, atau jangkauannya bertentangan, gunakan teks bersama dan hilangkan metadata yang diperselisihkan. Jangan memilih nilai dari satu pemilik.
+- Wajib lulus pemeriksaan struktur, substitusi Python dan .NET, serta benturan dengan kandidat lain dan aturan aktif yang tetap dipakai. Ekspor melalui jalur regex popup yang ada. Jangan mengirim baris mentah `skill_action.*`, mengaktifkan semua `template_regex`, atau menjalankan `skill audit --reset-bad`.
 
----
+### 8 · Skill Desc — deskripsi skill saja
 
-### 2. Run Manifest, Health & Authorized Overhaul Import
+- Pilih tepat pasangan `(skill_data, description)` dengan status ordinary yang memenuhi syarat. Cakup playable, shared, dan enemy-only sesuai kepemilikan yang sudah dipakai Mimi. Filter kategori `Skills` saja juga mengambil nama skill sehingga terlalu luas.
+- Gunakan pack `ordinary`, glossary aktif, konteks skill, gaya orang ketiga netral, dan validasi placeholder/tag. Pertahankan penanganan BossDesc dan ekspansi `{0}` untuk deskripsi musuh yang memenuhi syarat.
+- `config/extraction_schema.json` menetapkan field ini sebagai `literal`. Gunakan jalur ekspor tersebut. Jangan mengubah `skill_data.name`, grup popup, atau aturan regex efek.
 
-#### [MODIFY] `src/mimi/ops/manifest.py`
-- Add `overhaul: bool = False` parameter to `freeze(...)`, persisted into `manifest.json` (`"overhaul": True` only when enabled, keeping legacy manifests byte-compatible).
-- Update `target_state(..., allow_overhaul: bool = False)`:
-  - When `allow_overhaul=True`, treat `effective_key_rank(dict(live)) in (0, 1, 3)` as independently preserved; for `rank in (2, 4)` enforce exact baseline match (`live["status"] == expected_status`, `live["origin"] == expected_origin`, `compute_prior_en_sha256(live["en_text"]) == expected_en_sha`).
+### Ukuran data untuk merancang preview
 
-#### [MODIFY] `src/mimi/ops/health.py`
-- Pass `allow_overhaul = bool(run.get("overhaul"))` into the read-only live target-drift check (`health.py:740-766`) so overhaul dispatches report accurate drift health without false positives/negatives.
+Pembacaan lokal 30 Desember 2026 atas `data/mimi.db` secara read-only dan `data/skill_effects/state.json` memberi gambaran berikut. Jumlah akhir perlu dihitung saat dispatch, setelah pemeriksaan glossary, perlindungan, isolasi, deduplikasi, dan riwayat overhaul.
 
-#### [MODIFY] `src/mimi/ops/collector.py`
-- Pass `allow_overhaul=bool(manifest.get("overhaul"))` into `verify_pending(...)` and include `"overhaul": True` inside `ops_receipts` / `ops_partial_receipts` contexts when `manifest.get("overhaul")` is true.
+| Sumber | Aktif | Kondisi sebelum seleksi |
+|---|---:|---|
+| HomeScreen | 4.683 baris | 4.663 `REVIEWED` dengan sumber cocok dan EN terisi |
+| GuildHouse | 9.421 baris | 9.394 `REVIEWED` dengan sumber cocok dan EN terisi |
+| Skill Effect | 1.385 grup | 1.385 `VERIFIED`, termasuk 78 grup multi-unit |
+| Skill Desc | 2.916 baris | 2.915 `REVIEWED` dan 1 `DRAFT`, dengan 1.860 nilai `key_collapsed_sha` berbeda di seluruh baris |
 
-#### [MODIFY] `src/mimi/workpack/importer.py`
-- Read `overhaul_mode = bool(ctx.get("overhaul"))` from the bound ops receipt context:
-  - Baseline check (lines 732-775): when `overhaul_mode=True`, `preserved = effective_key_rank(live_row) in (0, 1, 3)` (so `rank 2` / `rank 4` MUST match their frozen `prior_en_sha256` / `prior_status` / `prior_origin`).
-  - Target write guard (lines 1050-1240):
-    - `hard_protected = rank in (0, 1, 3)` (NEVER overwritten).
-    - `existing_live_reviewed = (overhaul_mode and rank in (2, 4))`.
-    - When `overhaul_mode=True` and `not hard_protected`:
-      - If `not vres.ok` (hard validation failure): isolate as `OPEN` (`VALIDATION_FAILED`) and **keep existing `REVIEWED` row intact** (do not overwrite with `FLAGGED`).
-      - If `vres.soft_flags` and `existing_live_reviewed`: isolate as `OPEN` (`OVERHAUL_SOFT_FLAG`, recording the candidate excerpt) and **keep existing `REVIEWED` row intact** (zero in-game regression).
-      - If clean (`vres.ok` and not `vres.soft_flags`): stamp `val_doc["overhaul"] = True` and `val_doc["overhaul_glossary_sha256"] = glossary.tree_sha256`, then upsert as `REVIEWED` (when `promote_clean=True`).
+Dua tabel komentar hanya sebagian dari cakupan menu 6. Tampilkan jumlah baris, kunci unik atau grup, dan pack secara terpisah agar operator tahu berapa banyak pekerjaan yang dikirim.
 
----
+## Alur launcher dan CLI
 
-### 3. Global MasterDB Overhaul Protection
+### Pekerjaan biasa tetap di menu 1
 
-#### [MODIFY] `src/mimi/workpack/materialize.py`
-- Include `t.validation_json AS tl_validation_json` in `MaterializationContext`'s active-row `SELECT` query (`materialize.py:315-324`).
-- Add helper `is_overhaul_protected(row: Mapping[str, Any]) -> bool`:
-  - Returns `True` iff `tl_status == "REVIEWED"`, `tl_source_sha256 == source_sha256`, `en_text.strip()` is non-empty, and `tl_validation_json` parses as a dict with `overhaul is True`.
+Jika ada job aktif, **1** melanjutkan dashboard job itu, termasuk overhaul. Jika belum ada, gunakan pilihan **Full Pending [Enter] / Partial Pending** dan pemilih metode standar. Partial Pending dapat mempersempit jenis ordinary/skill, kategori atau tabel ordinary, unit, dan jumlah pack. Pertahankan default backlog penuh serta status biasa `UNTRANSLATED`, `STALE`, `FLAGGED`, `SEEDED` dan grup skill `PENDING`/`STALE`. Pertahankan alur `reconcile-drafts` untuk `DRAFT`.
 
-#### [MODIFY] `src/mimi/extract/global_masterdb.py`
-- Update the target skip / sibling divergence protection checks (`global_masterdb.py:926-955` and `996-1018`) to treat `is_overhaul_protected(row)` as protected from Global EN override (counted in `result.skipped_protected`).
-- Result: once any row is overhauled under Glossary v4, future `auto-sync` runs will **never** clobber it back to Crunchyroll/Global EN, even when `auto_import_on_sync: true` and `exclude_fields` is left default.
+### Perilaku bersama menu 6–8
 
----
+- Saat ada job aktif, tampilkan jenis, metode, dan ID job beserta opsi melanjutkan melalui **1** atau collect melalui **2**. Jangan menerbitkan job kedua atau mengubah tujuan job aktif.
+- Untuk job baru, panggil satu pemilih metode bersama. **0** kembali tanpa membuat job. Ringkasan sebelum publikasi memuat tujuan, metode, jumlah lolos, jumlah sudah selesai, terlindungi, terisolasi, konflik kunci bersama, dan jumlah yang ditunda karena batas pack. Jika kosong, kembali ke menu tanpa publikasi, pembuatan job kosong, atau pengalihan ke backlog biasa.
+- Tampilkan label seperti `[Overhaul · Skill Effect] [Hybrid]` pada Active Job, dashboard, dan hasil collect. Gunakan dashboard, pembagian worker, GitHub sharding, ZIP, dan deduplikasi lintas jalur yang sudah ada.
 
-### 4. Auto-Flow Orchestration, CLI Flags & `mimi.bat` Menu
+### Padanan CLI yang diusulkan
 
-#### [MODIFY] `src/mimi/ops/auto_flow.py`
-- Extend `auto_start(...)` with:
-  - `tables: list[str] | None = None`
-  - `overhaul: bool = False`
-  - `overhaul_origin: str = "all"`
-  - `include_current_glossary: bool = False`
-- Enforce fail-closed validation:
-  - `overhaul=True` requires at least one of `categories`, `tables`, or `unit_ids`.
-  - `overhaul=True` defaults to `only="ordinary"` (rejects `only="skill"` since Skill Effects already have `mimi skill audit --reset-bad`).
-  - `overhaul_origin` validated in `("all", "global", "worker", "draft")`.
-- Pass `tables`, `overhaul`, `overhaul_origin`, `include_current_glossary` into `split_workpacks(...)` and `overhaul=overhaul` into `manifest.freeze(...)`.
-- Add lightweight read-only helper `_summarize_scope_counts(cfg, glossary)` to show live pending-by-category and overhaul-candidate breakdowns (Global EN vs. Old Worker AI vs. Already Current under active Glossary v4 vs. Protected).
-- Update `_print_banner(...)`:
-  - Show `[OVERHAUL]` badge on `Active Job` when `active.get("overhaul")` is true.
-  - Add menu item:
-    ```text
-      1. Start / Resume Translation   (full backlog or partial pending filter)
-      2. Collect & Apply to Game      (validate + write to 0_MasterDB/)
-      3. Undo Last Apply              (safe LIFO rollback)
-      4. Hard Delete / Reset          (reset DB, jobs, 0_MasterDB, or all)
-      5. Retry Isolated Entries
-      6. Overhaul Translations        (re-translate comments/categories with Glossary v4)
-      0. Exit
-    ```
-- Update `run_launcher(...)`:
-  - **Option 1 (when no active job):** After choosing worker mode (`1-4`), prompt for Scope (`1. Full Pending Backlog [Enter]` vs. `2. Partial Pending (Filter by Category / Unit / Ordinary-Skill / Max Packs)`). Pressing Enter keeps the exact current 1-click flow.
-  - **Option 6 (`_run_overhaul_ui`):** Interactive wizard with:
-    1. Preset target (`1. HomeScreen + GuildHouse Comments`, `2. HomeScreen only`, `3. GuildHouse only`, `4. All Dialogue / Voice Tables`, `5. Custom Category / Table`) showing live counts.
-    2. Source filter (`1. All non-protected [Enter]`, `2. Global MasterDB EN only`, `3. Old Worker AI only`, `4. Drafts only`).
-    3. Optional Unit IDs (`Enter` = all) and Max packs (`Enter` = all; notes wave resumability).
-    4. Worker mode (`1. Agent`, `2. GitHub`, `3. ZIP`, `4. Hybrid`) -> prints preview counts -> calls `auto_start(..., overhaul=True, ...)`.
-  - Accept `Select [0-6]:` in the main loop.
+```powershell
+.\mimi.bat auto-start --overhaul glossary     --mode hybrid
+.\mimi.bat auto-start --overhaul skill-effect --mode agent
+.\mimi.bat auto-start --overhaul skill-desc   --mode zip
+.\mimi.bat auto-start --overhaul glossary     --mode github --unit 106001 --max-packs 20
+.\mimi.bat auto-start --mode agent --table unit_comments.description --max-packs 5
+```
 
-#### [MODIFY] `src/mimi/cli.py`
-- Add flags to `auto-start` parser:
-  - `--table` (comma-separated `table` or `table.field` specs)
-  - `--overhaul` (`action="store_true"`)
-  - `--overhaul-origin` (`choices=["all", "global", "worker", "draft"]`, default `"all"`)
-  - `--include-current-glossary` (`action="store_true"`)
-- Wire these arguments to `auto_start(...)`.
+- Gunakan satu argumen `--overhaul {glossary,skill-effect,skill-desc}`. Nilai itu sudah menetapkan cakupan. Tanpa flag, `auto-start` tetap mengikuti perilaku pending. Flag tanpa nilai, tujuan tak dikenal, atau beberapa tujuan sekaligus ditolak dengan exit code 2.
+- `--unit` dan `--max-packs` opsional untuk ketiganya. Batas dan pembagian worker mengikuti aturan metode yang sudah ada. `--only`, `--table`, dan `--category` hanya untuk pending agar tidak menimpa tujuan overhaul. Untuk pending, `--table` menerima tabel atau `table.field` dari skema aktif, membatasi ke ordinary, dan menolak kombinasi dengan `--only skill`. Filter kosong atau tak dikenal tidak boleh memperluas cakupan.
+- `--include-current` khusus overhaul untuk mengulang target yang sudah selesai pada revisi yang sama. Semua perlindungan tetap berlaku. Tidak ada flag pemilihan asal terjemahan atau menu terpisah untuk Global EN dan worker.
 
-#### [MODIFY] `docs/USAGE_GUIDE.md`
-- Document `--table`, `--overhaul`, `--overhaul-origin`, `--include-current-glossary`, Partial Pending in Option 1, and Overhaul Translations in Option 6.
+## Kontrak implementasi
 
----
+### 1. Satu keputusan seleksi untuk preview dan dispatch
 
-## Verification Plan
+Di `src/mimi/ops/auto_flow.py` gunakan `overhaul_kind` bernilai kosong atau salah satu dari tiga nilai CLI. Pisahkan tujuan ini dari `mode` (metode) dan tipe pack. Teruskan hasil seleksi yang sama ke jalur berbatas maupun tanpa batas, termasuk Hybrid. Hindari menghitung ulang seluruh Assignment per metode atau saat banner digambar ulang.
 
-### Automated Tests
-Add a dedicated unit & end-to-end test suite `tests/test_partial_and_overhaul.py` covering:
-1. **Partial pending filtering:** `auto_start` with `--category`, `--table` (`table` and `table.field`), `--unit`, and `--max-packs` packs only matching pending rows and preserves all unrelated `0_MasterDB/` exports on `auto-collect-apply`.
-2. **Non-destructive overhaul lifecycle:**
-   - Dispatching `auto_start(..., overhaul=True, tables=["unit_comments.description", "room_unit_comments.description"])` leaves existing `REVIEWED` rows live before collect.
-   - Collecting a clean worker response replaces rank 2 (`global_masterdb`) and rank 4 (`worker_agent`) rows with the new `REVIEWED` translation and stamps `validation.overhaul=True` and `validation.overhaul_glossary_sha256 == glossary.tree_sha256`.
-   - `APPROVED` (`rank 0`), `human` (`rank 0`), `V4_AUTHORITATIVE_ORIGINS` (`rank 1`), and `ALL_DETERMINISTIC_ORIGINS` (`rank 3`) are never selected and never overwritten even if modified concurrently.
-   - Failed validation or soft-flagged overhaul candidate preserves the existing live `REVIEWED` row instead of downgrading it to `FLAGGED`/`DRAFT`.
-3. **Wave resumability:** Running a second `--overhaul` dispatch under the same Glossary v4 `tree_sha256` skips already-overhauled rows; changing `glossary.tree_sha256` (or passing `--include-current-glossary`) makes them eligible again.
-4. **Global MasterDB overwrite guard:** Running `import_global_masterdb()` after an overhaul skips overhaul-protected rows (`skipped_protected`) and does not revert them back to Global EN.
-5. **Cross-scope shared-key safety:** Overhauling `--unit A` skips any `ksha` shared with an unselected `REVIEWED` unit `B` so export never triggers `ExportConflictError`.
-6. **Launcher UI tests:** Simulated `input()` tests for Option 1 (Full vs. Partial Pending) and Option 6 (HomeScreen + GuildHouse preset, source filter, cancel path, active-job guard).
+| Tujuan | Tipe pack | Unit penggantian | Penyimpanan |
+|---|---|---|---|
+| `glossary` | `ordinary` | Satu kunci efektif beserta target terikat | `translations` di `mimi.db` |
+| `skill-effect` | `skill_effects` | Satu `group_id` lengkap | `skill_effects/state.json` |
+| `skill-desc` | `ordinary` | Kunci efektif khusus deskripsi beserta target terikat | `translations` di `mimi.db` |
 
-Exact verification commands:
+- **Ordinary** — di `workpack/splitter.py`, pilih hanya baris aktif dari snapshot yang sesuai, EN terisi, sumber cocok, `REVIEWED` dan `effective_key_rank` 2 (Global) atau 4 (hasil terjemahan yang dapat diganti). Tetap lindungi `APPROVED`, human, origin otoritatif v4 dan deterministik, entri reserved/manual-review, serta isolasi terbuka. Abaikan pengecualian “Mimi done” hanya untuk ID overhaul yang lolos.
+- **Kunci bersama** — cek seluruh grup `effective_ksha` melalui `MaterializationContext` sebelum memotong pack. Bila ada terjemahan terlindungi, target hidup di luar cakupan, atau satu jawaban tidak sah untuk semua anggota, lewati kunci itu dan tampilkan alasannya. Jangan memperluas pilihan unit, menyertakan nama skill, atau memecah satu kunci ke dua gelombang.
+- **Skill Effect** — sesuaikan `_select_bounded_skill_state` dan `skill/workflow.py::build_skill_workpacks` yang saat ini memilih `PENDING`/`STALE`. Hanya jalur overhaul boleh menerima daftar grup `VERIFIED` yang lolos. Bila `--unit` dipakai, semua pemilik grup harus berada dalam pilihan. Lewati grup yang kepemilikannya tidak jelas atau melintasi filter. Tanpa filter, kirim setiap grup bersama satu kali.
+
+### 2. Bekukan izin penggantian di host
+
+- `ops/manifest.py::freeze` mengikat tujuan ke run, tipe pack, target, snapshot, dan revisi glossary aktif. Simpan baseline per target di artefak host yang terikat digest. Job biasa dan manifest lama tanpa tujuan overhaul tetap memakai aturan lama. Input worker tidak pernah memberi izin menimpa hasil.
+- **Ordinary** — gunakan binding sumber, konteks, anggota, `prior_status`, `prior_origin`, dan `prior_en_sha256`. Terapkan pengecekan yang sama di `target_state`, `ops/health.py`, `ops/collector.py::verify_pending`, dan `workpack/importer.py`, termasuk receipt parsial. Dalam transaksi tulis, cek ulang kelayakan dan seluruh anggota kunci. Hentikan penggantian jika target sudah berubah atau menjadi terlindungi.
+- **Skill Effect** — binding sumber saja tidak mendeteksi suntingan EN. Selain identitas DB, `group_id`, `group_content_sha256` dan pemilik, ikat status, origin, serta digest EN, klausa, mode/versi perakitan dan `compiled_rules` lama. Periksa di health dan `collector.py::collect_skills` sebelum commit. Fungsi `verify_pending` saat ini melewati pack skill, sedangkan `collect_skills` menolak grup yang sudah `VERIFIED`. Tambahkan pengecualian khusus grup terikat menu 7 di jalur tersebut.
+- Kirim JP dan konteks yang relevan tanpa EN lama milik target sebagai `prior_english_hint` atau `prior_en`. Jangan mengubah status menjadi `STALE` demi memasukkan target ke antrean.
+
+### 3. Collect, apply, dan retry tanpa kehilangan hasil lama
+
+| Hasil | Tindakan host |
+|---|---|
+| Ordinary bersih dan baseline cocok | Ganti semua target terikat yang sah secara atomik sebagai `REVIEWED` beserta penanda selesai. |
+| Popup lolos seluruh pemeriksaan | Simpan bersama EN, klausa, versi perakitan, regex terkompilasi, origin dan penanda sebagai `VERIFIED` melalui mekanisme journal skill yang ada. |
+| `@hold`, soft flag, atau cacat dengan identitas pasti | Pertahankan terjemahan dan aturan aktif. Catat kandidat beserta alasan di isolasi. Lanjutkan target independen yang valid. |
+| Identitas tidak pasti, binding berubah, atau pemeriksaan global tidak dapat dituntaskan | Tolak commit yang terdampak. Jangan mencatat sukses atau menandai target selesai. |
+
+Untuk benturan regex, pertahankan aturan lama grup yang ditolak dan verifikasi ulang kumpulan final sebelum menyimpan grup lain. Kegagalan verifier tidak boleh membuat popup lama hilang. Hormati receipt yang sudah committed saat collect diulang, termasuk pada Hybrid. Jangan menyelesaikan isolasi hanya karena terjemahan lama masih berstatus `REVIEWED` atau `VERIFIED`.
+
+**Menu 5** perlu mengenali kasus overhaul di `ops/retry_isolated.py`. Simpan tujuan dan identitas baseline bersama kasus. Retry hanya target gagal dengan baseline yang masih cocok, terpisah dari retry pending biasa. Bila ada beberapa jenis kasus, pisahkan berdasarkan tujuan sebelum dispatch. Tutup kasus saat penggantian sah berhasil atau ada penyelesaian eksplisit yang dapat dibuktikan.
+
+**Menu 2** tetap menjalankan ekspor standar `0_MasterDB/` dengan backup dan undo LIFO. Hasil lama tetap tersedia sampai pengganti lolos. Bedakan keberhasilan collect dari keberhasilan apply. Bila apply gagal setelah collect, laporkan langkah pemulihan ekspor tanpa menerjemahkan ulang target yang sudah committed. Menu 3 memulihkan file hasil apply sesuai cakupan undo yang ada.
+
+### 4. Gelombang berikutnya dan auto-sync
+
+- Catat keberhasilan per target dengan `overhaul: true`, `overhaul_kind`, `overhaul_glossary_sha256`, dan identitas sumber serta hasil yang diterima. Gunakan `translations.validation_json` untuk ordinary dan metadata grup untuk skill. Simpan penanda hanya sesudah validasi dan commit berhasil, termasuk saat EN baru identik.
+- Lewati target yang sudah selesai bila tujuan, revisi glossary, sumber, dan hasil aktif masih cocok. Dengan demikian `--max-packs` dapat dilanjutkan tanpa mengulang gelombang sebelumnya. Revisi glossary baru membuka kembali kandidat yang masih relevan saat menu itu dipilih. Perubahan JP mengikuti aturan stale dan pending biasa.
+- Di `workpack/materialize.py` baca `validation_json` dan gunakan `is_overhaul_protected` pada pemeriksaan target serta saudara sekunci di `extract/global_masterdb.py`. Lindungi hasil overhaul ordinary yang masih valid dari impor ulang Global EN meski revisi glossary berganti. Perlindungan dari impor Global dan keputusan melewati gelombang berikutnya adalah dua pemeriksaan berbeda.
+- Di `skill/state.py::sync_skill_state`, bawa penanda grup yang tetap valid ketika state dibangun ulang. Jangan menyalin penanda ke grup yang berubah sumber, hasil, atau identitasnya.
+
+## Kriteria penerimaan dan verifikasi
+
+Tambahkan skenario terfokus di `tests/test_partial_and_overhaul.py` dan perluas pengujian skill atau isolasi yang relevan. Gunakan workspace sementara dan keluaran game salinan.
+
+| Pemeriksaan | Hasil yang harus dibuktikan |
+|---|---|
+| Launcher dan CLI | Masing-masing menu 6–8 langsung menawarkan keempat metode. Uji 12 kombinasi melalui parameterisasi tanpa publikasi eksternal. Uji Back, job aktif, nol kandidat, flag tidak sah, dan kesetaraan target launcher/CLI. |
+| Menu 1 | Enter tetap memilih backlog penuh. Partial dengan kategori, tabel, unit dan batas pack hanya mengirim pending yang cocok. Resume tidak mengubah tujuan. |
+| Menu 6 | Satu job mencakup HomeScreen dan GuildHouse, dialog tanpa nama dengan penutur sah, serta UI dengan istilah aktif. Satu entri dengan dua bukti dikirim sekali. Teks tak terkait, identitas tebakan, dan target khusus skill tidak bocor. |
+| Menu 7 | Grup bersama dikirim sekali. Filter sebagian pemilik melewati grup. Uji placeholder, metadata konflik, perubahan EN tanpa perubahan JP, benturan regex dan kegagalan .NET. Hanya grup valid berubah. |
+| Menu 8 | Deskripsi playable, shared, dan enemy-only termasuk kasus `{0}` mengikuti jalur ekspor masing-masing. Nama dan popup tetap sama. |
+| Keamanan penggantian | Uji rank 2/4, perlindungan rank 0/1/3, kunci lintas cakupan, perubahan setelah dispatch, dan manifest lama. Hasil lama tetap tersedia sebelum collect dan saat hold, soft flag, atau gagal validasi. |
+| Pemulihan | Uji collect bertahap, replay receipt Hybrid, retry kandidat terisolasi dengan hasil lama masih aktif, pemulihan journal, apply gagal, serta undo file. |
+| Gelombang dan sync | Ulangi job berbatas, uji `--include-current`, revisi glossary baru, serta sync ulang. Pastikan Global EN tidak mengembalikan teks lama dan penanda grup skill bertahan pada sync tanpa perubahan. |
+
+Jalankan pemeriksaan berikut setelah implementasi selesai.
+
 ```powershell
 $env:PYTHONUTF8 = "1"
 $env:PYTHONDONTWRITEBYTECODE = "1"
 $env:PYTEST_ADDOPTS = "-p no:cacheprovider"
-
-py -3.12 -m pytest -q --tb=short tests/test_partial_and_overhaul.py tests/test_pr9_full_backlog_dispatch.py tests/test_slice2a_host_isolation.py tests/test_pr7b_live_health.py
+py -3.12 -m pytest -q --tb=short tests/test_partial_and_overhaul.py tests/test_pr9_full_backlog_dispatch.py tests/test_slice2a_host_isolation.py tests/test_pr7b_live_health.py tests/test_pr6b_skill_clauses_v2.py tests/test_skill_receipt_target_ids.py
 py -3.12 -m pytest -q --tb=short
-py -3.12 -m ruff check --no-cache tests src/mimi/cli.py src/mimi/ops src/mimi/workpack src/mimi/extract
+py -3.12 -m ruff check --no-cache tests src/mimi
 ```
 
-### Manual Verification
-1. Run `.\mimi.bat` (auto-sync picks up updated `docs/glossary/` commit `238980e`).
-2. Verify banner shows Option `1` (Full / Partial Pending) and Option `6` (Overhaul Translations).
-3. Test Option `6` -> Preset `1` (`HomeScreen + GuildHouse`) -> `--unit` single character (e.g. Kyaru `106001`) -> verify live counts, worker packet contains fresh Glossary v4 `tone`/`tl_guidance` without old `prior_en`, collect & apply updates only that character's `0_MasterDB/Units/*.txt` comments, and re-running `.\mimi.bat auto-sync` does NOT overwrite them back with Global EN.
+Untuk uji manual, jalankan **6 → 4**, **7 → 1**, dan **8 → 3** pada salinan kecil dengan target yang diketahui. Periksa isi paket dan label dashboard, lalu gunakan **2** setelah setiap job. Bandingkan teks serta aturan ekspor sebelum dispatch, setelah collect dan apply, lalu setelah `auto-sync`. Ulangi pilihan yang sama untuk memastikan hasil selesai dilewati. Perbarui `docs/USAGE_GUIDE.md` saat fitur diimplementasikan.
