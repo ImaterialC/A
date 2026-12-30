@@ -1,0 +1,39 @@
+Enabled cold launch and live navigation
+[2026-12-30 23:56:43] [INFO] [330] instance System.Collections.Generic.List<System.String> PartsDialogMonsterDetail.createDetailStringList(JJJBDCNAJBB.FCHMBNEFNCJ,MNMMJNDCBKG.HMFABHEGAPI) 0x4000274e19d4 offset0 resolved only
+[2026-12-30 23:56:43] [INFO] [330] instance System.Collections.Generic.List<System.String> PartsDialogMonsterDetail.createShadowSkillDescription(MNMMJNDCBKG.HMFABHEGAPI,System.Int32) 0x4000274e2f24 offset0 resolved only
+[2026-12-30 23:56:43] [INFO] [330] instance System.Collections.Generic.List<System.String> PartsDialogMonsterDetail.noColorStringToLineStringList(System.String,System.Boolean) 0x4000274e351c offset0 resolved only
+[2026-12-30 23:56:43] [INFO] [330] instance System.Void PartsMonsterDetailTextController.Initialize(System.Collections.Generic.List<System.String>,System.Int32,System.Int32,Elements.PartsEnemyTag.TagUnitInfo) 0x4000275b712c offset0 resolved only
+[2026-12-30 23:56:43] [INFO] [330] instance System.Void PartsMonsterDetailTextPlate.SetText(System.String) 0x4000275b79f0 offset0 resolved only
+[2026-12-30 23:56:43] [INFO] [Modules] ui_regex loaded=1 alias data=1 search bound=0
+[2026-12-30 23:56:43] [INFO] [Modules] mod_monster_detail enabled=1 ready=1
+[2026-12-30 23:57:11] [INFO] [Texture] AlphaSwap name=banner_name_pass_normal_26121 secondary=0
+[2026-12-30 23:57:33] [INFO] [Texture] dup name=Btn_SubContents scope=seven_eventdata_10209 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:33] [INFO] [Texture] dup name=Btn_SubContents_lockBack scope=seven_eventdata_10209 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:33] [INFO] [Texture] dup name=Btn_EvQuest scope=seven_eventdata_10209 512x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:33] [INFO] [Texture] dup name=Btn_EvGacha scope=seven_eventdata_10209 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:33] [INFO] [Texture] dup name=Btn_EvStory scope=seven_eventdata_10209 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:33] [INFO] [Texture] dup name=event_logo_00000 scope=seven_eventdata_10209 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:41] [INFO] [Texture] dup name=quest_boss_01 scope=seven_eventdata_10209 1024x1024 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:52] [INFO] [Texture] dup name=Btn_SubContents scope=seven_eventdata_10209 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:52] [INFO] [Texture] dup name=Btn_SubContents_lockBack scope=seven_eventdata_10209 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:52] [INFO] [Texture] dup name=Btn_EvQuest scope=seven_eventdata_10209 512x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:52] [INFO] [Texture] dup name=Btn_EvGacha scope=seven_eventdata_10209 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:52] [INFO] [Texture] dup name=Btn_EvStory scope=seven_eventdata_10209 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:52] [INFO] [Texture] dup name=event_logo_00000 scope=seven_eventdata_10209 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:58] [INFO] [Texture] dup name=Btn_EvQuest scope=seven_eventdata_10222 512x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:58] [INFO] [Texture] dup name=Btn_EvGacha scope=seven_eventdata_10222 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:58] [INFO] [Texture] dup name=Btn_EvStory scope=seven_eventdata_10222 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:57:58] [INFO] [Texture] dup name=event_logo_00000 scope=seven_eventdata_10222 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:05] [INFO] [Texture] dup name=quest_boss_01 scope=seven_eventdata_10222 1024x1024 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:31] [INFO] [Texture] dup name=Btn_EvQuest scope=seven_eventdata_10222 512x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:31] [INFO] [Texture] dup name=Btn_EvGacha scope=seven_eventdata_10222 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:31] [INFO] [Texture] dup name=Btn_EvStory scope=seven_eventdata_10222 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:31] [INFO] [Texture] dup name=event_logo_00000 scope=seven_eventdata_10222 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:35] [INFO] [Texture] dup name=quest_boss_01 scope=seven_eventdata_10222 1024x1024 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:53] [INFO] [Texture] dup name=Btn_EvQuest scope=seven_eventdata_10222 512x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:53] [INFO] [Texture] dup name=Btn_EvGacha scope=seven_eventdata_10222 256x256 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:53] [INFO] [Texture] dup name=Btn_EvStory scope=seven_eventdata_10222 512x512 -> stock (dist=1.000 margin=0.000)
+[2026-12-30 23:58:53] [INFO] [Texture] dup name=event_logo_00000 scope=seven_eventdata_10222 512x512 -> stock (dist=1.000 margin=0.000)
+
+Cold launch with monster details disabled
+[2026-12-31 00:00:02] [INFO] [Modules] mod_monster_detail enabled=0 ready=0
