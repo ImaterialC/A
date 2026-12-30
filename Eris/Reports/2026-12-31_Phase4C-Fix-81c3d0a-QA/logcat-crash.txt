@@ -1,0 +1,31 @@
+--------- beginning of crash
+12-31 01:02:17.113   495   507 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 507 (nemuinit), pid 495 (binder:495_2)
+12-31 01:02:17.160  2700  2700 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-31 01:02:17.160  2700  2700 F DEBUG   : Build fingerprint: 'Samsung/a53x/a53x:15/V417IR/302:user/release-keys'
+12-31 01:02:17.160  2700  2700 F DEBUG   : Revision: '0'
+12-31 01:02:17.160  2700  2700 F DEBUG   : ABI: 'x86_64'
+12-31 01:02:17.160  2700  2700 F DEBUG   : Timestamp: 2026-12-31 01:02:17.143831769+0700
+12-31 01:02:17.160  2700  2700 F DEBUG   : Process uptime: 0s
+12-31 01:02:17.160  2700  2700 F DEBUG   : Cmdline: /system/bin/nemuinit
+12-31 01:02:17.160  2700  2700 F DEBUG   : pid: 495, tid: 507, name: nemuinit  >>> /system/bin/nemuinit <<<
+12-31 01:02:17.160  2700  2700 F DEBUG   : uid: 0
+12-31 01:02:17.160  2700  2700 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+12-31 01:02:17.160  2700  2700 F DEBUG   : Abort message: 'Scudo ERROR: invalid chunk state when deallocating address 0x7e9f0e616b70'
+12-31 01:02:17.160  2700  2700 F DEBUG   :     rax 0000000000000000  rbx 00000000000001ef  rcx 00007ea07105d864  rdx 0000000000000006
+12-31 01:02:17.160  2700  2700 F DEBUG   :     r8  0000000000000000  r9  0000000000000000  r10 00007e9dde505560  r11 0000000000000217
+12-31 01:02:17.160  2700  2700 F DEBUG   :     r12 00007e9dde5059a0  r13 00007e9eee60c030  r14 00000000000001fb  r15 0000000000000001
+12-31 01:02:17.160  2700  2700 F DEBUG   :     rdi 00000000000001ef  rsi 00000000000001fb
+12-31 01:02:17.160  2700  2700 F DEBUG   :     rbp 00007e9dde505600  rsp 00007e9dde505560  rip 00007ea07105d864
+12-31 01:02:17.160  2700  2700 F DEBUG   : 11 total frames
+12-31 01:02:17.160  2700  2700 F DEBUG   : backtrace:
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #00 pc 0000000000057864  /apex/com.android.runtime/lib64/bionic/libc.so (abort+196) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #01 pc 0000000000046948  /apex/com.android.runtime/lib64/bionic/libc.so (scudo::die()+8) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #02 pc 000000000004718a  /apex/com.android.runtime/lib64/bionic/libc.so (scudo::reportRawError(char const*)+26) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #03 pc 000000000004711b  /apex/com.android.runtime/lib64/bionic/libc.so (scudo::ScopedErrorReport::~ScopedErrorReport()+11) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #04 pc 00000000000473fa  /apex/com.android.runtime/lib64/bionic/libc.so (scudo::reportInvalidChunkState(scudo::AllocatorAction, void*)+90) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #05 pc 0000000000048a4a  /apex/com.android.runtime/lib64/bionic/libc.so (scudo::Allocator<scudo::AndroidNormalConfig, &scudo_malloc_postinit>::deallocate(void*, scudo::Chunk::Origin, unsigned long, unsigned long)+330) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #06 pc 0000000000019180  /system/bin/nemuinit (ProxyOperation::~ProxyOperation()+80) (BuildId: 5b604d2ffc49694cdf1fdb9954dec822)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #07 pc 0000000000012a4d  /system/bin/nemuinit (OperationSet::start(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>> const&, int, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>> const&)+109) (BuildId: 5b604d2ffc49694cdf1fdb9954dec822)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #08 pc 000000000000d127  /system/bin/nemuinit (void* std::__1::__thread_proxy[abi:nn190000]<std::__1::tuple<std::__1::unique_ptr<std::__1::__thread_struct, std::__1::default_delete<std::__1::__thread_struct>>, android::NemuInitService::NemuInitService()::$_0>>(void*)+3191) (BuildId: 5b604d2ffc49694cdf1fdb9954dec822)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #09 pc 000000000006788f  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+63) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
+12-31 01:02:17.160  2700  2700 F DEBUG   :       #10 pc 000000000005a80d  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+61) (BuildId: 52bc34193ef6f6311bbb44f2305d1b1d)
