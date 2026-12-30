@@ -1,156 +1,203 @@
-# Canonical Glossary v4 — High-Contrast Persona & Remaining Gap Expansion Plan
+# Canonical Glossary v4 — Deep Persona Strength & Full-Domain Expansion Plan (v2)
 
-- **Date:** 2026-12-30
+- **Date:** 2026-12-30 (v2 — Deep Research Revision)
 - **Target Repository:** `ImaterialC/PriconneRe-TL` (`docs/glossary/`)
-- **Canon Lore & Datamine Corpus:** `D:\A\Glossary\` (`master_cdb_derived.db` + `MainStory`, `BondStory`, `EventStory`, `GuildStory`, `ExtraStory`, `SpecialStory`, `TowerStory`, `OtherStory`, `Prologue`, `homescreen.csv`, `guildhouse.csv`, `profile_ui.csv`)
-- **Status:** **AWAITING APPROVAL** *(Read-only research complete; no source files modified)*
+- **Authoritative Corpus:** `D:\A\Glossary\` (`master_cdb_derived.db` + 9 story folders + `homescreen.csv`, `guildhouse.csv`, `profile_ui.csv`)
+- **Prior Context Reviewed:** `D:\A\PriconneRe-TL\Reports\2026-12-22_Glossary_v3_{English_Voice_Audit,Voice_Evidence,Tone_Direction,English_Delivery,Voice_Consistency}.md`, `2026-12-29_Glossary_v4_Expansion_Complete.md`, and consumer notices in `D:\A\{Mimi,Misora,Yuni-s-Lexicon}\Comms\`.
+- **Status:** **AWAITING APPROVAL** *(Read-only deep audit complete; source repository untouched)*
 
 ---
 
 ## Goal Description
 
-Although the 2026-12-29 v4 expansion grew `docs/glossary/` to **816 entries** (`367` characters, `216` embedded voices), deep auditing against the full canon corpus in `D:\A\Glossary\` revealed that **most character personas are too thin, single-scene-biased, or corrupted by automated regex mining** for a translation agent to genuinely embody each character's voice.
+A deep, corpus-wide audit of all **9 domain files** in `docs/glossary/` against all **411,000+ story lines** and **14,100+ unit/room comments** in `D:\A\Glossary\` revealed that **0 out of 264 canonical solo characters (`0%`)** currently have a strong, multi-register, error-free persona profile.
 
-### Empirical Root-Cause Audit (Current `docs/glossary/` vs. `D:\A\Glossary\`)
+### Complete Deep Audit Scorecard (`docs/glossary/` vs. `D:\A\Glossary\`)
 
-| Deficiency | Measured Impact | Concrete Evidence |
-| :--- | ---: | :--- |
-| **Single-scene micro-stubs in `tone`** | **171 / 216** voiced chars (`< 45 chars`; avg `40` playable, `20` non-playable, `27` NPC) | Playable voices derived from a single exploratory line (`2026-12-22_Glossary_v3_Tone_Direction.md`): `Kyaru` = `"Classic tsundere. Defensive swerve."`, `Neneka` = `"Polite conscription."`, `Monika` = `"Parade-ground introduction."`, `Muimi` = `"Reluctant leadership."`, `Yuki` = `"Delighted vanity."`, `Sheffy` = `"Calm. Understated liking."`. |
-| **Missing `calls_yuuki`** | **88 / 216** voiced chars (**45 / 130 solo playable!**) | Major playable cast have `calls_yuuki: ""` (e.g., `Neneka`, `Muimi`, `Yukari`, `Tomo`, `Monika`, `Akari`, `Yori`, `Rin`, `Misaki`, `Misato`, `Mitsuki`, `Kurumi`, `Ayane`, `Ayumi`, `Suzume`, `Chika`, `Ruka`, `Creditta`, `Ranpha`, `Eris`'s peers, collab cast), so `worker.py` omits Yuuki address guidance completely. |
-| **Hallucinated / incomplete canon markers** | Multiple major cast | **Suzuna**: glossary lists `Senpai` / `センパイ` (**0 hits** in 119 DB comments & 2,134 story lines!), omits `ちょす～`/`ちょっす` (36×), `もにカワ` (62×), `おに〜` (48×), `〜っしょ` (149×), `わろ～` (34×). **Nephi Nela**: omits `お前さま` (124× in story!) and hiragana modern loanwords (`『はっぴーばーすでー』`, `『さぷらいず』`, `『ないすばでぃ』`, `『れしぴ』`). **Kyaru**: omits `ぶっ殺すぞ！` (60×), `あいつ` (247×), `ふふんっ♪` (59×), Kaiser-mode polite drop (`陛下` 346×), and sleepy cat-slips (`うにゃ`). |
-| **Corrupted `speech_markers_jp` (`じゃな` + generic copulas)** | **55** corrupted `"じゃな"` + **74** generic-only + **59** empty (`133 / 216` weak/empty!) | Regex extraction mistook `〜じゃない` (`ではない`) for archaic `"じゃな"` on 55 characters (`Muimi`, `Ranpha`, `Eris`, `Yuki`, `Lima`, `Ruka`, `Anne`, `Io`, `Ayane`, `Arisa`, etc.); 74 more only list universal copulas (`だよ`, `ですね`, `でしょう`). |
-| **Corrupted `first_person_jp` on NPCs** | **~20** NPCs (`11` with false `"余"`, `19` with `≥ 3` conflicting pronouns) | Substring mining extracted `"余"` from `余裕`, `"うち"` from `〜のうち`, `"わし"` from `かわし`/`わたし` (e.g., `Rajnikanth: ["私","うち","余"]`, `Casino King: ["オレ","オラ","ウチ"]`, `Mad Joe: ["俺","ウチ","オラ"]`, `Mauve: ["私","余","わし"]`). |
-| **Boilerplate NPC voices without examples** | **49 / 51** voiced NPCs | Generic 4-word templates (`"Dry, pragmatic tone." / "Keep concise, grounded delivery."`) with `0` speech markers and `0` dialogue quotes. |
-| **Unvoiced canonical solo characters** | **48** solo chars (`7` story cast + `41` `npc_name`, excl. Yuuki) | Includes active Arc 3–4 / story speakers (`Shera`, `Methuselah`, `Vee`, `Lala`, `Kaleid Phoenix`, `Faceless`, `Director Yatogami`, `Li Pucelle`, `Apostle of Eris`, `Last Dragon`, `Goddess of Woe`, `Keeper of Time`, `Labyri-Θ`, `Martha`, `Spica`, `Penpokorin`, `Kiiro`, etc.). |
-| **Remaining cross-domain & corpus gaps** | `nicknames.json`, `terms.json`, `characters.json`, `AGENTS.md` | Remaining named story speakers in `D:\A\Glossary` (`真軌` 113, `澄花` 105, `なかよしＸ` 63, `エージェントV` 51, `エージェントQ` 42, `夜雲` 38, family NPCs & alt-form speakers), Mitsuki's `glossary_detail` epithet `隻眼の悪魔（ワンアイドデビル）`, missing character catchphrases/protagonist nicknames, `[2052] 騎士` `speaker_hint` wiring, and stale `docs/glossary/glossary.json` reference in `AGENTS.md`. |
+| Scope / Category | Total | Grade A (Strong) | Grade B (Moderate) | Grade C (Weak / Corrupted) | Grade D (Unvoiced) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **Playable Solo Roster** (`units.references`) | 130 | **0** | 33 | **97** | 0 |
+| **Non-Playable Main Cast & Antagonists** | 42 | **0** | 0 | **35** | **7** |
+| **Named NPCs** (`subtype: "npc_name"`) | 92 | **0** | 0 | **51** | **41** |
+| **Total Canonical Solo Characters** | **264** | **0 (0%)** | **33 (12.5%)** | **183 (69.3%)** | **48 (18.2%)** |
+
+*(Corpus volume distribution across the 264 solo characters: **95** have `1,000+` story lines, **60** have `200–999`, **65** have `50–199`, **27** have `10–49`, **8** have `1–9`, **9** have `0`.)*
+
+### Root Causes Uncovered by Deep Research
+
+1. **Single-Scene Micro-Stubs (`171 / 216` voices have `tone < 45` chars):**
+   The Dec 22 voice pass (`2026-12-22_Glossary_v3_Tone_Direction.md`) generated 106 profiles by inspecting only *one exploratory line per character* and compressing `tone` to 2–4 words (`Kyaru` = `"Classic tsundere. Defensive swerve."`, `Neneka` = `"Polite conscription."`, `Monika` = `"Parade-ground introduction."`, `Muimi` = `"Reluctant leadership."`, `Yuki` = `"Delighted vanity."`, `Sheffy` = `"Calm. Understated liking."`, `Rajiraji` = `"Courteous doubt."`, `Miroku` = `"Detached self-assessment."`).
+2. **Hard Consumer Truncation Constraint Discovered (`Misora-Editor` `40 / 100 / 160`):**
+   Auditing `2026-12-22_Glossary_v3_English_Voice_Audit.md` revealed that `Misora-Editor` (`core/glossary_plugin/prompt_builder.py:270-322`) currently bounds voice prompt projection to:
+   - `calls_yuuki`: **40 chars**
+   - `tone`: **100 chars**
+   - `tl_guidance`: **160 chars**
+   - `first_person_jp`: **4 items × 16 chars**
+   - `speech_markers_jp`: **6 items × 20 chars**
+   Meanwhile, `Leave-it-to-Mimi` (`src/mimi/ops/manifest.py:274-318`) and `tools/glossary/worker.py` project `calls_yuuki`, `tone`, `tl_guidance` (without the JP cue arrays!) and impose **no** 100/160 char truncation.
+   > **Architectural consequence:** Naively writing 350-char prose without front-loading or coordinating Misora's cap would cause Misora to silently chop off every persona mid-sentence!
+3. **45 / 130 Solo Playable Characters Have Empty `calls_yuuki` (`""`) — 88 / 216 Total:**
+   DB verification proves major omissions: `Akari` (`お兄ちゃん` 53×), `Ayane` (`お兄ちゃん` 31×), `Kurumi` (`お兄ちゃん` 26×), `Ayumi` (`先輩` 57×), `Creditta` (`貴方` 8× / `少年` 6×), `Neneka` (`貴方` 21×), `Ruka` (`お前` 26×), `Yukari` (`キミ` 23×), `Mitsuki` (`君`/`キミ` 20×), `Chika` (`あなた` 25×), `Ranpha` (`あなた` 21×), `Tomo` (`あなた` 20×), `Misato` (`あなた` 18×), `Yori` (`アンタ` 18×), `Lima` (`あなた` 15×), `Rin` (`あんた` 15×), `Yuki` (`キミ` 13×), `Misaki` (`アンタ` 12×), `Suzume` (`あなた` 11×), `Lucky Lilac` / `Daring Tact` (`騎士さん`), plus collab cast (`Anne`, `Grea`, `Djeeta`, `Arisa`, `Echidna`, `Emilia`, `Rem`, `Ram`, `Uzuki`, `Mio`, `Medusa`, `Vampy`, `Luna`, `Miho`, `Maho (GuP)`, etc.).
+4. **17 Major Characters Have Zero-Hit (Hallucinated / Wrong-Form) `speech_markers_jp`:**
+   - `Suzuna` (`2,285` lines): `センパイ` (**0 hits**; real address is `ヒデサイ` 536× + `ちょす～` 36× + `もにカワ` 62× + `おに〜` 48×)
+   - `Pecorine` (`11,045` lines): `〜ですわ` (**0 hits**)
+   - `Kyaru` (`9,462` lines): `バッカじゃないの` (**0 hits**; real hits: `ぶっ殺すぞ` 60×, `なによ` 126×, `ちょっと` 409×, `ふふんっ♪` 59×)
+   - `Illya` (`2,864` lines): kanji `妾` (**0 hits**; always hiragana `わらわ`)
+   - Plus zero-hit markers on `Hiyori` (`いぇい`), `Kyouka` (`優等生`), `Shiori` (`ゴホッ`), `Rino` (`ことわざ`), `Yuni` (`〜ですな`), `Lily` (`〜ですわ`), `Labyrista` (`世界の真実`), `Hatsune` (`キラ〜ン` wrong tilde), `Nanaka` (`スペック`), `Miyako` (`恨めしや`, `呪うなの`), `Naana` (`ぴえぇ～`), `Ho-oh` (`我が名は`), `Maho (GuP)`.
+5. **Widespread Regex-Mining Corruption Across Voices:**
+   - **55 characters** (including `Muimi`, `Ranpha`, `Eris`, `Yuki`, `Lima`, `Ruka`, `Ayane`, `Ayumi`, `Arisa`, `Anne`, `Io`, `Iroha`, `Aira`, `Anemone`, `Echidna`) have corrupted **`"じゃな"`** sliced out of `〜じゃない`.
+   - **133 / 216** voiced characters have **empty (`59`)** or **generic-copula-only (`74`: `だよ`, `ですね`, `でしょう`)** `speech_markers_jp`.
+   - **~20 NPCs** have false-positive `first_person_jp` (`"余"` from `余裕`, `"うち"` from `〜のうち`, `"わし"` from `かわし`, `"オラ"`), e.g., `Rajnikanth`, `Casino King`, `Mad Joe`, `Mauve`, `Maria`, `Puck`, `Kagami`, `Subaru`, `Mora`, `Count Orlok`, `Asahi`, `Daichi`, `Maristella`, `Tomie`, `Rafi`, `Rosemen`, `Anti-Beast`, `Eito`.
+   - **49 / 51 voiced NPCs** use 4-word boilerplate with zero markers and zero dialogue examples.
+6. **Uncovered High-Frequency Lore Entities, Factions, Nicknames & Named Speakers:**
+   - **Missing Factions/Guilds (`【...】`):** `【アマルガム貿易】` (39× in Arc 2 MainStory), `【エターナル・ソサエティ】` (5× in MainStory), plus short guild reference notes (`【王宮騎士団】`, `【自警団】`, `【牧場】`).
+   - **Missing High-Frequency Named Speakers & Real-World Forms:** `澄花` (105× — Ameth's real-world player!), `真軌` (113× — Arc 3 MainStory), `夜雲` / `黒土夜雲` (38× — Arachne `136001`'s real-world name!), `闇のお姉ちゃん` (38× — Shizuru Noir `120001`), `なかよしＸ` (63×), `エージェントV` (51×), `エージェントQ` (42×), `うえきちゃん` (42×), `トイキングJr.` (22×), `記憶の大精霊フォギー` (13×), `黒い風の精` / `黒い風の精霊`, plus recurring parents (`希留耶の母` 53×, `キョウカの母` 50×, `マツリの母` 48×, `サレンの父親` 38×) and alt-time forms (`過去イノリ` 46×, `大人ソノ` 41×).
+   - **Missing `nicknames.json` Guards & Epithets:** `[2008] ヒデサイ` lacks Crunchyroll drift `"whiz-boy"` in `avoid`; Mitsuki's `glossary_detail` epithet `隻眼の悪魔（ワンアイドデビル）` (`One-Eyed Devil`) is missing; Nephi Nela's `お前さま` / `騎士殿や`, Suzuna's `ちょっす～` / `もにカワ`, and `[2052] 騎士` `speaker_hint` wiring need tightening.
+   - **Units Sanity Check Confirmed Clean:** All 89 unresolved DB units in `units.resolve()` have **0 dialogue lines** in `unit_comments`/`room_unit_comments` (enemy/boss/no-variant DB stubs), so `units.json` & `variants.json` have zero urgent dialogue gaps.
 
 ---
 
 ## User Review Required
 
 > [!IMPORTANT]
-> **Schema & Consumer Compatibility Guarantee**
-> All persona upgrades stay **100% compatible** with Glossary v4 (`manifest.json`) and the closed v3 validation projection (`glossary.schema.json`, `additionalProperties: false` on `character_voices`). Zero breaking changes for `Leave-it-to-Mimi`, `Misora-Editor`, `Yuni-s-Lexicon`, or existing tests.
+> **Critical Architecture Decision — Field Length Budget vs. `Misora-Editor` (`40 / 100 / 160` Limit)**
+> Because `Misora-Editor`'s current `prompt_builder.py` truncates `calls_yuuki` at **40 chars**, `tone` at **100 chars**, `tl_guidance` at **160 chars**, `first_person_jp` at **4 items**, and `speech_markers_jp` at **6 items**, please choose your preferred strategy:
+> - **Strategy A — Front-Loaded Rich Persona + Misora Cap-Raise Handoff *(Recommended)*:**
+>   - Write high-voltage personas targeting `calls_yuuki ≤ 45`, `tone`: **120–160 chars**, `tl_guidance`: **240–320 chars**, `speech_markers_jp`: **6–8 items** (most distinctive 6 first!).
+>   - **Front-load** the core identity & primary English diction + baseline audition beat inside the first `100 / 160` chars (so un-updated Misora still gets a complete, razor-sharp persona!), and place the secondary mode-switch + `Avoid:` + contrasting 2nd quote in the tail (fully read by Mimi, `worker.py`, direct AI agents, and Misora once updated).
+>   - Publish a coordinated `Misora/Comms` handoff notice recommending bumping `prompt_builder.py` caps to `60 / 180 / 340` (and 8 markers).
+> - **Strategy B — Strict Zero-Truncation (`≤ 40 / ≤ 100 / ≤ 160`, max 4 `first_person_jp`, max 6 `speech_markers_jp`):**
+>   - Guarantees 0% truncation even in legacy Misora with zero consumer code changes, while still achieving dramatic contrast via ultra-dense phrasing and 1 punchy audition quote per character. (Leaves less room for dual-mode 2nd quotes & detailed `Avoid:` lists.)
+
+> [!WARNING]
+> **Why This Requires Multiple Sessions (7 Focused Sessions Recommended)**
+> Crafting genuinely distinct, corpus-verified personas for **264+ canonical solo characters** plus cross-domain lore expansion **cannot** be done at high quality in 1 single session — cramming 264 characters into one context window is exactly what causes LLMs to fall back to generic templates.
+>
+> Our plan splits execution into **7 focused, independently validated sessions (~25–45 characters per session)** tracked by a persistent progress ledger in `D:\A\PriconneRe-TL\Plans\2026-12-30_Persona_Expansion_Progress.md`. Every session reads pre-mined multi-scene corpus dossiers from `D:\A\Glossary\`, writes handcrafted personas with sibling-archetype contrast, passes all schema/history/unit/lint gates, and commits cleanly before handing off to the next session.
 
 > [!NOTE]
-> **Design Decision 1 — `tools/glossary/worker.py` Speaker Payload**
-> Currently `worker.py` sends `{en, pronoun, self_ref_style, tone, calls_yuuki, tl_guidance}` per active speaker in `payload()` (omitting `first_person_jp` and `speech_markers_jp`).
-> - **Option A (Recommended — Zero Runtime Breaking Change):** Keep `worker.py` wire payload schema untouched, and engineer `tone` + `calls_yuuki` + `tl_guidance` to be **100% self-contained** (embedding key JP trigger cues, English voice mechanics, contrast/mode-switch rules, `Avoid:` anti-patterns, and 2 contrasting audition quotes). `first_person_jp` and `speech_markers_jp` are still thoroughly cleaned/expanded in `characters.json` for proofreaders, `untangle_desync.py`, and direct readers.
-> - **Option B:** Also include compact `speech_markers_jp` in `worker.py`'s `prompt["speakers"][id]` payload (slightly increases per-speaker token cost, requires confirming `test_v4.py` / consumer expectations).
-
-> [!NOTE]
-> **Design Decision 2 — Target Persona Density vs. Context Budget**
-> `worker.py` is strictly **speaker-scoped** (only active speakers in the batch enter `payload()`). Expanding each speaker's `tone` (~120–180 chars) + `tl_guidance` (~240–380 chars) adds only ~60–110 tokens per active speaker while transforming translation fidelity. Please confirm whether this dense, punchy target (~90–140 total tokens per speaker) is the right balance, or if you want even more exhaustive per-character lore notes.
-
-> [!NOTE]
-> **Design Decision 3 — Execution Waves & Scope of Newly Discovered Named Speakers**
-> Should we execute **Playable + Main Cast Persona Overhaul + NPC Voice Repair** first as Wave 1 (highest immediate translation impact), followed by **Unvoiced NPCs + Newly Discovered Named Speakers + Cross-Domain Nicknames/Terms** as Wave 2 — or execute all waves together in one approved run (with a short review ballot only for ambiguous new speaker romanizations)?
+> **Additional Decisions to Confirm**
+> 1. **`tools/glossary/worker.py`:** Keep wire payload untouched (`en`, `pronoun`, `self_ref_style`, `tone`, `calls_yuuki`, `tl_guidance` — zero breaking changes for Mimi/Misora/tests) and keep `tone` + `tl_guidance` 100% self-contained without needing the JP cue arrays? *(Recommended: Yes.)*
+> 2. **Ballot K Scope (Session 7):** Include the newly discovered named speakers (`澄花`, `真軌`, `夜雲`, `闇のお姉ちゃん`, `エージェントV/Q`, `なかよしＸ`, `うえきちゃん`, `記憶の大精霊フォギー`, `黒い風の精`, `トイキングJr.`, recurring family NPCs) and missing `【...】` factions (`【アマルガム貿易】`, `【エターナル・ソサエティ】`) via a concise owner approval ballot in Session 7? *(Recommended: Yes.)*
 
 ---
 
-## Proposed Changes
+## Multi-Session Execution Roadmap (7 Checkpointed Sessions)
 
-### High-Voltage Persona Blueprint (Applied Across `characters.json`)
-
-Every `voice` object will follow a unified, canon-verified 5-field standard engineered so any translation LLM immediately locks onto the character's unmistakable voice and **cannot flatten them into generic prose**:
-
-```json
-"voice": {
-  "key": "<stable_voice_id>",
-  "first_person_jp": ["<verified boundary-checked JP pronoun(s)>"],
-  "calls_yuuki": "<Canonical EN (JP) / Secondary EN (JP) — strictly mirrored with nicknames.json>",
-  "speech_markers_jp": ["<distinctive TF-IDF/corpus-verified JP tics, endings, laughs, catchphrases>"],
-  "tone": "<Core archetype & distinguishing hook>; <defining psychological/register contrast & mode-switch>.",
-  "tl_guidance": "<Concrete EN diction, rhythm, contractions/archaisms, signature terms>. <Mode-switch trigger>. Avoid: <LLM/MTL/Crunchyroll flattening traps>. “<Baseline canon-calibrated audition quote>” / “<Contrasting mode-switch audition quote>”"
-}
+```mermaid
+flowchart LR
+    S1["Session 1\nTooling + Dossiers +\n27 Core Guild Playables"] --> S2["Session 2\n33 Arc 1 Classic Guild\nPlayables"]
+    S2 --> S3["Session 3\n35 Arc 2-4 Guilds &\nStory-Heavy Playables"]
+    S3 --> S4["Session 4\n35 Remaining Solo &\nCollab Playables"]
+    S4 --> S5["Session 5\n42 Non-Playable Main\nCast & Antagonists"]
+    S5 --> S6["Session 6\n92 Named NPCs\n(51 Repairs + 41 New)"]
+    S6 --> S7["Session 7\nBallot K, Cross-Domain,\nDocs & Consumer Handoffs"]
 ```
 
-#### Concrete Before → After Blueprint Examples
+### Session 1 — Foundation Tooling, Corpus Dossiers & Pilot Benchmark (27 Core Playable Chars)
+- **Tooling:** Create `tools/glossary/audit_voices.py` (boundary-safe corpus miner over `D:\A\Glossary\` + automated persona-strength linter) and generate cached per-character multi-scene evidence dossiers in `D:\A\PriconneRe-TL\Reports\VoiceDossiers\`.
+- **Pilot Roster (27 flagship playables across 8 core guilds):**
+  - Gourmet Guild (4): `Pecorine`, `Kokkoro`, `Kyaru`, `Sheffy`
+  - Twinkle Wish (3): `Yui`, `Hiyori`, `Rei`
+  - Little Lyrical (3): `Kyouka`, `Mimi`, `Misogi`
+  - Sarendia Orphanage (4): `Saren`, `Suzume`, `Ayane`, `Kurumi`
+  - Caon (4): `Maho`, `Makoto`, `Kasumi`, `Kaori`
+  - Labyrinth (3): `Labyrista`, `Shizuru`, `Rino`
+  - Nakayoshi-bu (3): `Yuni`, `Chieru`, `Chloe`
+  - Lucent Academy (3): `Io`, `Suzuna`, `Misaki`
+- **Deliverable:** Working linter + all 264 raw corpus dossiers + 27 gold-standard benchmark personas (including `Kyaru` & `Suzuna`) for immediate owner quality check before scaling across Sessions 2–6.
 
-| Character | Current Weak Entry | Proposed High-Contrast Canon Entry |
-| :--- | :--- | :--- |
-| **Kyaru (`1001`)** | `tone`: `"Classic tsundere. Defensive swerve."` | `tone`: `"Sharp-tongued, high-strung tsundere catgirl & Gourmet Guild's loud tsukkomi; swings from bossy-smug bluster and panicked lethal threats to sudden fragile sincerity (drops into nervous politeness around Kaiser)."` <br> `tl_guidance`: `"Use punchy contractions, exasperated interjections, and bossy imperatives for 〜わよ/〜なさいよ; keep comic threats (ぶっ殺すぞ → I'll murder you!) loud and flustered, never genuinely cruel. Drop bluster to quiet, vulnerable honesty when genuinely touched, and let sleepy cat-slips (うにゃ) peek through. Avoid: polite stiffness, generic valley slang, or pure meanness. “H-hey! What's it to YOU, anyway?! Keep talking and I'll blast you to kingdom come!” / “…Look, I'm only making supper 'cause I had leftovers. …And sorry for snapping earlier.”"` |
-| **Suzuna (`1085`)** | `calls_yuuki`: `"Senpai / Hide-sai (ヒデサイ)"` *(hallucinated `Senpai`!)* <br> `speech_markers_jp`: generic + fake `センパイ` | `calls_yuuki`: `"Hide-sai (ヒデサイ)"` <br> `speech_markers_jp`: `["ヒデサイ", "ちょす", "ちょっす", "もにカワ", "おに〜", "マジ", "ヤバ", "超", "〜じゃん", "〜っしょ", "わろ〜", "だかんね", "ちょっち"]` <br> `tone`: `"Hyper-upbeat, warm-hearted gyaru charisma model who is a hopeless airhead at schoolwork; pro confidence on fashion and fans contrasts with goofy math panic and shy, genuine warmth around Hide-sai."` <br> `tl_guidance`: `"Keep Hide-sai verbatim (NEVER 'whiz-boy' or 'Senpai'). Render ちょす～/もにカワ/マジおにヤバ with bouncy, vowel-stretched, modern teen-gyaru enthusiasm (like, totes, crazy cute, lol~) and warm friendliness—never mean-girl snark. Keep her fashion-pro pride crisp, her study meltdowns adorably clueless, and soften the slang when she gets flustered about Hide-sai. “Chosu~! Hide-sai, that outfit is, like, crazy cute! Totally runway-ready, right?!” / “Wait, seven times eight… seven plus seven… ugh, Hide-sai, save meee, my brain's totally fried~!”"` |
-| **Nephi Nela (`1013`)** | `calls_yuuki`: `"Kishi-dono (騎士殿)"` *(missing `お前さま`!)* <br> `tl_guidance`: misses kuruwa-kotoba warmth & hiragana loanwords | `calls_yuuki`: `"Kishi-dono (騎士殿) / Omae-sama / Thou (お前さま)"` <br> `speech_markers_jp`: `["〜でありんす", "〜でありんしょう", "〜ありんせん", "〜くだしゃんせ", "〜で候", "〜也", "〜喃", "〜あり申す", "騎士殿", "騎士殿や", "お前さま", "汝", "コロコロコロ", "善哉"]` <br> `tone`: `"Ancient, unflappable Demon-Princess of Gio Gehenna blending stately classical samurai diction with velvety, teasing kuruwa-kotoba (oiran) charm; lethal purgatory sovereign yet warmly protective of children and Mone."` <br> `tl_guidance`: `"Keep Kishi-dono for 騎士殿/騎士殿や; render お前さま/汝 with graceful archaic thou/thee/thy/wilt/hast and courtly inversions (pray, indeed, naught) while keeping a languid, amused, teasing warmth—never stiff robotic medieval prose. Preserve her bell-like laugh (コロコロコロ) and keep hiragana modern loanwords in quotes (『さぷらいず』 → 'surprise', 『れしぴ』 → 'recipes') as amused curiosities. Shift from chilling sovereign gravity in battle to indulgent maternal warmth with children and Mone. Avoid: modern contractions or cold aristocratic haughtiness. “By good fortune we have Kishi-dono's aid—*tee hee*, wilt thou sit right beside me?” / “Leaving a helpless child alone in this purgatory? Whatever the cause, 'tis folly most unforgivable.”"` |
+### Session 2 — Arc 1 Classic Guild Roster (33 Playable Chars)
+- Weissflügel (5): `Monika`, `Kuuka`, `Yuki`, `Ninon`, `Ayumi`
+- Diabolos (5): `Illya`, `Akari`, `Yori`, `Shinobu`, `Miyako`
+- Twilight Caravan (5): `Ruka`, `Anna`, `Eriko`, `Nanaka`, `Mitsuki`
+- NIGHTMARE (4): `Jun`, `Christina`, `Tomo`, `Matsuri`
+- Mercurius Foundation (4): `Akino`, `Yukari`, `Tamaki`, `Mifuyu`
+- Elizabeth Park (4): `Mahiru`, `Shiori`, `Rin`, `Lima`
+- Forestier (3): `Misato`, `Hatsune`, `Aoi`
+- Carmina (3): `Nozomi`, `Chika`, `Tsumugi`
+- **Focus:** Eliminate all single-scene stubs (`Monika`, `Yuki`, `Mitsuki`, `Ruka`, `Yukari`, `Tomo`, etc.), fill all missing `calls_yuuki` (`Akari`, `Ayumi`, `Yori`, `Rin`, `Lima`, `Chika`, `Misato`, `Mitsuki`, `Yukari`, `Tomo`, `Ruka`, `Monika`, `Yuki`), and enforce sharp guildmate contrast.
+
+### Session 3 — Arc 2–4 Guilds & Story-Heavy Solo Playables (35 Playable Chars)
+- Alter Maiden (3): `Quria`, `Lily`, `Precia`
+- Rage Legion (3): `Ranpha`, `Misora`, `Nea`
+- Dragon's Nest (3): `Homare`, `Inori`, `Kaya`
+- Alces Atelier (3): `Iroha`, `Sono`, `Louise Marie`
+- Bandy Sisters (3): `Fubuki`, `Yamato`, `Wakana`
+- Richmond (1): `Creditta` · Geo Theogonia (1): `Kururu`
+- Key Arc 1–4 Solo Playables (18): **`Nephi Nela`**, `Ameth`, `Kaiser Insight`, `Neneka`, `Muimi`, `Eris`, `Karin`, `Fio`, `Wurm`, `Lului`, `Kanon`, `Tia`, `Nebbia`, `Ho-oh`, `Lou`, `Naana`, `Erika`, `Liza`
+- **Focus:** Deep multi-register handling (`Nephi Nela`'s kuruwa-kotoba + hiragana loanwords + `お前さま`; `Kaiser Insight` vs `Mana Senri`; `Neneka`'s deadpan scientist; `Muimi`'s brash esper; `Eris`'s soft obsessive devotion; `Precia`'s fragmented speech; `Ho-oh`'s cracking divinity).
+
+### Session 4 — Remaining Arc 3–4 Solo & All Collab Playables (35 Playable Chars)
+- Remaining Arc 3–4 Solo Playables (15): `Aira`, `Aglaia`, `Anemone`, `Arachne`, `Grace`, `Croce`, `Sakura`, `Satsuki`, `Shinatsu`, `Yukino`, `Lyrael`, `Lind`, `Violet`, `Kazumasa`, `Vikala`
+- Collab Playables (20):
+  - New Generations (3): `Uzuki`, `Mio`, `Rin (Deremas)`
+  - Re:ZERO (4): `Emilia`, `Rem`, `Ram`, `Echidna`
+  - Cygames Fantasy (7): `Djeeta`, `Arisa`, `Anne`, `Grea`, `Luna`, `Vampy`, `Medusa`
+  - Umamusume (4): `Gold Ship`, `Almond Eye`, `Daring Tact`, `Lucky Lilac`
+  - Girls und Panzer (2): `Miho`, `Maho (GuP)`
+- **Milestone:** **130 / 130 (100%) Playable Roster at Grade A**, `0` missing playable `calls_yuuki`, `0` `"じゃな"` corruptions, `0` zero-hit markers!
+
+### Session 5 — Non-Playable Main Story Cast & Antagonists (42 Chars)
+- Overhaul all **35** existing 2-word stubs (`Zane`, `Azold`, `Kariza`, `Alshat`, `Rajiraji`, `Miroku`, `Minerva`, `Freyja`, `Nova`, `Shaula`, `Chiron`, `Masaki`, `Daigo`, `Melissa`, `Emi`, `Euros`, `Ryuuji`, `Duran`, `Sumire`, `Kugel Golem`, `Sharkskin Fangmurai`, `Rai-Rai`, `Happy-chan`, `Sora Natsume`, `Count Orlok`, `Zora`, etc.).
+- Author canon-verified voices for the **7** unvoiced speaking story cast (`Shera`, `Methuselah`, `Vee`, `Lala`, `Kaleid Phoenix`, `Liza Freyja`, `Liza Veda` where corpus dialogue exists; keep silent protagonist `Yuuki` explicitly documented).
+
+### Session 6 — Named NPC Cleanup, Overhaul & Unvoiced NPC Expansion (92 NPCs)
+*(May split into 6A: 51 repairs + 6B: 41 new voices to keep quality uncompromising.)*
+- Purge all ~20 corrupted regex-mined `first_person_jp` entries (`"余"`, `"うち"`, `"わし"`, `"オラ"`).
+- Rewrite all **51** existing boilerplate NPC voices with real corpus speech markers, verified `calls_yuuki`, distinct voice traits, and audition quotes.
+- Add corpus-grounded voices for all remaining speaking NPCs among the **41** unvoiced `npc_name` entries (`Toy King`, `Mega Toy King`, `Victor`, `Gordon`, `Hanzou`, `Beckoning Cat`, `Island Whale`, `Keeper of Time`, `Goddess of Woe`, `Pseudo-Dragon`, `Labyri-Θ`, `Freddy`, `Lloyd`, `Will`, `Martha`, `My Friend-kun`, `Dormouse`, `Spica`, `Hughes`, `Hikoboshi`, `Nancy`, `Lago`, `Chuuji`, `Amekichi`, `Kiiro`, `Penpokorin`, `Faceless`, `Cu Sith`, `Mr. Knife Licker`, `TYPE-R/Q/P`, `Giant God of the Last Flame`, `Apostle of Eris`, `Last Dragon`, `Li Pucelle`, `Director Yatogami`, `Ghost Goushin`, etc.).
+
+### Session 7 — Cross-Domain Expansion, Ballot K, Docs & Consumer Handoffs
+- Present concise **Ballot K** for newly discovered high-frequency named speakers (`澄花`, `真軌`, `夜雲`, `闇のお姉ちゃん`, `エージェントV`, `エージェントQ`, `なかよしＸ`, `うえきちゃん`, `記憶の大精霊フォギー`, `黒い風の精`, `トイキングJr.`, recurring parents, alt-time forms) & missing factions/terms (`【アマルガム貿易】`, `【エターナル・ソサエティ】`, `隻眼の悪魔（ワンアイドデビル）`, Arc 3–4 `『...』` terms).
+- Apply approved Ballot K additions to `characters.json`, `guilds.json`, `terms.json`, `nicknames.json`, `rules.json`.
+- Tighten `nicknames.json` (`whiz-boy` avoid on `2008 ヒデサイ`, missing protagonist addresses/catchphrases like `お前さま`, `ちょっす～`, `もにカワ`, `[2052] 騎士` wiring check).
+- Update `AGENTS.md` (fix retired `docs/glossary/glossary.json` link) and `.agent/rules/04-character-voices.md` (sync quick-reference matrix with new high-contrast voices).
+- Run full end-to-end verification suite and publish final master report + cross-program handoffs to `ImaterialC/A` (`PriconneRe-TL/Reports/`, `Mimi/Comms/`, `Misora/Comms/` incl. cap-bump recommendation if Strategy A chosen, `Yuni-s-Lexicon/Comms/`).
 
 ---
 
-### Component 1: Corpus-Driven Persona Extraction & Audit Tooling
+## Proposed Changes (Files Touched Across Sessions 1–7)
 
+### Tooling & Audit
 #### [NEW] `tools/glossary/audit_voices.py`
-A deterministic, read-only corpus analyzer & persona-quality linter targeting `D:\A\Glossary\` + `docs/glossary/characters.json`:
-- **Mode 1 (`--mine-corpus D:\A\Glossary`)**: Extracts boundary-safe (zero substring false positives!) per-character evidence from all 9 story folders + `homescreen.csv` + `guildhouse.csv` + `master_cdb_derived.db`:
-  - True `first_person_jp` counts (excluding compounds like `余裕`, `〜のうち`, `かわし`, `わたし`→`わし`).
-  - True `calls_yuuki` counts (scanning lines addressed to `{player_name}` and `unit_comments`/`room_unit_comments`).
-  - Distinctiveness-ranked (log-odds / TF-IDF) `speech_markers_jp` excluding generic copulas (`だよ`, `ですね`, `でしょう`) and fixing `〜じゃない` → `じゃな`.
-  - Curated contrasting dialogue samples per character (baseline, high-emotion/combat, flustered/tender, alternate mode) saved to a research report in `D:\A\PriconneRe-TL\Reports\` for human & agent review.
-- **Mode 2 (`--lint`)**: Enforces persona quality gates on `docs/glossary/characters.json`:
-  - Flags playable/main-cast voices with `len(tone) < 70` or `len(tl_guidance) < 140`.
-  - Flags empty `calls_yuuki` on characters who address Yuuki in DB/story.
-  - Flags corrupted `"じゃな"`, false `"余"`, or generic-copula-only `speech_markers_jp`.
-  - Flags missing `“...”` audition quotes in `tl_guidance`.
-  - Verifies sibling-archetype uniqueness (no duplicate/template `tone` or `tl_guidance` phrasing).
+- Boundary-safe Japanese corpus miner (no substring false positives on `余`/`うち`/`わし`/`じゃな`) generating reproducible per-character dossiers from `D:\A\Glossary\`.
+- Automated `--lint` quality gate checking:
+  - Minimum persona depth & length compliance with chosen Misora strategy (Strategy A front-load or Strategy B strict `40/100/160`).
+  - Zero `"じゃな"` / false `"余"` / generic-copula-only `speech_markers_jp`.
+  - Zero unverified/zero-hit `speech_markers_jp` against `D:\A\Glossary\`.
+  - Zero empty `calls_yuuki` for characters with verified Yuuki address lines.
+  - Mandatory `“...”` audition quote(s) on every voice (automatically cross-checked by `validate_voice_wording`).
+  - Sibling-uniqueness check (flags duplicate/template `tone` or `tl_guidance` wording).
 
----
-
-### Component 2: Character Personas & Roster Expansion (`docs/glossary/characters.json`)
-
+### Canonical Glossary Data (`docs/glossary/`)
 #### [MODIFY] `docs/glossary/characters.json`
-Executed in structured, canon-verified waves (preserving every published ID 100%):
-
-1. **Wave 1A — All 130 Solo Playable Characters (`units.references` owners):**
-   - Deep canon persona rewrite of all 130 playable characters using corpus evidence from `D:\A\Glossary\` + `unit_profile` + `unit_comments` + `room_unit_comments`.
-   - Fix all **45 empty `calls_yuuki`**, remove all corrupted `"じゃな"` / hallucinated markers (e.g., Suzuna's `センパイ`), and verify `self_ref_style` (`first_person` / `third_person_name` / `mixed`) against corpus truth.
-   - Explicitly engineer **contrast pairs/clusters** so neighboring archetypes sound unmistakably distinct:
-     - *Tsundere / Sharp-tongued*: **Kyaru** (loud panicked tsukkomi + smug bluster + soft trauma) vs. **Kyouka** (prim 8-year-old honor student + `Hentai Fushinsha-san`) vs. **Kaya** (hot-blooded street brawler) vs. **Tsumugi** (Rei-obsessed fashion perfectionist).
-     - *Archaic / Regal / Theatrical*: **Nephi Nela** (purgatory sovereign + velvety kuruwa-kotoba tease + hiragana loanwords) vs. **Illya** (imperious ancient vampire queen ↔ pouty child form) vs. **Christina** (thrill-seeking battle-maniac aristocrat) vs. **Akino** (generous booming `Ohohoho!` heiress) vs. **Kanon** (haughty sharp-tongued aristocrat) vs. **Anna** (chuunibyou theatrics ↔ embarrassed collapse).
-     - *Gyaru / High-Energy / Quirky*: **Suzuna** (warm coined-gyaru charisma model + math airhead + `Hide-sai`) vs. **Pecorine** (sunny noble glutton + `Yabai desu ne☆`) vs. **Chieru** (`Chierun~` coined-slang jokester) vs. **Makoto** (blunt loyal tomboy + easily flustered) vs. **Hiyori** (eager heroic punch-first optimist).
-     - *Cool / Deadpan / Analytical*: **Neneka** (clinical deadpan mad-scientist metamorph) vs. **Sheffy** (calm restrained ice-skater ↔ Arc 2 baby-amnesia mode) vs. **Kasumi** (cool `boku` detective + `Assistant-kun`) vs. **Ameth** (exasperated snarky tough-love goddess) vs. **Rei** (stoic self-disciplined swordswoman) vs. **Wurm** (flat deadpan workaholic) vs. **Eris** (soft, ethereal, obsessively devoted alternate-Yui).
-     - *Dialect / Speech-Tic / Third-Person*: **Maho** (lilting Kyoto fairytale `Ouji-han`) vs. **Kaori** (sunny Okinawan `Nankurunaisa!`) vs. **Mahiru** (folksy farm-comedian banter) vs. **Kuuka** (melodramatic third-person masochist `Do-S-san`) vs. **Miyako** (whiny ghost pudding-obsessive) vs. **Tamaki** (playful feline `nya~` shopkeeper) vs. **Lului** (sweet lisping `Kishi-shan`).
-2. **Wave 1B — All 42 Non-Playable Main Cast & Story Antagonists:**
-   - Upgrade all 35 existing 2-word stubs (`Kaiser Insight`, `Labyrista`, `Zane`, `Azold`, `Kariza`, `Alshat`, `Rajiraji`, `Miroku`, `Minerva`, `Freyja`, `Nova`, `Shaula`, `Chiron`, `Masaki`, `Daigo`, `Melissa`, `Emi`, `Euros`, `Ryuuji`, `Duran`, `Sumire`, `Kugel Golem`, `Sharkskin Fangmurai`, `Rai-Rai`, etc.) to full canon personas with verified `calls_yuuki`, `speech_markers_jp`, and contrasting quotes.
-   - Add canon voices to the unvoiced active story cast (`Shera`, `Methuselah`, `Vee`, `Lala`, `Kaleid Phoenix`, plus `Liza Freyja` / `Liza Veda` where corpus lines confirm distinct speaking styles).
-3. **Wave 2A — All 92 Named NPCs (`subtype: "npc_name"`):**
-   - Clean all ~20 regex-corrupted `first_person_jp` lists (`Rajnikanth`, `Casino King`, `Mad Joe`, `Mauve`, `Maria`, `Puck`, `Kagami`, `Subaru`, `Mora`, `Count Orlok`, `Asahi`, `Daichi`, `Maristella`, `Tomie`, `Rafi`, `Anti-Beast`, `Rosemen`, `Eito`, etc.).
-   - Rewrite all 51 existing boilerplate NPC voices with corpus-grounded markers, tone contrasts, and audition quotes.
-   - Add voices for all remaining speaking NPCs among the 41 unvoiced `npc_name` entries (`Faceless`, `Director Yatogami`, `Li Pucelle`, `Apostle of Eris`, `Last Dragon`, `Goddess of Woe`, `Keeper of Time`, `Labyri-Θ`, `Martha`, `Spica`, `Penpokorin`, `Kiiro`, `Ghost Goushin`, `Hikoboshi`, `Victor`, `Gordon`, `Hanzou`, etc.).
-4. **Wave 2B — Newly Audited Named Story Speakers (`D:\A\Glossary` Unmatched Census):**
-   - Triage the non-generic named speakers (`freq ≥ 25`) missed in the prior pass (e.g., `真軌` 113, `澄花` 105, `なかよしＸ` 63, `エージェントV` 51, `エージェントQ` 42, `夜雲` 38, `闇のお姉ちゃん` 38, `大人ソノ` 41, `過去イノリ` 46, recurring family NPCs like `希留耶の母` 53, `キョウカの母` 50, `マツリの母` 48, `サレンの父親` 38), verify whether each is an alias of an existing character (e.g., `真軌` → Masaki, `過去イノリ` → Inori) or a distinct NPC, and present any ambiguous romanizations in a concise **Ballot K** before writing.
-
----
-
-### Component 3: Cross-Domain Gaps (`nicknames.json`, `terms.json`, `rules.json`) & Repo Docs
-
+- Sessions 1–6: Upgrade all **216** existing voices and add **~48** new voices on canonical solo characters + Session 7 Ballot K named speakers/real-world aliases (100% monotonic ID preservation; zero schema breaks).
 #### [MODIFY] `docs/glossary/nicknames.json`
-- Add verified missing `protagonist_nickname` / `catchphrase` / `title` entries (`prompt_only` or `context_gated` to prevent false masking):
-  - Mitsuki's canonical `glossary_detail` epithet `隻眼の悪魔（ワンアイドデビル）` (`One-Eyed Devil`, `entity_id: 1114`).
-  - Missing iconic character catchphrases & recurring addresses verified from `D:\A\Glossary` (e.g., Suzuna's `ちょっす～`/`もにカワ`, Nephi Nela's `お前さま`/`騎士殿や`, key recurring guild/character nicknames like `ペコっち`).
-  - Audit `[2052] 騎士` (`speaker_hint: "Lyrael and others (personal address only)"`) and ensure every `protagonist_nickname` mirrors cleanly with `characters.json`'s `calls_yuuki` under `validate_voice_wording`.
+- Session 7: Add Mitsuki's `隻眼の悪魔（ワンアイドデビル）`, Crunchyroll drift `avoid` guards (`whiz-boy` on `2008`, etc.), verified protagonist addresses/catchphrases (`お前さま`, `ちょっす～`, `もにカワ`, etc.), and audit `[2052] 騎士`.
+#### [MODIFY] `docs/glossary/guilds.json`, `docs/glossary/terms.json`, `docs/glossary/rules.json`
+- Session 7: Add Ballot-K-approved missing factions (`【アマルガム貿易】`, `【エターナル・ソサエティ】`), recurring Arc 1–4 `『...』` lore terms, and update `rules.json` `meta.updated_at` + `protected_contexts` (`meta.placeholder` & `TL_NOTE_LEAK` byte-for-byte untouched).
 
-#### [MODIFY] `docs/glossary/terms.json` & `docs/glossary/rules.json`
-- Review the remaining 10 `glossary_detail` items (`効率厨`, `リア充` as `prompt_only` lore/gag entries if justified; intentionally exclude generic everyday nouns `洞窟`, `馬車`, `ゲーム`, `幽霊`, `あんパン`, `ドングリ`, `カジノ` with documented rationale) and add any high-frequency Arc 3–4 story lore terms from `D:\A\Glossary\MainStory` (e.g., `王家の装備` / `Royal Equipment` if missing, Geo-realm mechanics/factions).
-- Update `rules.json` `meta.updated_at` and `protected_contexts` if any new collision guardrails emerge (keeping `meta.placeholder` and `TL_NOTE_LEAK` byte-for-byte unchanged).
-
-#### [MODIFY] `AGENTS.md` & `.agent/rules/04-character-voices.md`
-- Fix stale `docs/glossary/glossary.json` reference in `AGENTS.md` → `docs/glossary/manifest.json` (`characters.json`, etc.).
-- Refresh `.agent/rules/04-character-voices.md` quick-reference matrix to match the upgraded high-contrast persona profiles (including fixing Suzuna's `センパイ` → `ヒデサイ` / `ちょす～` / `もにカワ` and adding Nephi Nela, Neneka, Ameth, Sheffy, etc.).
+### Proofreader Docs & Rules
+#### [MODIFY] `AGENTS.md`
+- Replace stale `docs/glossary/glossary.json` reference with Glossary v4 (`docs/glossary/manifest.json` & `characters.json`).
+#### [MODIFY] `.agent/rules/04-character-voices.md`
+- Update quick-reference voice matrix (fix Suzuna `センパイ` → `ヒデサイ`/`ちょす～`/`もにカワ`, add Nephi Nela, Neneka, Ameth, Sheffy, etc.).
 
 ---
 
 ## Verification Plan
 
-### Automated Tests
-Run from repository root (`c:\[Gacha]\PriconneRe-TL`):
+### Automated Gates (Run at the End of EVERY Session)
 ```powershell
 python tools/glossary/validate_glossary.py --require-schema --require-supported-data-checks --db D:\A\Glossary\master_cdb_derived.db
-python tools/glossary/validate_glossary_history.py --base <HEAD_glossary_copy> --candidate docs/glossary
+python tools/glossary/validate_glossary_history.py --base <session_start_glossary_copy> --candidate docs/glossary
 python -m unittest discover -s tools/glossary
 python -m unittest discover -s .github/scripts
-python tools/glossary/audit_corpus_gaps.py --db D:\A\Glossary\master_cdb_derived.db --corpus D:\A\Glossary
-python tools/glossary/audit_voices.py --lint
+python tools/glossary/audit_voices.py --lint --corpus D:\A\Glossary
 ```
 
-### Manual & Behavioral Verification
-1. **Worker Payload Replay Check**: Run `tools.glossary.worker.Assignment` across 10 diverse speakers (including `Kyaru`, `Suzuna`, `Nephi Nela`, `Neneka`, `Muimi`, `Sheffy`, `Ameth`, `Maho`, `Monika`, plus an upgraded NPC) to inspect exact `payload()` JSON, confirm `gaps == {}`, verify zero avoid-spelling warnings, and check per-speaker byte/token footprint.
-2. **Side-by-Side Persona Contrast Review**: Review the final contrast table across key character clusters (tsundere, archaic/regal, gyaru/energetic, cool/deadpan, third-person/dialect) to confirm every persona reads distinctly without blurring.
-3. **Cross-Program Handoff**: Publish final delivery report and consumer pin-refresh notices to `ImaterialC/A` (`PriconneRe-TL/Reports/`, `Mimi/Comms/`, `Misora/Comms/`, `Yuni-s-Lexicon/Comms/`).
+### Behavioral & Contrast Verification
+1. **Worker Payload Replay (`tools.glossary.worker.Assignment`):** Replay sample lines for every batch's characters to verify `gaps == {}`, zero `avoid` warnings, clean placeholder restoration, and verify both full payload size AND first `40 / 100 / 160` char slice integrity (for Misora compatibility).
+2. **Name-Free Contrast Audition (Per Session):** After each session, spot-check 5–8 characters from the same guild/archetype cluster on an identical prompt to verify every persona is immediately distinguishable without seeing speaker names.
+3. **Final Corpus Audit (Session 7):** Re-run `tools/glossary/audit_corpus_gaps.py --db D:\A\Glossary\master_cdb_derived.db --corpus D:\A\Glossary` and verify `audit_voices.py --lint` exits `0` across all 264+ characters.
