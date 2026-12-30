@@ -71,3 +71,22 @@
 - Verify Rule 22 (`core/story_qc.py`, `core/story_web.py`, `core/story_dashboard.py`, `core/story_worker.py` zero `tkinter`; `core/story_worker.py` zero `core.*`).
 - Regenerate `docs/architecture/MISORA_SYMBOL_INDEX.md` and run `--check`.
 - Manual QA on `story.bat` (recommend switching `web_repo` away from `ImaterialC/Misora-Reference` to a dedicated board repo like `ImaterialC/Misora-Board`).
+
+
+---
+
+## Final Test, Merge & Push Verification (2026-12-30)
+
+- **Concurrent commit safety:** `2e630a57` (`chore(tests): adopt Tier 0-3 runner and prune 100 obsolete test suites`) was already at `origin/main` with zero overlap against our 10 Story source files.
+- **Additional fix caught by tests:** `core/story_qc.py` now passes `asset_name=binding["asset"]` to `story_packet.opened()` for ADV multi-asset bundle reopen health checks.
+- **Tests updated & added:** Updated 7 existing test expectations for Rev 4 contracts (`_confirm_preflight`, `spk_step`/`spk_pin`, lean prompt text, UX-19 silent auto-verify, UX-22 `scope="work"` preserving `cdn_non_translatable.json`, Hybrid `--batch-size` segment partitioning, 165-line window test) and added `StoryRev4HardeningAndQCTests` (6 new regression tests) in `tests/test_story_cli_resilience_and_ui.py`.
+- **Exact verification results (Windows / Python 3.12 `-B -W error::SyntaxWarning`):**
+  - `python -B -W error::SyntaxWarning -m tests.run_tier --tier 1`: **173/173 PASS** (`2.468s`)
+  - `python -B -W error::SyntaxWarning -m tests.run_tier --tier 2`: **614/614 PASS** (`6` skipped, `0` fail, `0` error, `34.959s`)
+  - `StoryResetTests` targeted re-check after fixing `scope="all"` assertion: **2/2 PASS** (`0.187s`)
+  - Rule 22 AST boundary check (`story_qc.py`, `story_web.py`, `story_dashboard.py`, `story_worker.py` zero `tkinter`; `story_worker.py` zero `core.*`): **`RULE22_OK`**
+  - Symbol index generator + `--check`: **`CHECK PASS: docs/architecture/MISORA_SYMBOL_INDEX.md`**
+- **Commits pushed to `ImaterialC/Misora-Editor` (`main`):**
+  - `a921c7d1` — `feat(story): Rev 4 — Git-First bare push, 2-gate Health+QC validator, UX overhaul & Agent token optimization`
+  - `c8b9db91` — `docs(architecture): refresh symbol index for Story Rev 4`
+- **Cleanup:** Working tree clean, no temporary branches or worktrees created.
