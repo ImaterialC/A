@@ -1,239 +1,246 @@
 # CDN-Scoped Duplicate Texture Disambiguation Plan
 
-- **Date:** 2026-12-31 (WIB)
-- **Target Repo:** `ImaterialC/Eris` (`main@90d648f867c805345db8d41de268d4cb7b3ecb`)
-- **Upstream Corpus:** `ImaterialC/PriconneRe-TL` (`src/BepInEx/config/AutoTranslatorConfig.ini`, `src/BepInEx/Translation/en/`)
-- **CDN Sources:** Local `D:\CDN` (`manifests/10071920/` + `D:\CDN\a/`), `ImaterialC/Kyouka-Asset-Explorer` (`--list-bundles --json`), and live Akamai JP CDN delta manifests in `Pack CI`
+Eris should show the right English artwork for each event, leave untranslated seasons in Japanese, and let maintainers add names and bundle rules through pack updates. A player should also be able to correct the scoped name list locally without rebuilding the APK.
 
-## Goal Description
+This revision incorporates the owner review of [the December 31 plan](https://github.com/ImaterialC/A/blob/b14cb944d3ea61c08731cb19e20e2639d8d14491/Eris/Plans/2026-12-31_CDN-Scoped-Duplicate-Texture-Disambiguation-Plan.md). It specifies future work. The engineering choices below are proposals where the owner has not specified behavior.
 
-Upgrade Project Eris's duplicate-texture disambiguation pipeline (`compiler/` + `runtime/` + `Pack CI`) from heuristic folder-ordinal guessing and primary GPU `sig8` pixel matching to **deterministic CDN bundle-scope resolution** grounded in:
+## In scope and confirmed decisions
 
-1. **`PriconneRe-TL`'s authoritative `[Texture]` config** (`src/BepInEx/config/AutoTranslatorConfig.ini`: `DuplicateTextureNames`, `TextureHashGenerationStrategy`, `TextureHashDataPattern`, `LoadUnmodifiedTextures`).
-2. **The real Priconne JP CDN bundle tree** (`D:\CDN` + `ImaterialC/Kyouka-Asset-Explorer` manifests, plus live Akamai JP CDN delta manifests in `Pack CI`).
+- **Hybrid catalog (Option A).** Commit compact metadata in `compiler/data/texture_bundle_catalog.json`. Keep normal builds reproducible offline. Enable live, incremental JP root discovery explicitly in Pack CI.
+- **Root cleanup.** Prefer `Texture/Event/<N>/` over a root copy for the same stem and nonempty XUnity hash. With `LoadUnmodifiedTextures=False` omit verified JP root dumps only below the strict RMS threshold of 1.5.
+- **Shared art.** One translation can cover multiple bundles with bit-identical JP art through `bundle_scopes`. Reserve explicit event ownership before sharing. Different EN edits must never claim one immutable scope.
+- **Runtime and compatibility.** Add `LoadAllAssetsAsync` and public `LoadAssetWithSubAssets` coverage where available. Preserve `schema_version: 1`, legacy reading and TextureSync. The migration design below accounts for old native readers that reject singletons.
+- **One texture inventory.** Route `Other/Alpha` and `Texture` together, without AlphaSwap prefix filtering. Preserve exact secondary shader property handling and the separate atlas/UV path.
+- **Rules and controls.** Keep names, mutation rules and CDN discovery policy in data. Add a dedicated Advanced editor with scoped Reset and Undo. The initial reader, UI and hook changes need a coordinated release. Subsequent rule changes within the supported grammar require only data.
 
-### Empirical Audit Findings on Current Design (`main@90d648f`)
+## What the evidence changes
 
-Direct inspection of `ImaterialC/PriconneRe-TL`, `ImaterialC/Eris`, `D:\CDN` (`manifests/10071920/` + `D:\CDN\a/`), and live Android QA logs revealed **six concrete structural defects** in the current implementation:
+Reviewed [Eris 90d648f](https://github.com/ImaterialC/Eris/tree/90d648f867c805b6d0fd1c613149d0978fafe7ee), [Re-TL 89d714c](https://github.com/ImaterialC/PriconneRe-TL/tree/89d714caf6a9741b78b6ccb045e50db4bbcf3a47/src/BepInEx), [Kyouka 5b7f7f5](https://github.com/ImaterialC/Kyouka-Asset-Explorer/tree/5b7f7f50aea4753ada966c3310ca6d76f139dccd/src) and local JP manifest snapshots. Use these pins for regression fixtures. Live Android coverage and future traffic remain unverified.
 
-| # | Defect in Current Design | Real Empirical Evidence |
+| Evidence | Consequence |
+|---|---|
+| The original audit found 10 configured singletons leaking into flat lookup, 45 historical atlas groups, 20 problematic unlisted groups, 115 of 119 root dumps below threshold and 22 root/event pairs. | Retain these as audit baselines. Reconcile differences against verified inputs before treating counts as release assertions. |
+| Only 7 of 17 audited event folders had a sibling banner clue. Redrawn `obj_texture` and logo examples scored 0.298–0.372 and 0.326–0.359. | Folder numbers are ordinals. A nearest EN thumbnail cannot establish bundle identity. |
+| [Android round 2](https://github.com/ImaterialC/A/blob/b14cb944d3ea61c08731cb19e20e2639d8d14491/Eris/Reports/2026-12-31_Phase4C-Fix-81c3d0a-QA/report-r2.md) logged 22 stock results because `GetPixels32` was unavailable. [Round 3](https://github.com/ImaterialC/A/blob/b14cb944d3ea61c08731cb19e20e2639d8d14491/Eris/Reports/2026-12-31_Phase4C-Fix-81c3d0a-QA/report-r3.md) lacked gameplay decisions. | Test the exact path with readback disabled and separately prove the current injected thumbnail path on device. A missing method gives no distance measurement. |
+| Local `seven2` files for `seven_eventdata_10201` and `_10209` match 10071800, despite newer entries in 10071920. Only 42 of 44 match the newer manifest. | Verify local bytes too. A versioned name can survive a bundle rebuild. Recheck the texture before reusing its binding. |
+| 1,686 unique Alpha images include six prefix misses and 72 collisions with `Texture/Sherif`. None currently intersects the 58 configured names or atlases. | Simply concatenating directories creates 72 real choices. Treat future scoped Alpha names as a required fixture. |
+
+### Walkthrough for Event 104
+
+1. The folder has five tracked PNGs, including `event_logo_00000 [D18407C642].png` and `obj_texture [6264AE9874].png`. Establish event 10222 from verified evidence, then select the bundle that actually contains each texture. The target scopes are `seven_eventdata_10222` and `seven_eventstorytop_10222` respectively.
+2. There is no tracked `Event/104/Btn_EvGacha`. A verified shared group can supply that button from another event. The local 84 and 85 copies have the same Git blob. Distinct edits elsewhere must be evaluated before any expansion.
+3. On a tagged exact hit, request the pinned EN PNG by SHA, or use its verified cache entry. Show JP during download. Reapply only if owner, slot, original texture and selected SHA still match.
+4. A scoped `quest_boss_02` bound only to 10201 must stay JP in 10213. An unknown event must never inherit a translation merely because it has one candidate.
+
+## Pack rules and ownership
+
+Use three sources with separate responsibilities. Keep discovery and image processing in Python. Ship resolved lookup data to the device.
+
+| Source | Owns | Update behavior |
 |---|---|---|
-| 1 | **Ignores `AutoTranslatorConfig.ini` (`DuplicateTextureNames`, `TextureHashDataPattern`)** | **10 single-variant `DuplicateTextureNames`** (`event_logo`, `quest_boss_02`, `Rvl_EvQuest_BOSS`, `event_icon_storynumber_ep`, `abyss_logo`, `story_thumb_010`, `story_thumb_011`, `logo_secret_dungeon_teaser`, `spdungeon_logo`, `logo_secret_dungeon_end`) leak into flat `index["textures"]` and overwrite textures in *other* events/seasons (e.g. Event `10201`'s `quest_boss_02` and `story_thumb_010..011` leak onto Event `10213`). |
-| 2 | **Dead Atlas bloat + broken non-duplicate multi-file stems** | **45 historical `Atlas*` dumps** in `Texture/` root (`TextureHashDataPattern=^Atlas`, e.g., `AtlasAbnormalState` ×46, `AtlasCommon` ×28) bloat `index["duplicates"]`. Worse, **20 non-duplicate multi-file stems** (`battle_skip_00001..00004`, `event_banner_10203..10205/10208`, `event_logo_20036/20062`, `fbs_logo`, `gacha_banner_30484`, `third_login_bonus_text`, `thumb_floorlist_006_1..010_1`, `comic_s_131001_01`) are emitted as duplicate pairs with identical bytes or same XUnity hash → `sig8` margin `0.000` → **all 20 refuse to translate at runtime**. |
-| 3 | **Fake manual folder scopes & weak sibling-banner heuristic** | `Event/104` produces `bundle_scope="event/104"` (a sequential folder ordinal that never matches Unity bundle `seven_eventdata_10222` or `seven_eventstorytop_10222`). Only **7 of 17** `Event/<N>` folders even contain a sibling banner ID (`Event/83, 84, 85, 88, 97, 98, 99, 100, 101, 104` and `Event/83/New folder` have none!). |
-| 4 | **115 unmodified JP dumps in `Texture/` root poison `sig8` and waste bandwidth** | Out of 119 `DuplicateTextureNames` PNGs sitting directly in `Texture/` root, **115 have RMS `< 1.5` (0.00% changed pixels)** against stock JP CDN (only 4 are translated: `abyss_logo`, 2× `clanbattle_logo`, `logo_secret_dungeon_end`). **22 `(stem, xunity_hash)` pairs** exist in *both* `Texture/` root (unmodified JP dump, `dist=0.000`) and `Texture/Event/84..91/` (translated EN PNG), causing `sig8` to either pick the untranslated JP dump or fail on margin! |
-| 5 | **`sig8` cannot reliably match heavily redrawn EN logos or shared JP art** | Translated `obj_texture` (`Event/101`: `0.298`, `Event/103 Uma`: `0.372`), `event_logo_00000` (`Event/84`: `0.326` mis-scored closer to `10209` than `10202`; `Event/85`: `0.359` mis-scored to `10220`), and `event_icon_storynumber_01..05` (`Event/83`: `0.380–0.532`) fail `sig8` thresholds even against the exact JP bundle. Meanwhile, JP CDN reuses **bit-for-bit identical** `Btn_EvGacha` across 8 events (`10202..10207, 10209, 10222` — including Event 104!) and 9 other events (`10210..10212, 10214..10215, 10217..10220`), and reuses identical `"Mini content"` `Btn_SubContents_lock`/`lockBack` across `10207` and `10209`. |
-| 6 | **Two distinct CDN bundle archetypes require different matching rules** | **Archetype A (Immutable Versioned Bundles)** like `seven_eventdata_<102xx>`, `seven_eventstorytop_<102xx>`, `invasion_invasion_logo_<10xx>` uniquely identify the exact asset by `(bundle_scope, texture_name)` forever. **Archetype B (Mutable In-Place Rotating Bundles)** like `clanbattle_clanbattle_logo`, `abyss_abyss_logo`, `dungeon_spdungeon_logo`, `icon_logo_secret_dungeon_teaser`, `icon_logo_secret_dungeon_end` are **overwritten in-place by Cygames every season** under the same bundle filename — so `bundle_scope` alone would wrongly display last season's logo on a brand-new untranslated season! |
+| Re-TL `config/AutoTranslatorConfig.ini`, section `[Texture]` | Semicolon-separated `DuplicateTextureNames`, `TextureHashGenerationStrategy=FromImageName`, `TextureHashDataPattern=^Atlas` and `LoadUnmodifiedTextures` | Parse BOM-safe, trim and deduplicate exact case-sensitive stems. Diagnose unsupported strategies, malformed patterns or missing release config. Never silently turn the scoped list into an empty list. |
+| Proposed `compiler/data/texture_scope_rules.json` | Pack additions/exclusions, exact path bindings, event evidence patterns, mutable and stable bundle rules, property eligibility, reviewed collision choices, discovery filters and budgets | Version the grammar and digest the policy. Use checked exact values and anchored globs for manifest and bundle paths. Reject contradictory decisions at equal priority. |
+| `texture_bundle_catalog.json` | Verified source identities, membership, signatures, provenance and discovery state | Refresh separately from policy. A change in selection policy must revisit previously skipped candidates even when CDN hashes match. |
 
----
+Publish the resolved default names, available binding metadata and rule revision under an additive `scope_rules` object in the full index. A name is scoped if configured after pack overrides or required by competing explicit owners. Keep optional verified binding hints on eligible flat rows so a local addition can work immediately. Bundle policies compile to row metadata. C++ never needs a texture-name table, mode list, regex interpreter or CDN client.
 
-## Architecture, Opinions & Design Trade-offs
+A maintainer can add a name and a content family in one review. This illustrative policy fragment uses fictitious names.
 
-### 1. Reproducible CI When `D:\CDN` Is Local-Only
-
-> [!IMPORTANT]
-> **Recommended Approach (Option A — Hybrid Committed Catalog + Opt-In Live CDN Delta Fetch):**
-> Follow the exact proven pattern of `compiler/data/master_anchors.json` + `eris-compile refresh-master-anchors`, upgraded with lightweight Akamai CDN delta discovery for new monthly events.
-
-| Option | How It Works | Pros | Cons / Verdict |
-|---|---|---|---|
-| **A. Committed Compact Catalog + Opt-In Live CDN Delta Fetch (Recommended)** | Commit `compiler/data/texture_bundle_catalog.json` (~20–30 KB, pure metadata — zero copyrighted image bytes) built from `D:\CDN` via `eris-compile refresh-texture-catalog`. In weekly `Pack CI`, pass `--fetch-cdn-texture-scopes` (using the already-pinned `TruthVersion` and `/tmp/eris-cache`) to fetch `seven2_assetmanifest` (~4 KB) and download **only** brand-new event bundles not yet in the committed catalog (~2 bundles / ~5 MB per new monthly event). | 100% deterministic & offline in PR CI and unit tests; **zero monthly manual refresh toil** when Event 105 (`10223`) drops; mirrors `master_anchors.json` + `--fetch-const-text` conventions already in `Eris`. | Small amount of delta-fetch code in `extractors.py` (reusing existing Akamai manifest/pool helpers). **Best overall balance.** |
-| **B. Static Committed Catalog Only** | Only use `compiler/data/texture_bundle_catalog.json`; refresh manually from `D:\CDN` via PR whenever a new event arrives. | Simplest CI; zero extra CDN traffic in `Pack CI`. | **High operational drag**: every monthly event (`Event/105`, `106`...) breaks scope resolution until someone manually runs the refresh script locally and merges a PR. |
-| **C. Pure Live CDN Download in CI** | No committed catalog; `Pack CI` downloads all 44+ `seven_*` bundles (~117 MiB) + mode bundles on every cold run. | No catalog file in git. | Slow, wastes ~120 MiB bandwidth on cold cache, breaks offline/PR builds, fragile to CDN hiccups. **Reject.** |
-
-**Kyouka-Asset-Explorer integration:** `eris-compile refresh-texture-catalog` should support reading directly from:
-- `--cdn-dir D:\CDN` (reading `manifests/<latest>/*_assetmanifest` + local `a/<group>/assetbundle/*.unity3d`, with fallback to `rglob`), and
-- optionally `--kyouka-bundles-json <file>` (output of `Kyouka-Asset-Explorer --list-bundles --json`) so it cleanly interoperates with Kyouka's manifest pipeline without coupling `eris-compiler` to Kyouka as a Python import dependency.
-
-### 2. Handling Single-Variant `DuplicateTextureNames`
-
-> [!WARNING]
-> **Critical Rule:** Any texture stem listed in `AutoTranslatorConfig.ini`'s `DuplicateTextureNames` **MUST NEVER** be placed into flat unscoped `index["textures"]`, even when `PriconneRe-TL` currently has only **1** file for it!
-
-- Relax the duplicate array minimum from `>= 2` to **`>= 1`** in:
-  - `compiler/eris_compiler/builders/textures.py`
-  - `compiler/eris_compiler/validator.py`
-  - `runtime/src/data/texture_index.cpp` (`TextureIndex::Parse`)
-  - `runtime/src/unity/texture_manager.cpp` (`Duplicate()`)
-  - (Confirmed: Kotlin `TextureSync.kt` already iterates `rows.jsonArray.forEach(::add)` with no size `>= 2` check, so zero Android patcher changes are required!)
-- **Behavior split by bundle archetype for single-variant duplicates:**
-  - **Immutable versioned bundle** (e.g., `event_logo` → `["seven_eventdata_10201"]`, `quest_boss_02` → `["seven_eventdata_10201"]`, `Rvl_EvQuest_BOSS` → `["seven_eventdata_10201"]`, `event_icon_storynumber_ep` → `["seven_eventstorytop_10201"]`, `story_thumb_010` → `["seven_eventstorytop_10201"]`, `story_thumb_011` → `["seven_eventstorytop_10201"]`):
-    - Resolves **deterministically by exact `bundle_scope` with zero GPU readback** when in Event `10201`.
-    - Stays **cleanly stock JP** in Event `10213` (which also contains `quest_boss_02`, `Rvl_EvQuest_BOSS`, `story_thumb_010..011`) because `seven_eventdata_10213` is not in `bundle_scopes`.
-  - **Mutable in-place rotating bundle** (e.g., `abyss_logo` → `["abyss_abyss_logo"]`, `spdungeon_logo` → `["dungeon_spdungeon_logo"]`, `logo_secret_dungeon_teaser` → `["icon_logo_secret_dungeon_teaser"]`, `logo_secret_dungeon_end` → `["icon_logo_secret_dungeon_end"]`):
-    - Marked `scope_mutable: true`.
-    - Even though `bundle_scope` matches, runtime **requires `sig8` pixel confirmation** before swapping — so when next season's Abyss or Secret Dungeon overwrites `abyss_abyss_logo.unity3d` with new artwork, it fails `sig8` and stays cleanly stock JP!
-
-### 3. Role of Runtime `sig8` Fallback (Keep, Demote, and Harden)
-
-Do **not** delete runtime `sig8` — demote it from *primary matcher* to **three well-defined safety roles**:
-
-```mermaid
-flowchart TD
-    A["Duplicate Texture Lookup (name, live_scope)"] --> B{"Live bundle_scope known?"}
-    B -- "Yes" --> C{"Exact match in variant.bundle_scopes?"}
-    C -- "Unique match & !scope_mutable" --> D["ACCEPT immediately (reason=bundle_scope, 0 GPU cost)"]
-    C -- "Match(es) with scope_mutable=true" --> E["Filter to matching scope variants -> run sig8 check (reason=scope_sig8)"]
-    C -- "No match in any variant.bundle_scopes" --> F{"Any uncataloged variants (empty bundle_scopes)?"}
-    F -- "No (all variants scoped)" --> G["REJECT -> stock JP (reason=scope_miss, 0 GPU cost)"]
-    F -- "Yes (e.g. uncataloged new event)" --> H["Filter to uncataloged variants only -> run sig8 check"]
-    B -- "No (scope empty / unhooked load path)" --> I["Run sig8 across all variants (reason=sig8_fallback)"]
+```json
+{
+  "schema_version": 1,
+  "names": { "add": ["ExampleModeLogo"], "remove": [] },
+  "lifecycle": [
+    { "bundle": "example_logo_current", "kind": "mutable" },
+    { "bundle": "example_event_*", "kind": "stable" }
+  ],
+  "discovery": {
+    "include_bundles": ["a/example_*.unity3d"],
+    "exclude_manifests": ["manifest/spine2_assetmanifest"],
+    "unknown": "probe"
+  }
+}
 ```
 
-1. **Mandatory Season Guard for Mutable Bundles (`scope_mutable: true`):** Protects `clanbattle_logo`, `abyss_logo`, `spdungeon_logo`, `logo_secret_dungeon_teaser`, `logo_secret_dungeon_end` against Cygames overwriting those bundles in-place every season.
-2. **Graceful Uncataloged-Variant Fallback:** If a build runs offline without `--fetch-cdn-texture-scopes` on a brand-new `PriconneRe-TL` event folder whose ID isn't yet in `texture_bundle_catalog.json`, only variants with empty `bundle_scopes` remain eligible for `sig8` fallback — **never** allowing a known Event 103 variant to bleed into Event 105!
-3. **Empty-Scope Safety Net:** If Unity ever loads a `DuplicateTextureNames` texture through an indirect path where `bundle_hook.cpp` could not tag its `AssetBundle`, `sig8` provides a conservative fallback (still gated by strict threshold + margin).
+Match discovery patterns against complete raw paths and lifecycle patterns against normalized scopes. Use exact bindings before patterns. Reject equally specific conflicting matches and unsupported grammar versions. Explicitly included bundles take precedence over family exclusions, so read the child inventory even when its payloads are excluded. Emit the matching rule and policy revision for every override. Run one fixture with a new family and no policy change, then one with this fragment and the same runtime binary.
 
-**Bonus improvement on `sig8` accuracy:** For cataloged mutable-bundle variants (like `clanbattle_logo`, `abyss_logo`, `logo_secret_dungeon_end`), storing optional `jp_sig8` (computed from the matched JP CDN source texture) yields near-`0.00–0.02` distance against the live Android JP texture while keeping a tight `0.085` rejection threshold against future seasons (falling back to EN `sig8` when `jp_sig8` is absent).
+### One compiler pass for both folders
 
-### 4. Cleaning Up `PriconneRe-TL` Quirks & Removing Hardcoded C++ Hacks
+In `compiler/eris_compiler/builders/textures.py` update `build_texture_index`, the production path selected by `packager.py`. Keep `build_textures` for existing local profiles. Preserve extension, path, `ForAMD`, raw-host, commit and checksum constraints.
 
-1. **Deduplicate `(stem, xunity_hash)` collisions & respect `LoadUnmodifiedTextures=False`:**
-   - When the same `(stem, xunity_hash)` appears in both `Texture/` root and `Texture/Event/<N>/` (22 pairs in current `PriconneRe-TL`), keep the organized folder version (`_tex2d_priority`, which prefers `Event/<N>/` over root `.`), dropping the redundant root dump!
-   - When CDN verification confirms a `Texture/` root file is **byte/pixel-unmodified** (`max_channel_rms < 1.5` vs its JP CDN source, currently 115 files in `Texture/` root) and `AutoTranslatorConfig.ini` has `LoadUnmodifiedTextures=False`, omit it from `textures-index.json` (recording the count in `build-report.json`) so Android never wastes bandwidth downloading and replacing a stock JP texture with an identical JP PNG!
-2. **Respect `TextureHashDataPattern=^Atlas` and non-duplicate deduplication:**
-   - Ignore `Texture/` root files matching `TextureHashDataPattern` (`^Atlas`) whose clean stem is already in `index["atlases"]` (or is a `(Fixup)` variant of an atlas), eliminating all 45 dead `Atlas*` duplicate groups.
-   - For non-`DuplicateTextureNames` stems with multiple files (the 20 stems like `battle_skip_00001..00004`, `event_banner_10203..10208`, `fbs_logo`, `gacha_banner_30484`, `third_login_bonus_text`, `thumb_floorlist_006_1..010_1`, `comic_s_131001_01`), deduplicate deterministically by `_tex2d_priority` into `index["textures"]` (with a build-report warning if bytes/hashes differ, e.g., `comic_s_131001_01`).
-3. **Eliminate all hardcoded event-name C++ hacks in `texture_index.cpp`:**
-   - Remove the fake `event_<digits>` → `event/<digits>` rewriting in `BundleScope()` (verified: 0 real CDN bundles match `^event_\d`, and rewriting risks mangling real bundle names).
-   - Remove hardcoded `name == "obj_texture" && eventBundle("seven_eventstorytop_")`, hardcoded `name == "event_logo_00000"` special `0.220` threshold, and hardcoded `name == "Btn_SubContents_lockBack"` special veto — all replaced cleanly by data-driven `bundle_scopes` + `scope_mutable`.
-4. **Re-enable `Btn_SubContents_lock` / `Btn_SubContents_lockBack` for Event `10209`:**
-   - Visual inspection confirmed `Event/89/Btn_SubContents_lockBack [218892369A].png` says generic **"Mini content"** and JP CDN reuses the exact same JP asset in both `seven_eventdata_10207` and `seven_eventdata_10209`. With `bundle_scopes: ["seven_eventdata_10207", "seven_eventdata_10209"]`, both events translate cleanly just like PC XUnity!
+1. Resolve `Other/atlases` and `Texture/Atlas` with their UV data first. Suppress matching root dumps and known `(Fixup)` copies only when a canonical atlas exists. Report unmatched pattern hits. A hash pattern alone cannot prove the presence of a replacement.
+2. Collect candidates from both trees before deciding any winner. Use the path relative to `en` for identity and keep source directory, clean stem, first XUnity hash, EN SHA-256, dimensions and slot eligibility. The existing duplicate helper assumes `relative_to(en / "Texture")` and would fail on Alpha. Preserve case and both original paths for diagnostics.
+3. Prefer the event copy over a root collision with a nonempty matching hash. Never collapse two event folders by XUnity hash. For an independently verified root source, compare native-size RGBA in one documented orientation on a 0–255 scale. Propose the maximum of the four channel RMS values to protect alpha-only edits. Reconcile this metric with the audit before accepting the 115-file baseline. At exactly 1.5, mismatched dimensions, missing evidence, or when loading unmodified textures is enabled, retain it unless the independent collision rule applies. Record overlapping reasons once per file.
+4. Offline omission requires an attestation keyed by EN digest, verified JP texture identity, platform, bundle revision and comparison version. A similar 8×8 or 32×32 sample is insufficient. Recompute on changed inputs or retain and report. Never ship JP image bytes.
+5. Route every surviving configured name into `duplicates[name]` even with one row. Coalesce identical unlisted copies using stable `_tex2d_priority` and a path tie-break. Differing edits need verified distinct scopes, a reviewed choice or a reported unresolved conflict. Never break a real tie by file order. Check `comic_s_131001_01` separately. Emit rows and offline cache files only after selection.
 
----
+### Alpha collisions and shader properties
 
-## User Review Required
+The six primary-path regressions are `GachaPrize`, `GachaFestivalPrize`, `gacha_banner_50475_c`, `gacha_banner_50475_s`, `gacha_banner_50475_s_discount` and `gacha_banner_60001`. All should enter ordinary lookup. New indexes use `alpha: {}` and `alpha_prefixes: []`. Keep old fields readable. Remove the production dependency on `local.alphaswap.cfg`.
 
-> [!IMPORTANT]
-> Please confirm or adjust these **four design decisions** before implementation begins:
->
-> 1. **CI Strategy (Option A recommended):** Commit a compact `compiler/data/texture_bundle_catalog.json` (~20–30 KB) generated from `D:\CDN`, **AND** add opt-in `--fetch-cdn-texture-scopes` to weekly `Pack CI` (fetching only `seven2_assetmanifest` + brand-new unseen event bundles ~5 MB/month into `/tmp/eris-cache`) so Event 105+ works automatically without manual catalog PRs. Prefer **Option A (Hybrid)** or **Option B (Static Catalog Only)**?
-> 2. **Unmodified JP Dumps in `Texture/` Root (115 files):** When `AutoTranslatorConfig.ini` has `LoadUnmodifiedTextures=False` and CDN comparison proves a `Texture/` root duplicate file has `< 1.5` RMS difference from stock JP (0.00% pixels changed), should the compiler **omit** those 115 unmodified dumps from `textures-index.json` (saving bandwidth/cache & eliminating root-vs-Event collisions), or keep them with lowest priority? *(Recommendation: omit verified-unmodified root dumps when `LoadUnmodifiedTextures=False`, and always deduplicate same `(stem, xunity_hash)` preferring `Event/<N>/` over root.)*
-> 3. **Shared JP Art (`Btn_EvGacha`, `Btn_SubContents_lock*`):** Should a single translated PNG whose JP source asset is bit-for-bit identical across multiple CDN bundles (e.g., `Btn_EvGacha [09710D8B09]` across 8 events including Event 104 / `10222`, and generic `"Mini content"` `Btn_SubContents_lockBack` across `10207` and `10209`) receive **all** matching CDN bundle scopes in `bundle_scopes` (matching PC XUnity behavior 1:1)? *(Recommendation: Yes!)*
-> 4. **Runtime `bundle_hook.cpp` Scope Coverage:** Confirm whether we should also hook `AssetBundle.LoadAllAssetsAsync` / `LoadAssetWithSubAssets` (sync) alongside existing `LoadAsset*` / `LoadAllAssets` hooks in `bundle_hook.cpp`, and keep `schema_version: 1` backwards-compatible for `textures-index.json` (making `bundle_scopes` + `scope_mutable` additive fields while keeping `bundle_scope` populated for legacy readers). *(Recommendation: Yes to both.)*
+All 72 overlapping `chara_serif_*_05` pairs differ in decoded RGBA. The Alpha sources are 52 `Serif/Re_Image` and 20 `Serif/Re_Fit` files. Seventy share dimensions. For `chara_serif_103301_05` and `chara_serif_104701_05`, Alpha is 512×64 and Sherif is 1024×64.
 
----
+**Proposed migration.** Preserve today's Alpha-first main lookup for these specific pairs using a reviewed table keyed by stem and both source digests. Report both paths, dimensions and winner. Require visual review of the two scale changes. Changed or new pairs reopen resolution. Allow a property-specific choice only with evidence. Unresolved conflicting output stays JP and appears in the report. Avoid a permanent directory-wide rule.
 
-## Proposed Changes
+[`Secondary(id)`](https://github.com/ImaterialC/Eris/blob/90d648f867c805b6d0fd1c613149d0978fafe7ee/runtime/src/hooks/texture_hook.cpp#L132-L152) currently treats every property except `_MainTex` as secondary. Widening that branch to the full index could replace masks, normal maps and unrelated shader inputs.
 
-### Component 1: CDN Texture-Bundle Catalog & Delta Fetcher (`compiler/`)
+- Resolve `_MainTex` and `_AlphaTex` by exact property ID for both string and integer setters. Treat UITexture and mainTexture as main. Pass through unknown properties, unavailable IDs and ambiguous bindings. Preserve paired atlas/UV handling.
+- Use one lookup with row eligibility, for example `slots: ["main","alpha"]` for compatible former Alpha assets and main only by default elsewhere. Preserve the former Alpha path on the exact secondary property, verify dimensions and channel semantics, and exclude incompatible masks. Never copy a main selection automatically to the other slot. If the two properties require different images, use explicit slot bindings with disjoint eligibility or leave the unsupported property stock.
+- Carry the property ID through pending downloads and refresh. Recheck the live binding and rerun selection. A rejected scoped row must never fall through to a flat file, legacy Alpha or stale cache.
 
-#### [NEW] `compiler/eris_compiler/cdn_texture_catalog.py`
-Encapsulates all JP CDN bundle-to-texture indexing, Kyouka manifest reading, and Re-TL variant-to-CDN resolution:
-- **Catalog Schema (`compiler/data/texture_bundle_catalog.json`, `schema_version: 1`):**
-  ```json
-  {
-    "schema_version": 1,
-    "truth_version": "10071920",
-    "generated_from": "D:\\CDN",
-    "mutable_bundles": [
-      "abyss_abyss_logo",
-      "clanbattle_clanbattle_logo",
-      "dungeon_spdungeon_logo",
-      "icon_logo_secret_dungeon_end",
-      "icon_logo_secret_dungeon_teaser"
-    ],
-    "bundles": {
-      "seven_eventdata_10222": {
-        "manifest": "seven2_assetmanifest",
-        "raw_path": "a/seven_eventdata_10222.unity3d",
-        "textures": {
-          "Btn_EvGacha": {"width": 256, "height": 256, "jp_group": "sha256_12hex", "jp_sig8": "..."},
-          "Btn_EvQuest": {"width": 512, "height": 256, "jp_group": "sha256_12hex", "jp_sig8": "..."},
-          "event_logo_00000": {"width": 512, "height": 512, "jp_group": "sha256_12hex", "jp_sig8": "..."}
-        }
-      }
-    },
-    "variant_bindings": {
-      "event_logo_00000": {
-        "D18407C642": {
-          "bundle_scopes": ["seven_eventdata_10222"],
-          "source": "cdn_verified"
-        }
-      },
-      "Btn_EvGacha": {
-        "09710D8B09": {
-          "bundle_scopes": [
-            "seven_eventdata_10202", "seven_eventdata_10203", "seven_eventdata_10204",
-            "seven_eventdata_10205", "seven_eventdata_10206", "seven_eventdata_10207",
-            "seven_eventdata_10209", "seven_eventdata_10222"
-          ],
-          "source": "cdn_jp_group"
-        }
-      }
-    },
-    "unmodified_root_sha256": ["..."]
+**Render coverage remains open to measurement.** The inventory includes 355 `chara_name_*`, 1,289 `chara_serif_*` and four `tx_uTex_*` files. [Earlier device evidence](https://github.com/ImaterialC/A/blob/b14cb944d3ea61c08731cb19e20e2639d8d14491/Eris/Reports/2026-12-30_Phase4C-FullRepo-And-Event104-QA/report-live-81c3d0a.md) shows a primary banner hit only. Trace one visible sample per family from load to draw. Sprite/Image, serialized materials and renderer property blocks may bypass the current setters. Recommend a separate targeted follow-up only for a demonstrated bypass. Record an unobserved path as unverified.
+
+
+## Autonomous JP discovery
+
+Implement `build_catalog_from_cdn`, `fetch_cdn_delta_bundles` and `resolve_retl_variants` in `compiler/eris_compiler/cdn_texture_catalog.py`. Reuse the CDN conventions in `extractors.py` and [Kyouka's manifest parser](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5b7f7f50aea4753ada966c3310ca6d76f139dccd/src/manifests/asset_manifest.py). A Kyouka `--kyouka-bundles-json` export can seed paths. Verify it against the pinned tree. Eris should run without an installed Kyouka checkout.
+
+### Measured cost and operating limits
+
+Local Windows manifests give the following byte counts. Bundle sizes come from manifest entries. These figures exclude retries, CDN headers, UnityPy processing time and Android downloads.
+
+| Snapshot or change | Work before filtering |
+|---|---|
+| 10071920 | 4,445 B root, 47 verified children totaling 7,990,592 B, 79,188 bundle rows |
+| 10071910 → 10071920 | Only the 94 B masterdata child changed |
+| 10071800 → 10071920 | 31 changed children totaling 7,774,451 B, 1,931 new or changed paths totaling 508,394,048 B |
+| `seven2` | 4,355 B manifest, 44 bundles totaling 122,820,436 B. The 10222 pair alone costs 5,233,846 B |
+| `icon2` and seasonal assets | The 2,085,572 B child includes both Secret Dungeon logos. The five seasonal bundles across the tree total just 294,387 B |
+
+Target a few MB per warm delta. Even one event can exceed that. Start with configurable per-platform limits of 10 MiB for manifests, 12 MiB for bundles and 120 seconds for a normal worker. Track actual bytes, elapsed time, cache hits, skips by rule, invalidations and outstanding paths. Tune after measuring cold, quiet and event updates. Give scheduled catch-up jobs a larger explicit allowance for oversized items. Never treat a partially scanned tree as complete.
+
+### One scan, from root to texture
+
+1. **Pin the tree.** Fetch `dl/Resources/<truth>/Jpn/AssetBundles/<platform>/manifest/manifest_assetmanifest` once per platform. Parse the path, MD5, token, group and byte count, allowing the trailing empty field. Follow validated relative `manifest/<child>` paths under that version. Reject traversal, unexpected hosts, conflicting duplicate entries and malformed rows. Detect cycles if child manifests link to other manifests. No fixed list of modes.
+2. **Diff children.** Reuse a verified child inventory when its hash and size match. Otherwise fetch and verify that child, then diff the full bundle paths, MD5s and sizes. Reconcile moves across children and tombstone removed paths. When a child changes but cannot be read, suspend its earlier claims until reconciled. Invalidate changed memberships, groups, omissions and bindings **before** trying replacements. Token rotation alone does not change verified content.
+3. **Classify in data.** Prioritize explicit includes, prior positive paths and mutable rules. Then apply narrow exclusions, then likely texture patterns, then queue unknowns by age with a reserved share of the budget. Seed known event, icon, invasion and logo patterns. Exclude confirmed non-target families such as `storydata2`, `spine2`, audio and movie paths by exact family or anchored pattern. Avoid `*story*`, which would drop `seven_eventstorytop_*`. Report exclusions and support a policy-driven rescan. A new child with opaque names enters the probe queue automatically. Only inspecting the bytes can establish texture content.
+4. **Verify blobs.** Retrieve `dl/pool/AssetBundles/<token[:2]>/<token>` from the configured JP origin. Verify size and MD5 for cached, local and downloaded files. Bound retries, concurrency, decoded image sizes and failures. Cache verified results across truth versions by platform, raw path, content identity and extractor version. Reprocess when the selected names, extraction rules or policy invalidate a negative result.
+5. **Inspect and bind.** Enumerate Texture2D objects using the project's pinned UnityPy range. Record stem, object identity, dimensions, format, mip layout and SHA-256 of the complete nonempty `get_image_data()`. Flag missing streamed bytes and ambiguous objects. Restrict `jp_group` equality to matching platform, stem, layout and full digest. Retain `jp_sig8` for verified seasonal sources. Windows is useful for research. Verify Android paths and memberships before promoting them, and derive Android groups and signatures from Android data. Never infer byte equality across compression formats.
+
+Seed these five mutable logical scopes in policy. Refresh on every bundle digest change, including changes within a familiar child.
+
+- `clanbattle_clanbattle_logo`
+- `abyss_abyss_logo`
+- `dungeon_spdungeon_logo`
+- `icon_logo_secret_dungeon_teaser`
+- `icon_logo_secret_dungeon_end`
+
+Apply the same invalidation to versioned event names. Default unknown lifecycles to guarded matching until a policy establishes stable ownership. An unchanged bundle name never proves that an old EN translation matches the new season. Bind each seasonal EN digest to its verified original JP revision. Preserve historical signatures separately. Do not overwrite an old binding with today's pixels on refresh.
+
+### Storage, reproducibility and Pack CI
+
+Keep the catalog at its own `schema_version: 1`. Commit sorted, deterministic records for platform and truth version, root and child hashes, policy and extractor revisions, relevant bundle inventories, verified variant bindings, group membership and root attestations. Key bindings by relative path and EN digest. Keep the raw CDN path and verified revision alongside the normalized scope. Exclude machine paths, timestamps, JP payloads and the full 79,188-row inventory.
+
+Persist complete per-child inventories, negative results and the pending queue separately. A child hash alone cannot identify changed bundles inside a changed child. On cache loss, reconstruct the prior inventory from the pinned child or treat unseen paths as unclassified and budget a fresh scan. Never assume an absent cache is a negative result.
+
+Wire `config.py`, `cli.py`, `packager.py` and package data so installed wheels and source builds find the same defaults. After repairing stale inputs, use this proposed maintenance command for the reference snapshot.
+
+```text
+eris-compile refresh-texture-catalog --cdn-dir D:\CDN --retl-dir "C:\[Gacha]\PriconneRe-TL" --truth-version 10071920 --platform Windows --out compiler/data/texture_bundle_catalog.json
+```
+
+- Support explicit `--texture-catalog` and `--cdn-dir` plus opt-in `--fetch-cdn-texture-scopes` with pinned `--truth-version` and `--cache-dir`. Default builds use the committed data with no texture discovery traffic. Report missing evidence and withhold unsafe rows. A failed live update cannot resurrect a known stale binding through offline fallback.
+- In `.github/workflows/pack-ci.yml` enable live work only on opted-in dispatch or scheduled maintenance. PRs and `--skip-textures` stay offline for this feature. Restore a cross-version inventory separately from the truth-specific cache. Save verified deltas and pending work under immutable revisions. Retry interrupted work on the next run even if upstream inputs are unchanged.
+- Include the effective catalog, policy, platform, extractor and completion state in build provenance and the skip decision alongside Re-TL, truth version, compiler and story flags. Run discovery before the final skip check when enabled. Save a checksum-pinned overlay with the build for offline replay. Promote reviewed snapshots by a separate maintenance commit. CI must not change tracked inputs silently.
+- Block publication if required current bindings are unverified, a changed child may invalidate a shipped claim, or a conflict reaches the index. Optional new probes can remain pending with explicit partial coverage and stock behavior. Leave the previous published pack intact on failure. Log an unchanged warm run with zero bundle bytes.
+
+## Deterministic scope assignment
+
+Normalize bundle paths identically in the compiler and `BundleScope`. Convert backslashes, lowercase ASCII, strip one leading `a/` or `b/` and one trailing `.unity3d`. Preserve nested paths. Reject empty components, traversal and ambiguous normalized collisions. Keep texture names case-sensitive. Verify how the device reports nested bundle names before permitting any short alias. Never turn `event_104` into an event ID.
+
+1. **Resolve direct evidence.** Accept a reviewed path binding against verified membership or an unambiguous folder consensus. Walk nested files under the same folder, including `Event/83/New folder` and `Event/103 Uma`. Collect explicit IDs from configured banner, revival, teaser, circle, photo and atlas patterns. Confirm against the actual per-stem bundle inventory. A sibling ID cannot invent a missing texture.
+2. **Resolve folders without anchors.** During refresh compare dimension-compatible, orientation-normalized 32×32 RGBA samples using mean absolute distance and a runner-up margin. Require agreement from at least two independent discriminating stems when relying on images alone. Exclude ties, common groups and redrawn outliers as votes. Calibrate cutoffs on known events before enabling automatic promotion. Contradictions need review. Store votes, margins and dependencies. Offline builds replay valid bindings only. Hashes alone cannot reproduce a visual comparison.
+3. **Bind other files.** Use a unique verified membership with compatible evidence, or a reviewed assignment for ambiguous paths. A unique mutable path identifies the candidate bundle but cannot date a season. Missing season evidence keeps the image out of automatic selection.
+4. **Reserve all direct claims globally.** Build a map from `(stem, normalized scope)` to EN SHA-256 before sharing. Merge equal EN claims. Different EN hashes on the same immutable key are a blocking conflict. A reviewed override must resolve it upstream. Never relabel a tie as mutable. Keep any distinct property outputs inside one explicit binding per key. For the first release, withhold the secondary property if it would require a second image. If required by the visual review, add a nested secondary asset and cover its SHA in validation and TextureSync before shipping that pair.
+5. **Expand only free keys.** Partition by verified `jp_group` and compatible lifecycle. Coalesce identical EN images, preserve each event's direct claim and sort the remaining scopes. Apply the table below. Separate mutable and immutable rows even if they refer to the same PNG. Never share a mutable season by filename.
+
+| Direct evidence for identical JP art | Result for unassigned scopes |
+|---|---|
+| No verified EN owner | Keep stock |
+| One distinct EN digest from one or many owners | Fill every eligible free scope once |
+| Several distinct EN edits | Keep direct owners. Fill only with a reviewed group default pinned to eligible EN digest and current group evidence. Otherwise leave free scopes stock and list them for review |
+| A new direct owner replaces a previously inferred assignment | Recompute from direct evidence. Drop the inferred edge before validation |
+
+Example with illustrative edits. If 10202 owns A and 10203 owns B, both keep their images. With no default, 10222 stays JP. A reviewed default of A may add 10222 to A. A later direct 10222 edit C wins automatically. Sorting filenames must never affect the result.
+
+Recheck the audited `Btn_EvGacha` sets (10202–10207, 10209, 10222 and separately 10210–10212, 10214–10215, 10217–10220) and the `Btn_SubContents_lock` / `Btn_SubContents_lockBack` pair across 10207 and 10209 after refreshing stale inputs. Verify that the translated wording is valid wherever it will be shared. Permit an explicit exclusion for event-specific text on identical art.
+
+## Version 1 migration and validation
+
+The [current native parser](https://github.com/ImaterialC/Eris/blob/90d648f867c805b6d0fd1c613149d0978fafe7ee/runtime/src/data/texture_index.cpp) requires a nonempty scalar scope and rejects the entire index on a duplicate group with fewer than two rows. Older readers also lack the seasonal guard. Keeping the schema number alone cannot provide compatibility.
+
+**Recommended transition.** Generate two checksum-covered projections from the same selected records during the compatibility window. This costs extra JSON and a small reader selection change. It preserves a usable old pack path without duplicating PNGs.
+
+| File in the core pack | Consumer and contract |
+|---|---|
+| `textures-index.json` | Existing v1 readers get atlases and proven flat-safe rows only. Omit protected singletons, ambiguous and slot-sensitive rows and all other rows that need new semantics. Keep required legacy fields. No fake second image or flattened seasonal logo. |
+| `textures-index.scoped.json` | New consumers get the complete v1 `textures` and `duplicates` maps, atlases, empty legacy Alpha fields and `scope_rules`. Advertise via an additive manifest capability. |
+
+- Keep path, SHA-256, dimensions and size on all image rows. Preserve duplicate ID, XUnity hash and EN `sig8` on variant rows. Extend with sorted unique `bundle_scopes: string[]`, `scope_source`, `scope_mutable`, `slots` and verified `jp_sig8` where needed. Store the first normalized scope as `bundle_scope` on scoped rows. Preserve existing flat metadata separately from proof of membership. Require at least one real scope for every emitted protected row. Put unresolved names in a blocked list with no downloadable row. Accept singleton groups in the new reader. Signatures must be 512 lowercase hex characters.
+- In `validator.py` and native parsing reject duplicate immutable keys after expansion, mixed lifecycles on a key, contradictory scalars, invalid signatures, flat/scoped overlap, invalid slot sets and ambiguous seasonal signatures. Preserve repository, path, commit, hash, size and URL checks. Count physical rows per index independently of the number of scopes or distinct downloads. Keep legacy manifest counts consistent with the legacy projection. Record full counts and differences in `build-report.json` and supported capability metadata. Update tier emission, health and setup checks for a pack containing only protected rows.
+- Align `PackInstaller.kt`, `StorageAccessManager.kt`, `TextureSync.kt`, app status and native index selection. Verify both files against installed checksums, pins and the 32 MiB index limit. Select the full file only when declared and verified. Pass it through existing TextureSync asset enumeration and SHA deduplication. A missing or malformed declared extension fails installation or disables indexed replacements. Ignore orphaned extensions after downgrade. Prune stale local lookups that could reintroduce a protected texture by name.
+- When the capability is absent, accept genuine old v1 scalar rows, legacy Alpha maps and prefixes. Keep `event_scope` as a legacy hint. An ordinal or filename clue does not qualify for a trusted exact hit. Test both reader generations against both pack generations, including old clients ignoring the extra checksummed file. If a released installer rejects that file, publish the same safe projection separately to the old channel. Do not claim old clients can display the new scoped content.
+- A single full index is simpler once legacy readers retire. A `min_runtime_version` gate alone is risky because the patcher can know its bundled library version while the game still loads an older injected library. Verify the loaded version during rollout.
+
+## Runtime selection and hook coverage
+
+Update `runtime/src/data/texture_index.{h,cpp}`, `runtime/src/unity/texture_manager.cpp` and `runtime/src/hooks/texture_hook.cpp`. Precompute scope maps and slot eligibility at load time. In `Duplicate` and `GetReplacementTexture` resolve scope before `Dimensions` or `ReadThumbnail`. Remove name-specific logic for `obj_texture`, `event_logo_00000` and `Btn_SubContents_lockBack`. Keep policy in the pack.
+
+| Situation | Decision and diagnostic | Thumbnail |
+|---|---|---|
+| One eligible stable exact match | Use its SHA, `bundle_scope` | None |
+| Unknown, missing or expired tag on a protected name | Stock, `scope_miss` or `scope_missing` | None |
+| Blocked name, conflicting bindings or ineligible slot | Stock with a distinct reason | None |
+| Exact mutable scope | Compare only verified JP signatures for that scope, slot and dimensions. Accept `scope_sig8` or keep stock | One per uncached source |
+| Legitimate flat or atlas row | Existing lookup subject to slot and UV checks | None for scope selection |
+| Older unscoped pack | Retain conservative legacy matching where eligible. Never let it override a protected miss | Only when required |
+
+Use the same orientation, channel order, sampling and distance normalization in Python and C++. Start with maximum distance 0.085 and minimum runner-up gap 0.045 for different outputs. Reject ties, missing evidence, failed readback and incompatible dimensions. Record measured Android false accepts and rejects before enabling seasonal matches. An 8×8 sample is a heuristic. Similar seasons may still collide. Withhold indistinguishable cases. Avoid the earlier proposal to search all EN thumbnails after a missing tag or to substitute the newest season's signature for an old edit.
+
+Retain weak object identity and lifetime checks. Include original texture, scope, property, pack and config revision in cached decisions. Evict on unload, pointer reuse, index change or restart. Rate-limit reason logs and count actual readbacks. A known stable name can still change before the next pack refresh. For version-sensitive bindings, require a matching verified game revision where available or use guarded matching. Document the remaining lag risk for any unguarded stable rules.
+
+In `runtime/src/hooks/bundle_hook.cpp` preserve existing internal load hooks, synchronous `LoadAllAssets`, request getters and story handling.
+
+- Bind the public synchronous `LoadAssetWithSubAssets(string, Type)` array return when present. Tag each live Texture2D result. Resolve exact signatures and deduplicate function addresses across public wrappers and internal calls.
+- Bind `LoadAllAssetsAsync(Type)` with its own one-argument adapter. Register the returned request in `assetRequests`. Tag results on `get_asset` and `get_allAssets`, with the original bundle scope. Exercise delayed completion, unload, repeated access and expired owners.
+- Report missing methods and duplicate registrations separately. Direct objects and arrays are covered by `Tag`. Dependencies hidden inside a Sprite, Material or prefab require separate observation. Do not walk arbitrary Unity object graphs on every load.
+
+## Advanced settings
+
+Add a collapsed **Path-scoped texture names** section to `AdvancedScreen.kt`. Show the effective count, pack revision and number of local changes. On expansion offer search, exact-name entry, remove, restore inheritance and a preview before Save. Show source and outcome per name, including required by pack, locally added, disabled, missing binding and no installed index. Keep CDN patterns and seasonal rules in maintainer data. A player needs to edit a short list of names without understanding manifests.
+
+Use a sparse optional config field. For example, this adds one literal name and removes one inherited name.
+
+```json
+{
+  "texture_scope_overrides": {
+    "add": ["ExampleNewName"],
+    "remove": ["ExampleOldName"]
   }
-  ```
-- **CDN Scanning (`build_catalog_from_cdn`):**
-  - Reads `manifests/<latest>/*_assetmanifest` (or optional `--kyouka-bundles-json` from `Kyouka-Asset-Explorer --list-bundles --json`) to discover canonical CDN `raw_path`s for duplicate-bearing manifest groups (`seven2`, `abyss2`, `clanbattle2`, `dungeon2`, `invasion2`, `icon2` logo bundles, plus any bundle containing `DuplicateTextureNames`).
-  - Uses `UnityPy` to inspect `Texture2D` assets inside each bundle: records `(bundle_scope, texture_name, width, height, jp_group_hash, jp_sig8)` where `jp_group_hash` is the SHA-256 prefix of `d.get_image_data()` (identifying bit-for-bit identical JP textures shared across bundles!).
-- **Deterministic Re-TL Variant-to-Bundle Resolution (`resolve_retl_variants`):**
-  1. **Folder-consensus event ID resolution (with CDN verification):** For each `Texture/Event/<N>` folder (including subfolders like `Event/83/New folder`), determine its canonical 5-digit JP event ID (`10201..10222+`) by combining sibling filename event IDs and 32×32 visual consensus across the folder's `DuplicateTextureNames` textures against `seven_eventdata_<id>` / `seven_eventstorytop_<id>` JP textures in the CDN catalog. Once locked, **every** `DuplicateTextureNames` file in that folder automatically maps to the exact CDN bundle that contains that `Texture2D` name (`seven_eventdata_<id>` or `seven_eventstorytop_<id>`), **plus** any other CDN bundles sharing the exact same `jp_group` hash!
-  2. **Root/Unorganized file resolution:** Single-bundle textures bind directly to their bundle (`scope_mutable: true`); multi-bundle root files resolve via 32×32 RGBA L1 distance + margin, with unmodified JP dumps (`rms < 1.5`) recorded when `LoadUnmodifiedTextures=False`.
-- **Opt-In Live CDN Delta Fetch (`fetch_cdn_delta_bundles`):**
-  - Reuses `extractors.py`'s Akamai CDN URL scheme (`seven2_assetmanifest` + `pool/AssetBundles/<tok[:2]>/<tok>`), downloading ONLY brand-new `seven_eventdata_*` / `seven_eventstorytop_*` bundles absent from the committed catalog, verified by MD5 + size and cached under `cache_dir / "cdn_texture_scopes" / truth_version /`. Non-fatal on network failure.
+}
+```
 
-#### [NEW] `compiler/data/texture_bundle_catalog.json`
-Initial verified catalog generated from `D:\CDN` (`TruthVersion 10071920`) and `c:\[Gacha]\PriconneRe-TL`.
+- Compute `(pack defaults ∪ add) − remove` with exact case-sensitive matching. Reject overlap, empty values, control characters, paths, wildcard syntax and excessive lengths or counts consistently in Kotlin and C++. Deduplicate and sort for stable saves. Missing field means inherit. Preserve unknown keys. Report malformed config and avoid overwriting it.
+- **Add** activates available verified hints on a flat row. Without a binding, suppress name-only lookup and show “Waiting for a pack binding”. A local change cannot generate new translations or inspect the CDN. **Remove** can restore flat lookup only for an explicitly verified flat-safe row. Otherwise show “Replacement disabled” and leave JP. Never pick the first event or bypass a seasonal guard. Allow users to remove the override independently. Reconcile stale overrides visibly after pack updates.
+- Read verified defaults through `StorageAccessManager.kt` for direct, provider and SAF storage. Disable edits requiring unavailable pack evidence. In `RuntimeConfigStore.kt` and `ErisAppViewModel.kt` use `saveConfig` under `configLock`, re-read the latest file, validate the edited field and pack revision, then call `writeRuntimeConfigAtomic`. Reject stale edits with reload. Publish success and Undo only after persistence succeeds.
+- **Reset texture scope overrides** removes this field alone. Use the existing `Reset.undo` pattern to restore the prior subtree including prior absence. Compare the expected post-edit value and pack identity before Undo. Preserve unrelated newer edits, unknown fields, texture enablement and other settings. A failed write must leave the previous config usable.
+- Mirror parsing and serialization in `runtime/src/core/config.{h,cpp}` via `ParseJson` and `SerializeJson`. Precompute the effective policy when loading the pack. Show “Restart game to apply” after Save, Reset and Undo. New names and patterns within the grammar need no APK update. New hook signatures or new rule operators still require reader support.
 
----
+## Delivery and verification
 
-### Component 2: Compiler Texture Builder, CLI, Packager & Validator (`compiler/`)
+These are future gates. Report compiler evidence, reader compatibility and live rendering separately.
 
-#### [MODIFY] `compiler/eris_compiler/builders/textures.py`
-- Parse `en.parents[1] / "config/AutoTranslatorConfig.ini"` (`DuplicateTextureNames`, `TextureHashDataPattern`, `LoadUnmodifiedTextures`).
-- Skip `Texture/` root `Atlas*` files matching `TextureHashDataPattern` when their stem is an atlas or `(Fixup)` variant.
-- Deduplicate non-`DuplicateTextureNames` multi-file stems via `_tex2d_priority()` into `index["textures"]`.
-- Route all `DuplicateTextureNames` stems with **`>= 1`** file into `index["duplicates"][name]` (never `index["textures"]`).
-- Deduplicate same `(stem, xunity_hash)` collisions preferring organized folders over root; omit verified unmodified root dumps when `LoadUnmodifiedTextures=False`.
-- Emit `bundle_scopes` (list of canonical CDN bundle scopes), `scope_mutable` (bool), `scope_source`, optional `jp_sig8`, and legacy-compatible `bundle_scope`.
+1. **Freeze the contract and fixtures.** Capture old reader binaries or pinned source fixtures, pack manifests and the two projection expectations. Agree on the Alpha migration below. Add golden tests for normalization, signature encoding, policy precedence and compiler/runtime agreement. Prove the old installer accepts the proposed projection before relying on a shared archive.
+2. **Build discovery and the compiler.** Cover `compiler/tests/test_cdn_texture_catalog.py`, `test_phase4c.py` and `test_story_and_textures.py`. Mock a novel mode, an excluded subtree, an explicit include, renamed and deleted paths, stale local bytes, identical and changed content, all five seasonal updates, cache loss, partial failures, budget exhaustion and fair resumption. Verify no fetch on ordinary builds. Test strict RMS boundaries, same-hash event precedence, nested folders, a scoped Alpha singleton, conflicting explicit edits and shuffled input order. Run `pytest compiler/tests -v`.
+3. **Rebuild the pinned corpus.** Run `eris-compile build` and `eris-compile validate-pack` offline twice, then replay a verified delta. Compare normalized catalog and index digests. Reconcile all tracked Event 83–104 translations, including story and data bundles. Target complete verified coverage. Report unresolved rows and waived cases individually. Require zero overlapping immutable keys, zero atlas dumps in duplicate groups, zero accidental tied pairs and no protected names in flat lookup. Explain all 119 root candidates, the 22 collisions, six prefix misses and 72 Alpha conflicts. Do not count absent files as direct translations.
+4. **Exercise native and patcher readers.** Extend `runtime/tests/test_phase4c.cpp` and translation-store coverage. Run a Debug build with `ERIS_BUILD_TESTS=ON`, CTest and ASan/UBSan. Check singleton hits and misses with GPU access disabled, JP signature boundaries, a future 10223 miss, mismatched pins, legacy fallback, request lifetimes, shader property isolation and cache invalidation. Extend TextureSync, PackInstaller and RuntimeConfigStore tests for both generations, one download per SHA, tampered or missing projection, downgrade, malformed lists, atomic failure, scoped Reset, stale Undo and preserved unrelated settings. Run Runtime, Patcher and Pack CI on the same revision.
+5. **Verify on MuMu #0.** Record the loaded `liberis` build, game revision, pack/index digests, rules and device logs. Visit 10222 and a revival such as 10209 or 10201, then an untranslated event. Check `Btn_EvQuest`, `Btn_EvGacha`, `Btn_EvStory`, logo, story art, boss, thumbnails and locks against the expected ownership table. Check cold download, warm re-entry, zero readbacks on exact hits and misses, and stock on an unknown event. Exercise matching and changed seasonal logos when available. Check both property setters, prefix-free banners, the two width mismatches and one sample per uncertain render family. Save, restart, Reset, Undo and change packs. Capture visible outcomes with reason logs. Mark unavailable modes unverified.
+6. **Roll out readers first.** Publish the compatible pack after the reader matrix passes. Compare index bytes, sync counts, scan time, download bytes and blocked-name reports. Keep the prior verified pack and policy available for rollback. Disable live discovery independently if needed. Never roll back by flattening protected names.
 
-#### [MODIFY] `compiler/eris_compiler/config.py`, `cli.py`, `packager.py`
-- Add `eris-compile refresh-texture-catalog --cdn-dir ... --retl-dir ... --out ... [--kyouka-bundles-json ...]`.
-- Add `--texture-catalog`, `--cdn-dir`, and `--fetch-cdn-texture-scopes` options to `eris-compile build`.
-- Emit full disambiguation metrics in `build-report.json`.
+Track the ten original singleton regressions by name in fixtures. Reconcile each as scoped, verified omitted or explicitly withheld after cleanup. A raw count of ten after cleanup could conceal incorrect omissions.
 
-#### [MODIFY] `compiler/eris_compiler/validator.py`
-- Allow `len(variants) >= 1` for `duplicates`.
-- Validate `bundle_scopes`, `scope_mutable`, optional `jp_sig8`, and non-overlapping immutable scopes per stem.
+`event_logo`, `quest_boss_02`, `Rvl_EvQuest_BOSS`, `event_icon_storynumber_ep`, `story_thumb_010`, `story_thumb_011`, `abyss_logo`, `spdungeon_logo`, `logo_secret_dungeon_teaser` and `logo_secret_dungeon_end`.
 
-#### [MODIFY] `.github/workflows/pack-ci.yml`
-- Pass `--fetch-cdn-texture-scopes` in `build-en-pack` when `SKIP_TEXTURES != true`.
-- Add post-build assertions for `textures-index.json` (zero `Atlas*` in `duplicates`, single-variant `DuplicateTextureNames` kept in `duplicates`).
+## Open questions
 
----
-
-### Component 3: C++ Runtime Disambiguation & Bundle Scope Tagging (`runtime/`)
-
-#### [MODIFY] `runtime/src/data/texture_index.h` & `runtime/src/data/texture_index.cpp`
-- Extend `ImageAsset` with `std::vector<std::string> bundleScopes`, `bool scopeMutable = false`, `bool hasJpSignature = false`, `Sig8 jpSignature{}`.
-- Relax `yyjson_arr_size(v) < 2` → `< 1` in `TextureIndex::Parse` and preserve backwards compatibility with legacy indexes lacking `bundle_scopes`.
-- Remove legacy `event_<digits>` → `event/<digits>` mangling in `BundleScope()`.
-- Implement `ResolveByScope(variants, scope)`:
-  - Unique immutable match → immediate `bundle_scope` accept (**0 GPU cost**).
-  - Mutable match(es) → `sig8` confirmation restricted to matching scope variants (`jpSignature` preferred when present; `reason="scope_sig8"`).
-  - Scope miss with all variants scoped → immediate `scope_miss` reject to stock JP (**0 GPU cost**).
-  - Scope miss with uncataloged variants → `sig8` restricted to uncataloged variants only.
-  - Empty live scope → conservative `sig8_fallback`.
-- Remove all hardcoded C++ texture/bundle hacks (`obj_texture`, `event_logo_00000`, `Btn_SubContents_lockBack`).
-
-#### [MODIFY] `runtime/src/unity/texture_manager.cpp`
-- Relax `rows.size() < 2` → `< 1` in `Duplicate()`.
-- Invoke `ResolveByScope()` *before* `Dimensions()` / `ReadThumbnail()`, bypassing GPU readback completely on deterministic `bundle_scope` hits and `scope_miss` rejections.
-
-#### [MODIFY] `runtime/src/hooks/bundle_hook.cpp`
-- Also hook `AssetBundle.LoadAllAssetsAsync(System.Type)` and `AssetBundle.LoadAssetWithSubAssets(System.String, System.Type)` (when present) to ensure complete `TextureScope` coverage across all Unity AssetBundle load paths.
-
----
-
-## Verification Plan
-
-### Automated Tests
-1. `pytest compiler/tests -v` — unit tests for `AutoTranslatorConfig.ini` parsing, single-variant duplicates, Atlas/non-dup cleanup, root-dump omission, CDN catalog builder, delta fetcher, and pack validator.
-2. `cmake -S runtime -B build-test -DCMAKE_BUILD_TYPE=Debug -DERIS_BUILD_TESTS=ON && cmake --build build-test --target test_phase4c test_translation_store --parallel && ctest --test-dir build-test --output-on-failure` — C++ unit tests for `ResolveByScope`, single-variant duplicates, immutable vs mutable bundles, `jp_sig8`, `scope_miss`, empty-scope fallback, and legacy index compatibility.
-3. Real dry run against `D:\CDN` + `c:\[Gacha]\PriconneRe-TL`: `eris-compile refresh-texture-catalog` → `eris-compile build` → `eris-compile validate-pack`, verifying `build-report.json` metrics.
-
-### Manual Verification (MuMu `#0` Android QA)
-1. Event 104 (`seven_eventdata_10222` / `seven_eventstorytop_10222`) + Revival/Side Story (`10209` / `10201`): confirm `reason=bundle_scope` (0 GPU cost) for all event buttons/logos/bosses/story thumbs/`Btn_SubContents_lockBack`, and `reason=scope_miss` on untranslated events.
-2. Active Clan Battle / Abyss / Secret Dungeon: confirm `reason=scope_sig8` for matching season logos and clean stock JP fallback on untranslated seasons.
+**Which primary image should win for the 72 Alpha/Sherif pairs?** Recommend preserving the current Alpha choice for reviewed pairs, with visual checks for the two width changes. Choosing Sherif for primary and reserving Alpha for verified secondary use would change all 72 current main images. This is an artwork decision. Neither source path nor dimensions establish which edit the owner prefers.
