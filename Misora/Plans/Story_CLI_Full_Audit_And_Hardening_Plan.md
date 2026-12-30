@@ -1,138 +1,105 @@
-# Misora Story Pipeline — Rev 2: Git-First Publishing & Full UX Overhaul Plan
+# Misora Story Pipeline — Rev 3 (Final): Git-First Publishing, 22-Point UX & Reliability Overhaul, and Agent Token Optimization
 
-> **Revision 2 (2026-12-30):** Replaces Rev 1's REST-API-centric approach with a **Git-First architecture (`git commit-tree` + `git push`) via an auto-managed internal bare cache** (zero manual clone, zero GitHub REST API rate limits, ~5–15s for 9,478 files) and adds a **comprehensive 8-pillar UX overhaul** across `story.bat` CLI, Settings, Desktop Options sync, and the HTML Dashboard.
+> **Revision 3 (2026-12-30):** Incorporates all owner decisions (**Git-First `git commit` + `git push`**, **GitHub Push default `ON`** on the Pre-Flight Card, **removal of the obsolete episode/budget splitting prompt** from the interactive wizard), expands the audit to **26 total verified items** (12 core bugs + 10 newly discovered UX traps + 4 major Agent/Web token-efficiency upgrades), and is ready for execution upon approval.
 
 ---
 
 ## Goal Description
 
-Why Misora Story felt broken, slow, and exhausting over the last 3 days came down to **two compounding failures**:
-1. **Wrong transport architecture:** Even though `git` is installed on the user's PC (Git 2.51.0 with Windows Credential Manager), Misora defaulted `web_repo` to a broken REST API loop that fired **9,478 sequential `POST /git/blobs` requests** (hitting GitHub's 5,000 req/hr rate limit and hanging 30–60+ minutes) instead of simply running **`git commit` + `git push`**!
-2. **Hostile UX traps throughout the wizard:**
-   - Two confusing GitHub settings (`web_repo` vs `web_repo_dir`) + a Main Menu that still prints `Web repo [unset]` even after `web_repo` is saved.
-   - Pressing `Ctrl+C` or hitting an error during GitHub publish **deletes all freshly built local Agent batches and ZIP segments**, leaving a broken half-state run and forcing a Reset & Restart.
-   - A 7-step blind interrogation before extraction starts (with double-scanning of 10,745 files, no preflight auth check, no repo-overlap warning, and a broken `#N episodes` Hybrid prompt).
-   - Silent/misleading spinners (`07:48 / 03:00` with zero progress), single-threaded 6,904-episode `prepare()` bottlenecks, and a Live Dashboard that wipes filters/pages every 15 seconds and erases sibling active runs on `handoff()`.
+Three days of friction and repeated resets on Misora Story came from three stacked root causes:
+1. **Broken GitHub transport:** Sending **9,478 sequential `POST /git/blobs` REST API calls** instead of `git commit-tree` + `git push` (which compresses 9,478 files into 1 packfile in ~5–15 seconds with **zero API rate limits** and **zero Collect truncation**).
+2. **22 stacked reliability & UX traps:** From `Ctrl+C` wiping freshly-built local Agent/ZIP jobs, to 6–7 repetitive prompts, double-scanning 10,745 files, Settings kicking you back to Main Menu after every single edit, `Master DB [off] (disabled via --no-db)` lying when `--no-db` wasn't passed, 280 official empty CDN files interrupting multi-type runs mid-way, and Cancel/Undo dumping 7,184 episode IDs (57,000 chars) into the terminal.
+3. **Hidden Agent token waste:** Re-emitting ~582–682 bytes per speaker on **every single episode boundary**, splitting 130–150 line episodes into 2 full LLM turns, repeating identical instructions across `PROMPT.txt`/`AGENTS.md`/`BATCH_RULE`, and uploading **1,716 duplicate `AGENTS.md`/`PROMPT.txt` files** onto GitHub.
 
-### Why Git-First (`git commit` + `git push`) Beats GitHub REST API on Every Axis
+---
 
-| Metric (9,478 files / 6,904 ADV episodes) | Old Misora REST API (`POST /git/blobs`) | Mimi-style REST API (inline `/git/trees`) | **Rev 2 Primary: Managed Bare Git Push (`git commit-tree` + `git push`)** |
+## Complete 26-Item Master Ledger
+
+### A. Core Transport & Reliability Bugs (12 items)
+
+| ID | Severity | File(s) | Problem & Fix |
 |---|---|---|---|
-| **Manual local clone needed?** | No | No | **No** (auto-managed bare cache in `.local/web_cache/<slug>.git`) |
-| **GitHub REST API rate limit** | **FAILS** (~9,514 reqs > 5,000/hr) | ~35–50 reqs (still uses API quota) | **ZERO API calls, ZERO rate limit** |
-| **Compression & deduplication** | None (base64 +33% bloat) | None (raw JSON text) | **Automatic zlib + delta + blob dedup** (858 identical `AGENTS.md` = 1 blob) |
-| **Estimated Publish Time** | 30–60+ min (then HTTP 403/429) | ~20–40 sec | **~5–15 sec (1 compressed packfile)** |
-| **Collect (`truncated: true` risk)** | **FAILS** (`?recursive=1` on root) | Needs manual subtree walking | **ZERO truncation risk** (`git fetch` + local `ls-tree` + `cat-file --batch`) |
-| **Auth setup** | Needs PAT extraction | Needs PAT extraction | **Works natively with Git Credential Manager, SSH, `gh`, OR env tokens** |
-| **Fallback if `git` CLI missing** | — | — | Automatic fallback to fixed inline `POST /git/trees` API (never `POST /git/blobs`) |
+| **BUG-01** | **CRITICAL** | `core/story_web.py` | **9,478 sequential `POST /git/blobs` calls.** → Replace primary engine with **Managed Bare Git Cache** (`.local/web_cache/<owner>__<repo>.git`: `git commit-tree` + `git push`, 0 API calls, ~5–15s). Fix REST API fallback to use inline `POST /git/trees` (300 files / ≤4 MiB per req). |
+| **BUG-02** | **CRITICAL** | `core/story_dispatch.py`, `core/story_web.py` | **`Ctrl+C` during GitHub publish deletes local Agent + ZIP jobs.** → Commit local `exchange/` + `zips/` + `lib.persist(updated)` **FIRST**, completely outside remote push. On `Ctrl+C` or network drop, local jobs stay 100% intact and push can be retried anytime via Option 9 / `publish-web`. |
+| **BUG-03** | **CRITICAL** | `core/story_web.py` | **Collect API fails with `truncated: true`** (`?recursive=1` on repo root). → Primary Git-First Collect uses `git fetch` + `git ls-tree` (zero truncation ever). API fallback walks `Misora/<run>/<hex>/<shard>` subtrees without root `?recursive=1`. |
+| **BUG-04** | **CRITICAL** | `core/story_web.py`, `core/story_launcher.py` | **Opaque errors & late auth failure.** → Run 1-second `git ls-remote` preflight check *before* extracting 7,000+ episodes (and immediately when saving `web_repo` in Settings). Surface exact redacted Git stderr / GitHub JSON `message` + `Retry-After`. |
+| **BUG-05** | **HIGH** | `core/story_launcher.py` | **Main Menu lies `Web repo [unset]`** even when `web_repo` is set, and Option 9 hides publish on partial runs. → Show `Web board [saved] <slug> [OK · Git push]`, hide `Web git` unless explicitly set, warn if `web_repo` overlaps `work_dir`'s Git remote, and always show `Publish / Retry GitHub Push` in Option 9 when unpublished. |
+| **BUG-06** | **HIGH** | `core/story_workflow.py` | **Single-threaded 6,904-episode `prepare()` bottleneck** even milliseconds after `dispatch()` just created the run. → Skip redundant same-call replay after `dispatch()`, and parallelize `replay()` across up to 8 threads on `collect`/`apply`/`resume`/`publish-web`. |
+| **BUG-07** | **HIGH** | `core/story_launcher.py` | **Double-scan on Main Menu → Option 1/2/3/4/6/9** and unnecessary full rescans after read-only actions (`D`, `4`, `5 -> Back`). → Reuse fresh scan state / skip redundant LipSync re-inspection and avoid rescanning when nothing mutated. |
+| **BUG-08** | **HIGH** | `core/story_dispatch.py` | **`partition_nested_hybrid` applied `batch_size` to parent Agent batch (`bXX`)** instead of Web/ZIP segment (`wXX`). → Fix CLI `--batch-size` on Hybrid to partition `wXX` segments cleanly while removing the obsolete interactive prompt completely (see UX-15). |
+| **BUG-09** | **MEDIUM-HIGH** | `core/story_dashboard.py`, `core/story_launcher.py` | **4 Dashboard bugs:** (a) `handoff()` overwrites `latest_dashboard.html` with 1 run, erasing sibling active runs; (b) 15s live refresh resets filters/search/pages/expanded cards; (c) `_live_views()` shares unsynchronized `sha_cache`; (d) disabled GitHub button lies `"Set web_repo in Settings"` when `web_repo` IS set. → Fix all 4. |
+| **BUG-10** | **MEDIUM** | `core/story_web.py`, `core/story_launcher.py` | **Multi-shard `pub_sha` mismatch.** → Git push produces 1 clean commit SHA for all shards; API fallback stores per-shard `web_shards[sid]["pub_sha"]` and resolves each segment's exact commit SHA. |
+| **BUG-11** | **MEDIUM** | `core/story_web.py` | **Zero retry on concurrent `main` advance / transient errors.** → Auto-retry up to 3× on non-fast-forward `git push` (and HTTP 409/422 + 502/503/504/429 in API fallback). |
+| **BUG-12** | **MEDIUM** | `core/story_launcher.py` | **`Hld/I` double-counts episodes** present in both `lib.busy` and `lib.isolations`. → Deduplicate via SID set union. |
 
 ---
 
-## Complete UX & Engineering Audit (8 Pillars)
+### B. Additional Deep UX Traps Found (10 items: UX-13..UX-22)
 
-### Pillar 1 — Git-First Zero-Setup Board (`web_repo` only, no manual clone!)
-- **Current pain:** User had to choose between two unexplained settings (`web_repo` vs `web_repo_dir`). Filling `web_repo` kept Main Menu saying `Web repo [unset]` and secretly ran the slow 9,478-request REST API.
-- **Fix:**
-  - Make **Managed Bare Git Cache** (`<work_dir>/.local/web_cache/<owner>__<repo>.git`) the **default engine** whenever `web_repo` is set and `git` CLI is on `PATH`.
-  - Keep `web_repo_dir` only as an **Advanced/Legacy** optional setting (hidden from Main Menu unless explicitly configured, clearly marked optional in Settings & Desktop Options).
-  - Keep REST API (`GitHubBoard`) **only** as an automatic fallback when `git` is unavailable — and fix it too (inline `POST /git/trees` 300 files / ≤4 MiB, subtree Collect, diagnostic errors) so even the fallback can never hang or rate-limit.
-
-### Pillar 2 — Repo-Overlap Guard & Instant Preflight Auth (Catch Mistakes in 1 Second, Not 5 Minutes Later)
-- **Current pain:**
-  - `misora_config.json` currently has `work_dir = D:\Reference\Misora-Reference` AND `web_repo = ImaterialC/Misora-Reference`. Misora never warned that publishing would dump ~10,000 packet files onto `main` of the user's documentation/reference repo!
-  - Invalid repo slug, missing permissions, or expired auth is only discovered *after* spending 2–4 minutes extracting 7,000+ episodes.
-- **Fix:**
-  - Detect when `work_dir` is inside a Git repo whose `origin` matches `web_repo`, and display a clear plain-language warning in Main Menu, Settings, Desktop Options, and the Pre-Flight Card.
-  - When saving `web_repo` in Settings (`5`), immediately run a fast 1-second `git ls-remote` connectivity/auth check and print `✓ Connected to ImaterialC/<repo> (main reachable)` or an exact actionable fix.
-  - Before starting extraction (`Option 1`), run the same 1-second preflight check whenever Web or Hybrid+GitHub publish is selected (and fail immediately on `Via = Web` if `web_repo` isn't configured at all!).
-
-### Pillar 3 — Local-First Ironclad Safety (Ctrl+C Never Destroys Local Work Again!)
-- **Current pain:** In `core/story_dispatch.py:782-800`, `_publish_packets()` ran *inside* `with _publish_dispatch(...):`. Pressing `Ctrl+C` (`KeyboardInterrupt`) during GitHub publish bypassed `except (OSError, ValueError, StoryError)` and triggered `_publish_dispatch` rollback — **deleting all freshly-built local Agent batches (`exchange/`) and ZIPs (`zips/`)** while leaving the run corrupted in `phase="sent"`!
-- **Fix:**
-  - Always commit local `exchange/` + `zips/` + `lib.persist(updated)` **FIRST**, completely outside any remote GitHub step.
-  - Print `✓ Local jobs saved (Agent batches & ZIP segments are ready to use).` before starting `git push`.
-  - If `git push` fails or user presses `Ctrl+C`, local Agent + ZIP jobs stay **100% intact** (`web_publish_state = "unpublished"` / `"partial"`), and the user can push anytime later via **Option 9 → Publish to GitHub** or `story.bat publish-web --run <run>`.
-
-### Pillar 4 — Unified Pre-Flight Summary Card (Replace the 7-Step Blind Interrogation)
-- **Current pain:** Starting a run required 7 separate scattered prompts (double-scan → Target → Queue confirm → Formatting prompt → Dispatch mode → Token/episode prompt → Blind `Also publish... [Y/n]`), AND `#N episodes` in Hybrid silently partitioned the **wrong tier** (Agent parent batch `bXX` instead of Web/ZIP segment `wXX`!).
-- **Fix:**
-  - Skip the redundant second scan on Option 1/4 when the Main Menu just completed a fresh scan.
-  - Fix `partition_nested_hybrid()` so `#N episodes` partitions **Web/ZIP segments (`wXX`)** as promised by the prompt (while parent Agent batches stay sized by `hybrid_agent_tokens`).
-  - Combine final confirmation + ADV Formatting + GitHub Publish toggle into **ONE clean Pre-Flight Summary Card** before touching a single episode:
-    ```text
-    ------------------------------------------------------------------
-      Ready to Create Jobs (3 types · 8,025 episodes)
-      ADV      7,184 episodes  |  Wrap: ON  |  PA-04 Auto Box: ON
-      LipSync    488 episodes
-      Movie      353 episodes
-      Mode     Hybrid  (Agent ~400k tok · Web/ZIP segments ~45k tok)
-      GitHub   ImaterialC/Misora-Board  [ON · via Git push]
-    ------------------------------------------------------------------
-      [Enter] Start  |  W=Wrap  |  B=Auto Box  |  G=GitHub ON/OFF  |  0=Cancel
-    ```
-  - In `story_reset.py`, clarify that **Option 1 (Delete active queue)** preserves `cdn_non_translatable.json` (proven empty CDN cache), and in **Option 2 (Clear work & caches)** keep `cdn_non_translatable.json` by default (only wiped in Option 4 Reset All) so retrying a queue never forces re-verifying the same 280 official empty CDN files!
-
-### Pillar 5 — Real Progress Everywhere & 6–10× Faster `prepare()`
-- **Current pain:**
-  - Publish showed a blind spinner `07:48 / 03:00` with a fake `03:00` timeout and zero progress.
-  - `Library.prepare()` ran a single-threaded `Assignment.from_state()` replay loop over all 6,904 episodes on EVERY `send`, `collect`, `apply`, `resume`, and `publish-web` — even milliseconds after 16-core `dispatch()` just created them!
-- **Fix:**
-  - Show real stage-by-stage progress during Git push (`[1/4] Fetching main` → `[2/4] Staging 9,478 files` → `[3/4] Committing` → `[4/4] Pushing packfile...` streaming Git's own `%` / object counts to stderr) and real `ProgressBar` for API fallback.
-  - Never display a fake `/ 03:00` timeout when no hard timeout exists.
-  - In `Library.prepare()`: skip redundant full replay when `dispatch()` just built the run inside the same call, and parallelize `replay()` across up to 8 threads via `parallel_map` on `collect`/`apply`/`resume`/`publish-web` (100% identical tamper detection, ~6–8× faster).
-
-### Pillar 6 — Honest Main Menu & Active Run Visibility
-- **Current pain:**
-  - Main Menu printed `Web repo [unset]` even when `web_repo` was set.
-  - `Hld/I` double-counted episodes that were both `"Isolated"` in `lib.busy` and in `lib.isolations`.
-  - Active Runs didn't show GitHub publish state (`local only` vs `GitHub live` vs `GitHub partial`).
-  - Hotkey `W` (Watch Live) was invisible in the menu.
-  - Option 9 (`Resume Active Run`) hid `"Publish to GitHub"` on partial/failed publishes and hardcoded `"through Git"`.
-- **Fix:**
-  - Replace the broken `Web repo` line with:
-    - `Web board    [saved]   ImaterialC/...  [OK · Git push]` (or `[API fallback]` / `[unset]`)
-    - Only show `Web git` row if `web_repo_dir` is explicitly configured.
-  - Deduplicate `Hld/I` via set union of SIDs.
-  - Show Web status badge on each Active Run line (`[hybrid · local only]` / `[hybrid · GitHub live]`).
-  - Show both `D` (Open Dashboard) and `W` (Watch Live) when active runs exist.
-  - In Option 9, always show `Publish / Retry GitHub Push` whenever `via == "hybrid"` and `web_publish_state != "published"`.
-
-### Pillar 7 — Live HTML Dashboard Stability & Honesty
-- **Current pain:**
-  - `checkHealth()` / 15s auto-refresh reset search box, filter pills, batch page, episode page, and expanded `<details>` cards back to page 1 / collapsed!
-  - `handoff()` overwrote `dashboards/latest_dashboard.html` with only `[view]` (1 run), erasing sibling active runs from the offline file.
-  - `_live_views()` in the background HTTP thread shared `sha_cache` without a lock and re-scanned 10,745 files on every poll.
-  - Disabled GitHub button falsely said `"GitHub MCP (Set web_repo in Settings)"` even when `web_repo` WAS set (just unpublished for that run).
-- **Fix:**
-  - Persist per-run UI state (`batchFilter`, `batchPage`, `batchSearch`, `selectedStatus`, `epPage`, `epSearch`, `allExpanded`, `expandedBatches`) across live refreshes in `story_dashboard.py`.
-  - Render `"GitHub MCP (Not published yet — Option 9 -> Publish)"` when `data.web_configured` is true vs `"GitHub MCP (Set web_repo in Settings)"` when unset, plus show GitHub status pill in header.
-  - Guard `_live_views()` with a dedicated lock & private cache.
-  - Preserve sibling active runs in `latest_dashboard.html` whenever `handoff()` runs in a multi-run workspace.
-
-### Pillar 8 — Plain-Language Actionable Errors & GUI Options Alignment
-- **Current pain:** Opaque errors (`GitHub API refused POST ... (HTTP 403)`, `set story_workflow.web_repo_dir...`) and Desktop Options (`Paths` tab) showing two unexplained GitHub fields.
-- **Fix:**
-  - Surface exact Git stderr (redacting any credentials) or GitHub JSON `message` / `X-RateLimit-Remaining` with concrete next-step hints.
-  - Update `ui/dialogs/options_tabs/paths_tab.py` labels/hints so `"GitHub Board Repo (owner/repo)"` is clearly the single primary setting (`Auto-managed Git push — no manual clone needed`), while `"Local Web Checkout"` is clearly labeled `(Optional / Advanced)`.
+| ID | File(s) | Stupid UX Trap Found | Clean Fix |
+|---|---|---|---|
+| **UX-13** | `core/story_launcher.py:955, 1328` | **`Master DB [off] - (disabled via --no-db)`** printed even when user NEVER passed `--no-db` (just because no DB file was auto-found). | Distinguish `[auto] - (not found — optional)` vs `[saved] - (disabled in Settings)` vs `[cli] - (disabled via --no-db)`. |
+| **UX-14** | `core/story_launcher.py:1349-1370` | **Full 10,745-file rescan after read-only actions** (`4. Browse`, `D. Dashboard`, `5. Settings -> Back`, invalid key). | Only trigger workspace rescan after actions that actually mutate state (`1/2/3/5-changed/6/7/8/9/10/11`). |
+| **UX-15** | `core/story_launcher.py:246-256` | **Obsolete `Web/ZIP segment token budget [default 45000] or #N episodes >` prompt** on every single Hybrid/ZIP/Web dispatch. | **DELETE from interactive wizard completely!** Auto-use configured token budgets (editable in `5. Settings` / Desktop Options) and display them read-only on the Pre-Flight Card. |
+| **UX-16** | `core/story_launcher.py:258, 509, 566` | **6–7 separate prompts before creating a run** (`Target` → `Queue all?` → `Formatting` → `Dispatch Mode` → `Budget/#N` → `Publish to GitHub?`). | Collapse into **3 clean steps**: `1. Target` → `2. Mode` → **`3. Single Pre-Flight Summary Card`** (`[Enter] Start \| W=Wrap \| B=Auto Box \| G=GitHub ON/OFF \| 0=Cancel`) with **GitHub Push default `ON`** when `web_repo` is set! |
+| **UX-17** | `core/story_launcher.py:1135-1198` | **Option 2 hides Watch Live when only 1 run is active**; **Option 9 launches a new browser tab EVERY time you open Option 9** (even just to cancel or push!). | Make Option 2 always offer `Collect & Apply`, `Watch Live`, `Watch + Auto-Apply` consistently; in Option 9 show a clean terminal status summary + explicit `Open Dashboard` action instead of auto-spawning browser tabs. |
+| **UX-18** | `core/story_launcher.py:108-193` | **`5. Settings / Paths` exits to Main Menu after EVERY SINGLE edit** (forcing a full rescan just to change 2 settings!). | Loop inside `_settings()` until `0 Back`, reloading config instantly in-place after each edit; immediately run 1-sec `git ls-remote` verification when saving `web_repo`. |
+| **UX-19** | `core/story_launcher.py:854-863`, `core/story_workflow.py:786-803` | **280 official empty ADV CDN files interrupt multi-type runs mid-way** and default to `[0]` (Keep as Held forever!). | Auto-verify `no_translatable_lines` / `no_text_asset` holds against official manifest MD5 silently (read-only, ~1s): mark official matches as `Proven` automatically (`cdn_non_translatable.json`) and **ONLY prompt the user** if any file is actually corrupt / MD5-mismatched / suspect! |
+| **UX-20** | `core/story_launcher.py:710-748, 1054-1064, 1365` | **Main Menu is ~50 lines tall** (pushes Workspace/Inventory off screen), hides active `W` (Watch Live) shortcut, and **immediately scrolls away run summaries/errors** when looping back to Main Menu. | Compact 1-line-per-option Main Menu showing `D` (Dashboard) & `W` (Watch Live) when active runs exist; add a clean `Press Enter to return to Main Menu...` pause after completing mutating/report actions (interactive TTY only) so summaries & errors are never wiped off screen. |
+| **UX-21** | `core/story_workflow.py:1360` | **Cancel/Undo dumps ALL 7,184 episode IDs** (`57,000+ chars`) onto the screen, burying `Confirm [y/N]`. | Show first 8 IDs + `... (+7,176 more)`. |
+| **UX-22** | `core/story_reset.py:19-24, 180-220` | **Reset Option 2 wipes `cdn_non_translatable.json`** (forcing re-verification of the same 280 empty CDN files), and Reset Option 1 leaves deleted runs inside `dashboards/latest_dashboard.html`. | Keep `cdn_non_translatable.json` in `scope="work"` (only wipe in `scope="all"`), include `web_cache` in `scope in ("work", "all")`, and clear/refresh `latest_dashboard.html` on active-run deletion. |
 
 ---
 
-## Architecture Flow (Rev 2: Git-First + Local-First)
+### C. Agent & Web Token-Efficiency Upgrades (4 items: TOK-01..TOK-04)
+
+| ID | Estimated Savings | File(s) | Exact Optimization (Zero Persona / Quality Loss) |
+|---|---|---|---|
+| **TOK-01** | **~60–80% fewer speaker tokens** (~60k–80k tokens saved per 100-ep batch) | `core/story_worker.py:600-668` | Measured live glossary: each voiced speaker profile averages **582 bytes** (max 682 bytes). Currently `ep_changed` wipes ALL `seen["speakers"] = []` on **every single episode boundary**, dumping ~3 KB of identical Pecorine/Kokkoro/Karyl profiles every turn! **Fix:** Track per-speaker `spk_step[id]` in `.worker_seen.json`. Emit full profile on first appearance in session, then only re-emit full profile when that speaker hasn't appeared for `>= 12` steps (`_SPEAKER_STALE_STEPS = 12`). On episode change for recently-seen `third_person_name` speakers, emit a tiny ~15-byte reminder `["spk_pin", {"1058": "Pecorine (3rd-person)"}]` instead of 600 bytes. |
+| **TOK-02** | **~25–35% fewer Agent turns** (cuts repeated context replay) | `core/story_worker.py:433-434, 687-695` | Currently `_WINDOW_MAX_LINES = 120`, `_WINDOW_MAX_CHARS = 6000`. A 145-line episode (~3,200 chars) splits into 2 full LLM turns (`120 + 25` stub). **Fix:** Add **smart tail-absorption** in `_window()`: if total remaining pending lines `<= 150` and chars `<= 7500`, finish the episode in **1 turn** instead of leaving a tiny ≤30-line stub turn! |
+| **TOK-03** | **~35–45% fewer instruction tokens + `-1,716` junk GitHub files** | `core/story_dispatch.py:33-135`, `core/story_web.py:478-492` | (a) Deduplicate & tighten `PROMPT`, `AGENTS.md`, `BATCH_RULE`, and `_web_prompt()` into ultra-lean zero-fluff directives (retaining exact `PERSONA` and `third_person_name` mandates). (b) On GitHub board publish, write **1 shared `WORKER_RULES.md`** at run root (`Misora/<run>/<hex>/WORKER_RULES.md`) instead of 858 duplicate `AGENTS.md` + 858 `PROMPT.txt` files (**cuts 9,478 files → ~7,762 files** = -18% repo bloat!), and set `web_url` to `.../tree/main/<prefix>`. |
+| **TOK-04** | **Cleaner, smaller wire context** (100% replay-compatible) | `core/story_worker.py:857-863` | Keep `narrative_packet()` unchanged so existing runs/replays stay 100% compatible, while ensuring `prev` context uses short English speaker names when `speaker` is resolved, and `tok`/`terms` session-delta cache persists across episode boundaries (never wiped). |
+
+---
+
+## Pre-Flight Summary Card Preview (UX-16)
+
+Instead of 6–7 disjointed prompts, `Option 1` becomes **3 crisp steps**:
+1. **Target** (`1` New / `2` All untranslated / `3` Specific)
+2. **Dispatch Mode** (`1` Agent / `2` Hybrid / `3` ZIP / `4` Web) — *no budget/#N prompt!*
+3. **One Pre-Flight Summary Card** (with live toggles + 1-sec Git preflight right on Enter):
+
+```text
+------------------------------------------------------------------
+  Ready to Dispatch (3 types · 8,025 episodes)
+  ADV      7,184 episodes  |  Wrap: ON  |  PA-04 Auto Box: ON
+  LipSync    488 episodes
+  Movie      353 episodes
+  Mode     Hybrid  (Agent 400k tok · Web/ZIP 45k tok · from Settings)
+  GitHub   ImaterialC/Misora-Board  [ON · via Git push]
+  [!] Note: web_repo matches work_dir Git remote (consider a dedicated board repo)
+------------------------------------------------------------------
+  [Enter] Start  |  W=Wrap  |  B=Auto Box  |  G=GitHub ON/OFF  |  0=Cancel
+Confirm >
+```
+
+---
+
+## Architecture Flow (Git-First + Local-First)
 
 ```mermaid
 flowchart TD
-    U["User: story.bat -> Option 1 -> Target -> Mode"] --> PF["Unified Pre-Flight Summary Card\n(Wrap / PA-04 Box / GitHub ON-OFF)"]
-    PF -->|"GitHub ON"| AUTH["1-sec Preflight: git ls-remote\n(checks repo + auth BEFORE extracting!)"]
-    AUTH -->|"Auth/Repo Error"| ERR["Immediate clear fix hint\n(0 seconds wasted)"]
-    AUTH -->|"OK"| EXT["Extract Episodes (16 CPUs)"]
-    PF -->|"Local Only (GitHub OFF)"| EXT
+    U["story.bat -> 1. Target -> 2. Mode -> 3. Pre-Flight Card (GitHub ON)"] --> PF{"GitHub ON?"}
+    PF -->|"Yes"| AUTH["1-sec Preflight: git ls-remote\n(fail fast BEFORE extraction)"]
+    PF -->|"No"| EXT["Extract Episodes (16 CPUs)\n+ Silent auto-verify official empty CDN holds"]
+    AUTH -->|"OK"| EXT
     EXT --> LOCAL["Commit Local Agent Batches + ZIPs FIRST\n& persist run record"]
-    LOCAL -->|"✓ Local work permanently safe"| PUSH_Q{"GitHub Publish ON?"}
-    PUSH_Q -->|"No"| DASH["Open Unified Dashboard"]
-    PUSH_Q -->|"Yes (git CLI available — Default)"| GIT["Managed Bare Cache (.local/web_cache/<slug>.git)\n1. fetch --depth=1 --filter=blob:none main\n2. read-tree + add + write-tree + commit-tree\n3. git push --progress (1 compressed packfile, ~5-15s)\n   (auto-retry 3x on concurrent main move)"]
-    PUSH_Q -->|"Yes (no git CLI — Rare Fallback)"| API["Fixed REST API: Inline POST /git/trees\n(300 files / <=4 MiB per req, per-shard commit)"]
-    GIT -->|"Success"| SAVE_PUB["Persist web_publish_state='published' + pub_sha"] --> DASH
-    GIT -->|"Ctrl+C or Network Drop"| SAFE["Local Agent + ZIP stay 100% INTACT!\nPush anytime via Option 9 -> Publish to GitHub"]
+    LOCAL -->|"✓ Local jobs permanently safe"| PUSH{"GitHub ON?"}
+    PUSH -->|"No"| DASH["Open Unified Dashboard\n(preserves all active runs)"]
+    PUSH -->|"Yes (git CLI — Default)"| GIT["Managed Bare Cache (.local/web_cache/<slug>.git)\n1. fetch --depth=1 --filter=blob:none main\n2. read-tree + add + write-tree + commit-tree\n3. git push --progress (1 packfile, ~5-15s, 3x rebase retry)"]
+    PUSH -->|"Yes (no git — Fallback)"| API["Fixed REST API: Inline POST /git/trees\n(300 files / <=4 MiB, per-shard commit)"]
+    GIT -->|"Success"| DONE["Persist web_publish_state='published' + pub_sha"] --> DASH
+    GIT -->|"Ctrl+C / Network Drop"| SAFE["Local Agent + ZIP stay 100% INTACT!\nPush anytime via Option 9 -> Publish to GitHub"]
 ```
 
 ---
@@ -140,127 +107,70 @@ flowchart TD
 ## User Review Required
 
 > [!WARNING]
-> **Dedicated Board Repo Recommendation (`ImaterialC/Misora-Reference`)**
-> Your `misora_config.json` currently has BOTH `work_dir = D:\Reference\Misora-Reference` AND `web_repo = ImaterialC/Misora-Reference`. Even with fast `git push` (~10s), pushing 8,025 episodes into `ImaterialC/Misora-Reference` will commit ~10,000 packet files onto `main` of your documentation/reference repo.
->
-> **Recommended:** Point `web_repo` to a dedicated clean board repo (e.g. `ImaterialC/Misora-Board`, just like Mimi uses `ImaterialC/Mimi`), OR keep `ImaterialC/Misora-Reference` if intentional. Our code will support either cleanly and show a clear non-blocking warning when `web_repo` matches `work_dir`'s Git remote.
-
-> [!IMPORTANT]
-> **2 Quick UX Decisions Before Execution**
-> 1. **Hybrid GitHub publish default on the Pre-Flight Card:** Start with GitHub publish **`OFF`** by default (`G` toggles ON/OFF right on the summary card), OR **`ON`** by default whenever `web_repo` is configured (since `git push` now takes ~10 seconds and never destroys local work)? *(Recommended: **ON** when `web_repo` is configured, clearly displayed on the summary card with instant `G=Toggle OFF` before pressing Enter!)*
-> 2. **Hybrid `#N episodes` input:** Confirm `#N` sets the **Web/ZIP segment (`wXX`)** episode count (matching the prompt text) while Agent parent batches (`bXX`) stay sized by `hybrid_agent_tokens`? *(Recommended: **Yes**)*
+> **Reminder about `ImaterialC/Misora-Reference` overlap**
+> Your `misora_config.json` currently has both `work_dir = D:\Reference\Misora-Reference` and `web_repo = ImaterialC/Misora-Reference`. With Git-First push, pushing 8,025 episodes takes only ~5–15 seconds, **but** it will commit ~7,760 story packet files onto `main` of `ImaterialC/Misora-Reference` (mixing story jobs with your documentation/reports repo). We strongly recommend switching `web_repo` in `5. Settings` to a dedicated board repo (e.g. `ImaterialC/Misora-Board`), though our code works cleanly with either and will display a non-blocking warning when an overlap is detected.
 
 ---
 
-## Proposed Changes
+## Proposed File Changes
 
-### 1. Git-First Managed Bare Cache + Fixed API Fallback
+### 1. `core/story_web.py`
+- Implement **Managed Bare Git Board** (`_managed_cache_dir`, `preflight_git_board`, `detect_git_remote_slug`, `_publish_managed_git`, `_collect_managed_git`) using private `GIT_INDEX_FILE`, `git commit-tree`, `git push --progress` (streaming real progress to stderr), 3× non-fast-forward rebase retry, and empty-repo root commit support.
+- Route `_publish_packets()` and `_web_results()` as: `web_repo_dir` (explicit manual checkout) → **Managed Bare Git** (default when `web_repo` + `git` CLI available) → **Fixed `GitHubBoard` REST API** fallback (inline `POST /git/trees` 300 files / ≤4 MiB, 0 `POST /git/blobs` for UTF-8, per-shard commits + checkpoints, 409/422 & 502/503/504/429 retry, diagnostic error parsing, subtree `list_tree_blobs()` without root `?recursive=1`).
+- Write **1 shared `WORKER_RULES.md`** at run root (`base/WORKER_RULES.md`) instead of per-segment `AGENTS.md` + `PROMPT.txt` (cutting ~1,716 junk files on large runs); set `web_url` to `.../tree/main/<prefix>`.
+- Update `publish_web(lib, run)` to allow publishing/retrying any active Hybrid run with `web_publish_state != "published"`.
 
-#### [MODIFY] `core/story_web.py`
-- **Managed Bare Git Board (`ManagedGitBoard` / `_ensure_managed_git_cache`):**
-  - Cache location: `<work_dir>/.local/web_cache/<owner>__<repo>.git`.
-  - Remote URL: `https://github.com/<slug>.git` (never embedding tokens in `.git/config`; if `MISORA_GITHUB_TOKEN`/`GITHUB_TOKEN`/`GH_TOKEN` is set in env and GCM fails, support one-shot `Authorization: Basic` via `-c http.extraheader=...` in process args only, redacted from all error strings).
-  - `preflight_git_board(slug: str) -> tuple[bool, str]`: runs `git ls-remote --heads https://github.com/<slug>.git main` (15s timeout) to verify `git` availability, repo existence, and credentials *before* extraction.
-  - `detect_git_remote_slug(directory: Path) -> str | None`: checks if `work_dir` is inside a Git checkout and returns its GitHub `owner/repo` slug for the repo-overlap UX warning.
-  - `_publish_managed_git(cache_dir, slug, stage, prefix, expected, run, *, on_phase=None) -> str`:
-    1. Initialize/clone lightweight bare cache (`--bare --no-tags --depth=1 --filter=blob:none`, falling back cleanly if remote is empty or lacks partial clone).
-    2. Fetch `origin main` (handles empty repo by creating root commit when `refs/heads/main` doesn't exist yet).
-    3. Stage with private `GIT_INDEX_FILE`: `read-tree` → `add -- <prefix>` → verify exact staged paths → `write-tree` → `commit-tree`.
-    4. Push with `git push --progress origin <commit>:refs/heads/main` (streaming live progress lines to stderr so user sees real MB / object count / percentage!).
-    5. Auto-retry up to 3 times if remote `main` moved concurrently (non-fast-forward reject).
-  - `_collect_managed_git(cache_dir, slug, run, prefix, allowed, folders, by_unit, names, *, blocked=None)`:
-    1. Fetch `main` + `refs/heads/misora/<run>/*` into the bare cache (zero API rate limits, zero truncation).
-    2. Reuse `_web_entries` (`git ls-tree -r -l -z`) and batch blob reads cleanly (handling partial-clone promisor fetch in one batch if needed) + `_web_blob` / `_web_preference`.
-- **Transport selection in `_publish_packets()` and `_web_results()`:**
-  - Priority order:
-    1. Explicit `web_repo_dir` (user's manual local checkout) → existing `_publish_web` / `_fetch_web_refs`
-    2. `web_repo` + `shutil.which("git")` available (unless forced API in tests) → **Managed Bare Git (`git commit-tree` + `git push`)**!
-    3. `web_repo` without `git` CLI → **Fixed `GitHubBoard` REST API** (Mimi-parity inline `POST /git/trees` batched 300 files / ≤4 MiB, per-shard commits with `web_shards` checkpoints, 409/422 retry, diagnostic HTTP error parsing, subtree `list_tree_blobs()` without root `?recursive=1`).
-- **Resumable `publish_web(lib, run)`:**
-  - Allow publishing/retrying any active Hybrid run whose `web_publish_state != "published"` (including runs where local work succeeded and GitHub push was skipped, cancelled, or partially landed).
+### 2. `core/story_dispatch.py`
+- **Local-First commit order in `send()`:** Commit local `exchange/` + `zips/` and `lib.persist(updated)` **before** calling `_publish_packets()` for Hybrid runs; catch `KeyboardInterrupt` cleanly without rolling back local work.
+- Fix `partition_nested_hybrid()` so CLI `--batch-size` partitions nested segments (`wXX`), not parent Agent batches (`bXX`).
+- Tighten `PROMPT`, `AGENT`, `DIRECT`, `_web_prompt()`, and `render_agents_md()` into ultra-lean zero-fluff directives preserving all `PERSONA` and `third_person_name` rules.
 
----
+### 3. `core/story_worker.py`
+- **Per-speaker staleness refresh (`_SPEAKER_STALE_STEPS = 12`):** Replace `seen["speakers"] = []` wipe-on-every-episode with per-speaker step tracking + tiny `spk_pin` reminder for `third_person_name` speakers on episode changes (**~60–80% speaker token savings**).
+- **Smart tail-absorption in `_window()`:** Allow up to `_WINDOW_TAIL_MAX_LINES = 150` / `_WINDOW_TAIL_MAX_CHARS = 7500` when the remaining episode fits in 1 turn (eliminates tiny stub turns).
+- Tighten `BATCH_RULE` (keeping exact `PERSONA` + `third_person_name` contract) and resolve English speaker names in `prev` context.
 
-### 2. Local-First Dispatch Safety & Hybrid `#N` Segment Partitioning
+### 4. `core/story_workflow.py`
+- Skip redundant full replay inside `prepare()` when `dispatch()` just created the run in the same call; parallelize `replay()` across up to 8 threads via `parallel_map` on `collect`/`apply`/`resume`/`publish-web`.
+- Auto-verify `no_translatable_lines` / `no_text_asset` holds against official manifest MD5 silently in `dispatch()` before prompting (prompt ONLY if any file fails MD5 / is corrupt / suspect!).
+- Truncate `remove()` episode list preview to 8 IDs + `... (+N more)`.
 
-#### [MODIFY] `core/story_dispatch.py`
-- **Commit local work BEFORE remote GitHub publish (`send()`):**
-  - Move `lib._publish_packets(...)` **after** `with _publish_dispatch(lib.jobs / run, destinations):` exits and `lib.persist(updated)` succeeds (for `via == "hybrid"`).
-  - Print `✓ Local Agent batches & ZIP segments saved.` before starting remote push.
-  - Catch `KeyboardInterrupt` cleanly around Hybrid remote push: print clear guidance that local jobs remain intact and can be pushed anytime via Option 9 / `story.bat publish-web --run <run>`, and return cleanly without deleting anything!
-- **Fix `partition_nested_hybrid()` (`batch_size` = segment size):**
-  - When `batch_size` is set, partition each parent batch's nested Web/ZIP segments (`wXX`) using `partition_episodes(b_ids, family, batch_size=batch_size)` while parent Agent batches (`bXX`) stay grouped by `agent_tokens`.
+### 5. `core/story_reset.py`
+- Include `web_cache` in `scope in ("work", "all")`; preserve `cdn_non_translatable.json` in `scope == "work"` (only wipe in `scope == "all"`); clean up stale `dashboards/latest_dashboard.html` when active runs are removed.
 
----
+### 6. `core/story_launcher.py`
+- Compact Main Menu showing `Web board [saved] <slug> [OK · Git push]`, honest `Master DB` status (no false `--no-db`), repo-overlap warning, deduplicated `Hld/I`, Active Run GitHub badges, and visible `D` + `W` shortcuts.
+- Remove the obsolete `Web/ZIP segment token budget or #N episodes >` interactive prompt completely.
+- Replace scattered prompts with the **Unified Pre-Flight Summary Card** (GitHub default **ON**, live `W`/`B`/`G` toggles, 1-sec `git ls-remote` preflight before extraction).
+- Loop `_settings()` until `0 Back` with immediate `git ls-remote` check when saving `web_repo`.
+- Fix Option 2 (always show Watch Live / Watch + Auto-Apply even with 1 active run) and Option 9 (don't auto-pop browser tab on entry; always show `Publish / Retry GitHub Push` when unpublished).
+- Eliminate redundant rescans after read-only menu actions; add interactive `Press Enter to return to Main Menu...` after action summaries; make `_live_views()` thread-safe and preserve sibling active runs in `latest_dashboard.html`.
 
-### 3. Fast Parallel `prepare()` & Safe Cache Preservation
-
-#### [MODIFY] `core/story_workflow.py`
-- Skip redundant full `Assignment.from_state()` replay inside `prepare()` when `dispatch()` just built and verified the run in the same call.
-- Parallelize `prepare()` episode replay via `_parallel.parallel_map(..., max_workers=min(8, cpu_workers))` on `collect`/`apply`/`resume`/`publish-web` while preserving 100% of tamper-detection invariants.
-
-#### [MODIFY] `core/story_reset.py`
-- Include `"web_cache"` in `_work_entries` for `scope in ("work", "all")` (never `"active"`).
-- Preserve `cdn_non_translatable.json` during `scope == "work"` (Clear jobs & work) so users don't have to re-verify the same 280 official empty CDN files after clearing jobs — only wipe it on `scope == "all"` (Reset All).
-
----
-
-### 4. UX Overhaul in Launcher, Settings, Dashboard & Desktop Options
-
-#### [MODIFY] `core/story_launcher.py`
-- **Main Menu honesty & clarity:**
-  - Show `Web board` (`web_repo`) with live badge (`[OK · Git push]`, `[API fallback]`, or `[unset]`). Only show `Web git` (`web_repo_dir`) if explicitly set.
-  - Detect and warn if `web_repo` matches `work_dir`'s Git remote.
-  - Deduplicate `Hld/I` count using SID set union.
-  - Show Web status tag on Active Runs (`[hybrid · local only]` / `[hybrid · GitHub live]` / `[hybrid · GitHub partial]`).
-  - Display both `D` (Open Dashboard) and `W` (Watch Live) when active runs exist.
-- **Unified Pre-Flight Summary Card & Preflight Auth:**
-  - Eliminate redundant second `_scan_libraries` pass when entering Option 1/4 immediately after Main Menu scan.
-  - Validate `web_repo` presence immediately if `via == "web"`.
-  - Present the single Pre-Flight Summary Card (`[Enter] Start | W=Wrap | B=Auto Box | G=GitHub ON/OFF | 0=Cancel`) showing exact episode counts, dispatch mode, GitHub repo, and transport (`Git push`).
-  - Run 1-second `preflight_git_board()` (or API `verify_access()`) **before** starting extraction.
-- **Settings (`5`):**
-  - Clarify `"GitHub board repo (owner/repo)"` as the primary single setting (auto Git push, no manual clone), immediately verify connectivity with `git ls-remote` when saved, and mark `"Web checkout"` as `(Advanced / optional manual clone)`.
-- **Option 9 (`Resume Active Run`):**
-  - Show `"Publish / Retry GitHub Push"` whenever `via == "hybrid"` and `web_publish_state != "published"`.
-- **Dashboard views & `_live_views()`:**
-  - Guard `_live_views()` with a dedicated lock & private `sha_cache`.
-  - Resolve per-segment `pub_sha` from `web_shards` when present; pass `web_configured` and `web_publish_state` to Dashboard.
-  - Preserve sibling active runs when writing `dashboards/latest_dashboard.html` on `handoff()`.
-
-#### [MODIFY] `core/story_dashboard.py`
-- Lift filter, search, pagination, and expanded-segment UI state into per-run JS state (`runUiState`) so 15s live refreshes never kick the user back to Page 1 or collapse open cards.
-- Fix disabled GitHub button text: `"GitHub MCP (Not published yet — Option 9 -> Publish)"` when `web_configured` is true vs `"GitHub MCP (Set web_repo in Settings)"` when unset; show GitHub status pill in header.
-
-#### [MODIFY] `ui/dialogs/options_tabs/paths_tab.py`
-- Update labels/hints on the synced Auto Story section so `GitHub Board Repo (owner/repo)` clearly states `(Auto Git push — no manual clone needed)` and `Local Web Checkout` states `(Optional / Advanced)`.
+### 7. `core/story_dashboard.py` & `ui/dialogs/options_tabs/paths_tab.py`
+- Persist per-run Dashboard UI state (`batchFilter`, `batchPage`, `batchSearch`, `selectedStatus`, `epPage`, `epSearch`, `allExpanded`, `expandedBatches`) across live health refreshes.
+- Distinguish unpublished vs unset GitHub button labels + show GitHub status pill in header.
+- Clarify Desktop Options `Paths` tab labels (`GitHub Board Repo (owner/repo)` = primary auto Git push; `Local Web Checkout` = optional/advanced).
 
 ---
 
 ## Verification Plan
 
-### Automated Tests (Windows / Python 3.12 `-B -W error::SyntaxWarning`)
-1. **Real local-bare-remote Git-First integration tests** (in `tests/test_story_cli_resilience_and_ui.py`):
-   - `test_managed_git_board_publish_and_collect_end_to_end`: create a local bare Git remote with `main`, publish a multi-segment Hybrid run through the managed bare cache (zero manual checkout, zero REST API calls!), simulate a Web AI pushing `results/<id>.txt` directly to `main`, and verify Collect fetches & validates it cleanly.
-   - `test_managed_git_board_handles_concurrent_main_advance_and_empty_repo`: verify 3× rebase retry when `main` advances mid-push, AND initial push onto an empty bare repo.
-   - `test_hybrid_ctrl_c_during_publish_preserves_local_agent_and_zip`: simulate `KeyboardInterrupt` during Git push and verify local `exchange/` + `zips/` remain 100% intact and `publish_web(run)` succeeds afterward.
-   - `test_github_board_api_fallback_uses_inline_trees_and_subtree_collect`: verify the no-git REST API fallback makes **0** `POST /git/blobs` calls for 650 UTF-8 files (3 `POST /git/trees` calls), retries 409/422, and traverses subtrees without root `?recursive=1`.
-   - `test_hybrid_batch_size_partitions_segments`: verify `#N` in Hybrid partitions `wXX` segments, not `bXX` parent batches.
-   - `test_launcher_ux_web_board_display_overlap_warning_and_hld_i_dedup`: verify Main Menu shows `Web board` with `[OK · Git push]`, warns when `web_repo` overlaps `work_dir`'s Git remote, and does not double-count `Hld/I`.
-   - `test_dashboard_preserves_ui_state_and_accurate_unpublished_label`: verify JS state persistence across live refreshes and accurate unpublished vs unset GitHub button labels.
-2. **Exact test commands:**
-   ```powershell
-   py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_story_cli_resilience_and_ui tests.test_story_workflow_headless_contract tests.test_story_family
-   py -3.12 -B -W error::SyntaxWarning -m py_compile core/story_web.py core/story_dispatch.py core/story_workflow.py core/story_launcher.py core/story_dashboard.py core/story_reset.py ui/dialogs/options_tabs/paths_tab.py
-   ```
-3. **Rule 22 & architecture guard checks** + symbol index check (`--check`).
+### Automated Tests (`py -3.12 -B -W error::SyntaxWarning`)
+- Update & add comprehensive tests in `tests/test_story_cli_resilience_and_ui.py` covering:
+  1. End-to-end **Managed Bare Git Board** publish + collect against a real local bare Git remote (including concurrent `main` advance 3× retry and empty repo root commit, 0 API calls!).
+  2. Hybrid `Ctrl+C` (`KeyboardInterrupt`) during publish preserves 100% of local `exchange/` + `zips/` and allows `publish_web(run)` retry.
+  3. REST API fallback: 0 `POST /git/blobs` calls for 650 UTF-8 files (3 `POST /git/trees` calls), 409/422 retry, and non-truncated subtree Collect.
+  4. Agent token efficiency: per-speaker staleness refresh (no 600B re-dump on consecutive episodes, full refresh after 12 steps, tiny `spk_pin` for `third_person_name`), smart tail-absorption (140-line episode finishes in 1 window instead of 2), and 1 shared `WORKER_RULES.md` on GitHub.
+  5. UX fixes: honest `Web board` + `Master DB` display, repo-overlap warning, deduplicated `Hld/I`, silent auto-verification of official empty CDN holds, truncated `remove()` output, and Dashboard JS state persistence.
+- Run full Story test suites + compile check + Rule 22 check + symbol index `--check`:
+  ```powershell
+  py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_story_cli_resilience_and_ui tests.test_story_workflow_headless_contract tests.test_story_family
+  py -3.12 -B -W error::SyntaxWarning -m py_compile core/story_web.py core/story_dispatch.py core/story_workflow.py core/story_worker.py core/story_launcher.py core/story_dashboard.py core/story_reset.py ui/dialogs/options_tabs/paths_tab.py
+  ```
 
 ### Manual Verification
-1. Launch `story.bat` → verify Main Menu shows `Web board [saved] ImaterialC/... [OK · Git push]` (no `Web repo [unset]`), shows the repo-overlap warning if `web_repo` matches `work_dir`, and shows `D` + `W` when runs are active.
-2. Open Settings (`5`) → set `web_repo` → verify instant 1-second connectivity check feedback.
-3. Run Option 1 → select target → Hybrid → verify the single **Pre-Flight Summary Card** (`W` / `B` / `G` toggles) → press Enter:
-   - Verify 1-second Git preflight runs *before* extraction.
-   - Verify local Agent + ZIP complete and save FIRST (`✓ Local jobs saved`).
-   - Verify Git push uploads all files in **~5–15 seconds** with live progress and zero API rate limit.
-   - Test `Ctrl+C` during push → verify local Agent + ZIP stay untouched and Option 9 → Publish pushes cleanly.
-4. Open Dashboard (`D`) → search/filter/paginate/expand cards → click `Check Batch Health` → verify nothing resets.
+1. Open `story.bat` → verify compact Main Menu fits on screen, shows `Web board [saved] ... [OK · Git push]`, honest `Master DB`, and `D`/`W` shortcuts.
+2. Open `5. Settings` → adjust settings in one loop without being kicked out to Main Menu; verify instant `git ls-remote` check on `web_repo`.
+3. Run `1. Start` → `All untranslated` → `Hybrid` → confirm on the **1 Pre-Flight Summary Card** (no budget/#N prompt!) → watch silent empty-hold verification + local Agent/ZIP save + **~5–15s Git push** with live progress.
+4. Test `Ctrl+C` during push → verify local jobs stay 100% intact and Option 9 → `Publish / Retry GitHub Push` succeeds cleanly.
+5. Open Dashboard (`D`) → filter/page/expand cards → click `Check Batch Health` → verify nothing resets.
