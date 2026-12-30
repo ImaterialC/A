@@ -1,138 +1,71 @@
-# Phase 4C W5 — Localify-Style Dual-Bar Progress & Cold-Boot Toast Implementation Plan
+# Phase 4C W5 & Practical 1-Click Eris — Implementation Plan (Rev 2)
 
 - **Date:** 2026-12-30 (WIB)
-- **Author:** Lead Web AI (audited against `ImaterialC/Eris` `main@c3a8a6fbd64dac07712b700c3c8fea3e2a97053f`)
+- **Author:** Lead Web AI (updated with Owner Decisions on `ImaterialC/Eris` `main@0dc1144dcabcaf716f055936956f0806824e4c17`)
 - **Roadmap Anchor:** `ImaterialC/A@903661dd9de8e1e32ed0b9106ce3eab3bd6029ae` (`Eris/Plans/2026-12-28_Phase4-Master-Roadmap-and-Wishlist.md`, Section 3 W5)
-- **Target Scope:** Strictly `patcher/` (`patcher-core`, `app`, `game-bridge`) — **0% overlap** with active PR #27 (`runtime/` + `compiler/`), zero changes to `Archive/` or `Apk/`, and `runtime/` remains 100% platform-neutral.
-- **Proposed Branch:** `feat/phase4c-w5-dual-bar-and-boot-toast` (single clean PR, 2 atomic commits: Commit 1 Dual-Bar Progress, Commit 2 Game-Bridge Boot Toast).
+- **Owner Decisions Locked (2026-12-30):**
+  1. **Boot Toast Icon:** Use **Chibi Eris** (`docs/design/fav_push_notif_129001.png` downscaled & embedded cleanly inside `ErisBootToast.java` in `game-bridge`).
+  2. **Practical, Zero-Config Defaults (No Forced Modular Micromanagement):** Modular toggles stay available in Settings for power users, but fresh installs default to **complete ready-to-play EN** (`Include textures = true`, `enable_story_bundle_swap = true`) with a **1-click Install / Update All** UX and clean `ImaterialC/Eris-Release` storefront (1 unmistakable primary Android APK link at top, technical assets tucked away).
+  3. **Both Priconne JP `5372` (`qoopy.leadrdrk.com`) Automation Tracks:**
+     - **Track A (In-App 1-Click Auto-Fetch + Patch):** Eris app fetches Priconne JP (`5372`) from `qoopy.leadrdrk.com`, patches/signs/installs on-device, and installs the full EN pack in one flow.
+     - **Track B (GitHub Actions Auto-Build Pre-Patched `.xapk`):** Automated CI workflow fetches JP `5372` from `qoopy.leadrdrk.com`, patches via `eris-patcher-cli.jar` + `eris-senbei-cli` + latest `liberis.so`, signs with a persistent game signing keystore, and publishes a ready-to-install `.xapk`.
+  4. **Quota Discipline:** Batch Chores/MuMu QA after waves accumulate rather than burning a Chores run per small PR.
 
 ---
 
-## 1. Goal & User-Visible Outcomes
+## Execution Split (2 Clean Waves — Zero Hallucinated Endpoints)
 
-1. **Localify-Style Dual-Bar Progress (`patcher-core` + `patcher/app`):**
-   - Replace the single indeterminate `LinearProgressIndicator` + plain text line during translation pack installation/update (and app/runtime downloads) with a clean Astral Purple **Dual-Bar Progress Card**:
-     - **Top Bar (Overall Stage):** `Stage X / Y` (e.g., `2 / 4 · Downloading Core` → `3 / 4 · Downloading Textures` → `4 / 4 · Extracting & Verifying`), determinate across the exact active stages of the operation.
-     - **Bottom Bar (Active Step Detail):** Determinate byte progress during downloads (`18.4 / 42.8 MB · 43%`) and determinate file-counter progress during extraction / verification / SAF sync (`1,240 / 2,380 files`, matching the Localify `43/113` pattern), falling back gracefully to indeterminate only when a step has no known total (e.g., fetching `eris-pack.json` or initial SAF directory walk).
-   - Eliminates "is it frozen?" anxiety during large Full Stories (`~43 MB`, `2,367` Android bundles) + Textures (`~10 MB`) downloads, extraction, and Internal Storage Mode `ProviderMirror` commits.
+Because `patcher/` W5 + zero-config defaults are **100% verified against `main@0dc1144`**, while `https://qoopy.leadrdrk.com/` (`5372`) live HTTP/API endpoints, XAPK structure, CI runner reachability, and Track B signing-key continuity are **`UNVERIFIED`**, execution splits cleanly into **Wave 1 (ready to code now)** and **Wave 2 (read-only `/plan` first to verify `qoopy.leadrdrk.com` live)**:
 
-2. **Non-Blocking Cold-Boot Confirmation Pill (`patcher/game-bridge`):**
-   - Display a sleek, non-blocking, touch-passthrough dark rounded pill at the bottom of the screen when Priconne JP starts with `liberis.so` (e.g., `liberis.so loaded.` + active pack version badge when readable, or a clear warning pill if `System.loadLibrary("eris")` failed).
-   - Confirm immediately on screen that Eris attached cleanly without needing to open `eris.log`, while adding **zero** Android permissions, **zero** `runtime/` platform coupling, and **zero** blocking delay to Unity startup.
+| Wave | Scope | Status |
+| :--- | :--- | :--- |
+| **Wave 1** (`feat/phase4c-w5-practical-ux`) | 1. Localify-style **Dual-Bar Progress** (`patcher-core` + `patcher/app`)<br>2. **Chibi Eris Cold-Boot Toast Pill** (`patcher/game-bridge`)<br>3. **Zero-Config Practical Defaults** (`Include textures = true`, `enable_story_bundle_swap = true`, 1-tap complete setup/update)<br>4. **Clean `Eris-Release` Storefront** (unmistakable single primary APK download link in `patcher-ci.yml` notes & `Eris-Release/README.md`) | **READY TO CODE NOW** (off `main@0dc1144`) |
+| **Wave 2** (`feat/phase4c-qoopy-5372-autopatch`) | 1. Verify live `https://qoopy.leadrdrk.com/` (`5372`) API/download behavior & CI reachability<br>2. Design & implement **Track A** (in-app 1-click JP `5372` fetch → patch → install → full EN pack)<br>3. Design & implement **Track B** (GitHub Actions scheduled/dispatch pre-patched `.xapk` pipeline + signing-key continuity & safe distribution target) | **REQUIRES `/plan` FIRST** (inspect `qoopy.leadrdrk.com` before coding) |
 
 ---
 
-## 2. Architecture & Verified Codebase Constraints
+## Wave 1 Details — Practical UX, Dual-Bar Progress & Chibi Eris Boot Toast
 
-### A. Verified Gaps in Current `patcher/` (`main@c3a8a6fb`)
-1. **`PackInstaller.kt`:** `TierDownloader.downloadVerified(...)` already accepts `onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit`, but `PackInstaller.installFromRemote` never passes it; `extractAndPruneTier` tracks `extractedCount` and knows `newChecksums.size` / `tier.fileCount`, but emits no progress events.
-2. **`StorageAccessManager.kt` & `ProviderMirror.kt`:** `install(...)` only accepts `log: (String) -> Unit`. In `INTERNAL_PROVIDER` mode, `ProviderMirror.snapshot(target)` and `ProviderMirror.commit(target)` copy/diff thousands of files silently with only two coarse log strings.
-3. **`ErisApp.kt` & `ErisAppViewModel.kt`:** `ErisApp.kt` renders a single indeterminate `LinearProgressIndicator` + `vm.progress: String`. `AppSelfUpdater` and `repatchInstalledGame` only emit percentage strings (`"Downloading ... (42%)"`).
-4. **`game-bridge` (`ErisApplication.java`) & `DexInjector.kt`:**
-   - `game-bridge` compiles **pure Java 17 against `android.jar` only** (zero AndroidX, zero Kotlin stdlib, zero `res/` resources because only `eris-bridge.dex` is injected into Priconne JP).
-   - `DexInjector.kt` enforces `MAX_BRIDGE_DEX_BYTES = 256 * 1024L` and `descriptors.all { it.startsWith("Ldev/imaterial/cornelia/eris/bridge/") }`. Every new helper/inner class in `game-bridge` MUST stay inside `dev.imaterial.cornelia.eris.bridge`.
-   - `DexInjector` already refreshes `eris-bridge.dex` in-place automatically during 1-tap `Repatch Priconne JP` whenever the DEX bytes differ.
+### 1. Localify-Style Dual-Bar Progress (`patcher-core` + `patcher/app`)
+- **`PackProgress.kt` (`patcher-core`):** Pure JVM contract (`title`, `stageIndex`, `stageTotal`, `stageLabel`, `detailCurrent`, `detailTotal`, `detailUnit = BYTES|FILES|NONE`, `detailText`).
+- **`PackInstaller.kt`:** Backward-compatible optional `onProgress: (PackProgress) -> Unit = {}` on `installFromRemote` & `installFromLocalDir`. Computes dynamic `stageTotal` from changed tiers, forwards throttled `TierDownloader` byte progress (`>= 256 KB` or `>= 75 ms` or completion), and emits per-file extraction/verification progress (`extractedCount / totalEntries`).
+- **`ProviderMirror.kt` & `StorageAccessManager.kt`:** Add progress callbacks to `snapshot` (indeterminate count) and `commit` (determinate changed+deleted file count) and offset stages cleanly for local imports and `INTERNAL_PROVIDER` syncs.
+- **`DualProgressCard.kt`, `ErisAppViewModel.kt`, `AppSelfUpdater.kt`, `ErisApp.kt`:**
+  - Astral Purple `DualProgressCard`: Top bar (`Stage X / Y`, smoothly blended with active step) + Bottom bar (`18.4 / 42.8 MB · 43%` or `1,240 / 2,380 files`, indeterminate only when total unknown).
+  - Wired to pack install/update, App Self-Update (`1/3 Download` → `2/3 Verify` → `3/3 Installer`), and remote `liberis.so` download.
 
-### B. Why Android 11–15 Requires an In-Activity DecorView Pill (Not `Toast.setView`)
-- Starting in Android 11 (API 30) and strictly enforced on Android 12–15 (Priconne JP v330 targets modern SDKs), custom `Toast.setView(...)` is deprecated/restricted and standard `Toast.makeText(...)` forces the host app icon (Priconne JP) with limited styling.
-- Because `ErisApplication` runs inside Priconne JP's own main process, it can attach a **non-focusable, non-clickable, touch-passthrough overlay View** directly to the first resumed Activity's `window.decorView` via a **one-shot `Application.ActivityLifecycleCallbacks`**:
-  - Zero `SYSTEM_ALERT_WINDOW` or `POST_NOTIFICATIONS` permissions needed.
-  - Full control over the Astral Purple dark pill styling, rounded corners, Eris star/emblem badge (drawn programmatically via Android `Canvas` / `Path` — zero `res/` dependency, ~2 KB bytecode), fade-in/fade-out animation (~3s total), and automatic cleanup + `unregisterActivityLifecycleCallbacks` so zero `Activity` references leak.
-  - Wrapped in `try/catch (Throwable)` with graceful fallback to standard `Toast.makeText` (or log-only) so a cosmetic boot pill can **never** disrupt Unity or crash Priconne JP.
+### 2. Chibi Eris Cold-Boot Toast Pill (`patcher/game-bridge`)
+- **`ErisBootToast.java`** (pure Java 17 against `android.jar`, strictly inside `dev.imaterial.cornelia.eris.bridge`, keeping `eris-bridge.dex` well under `DexInjector`'s 256 KB ceiling):
+  - Embed a small downscaled PNG byte array (~48×48 or 64×64, ~4–8 KB) derived from `docs/design/fav_push_notif_129001.png` (Chibi Eris) decoded with `BitmapFactory.decodeByteArray` (clipped circular/rounded via `Outline` / `Canvas`).
+  - Triggered once per cold launch in `ErisApplication.onCreate()` (main process only) via one-shot `Application.ActivityLifecycleCallbacks`.
+  - Reads optional `"version"` from `<primaryDir>/translations/installed-state.json` on a short daemon thread (bounded <= 4 KB, never blocking Unity startup).
+  - Attaches a non-focusable, non-clickable, touch-passthrough Astral Purple dark pill (`#E61E1833`, `24dp` radius, Chibi Eris icon + `"liberis.so loaded · <version>"` or red error pill if `liberis.so` failed) to the first resumed Activity's `decorView` (bottom-center + system inset margin), fades in 220 ms → holds 2.8 s → fades out 300 ms → removes cleanly and unregisters callbacks (zero Activity leak).
+  - Fully guarded by `try/catch (Throwable)` with safe fallback to `Toast.makeText` / log-only so it can never crash Priconne JP.
 
----
+### 3. Zero-Config Practical Defaults & 1-Tap Complete Setup (`patcher/app` + `runtime/src/core/config.h`)
+- **Textures ON by default:** Change `AppPreferences.textures` default from `false` → `true` for fresh installs (respecting explicit user preference if already saved).
+- **Story Bundle Swap ON by default:** Enable `enable_story_bundle_swap = true` in `RuntimeConfigStore.defaults` (and check `runtime/src/core/config.h` default parity so a freshly generated `config.json` automatically uses the Full Stories pack without asking users to dig into Advanced → Debug!).
+- **1-Tap Complete Pack Install / Update:** When the user taps the primary pack install/update action in `UpdatesCard` or `SetupReadiness` / `PacksScreen`, install the complete bundle (Core + Full Stories + Textures) in one tap without requiring separate manual toggling (still allowing advanced users to toggle Textures off in Packs or customize modules in Settings).
 
-## 3. Proposed File-by-File Changes
-
-### Component 1: Dual-Bar Progress (`patcher-core` + `patcher/app`)
-
-#### [NEW] `patcher/patcher-core/src/main/kotlin/dev/imaterial/cornelia/eris/core/pack/PackProgress.kt`
-Pure JVM progress data contract shared by `PackInstaller`, `StorageAccessManager`, and `ErisAppViewModel`:
-```kotlin
-enum class PackProgressUnit { BYTES, FILES, NONE }
-
-data class PackProgress(
-    val title: String,              // e.g. "Installing translation pack" / "Updating Eris"
-    val stageIndex: Int,            // 1-based current stage
-    val stageTotal: Int,            // total planned stages (>= stageIndex)
-    val stageLabel: String,         // e.g. "Downloading Core", "Extracting Core", "Syncing to Priconne"
-    val detailCurrent: Long = 0L,   // bytes downloaded or files processed
-    val detailTotal: Long = 0L,     // <= 0 => indeterminate bottom bar
-    val detailUnit: PackProgressUnit = PackProgressUnit.NONE,
-    val detailText: String = "",    // optional short file/archive label
-)
-```
-
-#### [MODIFY] `patcher/patcher-core/src/main/kotlin/dev/imaterial/cornelia/eris/core/pack/PackInstaller.kt`
-- Add optional `onProgress: (PackProgress) -> Unit = {}` parameter (default no-op, 100% backward-compatible with `patcher-cli` and existing tests) to `installFromRemote(...)` and `installFromLocalDir(...)`.
-- Compute exact `stageTotal` dynamically once the manifest is parsed (e.g., `Fetch manifest` + `[Download Core]` + `[Download Textures]` + `[Extract Core]` + `[Extract Textures]` + `Finalize manifest`, skipping unchanged tiers so stage numbers advance monotonically without dead jumps).
-- Wire `TierDownloader.downloadVerified(..., onProgress = ...)` with lightweight throttling (emit on >= 256 KB delta, >= 75 ms interval, or completion) into `PackProgress(detailUnit = BYTES)`.
-- Inside `extractAndPruneTier(...)`, compute `totalEntries = newChecksums.size` (fallback to `tier.fileCount`) and emit throttled `PackProgress(detailUnit = FILES)` as entries extract and verify (`extractedCount / totalEntries`), plus a final commit tick.
-
-#### [MODIFY] `patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/storage/ProviderMirror.kt` & `StorageAccessManager.kt`
-- Extend `ProviderMirror.snapshot(...)` and `ProviderMirror.commit(...)` with optional `onProgress: (current: Long, total: Long, detail: String) -> Unit = { _, _, _ -> }`:
-  - `snapshot`: indeterminate file count while walking SAF tree (`current = filesRead`, `total = 0`).
-  - `commit`: pre-compute exact changed + deleted file list first, then emit determinate `synced / totalChanges` progress (`detailUnit = FILES`).
-- Update `StorageAccessManager.install(...)` to accept `onProgress: (PackProgress) -> Unit = {}` and offset `stageIndex`/`stageTotal` cleanly when `local.isNotEmpty()` (local import copy stage) and/or `mirror != null` (`Snapshot` + `Commit` stages) are active, while keeping `logger` intact.
-
-#### [MODIFY] `patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/ErisAppViewModel.kt`, `AppSelfUpdater.kt`, `ErisApp.kt`, and `[NEW] DualProgressCard.kt`
-- Add `var taskProgress by mutableStateOf<PackProgress?>(null)` in `ErisAppViewModel` (reset to `null` in `work(...)`'s `finally` block).
-- Wire structured `PackProgress` updates in:
-  1. `install(local)` (remote & local pack installs — full dual-bar bytes + files)
-  2. `startAppSelfUpdate(release)` (3 stages: `1/3 Download APK` [BYTES] → `2/3 Verify signature & version` → `3/3 Start Android installer`)
-  3. `repatchInstalledGame(remoteRuntimeRelease)` (when downloading remote `liberis.so`: `1/2 Download liberis.so` [BYTES] → `2/2 Verify 16 KB ELF`)
-- Add `[NEW] patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/ui/components/DualProgressCard.kt`:
-  - Astral Purple themed `Card` (`RoundedCornerShape(18.dp)`) displaying:
-    - Top header row: `taskProgress.title` + monospace stage counter `Stage X / Y`
-    - **Bar 1 (Overall Stage):** Smooth determinate `LinearProgressIndicator` (`stageIndex / stageTotal`, or blended sub-stage fraction so the top bar glides smoothly while the bottom bar fills!)
-    - Detail row: `stageLabel` on the left + right-aligned monospace counter (`43 / 113 files` or `18.4 / 42.8 MB`)
-    - **Bar 2 (Step Detail):** Determinate `LinearProgressIndicator` when `detailTotal > 0` (indeterminate otherwise), plus optional single-line `detailText` (`TextOverflow.Ellipsis`).
-- In `ErisApp.kt`: when `!enabled`, render `DualProgressCard(tp)` whenever `vm.busy && vm.taskProgress != null`, falling back cleanly to the existing compact `LinearProgressIndicator` + text line for `PatchingService` or quick config/key operations.
+### 4. Clean `ImaterialC/Eris-Release` Storefront (`patcher-ci.yml` + `Eris-Release/README.md`)
+- Update `patcher-ci.yml` public release body generator (both `nightly` and `v*` stable) so the top of every GitHub Release displays a single unmistakable **Download Eris (Android)** link pointing straight to `eris-app-senbei-<stamp>.apk` (and short 3-step install note), while listing AGPL-free, `liberis.so`, CLI `.jar`, and manifest files clearly under a collapsed `<details><summary>Developer & alternative builds</summary>` section.
+- Update `ImaterialC/Eris-Release/README.md` (Tier 1 autonomous edit) with the same single-click primary download link so visitors are never confused by the raw asset list.
 
 ---
 
-### Component 2: Cold-Boot Confirmation Toast Pill (`patcher/game-bridge`)
+## Wave 2 Preview — `qoopy.leadrdrk.com` (`5372`) Track A + Track B (Requires `/plan` First)
 
-#### [NEW] `patcher/game-bridge/src/bridge/java/dev/imaterial/cornelia/eris/bridge/ErisBootToast.java`
-Pure `android.jar` Java 17 class inside `dev.imaterial.cornelia.eris.bridge`:
-- API: `static void schedule(Application app, boolean runtimeLoaded, String primaryDir, String fallbackDir)`
-- Behavior:
-  1. Registers a one-shot `Application.ActivityLifecycleCallbacks` on `app` (guarding with an `AtomicBoolean shown` so it triggers at most once per cold process launch).
-  2. Resolves optional pack version label on a short daemon thread (bounded <= 4 KB read of `<primaryDir>/translations/installed-state.json` or fallback, extracting `"version"` via lightweight string scan — zero JSON library needed, never blocks `attachBaseContext` or Unity's main thread).
-  3. On `onActivityResumed(Activity activity)`:
-     - Unregisters callbacks immediately to guarantee zero `Activity` memory leaks.
-     - Posts onto `activity.getWindow().getDecorView()`:
-       - Builds a compact horizontal pill (`LinearLayout`, `GradientDrawable` dark Astral Purple `#E61E1833` with 1dp `#80A78BFA` border — or dark crimson `#E63B1826` with `#80F87171` border if `!runtimeLoaded`, `24dp` corner radius, elevation `6dp`, `clickable=false`, `focusable=false`, `importantForAccessibility=NO`).
-       - Left icon: lightweight 20dp custom `View` drawing Eris's 4-point astral star crest (`Canvas`/`Path`, matching Eris's `drawable/star.xml` colors `#FFCF85` + `#F798AF`, zero external resource IDs!).
-       - Text: `"liberis.so loaded."` (or `"liberis.so loaded · <version>"` if available within 250ms; `"liberis.so failed to load"` on load error), single line, white `#F8EFFF`, `13sp`, crisp sans-serif.
-       - Attaches to `FrameLayout` `decorView` with `Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL`, bottom margin `48dp` (+ bottom system bar inset when available via `WindowInsets`).
-       - Animates `alpha 0f -> 1f` (220ms), holds `2800ms`, fades `1f -> 0f` (300ms), then removes itself cleanly from `decorView`.
-     - On any unexpected `Throwable` (e.g., locked/unusual window type), safely falls back to `Toast.makeText(app, message, Toast.LENGTH_SHORT).show()` wrapped in its own `try/catch`.
-
-#### [MODIFY] `patcher/game-bridge/src/bridge/java/dev/imaterial/cornelia/eris/bridge/ErisApplication.java`
-- Record `private boolean mRuntimeLoaded;` and `private boolean mIsMainProcess;` in `attachBaseContext(...)`.
-- Override `onCreate()` (after `super.onCreate()`): if `mIsMainProcess`, call `ErisBootToast.schedule(this, mRuntimeLoaded, ErisBootstrap.sPrimaryDir, ErisBootstrap.sFallbackDir)` wrapped in `try/catch (Throwable)`.
-
-#### [OPTIONAL CHECK] `patcher/patcher-core/.../DexInjector.kt` & `patcher/app/verify_apk.py`
-- Verify `eris-bridge.dex` stays well under `256 KB` and all class descriptors remain strictly under `Ldev/imaterial/cornelia/eris/bridge/` (so `DexInjector`'s existing in-place refresh works automatically on repatch).
-- Note on `InstalledGame.kt`: Currently `RepatchWithBundled` detects runtime changes via `liberis.so` SHA-256 only. Because PR #27 already updates `liberis.so`, users repatching after PR #27 + W5 will automatically get the refreshed `eris-bridge.dex` too. Checking bridge DEX SHA in `InstalledGame` is deferred unless needed independently later.
+Open engineering questions to verify in Wave 2's read-only `/plan` before coding:
+1. **Live `qoopy.leadrdrk.com` (`5372`) Contract:** Inspect actual endpoints, metadata/version JSON, direct APK vs split XAPK download URLs, headers/Cloudflare behavior from both Android `OkHttp` and GitHub Actions `ubuntu-latest`, and integrity verification (SHA-256 / package name `jp.co.cygames.princessconnectredive` / versionCode validation).
+2. **Signing-Key Continuity (Critical UX Invariant):**
+   - Pre-patched `.xapk` built in GitHub Actions (Track B) must be signed with a **consistent persistent keystore** (e.g., dedicated secret `ERIS_GAME_KEYSTORE_B64` or documented choice) so future Track B `.xapk` releases update each other in-place without losing Cygames data.
+   - Define clean interaction between Track B (CI-signed `.xapk`) and Track A (device-signed via Eris app's `.p12`) so users switching or running both never hit a confusing `Signature conflict` wall.
+3. **Distribution & DMCA Safety for Track B `.xapk`:** Decide whether Track B publishes `.xapk` to a dedicated/external mirror, GitHub Actions artifact/release, or separate channel, and how the Eris Discord announcer posts it.
+4. **End-to-End 1-Tap Flow for Track A:** Combine `Fetch JP 5372 from qoopy` → `Senbei Unpack & Patch` → `Install Priconne JP` → `Install Complete EN Pack` into one smooth dual-bar flow inside Eris App.
 
 ---
 
-## 4. Open Questions for Owner Sign-Off
+## Verification & Quota Batching Plan
 
-1. **Toast Icon:** In `game-bridge` (which injects DEX only, no `res/`), drawing Eris's **Astral Star emblem** (`#FFCF85` + `#F798AF` via `Canvas`) keeps `eris-bridge.dex` tiny (~15 KB). Would you prefer that clean astral star emblem, or embedding a tiny compressed Eris chibi PNG byte array (~4–8 KB) inside `ErisBootToast`?
-2. **Toast Text & Toggle:** Is `"liberis.so loaded."` (plus pack version if installed, e.g. `"liberis.so loaded · 2026.12.29"`) ideal, and should it stay always-on for W5 (simple, zero config changes) or also add a `show_boot_toast` toggle in Eris settings?
-3. **Branching Strategy (Batching with PR #27 to Save Chores Quota):**
-   - **Option A (Recommended):** Keep PR #27 (`runtime/` + `compiler/`) and W5 (`patcher/`) as **2 separate clean PRs**, or branch W5 directly off `main@c3a8a6fb` (after you push the 6 `List<T>` files on PR #27 via GitHub Desktop). That way both PRs run free GitHub Actions CI in parallel, and when you're ready for 1 combined MuMu QA session, Chores tests everything together!
-
----
-
-## 5. Verification Plan
-
-1. **Automated Host & CI Tests (`Patcher CI`):**
-   - `:game-bridge:build :patcher-core:test :patcher-cli:shadowJar` — add focused unit tests in `PackManagerTest.kt` verifying `PackProgress` stage monotonicity, byte/file progress callbacks on local/mock installs, and `DexInjector` in-place refresh with the updated `eris-bridge.dex` (confirming all DEX descriptors remain under `Ldev/imaterial/cornelia/eris/bridge/` and size << 256 KB).
-   - `:app:assembleRelease :app:testDebugUnitTest` (both Senbei and AGPL-free flavors) + `verify_apk.py` (R8 mapping + 16 KB alignment + signature).
-2. **Combined Live MuMu `#0 Eris_Test` QA (Batched with PR #27 Gate B/C to Save Quota):**
-   - Install new signed Eris APK → trigger `Review & update pack` (or `Reinstall`) → visually verify **Dual-Bar Progress Card** (`Stage X / Y` + `MB` download bar + `files` extraction bar) in Portrait & Landscape without UI jank.
-   - Run 1-tap `Repatch Priconne JP` (verifying `Refreshed Eris bridge DEX` + new `liberis.so`) → cold-launch Priconne JP → verify the **dark Astral Purple bottom pill (`liberis.so loaded.`)** appears cleanly over the launch screen, does not block touches, fades out cleanly after ~3s, and leaves zero crashes in `logcat`.
+- **Wave 1 CI (Free GitHub Actions):** `:game-bridge:build`, `:patcher-core:test` (new `PackProgress` + `DexInjector` size/descriptor checks), `:app:assembleRelease` + `:app:testDebugUnitTest` + `verify_apk.py` on both Senbei and AGPL-free.
+- **Batched Chores / MuMu `#0` QA:** Defer live MuMu QA until Wave 1 (and optionally Wave 2) are built in CI, then verify PR #27 Gate B/C + Wave 1 Dual-Bar + Chibi Eris Boot Toast + Zero-Config Defaults (+ Wave 2 `qoopy` `5372`) in **one** consolidated Chores run.
