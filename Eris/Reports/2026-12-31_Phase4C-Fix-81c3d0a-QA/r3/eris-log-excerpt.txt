@@ -1,0 +1,3 @@
+12-31 02:00:23.226  3347  3406 I Eris    : [Texture] Indexed replacements: atlas_png=0, atlas_json=107, tex2d_png=0, legacy=107.
+12-31 02:00:35.280  3347  3406 D Eris    : [Texture] Loaded custom Texture2D 'AtlasTitle' (136754 bytes).
+12-31 02:00:35.284  3347  3406 D Eris    : [Texture] Applied UV overrides for atlas 'AtlasTitle'.
