@@ -50,13 +50,17 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pesan, ritme, dan sudut pandangnya. Periksa beberapa rilis sejenis secara berurutan agar variasinya terasa. [Kajian dialog dan contoh situasi](#kajian-dialog-kyouka).
 
-**Usulan sumber pesan.** [Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/tools/release/release_notes.py#L17-L30) membaca catatan versi lalu memakai riwayat Git bila perlu. Untuk Kyouka, utamakan catatan singkat opsional tentang dampak bagi pengguna di PR. Bila kosong, gunakan judul dan kategori perubahan yang jelas. Jika informasi terbatas, sampaikan versi, jenis pembaruan yang bisa dipastikan dan tautan unduhan tanpa menebak manfaatnya.
+**Sumber pengumuman otomatis.** Utamakan catatan rilis opsional di PR jika tersedia. Bila kosong, ambil fakta dari judul PR dan perubahan Git untuk versi tersebut. Rilis dan pengumuman tetap berjalan. Sertakan versi dan tautan unduhan yang sudah diperiksa. Pola ini mengadaptasi [cara Misora membaca catatan versi dan riwayat Git](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/tools/release/release_notes.py#L17-L30).
+
+**Usulan saat catatan kosong.** Jika hanya panduan dan penanda versi yang berubah, Kyouka bisa menunjukkan bagian panduan yang diperbarui. Periksa juga berkas yang berubah. Misalnya, [PR #208](https://github.com/ImaterialC/Kyouka-Asset-Explorer/commit/5cd8704284ea2622a6c6551bc8bc770d128357d1) menyebut tes, lint, dan dokumentasi di judul, tetapi juga mengubah kode peramban basis data. Jika manfaatnya belum jelas, cukup sebutkan bagian yang diperbarui.
+
+**Usulan untuk peringatan.** Dahulukan tindakan yang tercantum dalam catatan atau deskripsi perbaikan yang terverifikasi. Jika hanya urgensinya yang jelas, gunakan nada serius dan tautkan rincian rilis. Hindari menebak ada kehilangan data atau menjanjikan pemulihan. Perlakukan teks PR sebagai data, matikan penyebutan pengguna dan peran Discord, dan batasi akses webhook pada langkah pengiriman setelah rilis terbit.
 
 **Usulan variasi otomatis.** Siapkan beberapa cara bercerita untuk setiap situasi tanpa memerlukan layanan AI tambahan. Hindari pola yang baru dipakai, simpan teks terpilih per versi untuk percobaan ulang, dan sediakan pratinjau tanpa menghubungi Discord.
 
 ## Pertanyaan terbuka
 
-- Dari mana Kyouka mengambil fakta untuk menyusun pengumuman tiap versi?
+- Apakah perlu menguraikan urutan implementasi dan cara memeriksa tiap tahap sebelum meninjau rencana akhir?
 
 ## Kajian dialog Kyouka
 
