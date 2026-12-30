@@ -48,22 +48,32 @@ The current [signature check](https://github.com/ImaterialC/Eris/blob/0dc1144dca
 
 ## Track B distribution
 
-**Proposed publication channel.** Use a separate GitHub Releases repository for the game. Keep the primary Eris APK and existing pack feeds unchanged. Upload versioned files first, verify them, then publish a small release manifest for Eris. Include JP package and version, build revision, XAPK size and SHA-256, signer fingerprint, runtime and bridge identities, and storage mode. Check the signer against a trusted value shipped with Eris. Never trust a replacement key supplied by the download itself.
+**Decision · Publish the game in [ImaterialC/Eris-Release](https://github.com/ImaterialC/Eris-Release/releases).** Keep the Eris Android app as the single primary download. Label the XAPK as an optional pre-patched game that requires Eris for English setup.
 
-**Rights and availability.** [Cygames’ terms, article 12](https://priconne-redive.jp/terms/) restrict modification, translation, transmission and external tools, and provide for account restrictions. Both tracks raise terms concerns. Track B also redistributes the game. No redistribution permission has been established. Review rights before public distribution. Separate hosting helps keep the app feed independent but grants no rights. [GitHub’s acceptable use rules](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) and [DMCA process](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy) apply to GitHub hosting.
+**Observed on 30 December 2026.** The [latest release endpoint](https://api.github.com/repos/ImaterialC/Eris-Release/releases/latest) returned `pack-en-latest`. The [stable app lookup](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/patcher-core/src/main/kotlin/dev/imaterial/cornelia/eris/core/release/ErisReleaseClient.kt#L90-L93) redirected to that tag and returned 404 for `eris-release.json`. The [public release list](https://api.github.com/repos/ImaterialC/Eris-Release/releases) showed only the pack and nightly. Treat missing stable as unavailable. Do not infer the game or app download from the newest release by date.
 
-| Destination | Effect on players and maintainers |
-| --- | --- |
-| Dedicated GitHub Releases repository | Reuse release tooling. Keep game builds out of the app storefront. Each [release asset](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) must be under 2 GiB. |
-| Separate external host | Keep the same manifest contract. The operator manages access, bandwidth, availability and removals. |
-| Restricted pilot | Test with authorized participants only. [Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) require sign-in and read access and expire. A public update feed would still be needed for general use. |
+**Proposed feeds in the shared repository**
 
-**Proposed announcements.** Show availability in Eris to Track B users. Keep the [existing Discord announcer](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/scripts/ci/announce_release.py#L15-L57) for app and pack releases only. Allow independent withdrawal of Track B downloads without disturbing Track A or translations. Removed builds must not be restored by the next scheduled run.
+| Purpose | Tag or route | Manifest |
+| --- | --- | --- |
+| Stable Eris APK | Existing `releases/latest` when a stable app exists | `eris-release.json` |
+| Nightly Eris APK | `nightly` | `eris-release.json` |
+| English translations | `pack-en-latest` | `eris-pack.json` |
+| Optional game XAPK | Proposed `game-jp-latest` rolling prerelease | `eris-game.json` |
+
+**Proposed publication checks.** Mark the game release [as a prerelease with `--latest=false`](https://cli.github.com/manual/gh_release_create). Serialize game publishing and limit cleanup to the game tag. Verify the primary APK link and all four lookups before and after a game publication, both with and without a stable app release.
+
+Upload a uniquely named XAPK and versioned manifest, verify downloads, then replace the game pointer last. Keep the previous verified files and a recoverable copy of the pointer. [GitHub CLI replacement](https://cli.github.com/manual/gh_release_upload) deletes an existing asset before upload. Restore the prior pointer on failure and let clients retry temporary gaps. Never install a stale downgrade.
+
+Include JP package and version, build revision, XAPK size and SHA-256, signer fingerprint, runtime and bridge identities, and storage mode in the manifest. Check the signer against a trusted value shipped with Eris. Never trust a replacement key supplied by the download itself.
+
+**Rights and availability.** [Cygames’ terms, article 12](https://priconne-redive.jp/terms/) restrict modification, translation, transmission and external tools, and provide for account restrictions. Both tracks raise terms concerns. Track B also redistributes the game. No redistribution permission has been established. Review rights before public distribution. A separate tag cannot shield the shared repository from [GitHub policy enforcement](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) or a [DMCA takedown](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy). Loss of the repository could interrupt app, pack and game downloads together.
+
+**Proposed announcements.** Show availability in Eris to Track B users. Keep the [existing Discord announcer](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/scripts/ci/announce_release.py#L15-L57) for app and pack releases only. Allow independent withdrawal of Track B downloads. Removed builds must not be restored by the next scheduled run.
 
 ## Open questions
 
-1. Which distribution channel should the Track B workflow target?
-2. For a fresh install, should Eris start with on-device patching or prefer a verified pre-patched build when available?
+1. For a fresh install, should Eris start with on-device patching or prefer a verified pre-patched build when available? The first choice fixes the signing key for future in-place updates. The [optional Senbei component](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/build.gradle.kts#L55-L57) affects which builds can patch stock inputs locally.
 
 ## Starting point
 
