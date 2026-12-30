@@ -1,105 +1,93 @@
-# Misora Story Pipeline — Rev 3 (Final): Git-First Publishing, 22-Point UX & Reliability Overhaul, and Agent Token Optimization
+# Misora Story Pipeline — Rev 4 (Final): Git-First Publishing, UX Overhaul, Agent Token Optimization, Whole-Episode Integrity & 2-Gate Health/QC Validator
 
-> **Revision 3 (2026-12-30):** Incorporates all owner decisions (**Git-First `git commit` + `git push`**, **GitHub Push default `ON`** on the Pre-Flight Card, **removal of the obsolete episode/budget splitting prompt** from the interactive wizard), expands the audit to **26 total verified items** (12 core bugs + 10 newly discovered UX traps + 4 major Agent/Web token-efficiency upgrades), and is ready for execution upon approval.
+> **Revision 4 (2026-12-30):** Adds **Section D (Whole-Episode Integrity Guarantee + Mandatory Scriptable 2-Gate Validator: Check 1 Compiled Health + Check 2 Zero-False-Positive Quality Control)** on top of Rev 3's Git-First architecture, 22 UX/reliability fixes, and 4 Agent token optimizations (**30 total verified items**). Ready for execution upon approval.
 
 ---
 
 ## Goal Description
 
-Three days of friction and repeated resets on Misora Story came from three stacked root causes:
-1. **Broken GitHub transport:** Sending **9,478 sequential `POST /git/blobs` REST API calls** instead of `git commit-tree` + `git push` (which compresses 9,478 files into 1 packfile in ~5–15 seconds with **zero API rate limits** and **zero Collect truncation**).
-2. **22 stacked reliability & UX traps:** From `Ctrl+C` wiping freshly-built local Agent/ZIP jobs, to 6–7 repetitive prompts, double-scanning 10,745 files, Settings kicking you back to Main Menu after every single edit, `Master DB [off] (disabled via --no-db)` lying when `--no-db` wasn't passed, 280 official empty CDN files interrupting multi-type runs mid-way, and Cancel/Undo dumping 7,184 episode IDs (57,000 chars) into the terminal.
-3. **Hidden Agent token waste:** Re-emitting ~582–682 bytes per speaker on **every single episode boundary**, splitting 130–150 line episodes into 2 full LLM turns, repeating identical instructions across `PROMPT.txt`/`AGENTS.md`/`BATCH_RULE`, and uploading **1,716 duplicate `AGENTS.md`/`PROMPT.txt` files** onto GitHub.
+This plan delivers a complete, end-to-end engineering & UX overhaul of the **Misora Story** pipeline:
+1. **Git-First Publishing & Collection (`git commit-tree` + `git push`)** via an auto-managed internal bare cache (`.local/web_cache/<owner>__<repo>.git`): **zero manual clone, zero GitHub REST API rate limits, ~5–15 seconds for 9,478 files, zero Collect truncation** (with fixed Mimi-parity inline-tree REST API only as a rare no-git fallback).
+2. **Whole-Episode Integrity Guarantee:** 1 episode = 1 complete `.unity3d` file — **never split mid-episode** across batches, segments, or translators, preventing translator hallucination and mid-episode tone/context breaks.
+3. **Mandatory Scriptable 2-Gate Validation (`core/story_qc.py` + `story.bat verify-run [--json]`):**
+   - **Check 1 (Compiled Bundle Health):** Reopens and validates every compiled scratch `.unity3d` bundle across **ALL 3 families (ADV, LipSync, Movie)** *before* installing to `RedirectedResources/Auto/Misora/`.
+   - **Check 2 (Quality Control — Linebreak Compliance & Anti-Stripping / "Penggundulan"):** Strictly calibrated for **ZERO false positives** — rejects replies/bundles where the Agent stripped linebreaks, inserted illegal `<br>`/`\\n` hacks, duplicated slots across a multi-line box, or gutted substantial JP sentences into stubs. Rejected episodes are cleanly quarantined (`isolation.json`) and never installed.
+4. **22-Point Reliability & UX Overhaul + 4 Agent Token Optimizations:** Local-first `Ctrl+C` safety, 3-step wizard with 1 Pre-Flight Summary Card (GitHub Push default **ON**, obsolete episode/budget prompt **removed**), Settings loop without rescan, silent auto-verification of official empty CDN files, compact Main Menu, and ~60–80% speaker token savings for Agents.
 
 ---
 
-## Complete 26-Item Master Ledger
+## Complete 30-Item Master Ledger
 
 ### A. Core Transport & Reliability Bugs (12 items)
 
 | ID | Severity | File(s) | Problem & Fix |
 |---|---|---|---|
-| **BUG-01** | **CRITICAL** | `core/story_web.py` | **9,478 sequential `POST /git/blobs` calls.** → Replace primary engine with **Managed Bare Git Cache** (`.local/web_cache/<owner>__<repo>.git`: `git commit-tree` + `git push`, 0 API calls, ~5–15s). Fix REST API fallback to use inline `POST /git/trees` (300 files / ≤4 MiB per req). |
-| **BUG-02** | **CRITICAL** | `core/story_dispatch.py`, `core/story_web.py` | **`Ctrl+C` during GitHub publish deletes local Agent + ZIP jobs.** → Commit local `exchange/` + `zips/` + `lib.persist(updated)` **FIRST**, completely outside remote push. On `Ctrl+C` or network drop, local jobs stay 100% intact and push can be retried anytime via Option 9 / `publish-web`. |
-| **BUG-03** | **CRITICAL** | `core/story_web.py` | **Collect API fails with `truncated: true`** (`?recursive=1` on repo root). → Primary Git-First Collect uses `git fetch` + `git ls-tree` (zero truncation ever). API fallback walks `Misora/<run>/<hex>/<shard>` subtrees without root `?recursive=1`. |
-| **BUG-04** | **CRITICAL** | `core/story_web.py`, `core/story_launcher.py` | **Opaque errors & late auth failure.** → Run 1-second `git ls-remote` preflight check *before* extracting 7,000+ episodes (and immediately when saving `web_repo` in Settings). Surface exact redacted Git stderr / GitHub JSON `message` + `Retry-After`. |
-| **BUG-05** | **HIGH** | `core/story_launcher.py` | **Main Menu lies `Web repo [unset]`** even when `web_repo` is set, and Option 9 hides publish on partial runs. → Show `Web board [saved] <slug> [OK · Git push]`, hide `Web git` unless explicitly set, warn if `web_repo` overlaps `work_dir`'s Git remote, and always show `Publish / Retry GitHub Push` in Option 9 when unpublished. |
-| **BUG-06** | **HIGH** | `core/story_workflow.py` | **Single-threaded 6,904-episode `prepare()` bottleneck** even milliseconds after `dispatch()` just created the run. → Skip redundant same-call replay after `dispatch()`, and parallelize `replay()` across up to 8 threads on `collect`/`apply`/`resume`/`publish-web`. |
-| **BUG-07** | **HIGH** | `core/story_launcher.py` | **Double-scan on Main Menu → Option 1/2/3/4/6/9** and unnecessary full rescans after read-only actions (`D`, `4`, `5 -> Back`). → Reuse fresh scan state / skip redundant LipSync re-inspection and avoid rescanning when nothing mutated. |
-| **BUG-08** | **HIGH** | `core/story_dispatch.py` | **`partition_nested_hybrid` applied `batch_size` to parent Agent batch (`bXX`)** instead of Web/ZIP segment (`wXX`). → Fix CLI `--batch-size` on Hybrid to partition `wXX` segments cleanly while removing the obsolete interactive prompt completely (see UX-15). |
-| **BUG-09** | **MEDIUM-HIGH** | `core/story_dashboard.py`, `core/story_launcher.py` | **4 Dashboard bugs:** (a) `handoff()` overwrites `latest_dashboard.html` with 1 run, erasing sibling active runs; (b) 15s live refresh resets filters/search/pages/expanded cards; (c) `_live_views()` shares unsynchronized `sha_cache`; (d) disabled GitHub button lies `"Set web_repo in Settings"` when `web_repo` IS set. → Fix all 4. |
-| **BUG-10** | **MEDIUM** | `core/story_web.py`, `core/story_launcher.py` | **Multi-shard `pub_sha` mismatch.** → Git push produces 1 clean commit SHA for all shards; API fallback stores per-shard `web_shards[sid]["pub_sha"]` and resolves each segment's exact commit SHA. |
+| **BUG-01** | **CRITICAL** | `core/story_web.py` | **9,478 sequential `POST /git/blobs` calls.** → Primary engine switched to **Managed Bare Git Cache** (`git commit-tree` + `git push`, 0 API calls, ~5–15s). REST API fallback fixed to inline `POST /git/trees` (300 files / ≤4 MiB). |
+| **BUG-02** | **CRITICAL** | `core/story_dispatch.py`, `core/story_web.py` | **`Ctrl+C` during GitHub publish wipes local Agent + ZIP jobs.** → Commit local `exchange/` + `zips/` + `lib.persist(updated)` **FIRST**, completely outside remote push. `Ctrl+C` or network drop leaves local jobs 100% intact and retryable via Option 9 / `publish-web`. |
+| **BUG-03** | **CRITICAL** | `core/story_web.py` | **Collect API fails with `truncated: true`** (`?recursive=1` on repo root). → Primary Git-First Collect uses `git fetch` + `git ls-tree` (zero truncation). API fallback walks subtrees `Misora/<run>/<hex>/<shard>` safely. |
+| **BUG-04** | **CRITICAL** | `core/story_web.py`, `core/story_launcher.py` | **Opaque errors & late auth failure.** → Run 1-sec `git ls-remote` preflight check *before* extracting episodes (and on Save in Settings). Surface exact redacted Git stderr / GitHub JSON `message` + `Retry-After`. |
+| **BUG-05** | **HIGH** | `core/story_launcher.py` | **Main Menu lies `Web repo [unset]`** even when `web_repo` is set. → Show `Web board [saved] <slug> [OK · Git push]`, hide `Web git` unless explicitly set, warn on `work_dir` repo overlap, always show `Publish / Retry GitHub Push` in Option 9 when unpublished. |
+| **BUG-06** | **HIGH** | `core/story_workflow.py` | **Single-threaded 6,904-episode `prepare()` bottleneck.** → Skip redundant same-call replay right after `dispatch()`, and parallelize `replay()` across up to 8 threads on `collect`/`apply`/`resume`/`publish-web`. |
+| **BUG-07** | **HIGH** | `core/story_launcher.py` | **Double-scan on Main Menu → Option 1/2/3/4/6/9.** → Reuse fresh scan state and skip redundant rescans after read-only actions. |
+| **BUG-08** | **HIGH** | `core/story_dispatch.py` | **CLI `--batch-size` on Hybrid partitioned `bXX` instead of `wXX`.** → Fix `partition_nested_hybrid()` for headless CLI scripts while removing the interactive prompt completely (UX-15). |
+| **BUG-09** | **MEDIUM-HIGH** | `core/story_dashboard.py`, `core/story_launcher.py` | **4 Dashboard bugs:** `handoff()` erasing sibling active runs; 15s refresh resetting filters/search/pages/expanded cards; unsynchronized `_live_views()` cache; false `"Set web_repo in Settings"` label. → Fix all 4. |
+| **BUG-10** | **MEDIUM** | `core/story_web.py`, `core/story_launcher.py` | **Multi-shard `pub_sha` mismatch.** → Git push creates 1 clean commit SHA; API fallback persists per-shard `web_shards[sid]["pub_sha"]`. |
 | **BUG-11** | **MEDIUM** | `core/story_web.py` | **Zero retry on concurrent `main` advance / transient errors.** → Auto-retry up to 3× on non-fast-forward `git push` (and HTTP 409/422 + 502/503/504/429 in API fallback). |
-| **BUG-12** | **MEDIUM** | `core/story_launcher.py` | **`Hld/I` double-counts episodes** present in both `lib.busy` and `lib.isolations`. → Deduplicate via SID set union. |
+| **BUG-12** | **MEDIUM** | `core/story_launcher.py` | **`Hld/I` double-counts episodes** in both `lib.busy` and `lib.isolations`. → Deduplicate via SID set union. |
 
 ---
 
-### B. Additional Deep UX Traps Found (10 items: UX-13..UX-22)
+### B. Deep UX Fixes (10 items: UX-13..UX-22)
 
-| ID | File(s) | Stupid UX Trap Found | Clean Fix |
+| ID | File(s) | UX Trap & Fix |
+|---|---|---|
+| **UX-13** | `core/story_launcher.py` | **False `Master DB [off] (disabled via --no-db)`.** → Distinguish `[auto] - (not found — optional)` vs `[saved] - (disabled in Settings)` vs `[cli] - (disabled via --no-db)`. |
+| **UX-14** | `core/story_launcher.py` | **Full 10,745-file rescan after read-only actions** (`4. Browse`, `D`, `5 -> Back`). → Rescan only after mutating actions. |
+| **UX-15** | `core/story_launcher.py` | **Obsolete `Web/ZIP segment token budget or #N episodes >` prompt.** → **DELETED** from interactive wizard; uses configured budgets from `5. Settings` / Desktop Options automatically. |
+| **UX-16** | `core/story_launcher.py` | **6–7 scattered prompts before starting.** → Collapsed into **3 steps**: `1. Target` → `2. Mode` → **`3. Unified Pre-Flight Summary Card`** (`[Enter] Start \| W=Wrap \| B=Auto Box \| G=GitHub ON/OFF \| 0=Cancel`, GitHub default **ON**). |
+| **UX-17** | `core/story_launcher.py` | **Option 2 hides Watch Live for 1 active run; Option 9 auto-opens browser every entry.** → Always offer Collect / Watch / Watch+Auto-Apply in Option 2; in Option 9 show concise terminal summary + explicit `Open Dashboard` action. |
+| **UX-18** | `core/story_launcher.py` | **`5. Settings` kicks back to Main Menu after every single edit.** → Loop inside `_settings()` until `0 Back` with immediate 1-sec `git ls-remote` test when saving `web_repo`. |
+| **UX-19** | `core/story_launcher.py`, `core/story_workflow.py` | **280 official empty CDN files interrupt runs mid-way & default to Held.** → Silently auto-verify `no_translatable_lines` / `no_text_asset` holds against official manifest MD5 (~1s, read-only), mark official matches as `Proven`, and **ONLY prompt** if any file is actually corrupt / MD5-mismatched! |
+| **UX-20** | `core/story_launcher.py` | **50-line Main Menu pushes inventory off screen & scrolls away run summaries.** → Compact 1-line-per-option Main Menu showing `D` & `W` shortcuts + interactive `Press Enter to return to Main Menu...` pause after action summaries. |
+| **UX-21** | `core/story_workflow.py` | **Cancel/Undo dumps 7,184 episode IDs (57k chars) into terminal.** → Truncate preview to first 8 IDs + `... (+7,176 more)`. |
+| **UX-22** | `core/story_reset.py` | **Reset Option 2 wipes `cdn_non_translatable.json` & Option 1 leaves stale dashboard HTML.** → Keep `cdn_non_translatable.json` in `scope="work"` (only wipe in `scope="all"`), include `web_cache` in `work`/`all`, and clear/refresh `latest_dashboard.html` on active deletion. |
+
+---
+
+### C. Agent & Web Token-Efficiency Optimizations (4 items: TOK-01..TOK-04)
+
+| ID | Estimated Savings | File(s) | Exact Optimization |
 |---|---|---|---|
-| **UX-13** | `core/story_launcher.py:955, 1328` | **`Master DB [off] - (disabled via --no-db)`** printed even when user NEVER passed `--no-db` (just because no DB file was auto-found). | Distinguish `[auto] - (not found — optional)` vs `[saved] - (disabled in Settings)` vs `[cli] - (disabled via --no-db)`. |
-| **UX-14** | `core/story_launcher.py:1349-1370` | **Full 10,745-file rescan after read-only actions** (`4. Browse`, `D. Dashboard`, `5. Settings -> Back`, invalid key). | Only trigger workspace rescan after actions that actually mutate state (`1/2/3/5-changed/6/7/8/9/10/11`). |
-| **UX-15** | `core/story_launcher.py:246-256` | **Obsolete `Web/ZIP segment token budget [default 45000] or #N episodes >` prompt** on every single Hybrid/ZIP/Web dispatch. | **DELETE from interactive wizard completely!** Auto-use configured token budgets (editable in `5. Settings` / Desktop Options) and display them read-only on the Pre-Flight Card. |
-| **UX-16** | `core/story_launcher.py:258, 509, 566` | **6–7 separate prompts before creating a run** (`Target` → `Queue all?` → `Formatting` → `Dispatch Mode` → `Budget/#N` → `Publish to GitHub?`). | Collapse into **3 clean steps**: `1. Target` → `2. Mode` → **`3. Single Pre-Flight Summary Card`** (`[Enter] Start \| W=Wrap \| B=Auto Box \| G=GitHub ON/OFF \| 0=Cancel`) with **GitHub Push default `ON`** when `web_repo` is set! |
-| **UX-17** | `core/story_launcher.py:1135-1198` | **Option 2 hides Watch Live when only 1 run is active**; **Option 9 launches a new browser tab EVERY time you open Option 9** (even just to cancel or push!). | Make Option 2 always offer `Collect & Apply`, `Watch Live`, `Watch + Auto-Apply` consistently; in Option 9 show a clean terminal status summary + explicit `Open Dashboard` action instead of auto-spawning browser tabs. |
-| **UX-18** | `core/story_launcher.py:108-193` | **`5. Settings / Paths` exits to Main Menu after EVERY SINGLE edit** (forcing a full rescan just to change 2 settings!). | Loop inside `_settings()` until `0 Back`, reloading config instantly in-place after each edit; immediately run 1-sec `git ls-remote` verification when saving `web_repo`. |
-| **UX-19** | `core/story_launcher.py:854-863`, `core/story_workflow.py:786-803` | **280 official empty ADV CDN files interrupt multi-type runs mid-way** and default to `[0]` (Keep as Held forever!). | Auto-verify `no_translatable_lines` / `no_text_asset` holds against official manifest MD5 silently (read-only, ~1s): mark official matches as `Proven` automatically (`cdn_non_translatable.json`) and **ONLY prompt the user** if any file is actually corrupt / MD5-mismatched / suspect! |
-| **UX-20** | `core/story_launcher.py:710-748, 1054-1064, 1365` | **Main Menu is ~50 lines tall** (pushes Workspace/Inventory off screen), hides active `W` (Watch Live) shortcut, and **immediately scrolls away run summaries/errors** when looping back to Main Menu. | Compact 1-line-per-option Main Menu showing `D` (Dashboard) & `W` (Watch Live) when active runs exist; add a clean `Press Enter to return to Main Menu...` pause after completing mutating/report actions (interactive TTY only) so summaries & errors are never wiped off screen. |
-| **UX-21** | `core/story_workflow.py:1360` | **Cancel/Undo dumps ALL 7,184 episode IDs** (`57,000+ chars`) onto the screen, burying `Confirm [y/N]`. | Show first 8 IDs + `... (+7,176 more)`. |
-| **UX-22** | `core/story_reset.py:19-24, 180-220` | **Reset Option 2 wipes `cdn_non_translatable.json`** (forcing re-verification of the same 280 empty CDN files), and Reset Option 1 leaves deleted runs inside `dashboards/latest_dashboard.html`. | Keep `cdn_non_translatable.json` in `scope="work"` (only wipe in `scope="all"`), include `web_cache` in `scope in ("work", "all")`, and clear/refresh `latest_dashboard.html` on active-run deletion. |
+| **TOK-01** | **~60–80% fewer speaker tokens** | `core/story_worker.py` | Replace `seen["speakers"] = []` wipe-on-every-episode with per-speaker `spk_step` staleness tracking (`_SPEAKER_STALE_STEPS = 12`) + compact 1-line `["spk_pin", ...]` reminder for `third_person_name` characters on episode change. |
+| **TOK-02** | **~25–35% fewer Agent turns** | `core/story_worker.py` | Smart tail-absorption in `_window()`: allow up to `150` lines / `7500` chars when the remaining tail of an episode fits in 1 turn (prevents tiny ≤30-line stub turns). |
+| **TOK-03** | **~35–45% fewer instruction tokens + `-1,716` GitHub files** | `core/story_dispatch.py`, `core/story_web.py` | Tighten `PROMPT`/`AGENTS.md`/`BATCH_RULE`/`_web_prompt()` to zero-fluff directives (keeping exact `PERSONA` + `third_person_name` rules). Push **1 shared `WORKER_RULES.md`** at run root on GitHub instead of 858 duplicate `AGENTS.md` + 858 `PROMPT.txt` files. |
+| **TOK-04** | **Cleaner wire context** | `core/story_worker.py` | Keep `narrative_packet()` 100% replay-compatible while resolving short English speaker names in `prev` context and keeping `tok`/`terms` delta cache persistent across episodes. |
 
 ---
 
-### C. Agent & Web Token-Efficiency Upgrades (4 items: TOK-01..TOK-04)
+### D. Whole-Episode Integrity & Scriptable 2-Gate Validation (4 items: QA-01..QA-04)
 
-| ID | Estimated Savings | File(s) | Exact Optimization (Zero Persona / Quality Loss) |
-|---|---|---|---|
-| **TOK-01** | **~60–80% fewer speaker tokens** (~60k–80k tokens saved per 100-ep batch) | `core/story_worker.py:600-668` | Measured live glossary: each voiced speaker profile averages **582 bytes** (max 682 bytes). Currently `ep_changed` wipes ALL `seen["speakers"] = []` on **every single episode boundary**, dumping ~3 KB of identical Pecorine/Kokkoro/Karyl profiles every turn! **Fix:** Track per-speaker `spk_step[id]` in `.worker_seen.json`. Emit full profile on first appearance in session, then only re-emit full profile when that speaker hasn't appeared for `>= 12` steps (`_SPEAKER_STALE_STEPS = 12`). On episode change for recently-seen `third_person_name` speakers, emit a tiny ~15-byte reminder `["spk_pin", {"1058": "Pecorine (3rd-person)"}]` instead of 600 bytes. |
-| **TOK-02** | **~25–35% fewer Agent turns** (cuts repeated context replay) | `core/story_worker.py:433-434, 687-695` | Currently `_WINDOW_MAX_LINES = 120`, `_WINDOW_MAX_CHARS = 6000`. A 145-line episode (~3,200 chars) splits into 2 full LLM turns (`120 + 25` stub). **Fix:** Add **smart tail-absorption** in `_window()`: if total remaining pending lines `<= 150` and chars `<= 7500`, finish the episode in **1 turn** instead of leaving a tiny ≤30-line stub turn! |
-| **TOK-03** | **~35–45% fewer instruction tokens + `-1,716` junk GitHub files** | `core/story_dispatch.py:33-135`, `core/story_web.py:478-492` | (a) Deduplicate & tighten `PROMPT`, `AGENTS.md`, `BATCH_RULE`, and `_web_prompt()` into ultra-lean zero-fluff directives (retaining exact `PERSONA` and `third_person_name` mandates). (b) On GitHub board publish, write **1 shared `WORKER_RULES.md`** at run root (`Misora/<run>/<hex>/WORKER_RULES.md`) instead of 858 duplicate `AGENTS.md` + 858 `PROMPT.txt` files (**cuts 9,478 files → ~7,762 files** = -18% repo bloat!), and set `web_url` to `.../tree/main/<prefix>`. |
-| **TOK-04** | **Cleaner, smaller wire context** (100% replay-compatible) | `core/story_worker.py:857-863` | Keep `narrative_packet()` unchanged so existing runs/replays stay 100% compatible, while ensuring `prev` context uses short English speaker names when `speaker` is resolved, and `tok`/`terms` session-delta cache persists across episode boundaries (never wiped). |
-
----
-
-## Pre-Flight Summary Card Preview (UX-16)
-
-Instead of 6–7 disjointed prompts, `Option 1` becomes **3 crisp steps**:
-1. **Target** (`1` New / `2` All untranslated / `3` Specific)
-2. **Dispatch Mode** (`1` Agent / `2` Hybrid / `3` ZIP / `4` Web) — *no budget/#N prompt!*
-3. **One Pre-Flight Summary Card** (with live toggles + 1-sec Git preflight right on Enter):
-
-```text
-------------------------------------------------------------------
-  Ready to Dispatch (3 types · 8,025 episodes)
-  ADV      7,184 episodes  |  Wrap: ON  |  PA-04 Auto Box: ON
-  LipSync    488 episodes
-  Movie      353 episodes
-  Mode     Hybrid  (Agent 400k tok · Web/ZIP 45k tok · from Settings)
-  GitHub   ImaterialC/Misora-Board  [ON · via Git push]
-  [!] Note: web_repo matches work_dir Git remote (consider a dedicated board repo)
-------------------------------------------------------------------
-  [Enter] Start  |  W=Wrap  |  B=Auto Box  |  G=GitHub ON/OFF  |  0=Cancel
-Confirm >
-```
+| ID | File(s) | Requirement & Exact Implementation |
+|---|---|---|
+| **QA-01** | `core/story_dispatch.py`, `core/story_worker.py` | **Whole-Episode Integrity Guarantee (Never Cut Mid-Episode):** Enforce `assert_whole_episode_partition()` across `partition_episodes_by_tokens()` and `partition_nested_hybrid()` guaranteeing every `sid` (1 complete `.unity3d` file) belongs to **exactly 1 batch (`bXX`)** and (in Hybrid) **exactly 1 segment (`wXX`)**, with **100% of that episode's lines** inside `packets/<sid>.json`. Oversized single episodes stay intact in 1 unit (`oversized=True`) — never split across different translators. |
+| **QA-02** | `core/story_qc.py` *(NEW)*, `core/story_apply.py` | **Check 1 — Post-Compile Bundle Health Gate (ALL 3 Families: ADV + LipSync + Movie):** Runs automatically on the compiled scratch `.unity3d` file *before* `publish_file_atomic()` installs it to `RedirectedResources/Auto/Misora/`:<br>• **Container & Asset:** Non-zero `UnityFS\0` header, clean reopen via `opened()`, exact `asset_path_id` & `asset_name`.<br>• **ADV:** Exact `raw_script_bytes == binary`, `doc.to_binary() == binary`, `expected_layout` match, non-empty PA-04 continuation boxes, zero `installed_bundles.hazards()` (unbalanced NGUI/ruby tags, broken escapes, control chars).<br>• **LipSync *(previously missing reopen check!)*:** Reopen compiled bundle, verify exact `len(doc.all_records)` & row indices, exact round-trip text match, zero placeholder rows, zero `hazards()`.<br>• **Movie *(previously missing reopen check!)*:** Reopen compiled bundle, verify exact row count, **exact float32 `start`/`end` timing parity**, exact round-trip text match, zero `hazards()`.<br>• **Post-Compile Completeness:** Verify zero leftover untranslated Japanese (`japanese()`, exempting emoticons `_FACE` & protected spans) and zero accidentally blanked translated slots. |
+| **QA-03** | `core/story_qc.py` *(NEW)*, `core/story_worker.py`, `core/story_workflow.py`, `core/story_apply.py` | **Check 2 — Deterministic Quality Control Gate (Linebreak Compliance & Anti-"Penggundulan" / Stripping — ZERO False Positives):**<br>**Hard Rejects (100% unambiguous violations → rejected & quarantined in `isolation.json`, never installed):**<br>1. **Illegal break hacks in reply:** Reject `<br>`, `<br/>`, `<br />`, raw `\n`/`\r`, literal `\\n`, or standalone `/n` inside any slot.<br>2. **Multi-line box slot duplication:** In a multi-line box (`len(field["ids"]) >= 2`), reject if an Agent duplicates identical text across 2+ distinct JP slots inside the same box.<br>3. **Post-compile linebreak stripping ("tanpa linebreak sama sekali"):**<br>&nbsp;&nbsp;• For ANY family, if the original JP field had `K >= 1` native linebreaks (`BREAK.findall(orig)`), verify the **compiled bundle text** still contains `>= K` native linebreaks.<br>&nbsp;&nbsp;• For ADV when `word_wrap=ON`, verify that long compiled dialogue/narration boxes (measured width `> 1.15 × 54d` with wrappable spaces) actually contain linebreaks (never stripped/bypassed into a single overflowing 100+ char line!).<br>4. **Indisputable extreme stripping ("penggundulan"):**<br>&nbsp;&nbsp;• **Single-slot gutting:** ONLY when JP slot has **`>= 25` actual kana/kanji** (never short phrases/greetings!) AND restored EN has **`< 15` visible alphanumeric chars**.<br>&nbsp;&nbsp;• **Multi-sentence deletion:** ONLY when JP slot has **`>= 3` JP sentences** (`。`/`！`/`？`) totaling **`>= 35` JP chars** AND restored EN has **`< 20` visible chars**.<br>&nbsp;&nbsp;• **Whole-episode gutting:** ONLY on episodes with `>= 15` dialogue lines and `>= 400` total JP chars where total EN visible chars `< 0.55 × total JP chars` (normal JP→EN is `1.8×–3.2×`).<br>**Non-Blocking Review Flags (never false-positive reject):** Borderline shortness (`0.55–1.0×`), PA-04 hazard-blocked `>3`-line boxes, `third_person_name` persona drift, and `word_wrap=OFF` long single-line inputs are logged to `<sid>.review.json` only! |
+| **QA-04** | `core/story_qc.py` *(NEW)*, `core/story_workflow.py` | **Scriptable CLI Gate (`story.bat verify-run --run <run> [--json]`):** Runs **Check 1 (Compiled Health on scratch rebuild)** + **Check 2 (QC: Linebreak + Anti-Stripping)** across all ready/returned episodes of a run *without installing* (dry-run compilation into temp scratch), printing a per-episode report (or strict machine-readable JSON with `--json`) and deterministic exit codes (`0` = all pass, `1` = Health failure, `2` = QC failure). Also executed automatically inside `collect` / `apply` before any bundle is installed! |
 
 ---
 
-## Architecture Flow (Git-First + Local-First)
+## Pre-Install Validation Pipeline (Check 1 + Check 2)
 
 ```mermaid
-flowchart TD
-    U["story.bat -> 1. Target -> 2. Mode -> 3. Pre-Flight Card (GitHub ON)"] --> PF{"GitHub ON?"}
-    PF -->|"Yes"| AUTH["1-sec Preflight: git ls-remote\n(fail fast BEFORE extraction)"]
-    PF -->|"No"| EXT["Extract Episodes (16 CPUs)\n+ Silent auto-verify official empty CDN holds"]
-    AUTH -->|"OK"| EXT
-    EXT --> LOCAL["Commit Local Agent Batches + ZIPs FIRST\n& persist run record"]
-    LOCAL -->|"✓ Local jobs permanently safe"| PUSH{"GitHub ON?"}
-    PUSH -->|"No"| DASH["Open Unified Dashboard\n(preserves all active runs)"]
-    PUSH -->|"Yes (git CLI — Default)"| GIT["Managed Bare Cache (.local/web_cache/<slug>.git)\n1. fetch --depth=1 --filter=blob:none main\n2. read-tree + add + write-tree + commit-tree\n3. git push --progress (1 packfile, ~5-15s, 3x rebase retry)"]
-    PUSH -->|"Yes (no git — Fallback)"| API["Fixed REST API: Inline POST /git/trees\n(300 files / <=4 MiB, per-shard commit)"]
-    GIT -->|"Success"| DONE["Persist web_publish_state='published' + pub_sha"] --> DASH
-    GIT -->|"Ctrl+C / Network Drop"| SAFE["Local Agent + ZIP stay 100% INTACT!\nPush anytime via Option 9 -> Publish to GitHub"]
+flowchart LR
+    REP["Returned Episode Reply\n(.txt / .json)"] --> QC_PRE["Check 2a — Pre-Compile QC\n• Exact slots, tags, masks, ruby, no JP\n• No <br> / \\n / /n hacks\n• No intra-box duplicate slots\n• Anti-penggundulan (0% false-positive thresholds)"]
+    QC_PRE -->|"FAIL"| ISO["REJECT & QUARANTINE\n(isolation.json with exact slot reason)\nNEVER installed!"]
+    QC_PRE -->|"PASS"| BUILD["Compile Scratch .unity3d\n(inject + 54d wrap + PA-04 auto-box)"]
+    BUILD --> HEALTH["Check 1 — Compiled Health Gate\n(ADV + LipSync + Movie)\n• Reopen scratch UnityFS\n• Asset/binary/layout/timing parity\n• Zero hazards & zero JP/empty leaks"]
+    HEALTH -->|"FAIL"| ISO
+    HEALTH -->|"PASS"| QC_POST["Check 2b — Post-Compile Linebreak QC\n• Compiled breaks >= original native breaks\n• Wrap=ON long boxes actually wrapped\n• PA-04 split boxes non-empty & valid"]
+    QC_POST -->|"FAIL"| ISO
+    QC_POST -->|"PASS"| INST["publish_file_atomic()\nInstall to Auto/Misora/ + write receipt"]
 ```
 
 ---
@@ -108,69 +96,46 @@ flowchart TD
 
 > [!WARNING]
 > **Reminder about `ImaterialC/Misora-Reference` overlap**
-> Your `misora_config.json` currently has both `work_dir = D:\Reference\Misora-Reference` and `web_repo = ImaterialC/Misora-Reference`. With Git-First push, pushing 8,025 episodes takes only ~5–15 seconds, **but** it will commit ~7,760 story packet files onto `main` of `ImaterialC/Misora-Reference` (mixing story jobs with your documentation/reports repo). We strongly recommend switching `web_repo` in `5. Settings` to a dedicated board repo (e.g. `ImaterialC/Misora-Board`), though our code works cleanly with either and will display a non-blocking warning when an overlap is detected.
+> Your `misora_config.json` currently sets both `work_dir = D:\Reference\Misora-Reference` and `web_repo = ImaterialC/Misora-Reference`. Even with fast ~10s Git push, pushing 8,025 episodes will commit ~7,760 packet files to `main` of `ImaterialC/Misora-Reference`. We recommend pointing `web_repo` to a dedicated board repo (e.g. `ImaterialC/Misora-Board`), and Misora will show a clear non-blocking warning whenever an overlap is detected.
 
 ---
 
 ## Proposed File Changes
 
-### 1. `core/story_web.py`
-- Implement **Managed Bare Git Board** (`_managed_cache_dir`, `preflight_git_board`, `detect_git_remote_slug`, `_publish_managed_git`, `_collect_managed_git`) using private `GIT_INDEX_FILE`, `git commit-tree`, `git push --progress` (streaming real progress to stderr), 3× non-fast-forward rebase retry, and empty-repo root commit support.
-- Route `_publish_packets()` and `_web_results()` as: `web_repo_dir` (explicit manual checkout) → **Managed Bare Git** (default when `web_repo` + `git` CLI available) → **Fixed `GitHubBoard` REST API** fallback (inline `POST /git/trees` 300 files / ≤4 MiB, 0 `POST /git/blobs` for UTF-8, per-shard commits + checkpoints, 409/422 & 502/503/504/429 retry, diagnostic error parsing, subtree `list_tree_blobs()` without root `?recursive=1`).
-- Write **1 shared `WORKER_RULES.md`** at run root (`base/WORKER_RULES.md`) instead of per-segment `AGENTS.md` + `PROMPT.txt` (cutting ~1,716 junk files on large runs); set `web_url` to `.../tree/main/<prefix>`.
-- Update `publish_web(lib, run)` to allow publishing/retrying any active Hybrid run with `web_publish_state != "published"`.
-
-### 2. `core/story_dispatch.py`
-- **Local-First commit order in `send()`:** Commit local `exchange/` + `zips/` and `lib.persist(updated)` **before** calling `_publish_packets()` for Hybrid runs; catch `KeyboardInterrupt` cleanly without rolling back local work.
-- Fix `partition_nested_hybrid()` so CLI `--batch-size` partitions nested segments (`wXX`), not parent Agent batches (`bXX`).
-- Tighten `PROMPT`, `AGENT`, `DIRECT`, `_web_prompt()`, and `render_agents_md()` into ultra-lean zero-fluff directives preserving all `PERSONA` and `third_person_name` rules.
-
-### 3. `core/story_worker.py`
-- **Per-speaker staleness refresh (`_SPEAKER_STALE_STEPS = 12`):** Replace `seen["speakers"] = []` wipe-on-every-episode with per-speaker step tracking + tiny `spk_pin` reminder for `third_person_name` speakers on episode changes (**~60–80% speaker token savings**).
-- **Smart tail-absorption in `_window()`:** Allow up to `_WINDOW_TAIL_MAX_LINES = 150` / `_WINDOW_TAIL_MAX_CHARS = 7500` when the remaining episode fits in 1 turn (eliminates tiny stub turns).
-- Tighten `BATCH_RULE` (keeping exact `PERSONA` + `third_person_name` contract) and resolve English speaker names in `prev` context.
-
-### 4. `core/story_workflow.py`
-- Skip redundant full replay inside `prepare()` when `dispatch()` just created the run in the same call; parallelize `replay()` across up to 8 threads via `parallel_map` on `collect`/`apply`/`resume`/`publish-web`.
-- Auto-verify `no_translatable_lines` / `no_text_asset` holds against official manifest MD5 silently in `dispatch()` before prompting (prompt ONLY if any file fails MD5 / is corrupt / suspect!).
-- Truncate `remove()` episode list preview to 8 IDs + `... (+N more)`.
-
-### 5. `core/story_reset.py`
-- Include `web_cache` in `scope in ("work", "all")`; preserve `cdn_non_translatable.json` in `scope == "work"` (only wipe in `scope == "all"`); clean up stale `dashboards/latest_dashboard.html` when active runs are removed.
-
-### 6. `core/story_launcher.py`
-- Compact Main Menu showing `Web board [saved] <slug> [OK · Git push]`, honest `Master DB` status (no false `--no-db`), repo-overlap warning, deduplicated `Hld/I`, Active Run GitHub badges, and visible `D` + `W` shortcuts.
-- Remove the obsolete `Web/ZIP segment token budget or #N episodes >` interactive prompt completely.
-- Replace scattered prompts with the **Unified Pre-Flight Summary Card** (GitHub default **ON**, live `W`/`B`/`G` toggles, 1-sec `git ls-remote` preflight before extraction).
-- Loop `_settings()` until `0 Back` with immediate `git ls-remote` check when saving `web_repo`.
-- Fix Option 2 (always show Watch Live / Watch + Auto-Apply even with 1 active run) and Option 9 (don't auto-pop browser tab on entry; always show `Publish / Retry GitHub Push` when unpublished).
-- Eliminate redundant rescans after read-only menu actions; add interactive `Press Enter to return to Main Menu...` after action summaries; make `_live_views()` thread-safe and preserve sibling active runs in `latest_dashboard.html`.
-
-### 7. `core/story_dashboard.py` & `ui/dialogs/options_tabs/paths_tab.py`
-- Persist per-run Dashboard UI state (`batchFilter`, `batchPage`, `batchSearch`, `selectedStatus`, `epPage`, `epSearch`, `allExpanded`, `expandedBatches`) across live health refreshes.
-- Distinguish unpublished vs unset GitHub button labels + show GitHub status pill in header.
-- Clarify Desktop Options `Paths` tab labels (`GitHub Board Repo (owner/repo)` = primary auto Git push; `Local Web Checkout` = optional/advanced).
+1. **[NEW] `core/story_qc.py`** — Pure-Python (zero Tkinter, Rule 22 compliant) 2-gate validation engine:
+   - `check_translation_qc(packet, restored, addresses, *, family)` (Check 2a: pre-compile linebreak/hack/duplicate/anti-stripping QC)
+   - `check_compiled_bundle_health(scratch, family, sid, binding, addresses, restored, *, wrap_enabled, auto_insert_box, expected_layout, expected_binary, expected_timings)` (Check 1 + Check 2b: post-compile UnityFS reopen health across ADV/LipSync/Movie + compiled linebreak compliance)
+   - `QCFinding` / `QCReport` dataclasses with JSON serialization for `story.bat verify-run --run <run> [--json]`.
+2. **[MODIFY] `core/story_apply.py`** — Call `story_qc.check_compiled_bundle_health(...)` inside `rebuild()` for **ADV, LipSync, AND Movie** (capturing pristine Movie float32 timings + expected texts before saving) so NO corrupted or linebreak-stripped `.unity3d` can ever be installed.
+3. **[MODIFY] `core/story_web.py`** — Managed Bare Git Board (`git commit-tree` + `git push --progress`, 3× rebase retry, empty-repo support, `preflight_git_board`, `detect_git_remote_slug`, `_collect_managed_git`), 1 shared `WORKER_RULES.md` at run root, resumable `publish_web()`, plus Mimi-parity inline-tree REST API fallback & subtree Collect.
+4. **[MODIFY] `core/story_dispatch.py`** — Local-first commit before remote push (`Ctrl+C` safe), `assert_whole_episode_partition()` invariant, Hybrid CLI `--batch-size` segment fix, ultra-lean prompts.
+5. **[MODIFY] `core/story_worker.py`** — Per-speaker staleness refresh (`_SPEAKER_STALE_STEPS = 12`) + `spk_pin`, smart tail-absorption windowing (`150` lines / `7500` chars), `<br>`/`/n` break-hack guard (standalone, zero `core.*` imports), English `prev` speaker names, lean `BATCH_RULE`.
+6. **[MODIFY] `core/story_workflow.py`** — Wire `story_qc.check_translation_qc()` into `review()` (so QC rejections cleanly quarantine into `isolation.json` instead of installing!), add `verify_run(run, *, as_json=False)` + CLI `verify-run` action, parallelize `prepare()` replay & skip redundant post-dispatch replay, silent MD5 auto-verification of official empty CDN holds, truncated `remove()` output.
+7. **[MODIFY] `core/story_reset.py`** — Include `web_cache` in `work`/`all`, preserve `cdn_non_translatable.json` in `scope="work"`, refresh/clear stale `latest_dashboard.html`.
+8. **[MODIFY] `core/story_launcher.py`** — Compact Main Menu (`Web board`, honest `Master DB`, deduplicated `Hld/I`, repo-overlap warning, `D` & `W`), delete obsolete budget/`#N` wizard prompt, unified Pre-Flight Summary Card (GitHub default **ON**, 1-sec `git ls-remote` preflight), Settings loop with instant connectivity test, consistent Option 2 & non-spammy Option 9, read-only rescan avoidance, Enter pause after summaries, thread-safe `_live_views()`, multi-run `handoff()`.
+9. **[MODIFY] `core/story_dashboard.py` & `ui/dialogs/options_tabs/paths_tab.py`** — Per-run Dashboard UI state persistence across live refreshes, honest unpublished vs unset GitHub labels + header pill, clarified Desktop Options labels.
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests (`py -3.12 -B -W error::SyntaxWarning`)
-- Update & add comprehensive tests in `tests/test_story_cli_resilience_and_ui.py` covering:
-  1. End-to-end **Managed Bare Git Board** publish + collect against a real local bare Git remote (including concurrent `main` advance 3× retry and empty repo root commit, 0 API calls!).
-  2. Hybrid `Ctrl+C` (`KeyboardInterrupt`) during publish preserves 100% of local `exchange/` + `zips/` and allows `publish_web(run)` retry.
-  3. REST API fallback: 0 `POST /git/blobs` calls for 650 UTF-8 files (3 `POST /git/trees` calls), 409/422 retry, and non-truncated subtree Collect.
-  4. Agent token efficiency: per-speaker staleness refresh (no 600B re-dump on consecutive episodes, full refresh after 12 steps, tiny `spk_pin` for `third_person_name`), smart tail-absorption (140-line episode finishes in 1 window instead of 2), and 1 shared `WORKER_RULES.md` on GitHub.
-  5. UX fixes: honest `Web board` + `Master DB` display, repo-overlap warning, deduplicated `Hld/I`, silent auto-verification of official empty CDN holds, truncated `remove()` output, and Dashboard JS state persistence.
-- Run full Story test suites + compile check + Rule 22 check + symbol index `--check`:
+- Expand `tests/test_story_cli_resilience_and_ui.py` with targeted tests for ALL 30 items, explicitly including:
+  - **Whole-episode integrity:** Verify `partition_episodes_by_tokens` & `partition_nested_hybrid` never split an episode even when single episode exceeds budget (`oversized=True`).
+  - **Check 1 (Compiled Health):** Verify ADV, LipSync, AND Movie post-compile reopen checks catch corrupted scratch bundles, timing drift (Movie), row mismatch (LipSync), empty PA-04 continuation boxes, and leftover JP.
+  - **Check 2 (QC — Zero False Positives):**
+    - **Must REJECT:** `<br>` / `\\n` / `/n` hacks, intra-box duplicate slots, stripped compiled linebreaks (`orig_breaks >= 1` → `compiled_breaks == 0`), unwrapped 120-char ADV box when `wrap=ON`, single-slot gutting (35 JP chars → `"Okay."`), multi-sentence gutting, whole-episode gutting (`< 0.55×`).
+    - **Must PASS (ZERO false positives):** Short natural EN translations (`"おはようございます！"` → `"Morning!"`, `"分かりました"` → `"Got it."`, `"えっ…！"` → `"Huh?!"`), legit emoticons (`(>_<)`), legit `[[G_...]]` masks, intentional `wrap=OFF` long single-line inputs, and borderline lines (logged as non-blocking flags only!).
+  - **Scriptable CLI:** Verify `story.bat verify-run --run <run> --json` returns exit `0` on clean run, `2` on QC-rejected run, and structured JSON without modifying `RedirectedResources/`.
+  - **Git-First + Local-First + UX + Token Efficiency:** Real local bare-remote push & collect, 3× rebase retry, `Ctrl+C` preserving local Agent+ZIP, API inline-tree fallback (0 `/git/blobs`), speaker staleness refresh, tail-absorption windowing, honest Main Menu & Dashboard state persistence.
+- Exact verification commands:
   ```powershell
   py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_story_cli_resilience_and_ui tests.test_story_workflow_headless_contract tests.test_story_family
-  py -3.12 -B -W error::SyntaxWarning -m py_compile core/story_web.py core/story_dispatch.py core/story_workflow.py core/story_worker.py core/story_launcher.py core/story_dashboard.py core/story_reset.py ui/dialogs/options_tabs/paths_tab.py
+  py -3.12 -B -W error::SyntaxWarning -m py_compile core/story_qc.py core/story_web.py core/story_dispatch.py core/story_workflow.py core/story_worker.py core/story_apply.py core/story_launcher.py core/story_dashboard.py core/story_reset.py ui/dialogs/options_tabs/paths_tab.py
   ```
+- Rule 22 guard (`story_qc.py`, `story_web.py`, `story_dashboard.py`, `story_parallel.py`, `story_worker.py` zero `tkinter`; `story_worker.py` zero `core.*`) + symbol index check.
 
 ### Manual Verification
-1. Open `story.bat` → verify compact Main Menu fits on screen, shows `Web board [saved] ... [OK · Git push]`, honest `Master DB`, and `D`/`W` shortcuts.
-2. Open `5. Settings` → adjust settings in one loop without being kicked out to Main Menu; verify instant `git ls-remote` check on `web_repo`.
-3. Run `1. Start` → `All untranslated` → `Hybrid` → confirm on the **1 Pre-Flight Summary Card** (no budget/#N prompt!) → watch silent empty-hold verification + local Agent/ZIP save + **~5–15s Git push** with live progress.
-4. Test `Ctrl+C` during push → verify local jobs stay 100% intact and Option 9 → `Publish / Retry GitHub Push` succeeds cleanly.
-5. Open Dashboard (`D`) → filter/page/expand cards → click `Check Batch Health` → verify nothing resets.
+1. Launch `story.bat` → check compact Main Menu, `Web board [OK · Git push]`, honest `Master DB`, Settings loop.
+2. Start a Hybrid run → confirm 1 Pre-Flight Card (no budget/#N prompt, GitHub ON) → confirm silent empty-CDN verification, local save first, and ~5–15s Git push.
+3. Run `story.bat verify-run --run <run> --json` on a translated run → confirm Check 1 (Health) + Check 2 (QC) report cleanly and reject synthetic stripped/no-linebreak replies into `isolation.json` without touching `Auto/Misora/`.
