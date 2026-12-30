@@ -9,6 +9,25 @@ Players should be able to install Priconne JP in English and keep it updated wit
 - **Updates and discovery.** Preserve signing continuity within each path. Make the correct update path clear for existing installs. Keep the Eris Android app as the primary download.
 - **Source checks.** Verify what Qoopy serves for 5372, how to identify the genuine JP release, and how access differs between Android and GitHub-hosted runners. Record any unverified environments separately.
 
+## First installation
+
+**Decision · Start with Track A.** When no game is installed, **Install All** starts local patching by default. Offer a verified Track B build if local patching is unavailable or fails. Explain that accepting it means future game updates will use pre-patched builds. Once Android has installed either build, follow its signer on every retry.
+
+**Proposed guided flow.** Show one overall step counter and a second progress bar for bytes or files. Use indeterminate progress when totals are unknown. Pause for required Android approvals and resume the same task when the player returns.
+
+| Step | What the player sees | Recovery |
+| --- | --- | --- |
+| 1 | Checking the device and installed game | Check available space, ARM64 support and [Senbei availability](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/build.gradle.kts#L55-L57). Offer Track B if the local unpacker is missing. |
+| 2 | Downloading Priconne JP | On a source outage or challenge, offer **Choose original XAPK** and validate the file. Reject unsafe or incomplete input. |
+| 3 | Patching the game | On a local patch failure, offer **Use pre-patched game** if a verified compatible release exists. Never treat cancellation, low space or an integrity failure as a request to switch. |
+| 4 | Waiting for Android installation | Submit one verified set of APKs. On denial, offer retry. On timeout or restart, check the session and installed game before acting again. |
+| 5 | Installing English translations | Guide the storage grant for the detected mode. If interrupted, resume the pack step. |
+| 6 | Checking English setup | Show **Play** on success or identify the missing component and offer repair. |
+
+**Proposed app design.** Keep the setup step, selected track, verified input identity and Android session ID across process restarts. Use one active setup at a time. [PatchingService](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/service/PatchingService.kt#L61-L135) currently reports a generic failure and clears its workspace. Return the failing step and reason explicitly so the UI can offer the correct recovery without parsing logs.
+
+Reuse the existing patch pipeline and personal key on Track A. Preserve the installed storage mode on updates. The CLI currently defaults to Android/media, which [requires broad storage access on Android 11 and later](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/src/main/kotlin/dev/imaterial/cornelia/eris/storage/StorageAccessManager.kt#L39-L59). Guide the existing folder grant for internal provider installs. Never mark setup complete when a grant was denied.
+
 ## When Qoopy is unavailable
 
 **Decision · Try automatically, then guide the player.** Track A offers a local XAPK picker if the automatic download fails. Explain the failure and resume the same setup after validating the selected file. Track B waits for a later run and keeps the last verified release. A skipped build must not announce a new release or claim the retained build is current.
@@ -46,6 +65,16 @@ The current [signature check](https://github.com/ImaterialC/Eris/blob/0dc1144dca
 
 **Proposed release identity.** Compare the JP version code and a monotonic Eris build revision for that version. A new runtime or bridge can require an update even if the game version is unchanged. Reject downgrades and conflicting hashes for the same revision. Test two successive releases on each track, a same-version rebuild, an unavailable Track B release, and a missing personal key. Check that local game data survives compatible updates and that wrong-key attempts stop before installation.
 
+## Proposed Track B build and signing workflow
+
+**Inputs.** Run a dedicated scheduled or manually dispatched workflow from trusted source. Resolve the latest compatible approved Eris revision once. Bind its patcher CLI, [embedded bridge DEX](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/game-bridge/build.gradle.kts#L111-L125), host Senbei CLI and ARM64 runtime by digest. Rebuild for a new JP release or a changed compatible patch component. Skip identical input sets. Translation-only changes continue through the pack feed.
+
+**Acquisition.** Share the 5372 metadata parser and stock input checks with Android. Stage verified base and split files directly as repeated CLI inputs. Do not rely on a ready-made source XAPK. Keep untrusted downloads and metadata away from publication credentials. Stop before signing on a challenge, incomplete download, unexpected signer or incompatible game build.
+
+**Signing.** The [CLI](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/patcher-cli/src/main/kotlin/dev/imaterial/cornelia/eris/cli/Main.kt#L144-L175) generates a disposable key if no keystore is supplied. Require an explicit dedicated game keystore and expected certificate in the protected signing job. Never use the Eris app key. Keep an encrypted offline backup and verify restore against the same fingerprint before the first release. A missing or changed key stops publication. Keep key material out of logs, caches and artifacts.
+
+**Verification.** Reuse the [stock 327 smoke checks](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/.github/workflows/patcher-ci.yml#L339-L365) for the new output. Run CLI verification, 16 KiB alignment and Android signature checks on the appropriate files. Compare every split with the pinned game certificate, expected package, version and split inventory. Verify the injected DEX and runtime against the selected build. Only a verified result may reach the publication job. Use Eris as the supported XAPK installer and validate installation and upgrade on Android.
+
 ## Track B distribution
 
 **Decision · Publish the game in [ImaterialC/Eris-Release](https://github.com/ImaterialC/Eris-Release/releases).** Keep the Eris Android app as the single primary download. Label the XAPK as an optional pre-patched game that requires Eris for English setup.
@@ -70,10 +99,6 @@ Include JP package and version, build revision, XAPK size and SHA-256, signer fi
 **Rights and availability.** [Cygames’ terms, article 12](https://priconne-redive.jp/terms/) restrict modification, translation, transmission and external tools, and provide for account restrictions. Both tracks raise terms concerns. Track B also redistributes the game. No redistribution permission has been established. Review rights before public distribution. A separate tag cannot shield the shared repository from [GitHub policy enforcement](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies) or a [DMCA takedown](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy). Loss of the repository could interrupt app, pack and game downloads together.
 
 **Proposed announcements.** Show availability in Eris to Track B users. Keep the [existing Discord announcer](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/scripts/ci/announce_release.py#L15-L57) for app and pack releases only. Allow independent withdrawal of Track B downloads. Removed builds must not be restored by the next scheduled run.
-
-## Open questions
-
-1. For a fresh install, should Eris start with on-device patching or prefer a verified pre-patched build when available? The first choice fixes the signing key for future in-place updates. The [optional Senbei component](https://github.com/ImaterialC/Eris/blob/0dc1144dcabcaf716f055936956f0806824e4c17/patcher/app/build.gradle.kts#L55-L57) affects which builds can patch stock inputs locally.
 
 ## Starting point
 
