@@ -4,7 +4,7 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 ## Ruang lingkup
 
-- Terbitkan satu EXE Windows mandiri seperti Misora untuk setiap kenaikan versi mulai dari `1.1.0`.
+- Terbitkan satu EXE Windows mandiri yang mendukung GUI dan CLI untuk setiap kenaikan versi mulai dari `1.1.0`.
 - Simpan seluruh data Kyouka secara portabel di folder `KyoukaData` di samping EXE.
 - Umumkan rilis melalui Discord dengan secret `KYOUKA_DISCORD_WEBHOOK` yang sudah disiapkan pemilik.
 - Gunakan bahasa Inggris sebagai bahasa utama pengumuman Discord, dengan sedikit ungkapan Jepang.
@@ -30,7 +30,9 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 **Kompatibilitas.** [Peluncur Kyouka](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/priconne_asset_extractor.py#L217-L264) mendukung antarmuka grafis dan perintah terminal. [Sinkronisasi Story di Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/core/story_kyouka.py#L102-L138) memerlukan `kyouka_asset_explorer.py` dan Python. Pertahankan jalur tersebut. Menambahkan CLI ke EXE saja tidak mengubah cara Misora memanggil Kyouka.
 
-**Pilihan cakupan EXE.** Jika EXE juga mendukung terminal, pengguna bisa mengeklik dua kali untuk membuka GUI atau menjalankan `--app-version` dan perintah ekspor tanpa Python. Verifikasi input interaktif, keluaran JSON, pesan kesalahan dan kode keluar, termasuk [hasil parsial](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/tests/test_cli_bundle_json.py#L326-L340). Jika EXE khusus GUI, pengguna terminal tetap menjalankan skrip Python.
+**GUI dan CLI dalam satu EXE.** Klik dua kali atau gunakan `--gui` untuk membuka aplikasi tanpa menyisakan jendela terminal. Jalankan EXE yang sama dengan `--cli` untuk membuka menu interaktif atau berikan perintah ekspor langsung. [Opsi `--app-version`](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/cli.py#L733-L739) menampilkan versi Kyouka. [`--version`](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/cli.py#L802) tetap menerima nomor versi data game.
+
+**Uji terminal Windows.** Sebelum menetapkan opsi pengemasan seperti `--windowed` milik Misora, uji EXE di PowerShell dan cmd. Pastikan terminal menunggu hingga proses selesai, input interaktif berfungsi, JSON yang dialihkan ke berkas tetap valid, dan diagnostik masuk ke `stderr`. Periksa kode keluar saat berhasil, gagal, dan [ketika ekspor hanya berhasil sebagian](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/tests/test_cli_bundle_json.py#L326-L340).
 
 **Usulan pengujian.** Di Windows tanpa Python, simpan pengaturan, unduh sampel, tutup aplikasi, ganti EXE, lalu pindahkan seluruh folder ke drive lain. Jalankan dari folder kerja berbeda dengan drive lama tidak tersedia. Periksa pengaturan, basis data, unduhan, ikon dan katalog alias. Uji juga folder tanpa izin tulis serta pembatalan [konversi paralel](https://github.com/ImaterialC/Kyouka-Asset-Explorer/blob/5cd8704284ea2622a6c6551bc8bc770d128357d1/src/dataminer_workers.py#L307) tanpa membuka jendela aplikasi tambahan.
 
@@ -48,9 +50,13 @@ Pengguna Kyouka Asset Explorer bisa mengunduh EXE Windows setiap kali ada pembar
 
 Pilih satu fakta rilis sebagai alasan Kyouka bicara. Variasikan cara membuka pesan, ritme, dan sudut pandangnya. Periksa beberapa rilis sejenis secara berurutan agar variasinya terasa. [Kajian dialog dan contoh situasi](#kajian-dialog-kyouka).
 
+**Usulan sumber pesan.** [Misora](https://github.com/ImaterialC/Misora-Editor/blob/00957ffcddbda0549e84198aa6ae869193536f78/tools/release/release_notes.py#L17-L30) membaca catatan versi lalu memakai riwayat Git bila perlu. Untuk Kyouka, utamakan catatan singkat opsional tentang dampak bagi pengguna di PR. Bila kosong, gunakan judul dan kategori perubahan yang jelas. Jika informasi terbatas, sampaikan versi, jenis pembaruan yang bisa dipastikan dan tautan unduhan tanpa menebak manfaatnya.
+
+**Usulan variasi otomatis.** Siapkan beberapa cara bercerita untuk setiap situasi tanpa memerlukan layanan AI tambahan. Hindari pola yang baru dipakai, simpan teks terpilih per versi untuk percobaan ulang, dan sediakan pratinjau tanpa menghubungi Discord.
+
 ## Pertanyaan terbuka
 
-- Apakah satu EXE ini juga perlu menerima perintah CLI, atau cukup pertahankan CLI melalui Python?
+- Dari mana Kyouka mengambil fakta untuk menyusun pengumuman tiap versi?
 
 ## Kajian dialog Kyouka
 
