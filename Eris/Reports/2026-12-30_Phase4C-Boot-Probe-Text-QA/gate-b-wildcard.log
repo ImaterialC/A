@@ -1,0 +1,27 @@
+[2026-12-30 10:13:02] [INFO] [330] instance System.Boolean Font.HasCharacter(System.Char) 0x40002c7d77d8 offset0 resolved only
+[2026-12-30 10:13:02] [INFO] [330] instance System.Boolean Font.HasCharacter(System.Int32) 0x40002c7d77e0 offset0 resolved only
+[2026-12-30 10:13:02] [INFO] [Hook] Installed 'createDetailStringList' @ 0x4000274e19d4.
+[2026-12-30 10:13:02] [INFO] [Hook] Installed 'createShadowSkillDescription' @ 0x4000274e2f24.
+[2026-12-30 10:13:02] [INFO] [Hook] Installed 'noColorStringToLineStringList' @ 0x4000274e351c.
+[2026-12-30 10:13:02] [INFO] [Hook] Installed 'Initialize' @ 0x4000275b712c.
+[2026-12-30 10:13:02] [INFO] [Hook] Installed 'SetText' @ 0x4000275b79f0.
+[2026-12-30 10:13:02] [DEBUG] [Monster] JP 330 probe enabled (mode=wildcard, maxUnits=16, maxOpens=32). Glyphs 1=yes 0=no -1=unknown.
+[2026-12-30 10:13:02] [INFO] [Hook] Installed 'CustomUILabel.SetText(string,object[])' @ 0x40002a50b284.
+[2026-12-30 10:13:41] [DEBUG] [Monster] unit=260301 open=1 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:13:55] [DEBUG] [Monster] unit=302200 open=1 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:13:58] [DEBUG] [Monster] db table=skill_data id=1020001 col=46 return=translated len=109 lf=0 hash=3abfe99a
+[2026-12-30 10:13:58] [DEBUG] [Monster] db table=skill_data id=1020002 col=46 return=translated len=55 lf=0 hash=34b1a40e
+[2026-12-30 10:13:58] [DEBUG] [Monster] db table=skill_data id=1020003 col=46 return=translated len=264 lf=0 hash=6a2d497a
+[2026-12-30 10:13:58] [DEBUG] [Monster] unit=602001 open=1 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:14:00] [DEBUG] [Monster] db table=skill_data id=1007001 col=46 return=translated len=93 lf=0 hash=6312a305
+[2026-12-30 10:14:00] [DEBUG] [Monster] db table=skill_data id=1007002 col=46 return=translated len=122 lf=0 hash=900c541b
+[2026-12-30 10:14:00] [DEBUG] [Monster] db table=skill_data id=1007003 col=46 return=translated len=35 lf=0 hash=640c24c3
+[2026-12-30 10:14:00] [DEBUG] [Monster] unit=600701 open=1 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:14:02] [DEBUG] [Monster] db table=skill_data id=1025001 col=46 return=translated len=118 lf=0 hash=4b027d23
+[2026-12-30 10:14:02] [DEBUG] [Monster] db table=skill_data id=1025002 col=46 return=translated len=55 lf=0 hash=ac2dbb20
+[2026-12-30 10:14:02] [DEBUG] [Monster] db table=skill_data id=1025003 col=46 return=translated len=114 lf=0 hash=338e4779
+[2026-12-30 10:14:02] [DEBUG] [Monster] unit=602501 open=1 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:14:03] [DEBUG] [Monster] unit=302200 open=2 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:14:06] [DEBUG] [Monster] unit=602001 open=2 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:14:13] [DEBUG] [Monster] unit=206300 open=1 listMatch=1 rows=-1 skipped=1 truncated=0
+[2026-12-30 10:14:19] [DEBUG] [Monster] unit=602501 open=2 listMatch=1 rows=-1 skipped=1 truncated=0

@@ -1,0 +1,4 @@
+[2026-12-30 10:15:28] [INFO] === Project Eris Runtime Started (v0.1.0) ===
+[2026-12-30 10:15:31] [INFO] [Hook] Installed 'ConstText.Name' @ 0x400028397f88.
+[2026-12-30 10:15:31] [INFO] [Hook] Installed 'ConstText.Format' @ 0x400028398130.
+Probe hook and [Monster] log matches: 0
