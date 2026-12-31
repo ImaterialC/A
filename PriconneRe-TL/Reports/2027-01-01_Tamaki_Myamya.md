@@ -10,3 +10,9 @@ Two Tamaki (Summer) Guildhouse comments use similar wording in [unit 107901](htt
 | にゃにゃ～ | Myamyahh! | 58 | 1511 |
 
 Git blame dates both legacy lines to [2023-08-09](https://github.com/ImaterialC/PriconneRe-TL/commit/30b7bfe5d3). The matching wording comes from existing translations. A screenshot or full line is needed to identify the reported on-screen occurrence and distinguish dialogue from a speaker label. No source edits or runtime tests.
+
+## Implementation handoff
+
+- **Changes** — Updated the two dialogue openings in both files above. `Myamya?` became `Nya?` and `Myamyahh!` became `Nyanya~!`. Only the English openings changed. The four edits are uncommitted on `fix/tamaki-summer-nya` in `D:/PriconneRe-TL-tamaki-nya`.
+- **Test Focus** — Check both Guildhouse comments for Tamaki (Summer), including the legacy line breaks and the single-line unit text. Confirm the Japanese keys are unchanged.
+- **Remaining Chores** — XUnity validation, in-game verification, source commit and push are pending.
