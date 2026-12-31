@@ -40,7 +40,7 @@ This is read-only verification evidence. No production file in `D:\Misora-Editor
 - Tier 2: 617 passed, 6 skipped, 0 failed, 0 errors (623 total).
 - Architecture guard: 4 passed, 0 skipped, 0 failed, 0 errors.
 - Release: 3 passed, 0 skipped, 0 failed, 0 errors.
-- Full test tally: 797 passed, 6 skipped, 0 failed, 0 errors. Tier totals overlap: Tier 2 includes Tier 1 suites.
+- Totals are non-additive because Tier 2 includes Tier 1 suites. Raw command counts: Tier 1 173 passed; Tier 2 617 passed + 6 skipped; architecture 4 passed; release 3 passed. All commands had 0 failed and 0 errors.
 - Live Tk cases: 0 executed from requested matrix; all unverified.
 - UnityPy: one local sample loaded and round-tripped in memory; 0 integrity-check runs, 0 autowrap-revert runs, 0 original-file writes.
 - Misora repo changes made by this audit: 0. User-provided `AGENTS.md` status change preserved.
