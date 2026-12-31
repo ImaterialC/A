@@ -1,101 +1,64 @@
-# Misora `v1.6.8` — Post-Mimi-Rev-3 Repair, Stage-0 `lib.busy` Bugfix, Regression Coverage & Ledger Sync Implementation Plan
+# Misora `v1.6.8` — Post-Mimi-Rev-3 Repair, Stage-0 Recovery & Auto-Fix Hardening (Lead Initial Implementation Plan — Rev 2)
 
 - **Date:** 2026-12-31
+- **Status:** **LEAD INITIAL PLAN (FOR SMART AGENT `/plan` AUDIT & SHARPENING — NOT YET FINALIZED FOR CODING)**
 - **Target Repository:** `ImaterialC/Misora-Editor`
 - **Verified Baseline:** `main @ a7cd7923d17cc1b3aa968e98417b483e6961867f` (code HEAD `1a027f45b3404f0bb03702505c10b99b9610e28f`, `__version__ = "1.6.7"`)
-- **Prior Plan / Core Report:**
-  - [2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Plan.md](2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Plan.md) (`ab1f8b2e`)
-  - [2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Core_Report.md](../Reports/2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Core_Report.md) (`a5e64e71`)
-- **Target Version (`DEC-31`):** `1.6.7` -> `1.6.8`
+- **Prior Artifacts:**
+  - Mimi Rev 3 Plan: [2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Plan.md](2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Plan.md) (`ab1f8b2e`)
+  - Mimi Rev 3 Core Report: [2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Core_Report.md](../Reports/2026-12-31_Misora_Mimi_Lessons_AutoFix_And_Stage0_Recovery_Core_Report.md) (`a5e64e71`)
+- **Target Output for Smart Agent `/plan`:** `Misora/Plans/2026-12-31_V168_Post_MimiRev3_Repair_And_Hardening_Final_Plan.md`
+- **Target Version (`DEC-31`):** `1.6.7` → `1.6.8`
 
 ---
 
-## 1. Executive Summary & Live Audit Findings (`main @ a7cd7923`)
+## 1. Deep Source Audit Findings (`main @ a7cd7923`)
 
-An exact-head audit of `ImaterialC/Misora-Editor @ a7cd7923` (covering `b0ba0e74` and `1a027f45`) identified **two concrete production defects** in the newly landed Stage-0 / worker auto-fix pipeline plus **two open delivery/governance gaps** that prevent `v1.6.7+` from being verified clean:
+Direct inspection of `b0ba0e74`, `1a027f45`, `a660f331`, and live symbol matches on `main@a7cd7923` uncovered **four concrete production/contract defects** plus **one major verification & governance gap**:
 
-| ID | Severity | Location | Verified Defect / Gap |
+| ID | Severity | Verified File & Symbol | Concrete Problem Observed in Live Source |
 |---|---|---|---|
-| **FIX-01** | **P1 (Real Bug)** | `core/story_dispatch.py:690-697` (`recover_isolations_stage0`) & `core/story_dispatch.py:1464` (`collect`) / `core/story_workflow.py:1145` (`apply`) | `recover_isolations_stage0()` unconditionally skips any episode where `sid in lib.busy`. Because `lib.scan()` marks active-run episodes (including `"Isolated"`, `"held"`, `"received"`, `"queued"`) in `lib.busy`, and neither `_apply_prepared()` nor `collect()`/`apply()` refreshes `lib.busy` before invoking `recover_isolations_stage0()`, **Stage-0 zero-token recovery silently skips isolated/held episodes** during both immediate `collect()`/`apply()` auto-convergence AND Option 6 (`retry_isolated()`) whenever the originating run is still active (e.g., Hybrid/Web multi-batch runs where another batch is still in flight). |
-| **FIX-02** | **P2 (Real Bug / Hygiene)** | `core/story_worker.py:448-464` (`_audit_line_detailed`) & `core/story_dispatch.py:1462-1469` (`collect`) | (a) In `_audit_line_detailed()`, `_validate_value(line, value)` runs on raw `value` *before* `auto_fix(value)` / `_auto_fix_brackets(...)`, and `bracket_restore` audit metadata logs raw `value` as `before` even when `auto_fix()` also transformed the string (e.g. `M・A・O` -> `M·A·O`, `…` -> `...`). (b) Verify `collect(..., dry_run=True)` cannot trigger live Stage-0 side effects, and ensure `recover_isolations_stage0()` cleans `lib.busy` / updates `lib.installed` consistently after installing a recovered episode. |
-| **FIX-03** | **P1 (Verification Gap)** | `tests/test_glossary_v4_core.py`, `tests/test_story_cli_resilience_and_ui.py`, `tests/test_story_workflow_headless_contract.py` | Commit `1a027f45` landed 533 lines of production logic across 7 core modules with only 1 existing test assertion adjusted (`+5/-2`) and **zero** new regression tests covering Mimi Rev 3 (`_auto_fix_avoid_restored`, `STRUCTURAL_PROTECTED_RE` `%3D`, `ADAPTER_V1`/`ADAPTER` replay parity, `M・A・O` middot, `Assignment.fix_name()`, Stage-0 recovery under active `lib.busy`, ghost-hold quarantine, `is_path_within` warnings) or `b0ba0e74` (`_soft_checks`, single-kanji guard). |
-| **FIX-04** | **P2 (Governance / Version Drift)** | `__init__.py`, `PROJECT_STATE.md`, `CHANGELOG.md`, `docs/project/MILESTONES.md`, `docs/architecture/MISORA_SYMBOL_INDEX.md` | Per `DEC-31`, `__init__.__version__` remained at `"1.6.7"` across two subsequent feature commits (`b0ba0e74`, `1a027f45`), and `PROJECT_STATE.md` still reports an outdated `"uncommitted on v1.6.4"` Tiered Test Pruning snapshot. |
+| **D1** | **P1 (Real Bug)** | `core/story_dispatch.py:690–697` (`recover_isolations_stage0`), `:1464` (`collect`), `core/story_workflow.py:1145` (`apply`), `:459–469` (`scan`) | `recover_isolations_stage0()` checks `or sid in lib.busy` and skips the episode. Because `lib.scan()` puts every active-run episode (`"queued"`, `"received"`, `"Isolated"`, `"held"`, `"invalid result"`) into `lib.busy`, and `_apply_prepared()` never clears `lib.busy`, **Stage-0 recovery silently skips 100% of active-run isolations** during both immediate `collect()`/`apply()` auto-convergence AND Option 6 (`retry_isolated()`) whenever the originating run is still active (e.g., multi-batch Hybrid/Web runs). Furthermore, after a successful Stage-0 install, `lib.busy` is never cleared for `sid`. |
+| **D2** | **P1 (Real Bug / UX Trap)** | `core/story_launcher.py` (`_collect_all` & Option 6 retry menu) & `core/story_dispatch.py` (`retry_isolated`, `_collect_dry_run`) | **(a)** `_collect_all()` returns early on `if not active_pairs: print("No active runs."); return 0`, completely skipping Stage-0 auto-convergence whenever no run is `active=True` even if open `lib.isolations` exist on disk.<br>**(b)** Launcher Option 6 prompts for mode/batch options and runs `_preflight_github_if_needed()` *before* Stage-0 checks whether 0-token recovery clears all open cases; also verify `retry_isolated()` returns cleanly (0 LLM dispatch, no false `"retry failed"` exception) when Stage-0 resolves 100% of selected cases.<br>**(c)** Confirmed `collect(dry_run=True)` already exits early via `_collect_dry_run()` (zero writes), so no mutation leak exists there — evaluate whether `_collect_dry_run()` should also report Stage-0-recoverable counts read-only. |
+| **D3** | **P1/P2 (Contract Mismatch)** | `core/glossary_v4/masking.py:68` (`STRUCTURAL_PROTECTED_RE`), `core/glossary_v4/worker.py:290` (`Assignment.finish`), `core/story_worker.py:20` (`TOKEN`), `core/story_worker.py:protect_equals()` | Commit `1a027f45` removed standalone `\|%3D` from `STRUCTURAL_PROTECTED_RE` and `story_worker.TOKEN` to stop false rejections when JP `＝` becomes ASCII `=`/`%3D` in prose. **However**, `Assignment.finish()` (`core/glossary_v4/worker.py:290`) still unconditionally holds any `=` in `report.restored_en` (`if any(c in report.restored_en for c in "=\r\n"): return {"hold": "invalid restored value"}`), while `protect_equals()` only escapes `=` inside `ATTR_TAG` (`<color=...>`, `[size=...]`, `[color=...]`, `[url=...]`). Need to verify end-to-end whether bare prose `=` is intentionally forbidden in Misora story bundles (vs XUAT `%3D`) or whether `Assignment.finish()` / `protect_equals()` / `story_worker` have a genuine half-implemented mismatch. |
+| **D4** | **P2 (Logic / Audit Hygiene)** | `core/story_worker.py:448–464` (`_audit_line_detailed`, `audit_partial`), `core/glossary_v4/masking.py:723–740` (`verify_and_restore`), `core/glossary_v4/worker.py:331–337` (`Assignment.fix_name`) | **(a)** `_audit_line_detailed()` calls `_validate_value(line, value)` on raw `value` *before* `auto_fix(value)` / `_auto_fix_brackets()`, calls `auto_fix(value)` twice, records raw `value` as `before` in `bracket_restore` (mixing `auto_fix` edits into the bracket diff), and omits `latin_middot` from `auto_fixes`. Also verify `audit_partial()` stores/validates consistent values.<br>**(b)** In `verify_and_restore()`, the rollback check for `_auto_fix_avoid_restored()` checks `len`, new `=`, `LEAK_RE`, `STRUCTURAL_PROTECTED_RE`, and `forbidden_rhs`, but does **not** check if an auto-fix inadvertently triggered a new `enforce == "error"` avoid hit on another active `audit_id`.<br>**(c)** In `Assignment.fix_name()`, verify multi-option `" / "` / empty `row["en"]` guard and confirm all callers pass standalone nameplate fields only. |
+| **D5** | **P1 (Verification & Governance Debt)** | `tests/test_glossary_v4_core.py`, `tests/test_story_cli_resilience_and_ui.py`, `tests/test_story_workflow_headless_contract.py`, `__init__.py`, `PROJECT_STATE.md`, `CHANGELOG.md`, `docs/project/MILESTONES.md`, `docs/architecture/MISORA_SYMBOL_INDEX.md` | Commit `1a027f45` (+533 LOC across 7 core files) and `b0ba0e74` (+97 LOC) landed with zero new unit tests and no full `--tier 1` / `--tier 2` or real `story.bat` verification report. Per `DEC-31`, `__version__` remained stuck at `"1.6.7"`, and `PROJECT_STATE.md` still carries an outdated `"uncommitted on v1.6.4"` Tiered Test Pruning note. |
 
 ---
 
-## 2. Concrete Implementation Plan (`v1.6.8`)
+## 2. Proposed Architecture & Decision Matrix (To Be Critiqued & Locked by Smart Agent in `/plan`)
 
-### Phase 1 — Core Production Fixes (Smart Agent, Bounded Scope)
-
-#### 1.1 Fix Stage-0 `lib.busy` Gating & Post-Install State Sync (`core/story_dispatch.py`, `core/story_workflow.py`)
-- **Problem:** In `core/story_dispatch.py:recover_isolations_stage0()`, the guard `or sid in lib.busy` blocks recovery whenever `sid` is registered in `lib.busy` — including when `sid` belongs to `orig_run` itself (`"Isolated"`, `"held"`, `"received"`, `"queued"` from the same run that produced the isolation or was just applied in `collect()`/`apply()`).
-- **Required behavior:**
-  1. Never allow Stage-0 to touch episodes with receipt alerts (`lib.busy.get(sid) in _RECEIPT_ALERTS`), already installed (`sid in lib.installed`), proven empty (`sid in lib.empty`), missing source (`sid not in lib.available`), or actively reserved by a **different** active run (e.g., an in-flight retry run whose `run_id != orig_run` and whose slot is not yet isolated/resolved).
-  2. **Do allow** Stage-0 to evaluate and recover `sid` when `sid` is only in `lib.busy` because of `orig_run` itself (or stale status left over from `_apply_prepared()` during the same `collect()`/`apply()` call).
-  3. After Stage-0 installs a recovered episode cleanly, drop `sid` from `lib.busy` (when not superseded by another active run) and refresh `lib.installed` / `lib.empty` so downstream banner/dashboard/status output in the same process reflects the recovery accurately.
-  4. Verify `collect(..., dry_run=True)` guarantees zero writes/installs (pass `dry_run=dry_run` or skip live Stage-0 mutation cleanly on dry-run).
-  5. Check `retry_isolated()` (`core/story_dispatch.py`) for the exact same `lib.busy` / active-run interaction when checking remaining cases after Stage-0 runs, ensuring zero ghost skips.
-
-#### 1.2 Align Host Audit Auto-Fix Ordering & Metadata (`core/story_worker.py`)
-- **Problem:** In `core/story_worker.py:_audit_line_detailed()`, `_validate_value(line, value)` runs before `auto_fix(value)` / `_auto_fix_brackets(...)`, and `bracket_restore` logs raw `value` as `before` instead of the post-`auto_fix` intermediate string.
-- **Required behavior:**
-  1. Inspect `_validate_value()` against `auto_fix()` / `_auto_fix_brackets()` so deterministic normalizations (`M・A・O` -> `M·A·O`, `…` -> `...`, trailing `。` -> `.`, safe 1-to-1 `[...]` -> `【...】`) never false-fail before host restoration while keeping all hard safety guards (`wire echo leak`, `<br>` / `/n` break hacks, invalid type/blank/length, malformed ruby) strictly enforced.
-  2. Record accurate `before`/`after` values in `auto_fixes` (and include `latin_middot` when `auto_fix()` converted a Latin-flanked `・` -> `·`).
-  3. Preserve `core/story_worker.py` as **100% pure stdlib with zero `core.*` imports** and keep `audit()` backward-compatible (`(restored, flags)`).
-
-#### 1.3 Version Bump (`DEC-31`)
-- Bump root `__init__.__version__` from `"1.6.7"` to `"1.6.8"`.
-- Keep Desktop GUI (`misora.py`, `ui/**`) untouched unless an unexpected contract break is found.
-
-#### 1.4 Smart Agent Stop-After-Coding Rule
-- Smart Agent stops after Phase 1 edits + single BOM-safe UTF-8-SIG in-memory `compile()` check + AST zero-`core.*` import check on `core/story_worker.py` + Rule 22 check.
-- Do NOT write bloated test suites, do NOT run full Tier 1/2 loops, do NOT regenerate `MISORA_SYMBOL_INDEX.md`, and do NOT commit/push (hand off to Chores Agent).
+| Decision | Lead Proposal | Open Questions for Smart Agent `/plan` |
+|---|---|---|
+| **M1 — Stage-0 Eligibility & `lib.busy` Ownership** | Replace blanket `sid in lib.busy` with an explicit active-run ownership check: block Stage-0 ONLY when `sid` has a receipt alert (`_RECEIPT_ALERTS`), is installed/empty/unavailable, or is actively claimed by a **different** active run (`other_run != orig_run` where `sid` is still in-flight/uninstalled). Allow recovery when `sid` is only busy under `orig_run` (or stale status from the just-completed `_apply_prepared()`). After Stage-0 installs `sid`, clear `lib.busy.pop(sid, None)` if no other active run claims it. | Inspect `lib.scan()`, `_apply_prepared()`, `retry_isolated()`, and `self.busy` callers in `story_workflow.py` / `story_dispatch.py` / `story_launcher.py`. Are there any subtle cases (e.g., retry run supersedes `orig_run`, or `orig_run` itself was canceled/deleted, or `source_sha` drift) where ownership needs tighter gating? |
+| **M2 — Option 2 (`_collect_all`) & Option 6 (`retry_isolated`) Zero-Token Flow** | **(a)** In `_collect_all()`, even when `active_pairs` is empty, run `recover_isolations_stage0(lib)` on any library with open `lib.isolations` (taking the workflow lock safely) so Option 2 truly auto-converges stranded isolations.<br>**(b)** In launcher Option 6, run a Stage-0 pre-pass (under lock) *before* asking for mode/batch options and running GitHub preflight; if all isolations resolve at 0 tokens, exit cleanly with a summary.<br>**(c)** Ensure `story_dispatch.retry_isolated()` returns cleanly when Stage-0 resolves all selected cases (`chosen == {}`). | Check exact locking discipline (`with lock(lib.state):`) in `story_launcher.py` vs `story_workflow.py` (avoid nested lock deadlock on Windows!) and check CLI `story.bat retry-isolated` exit codes when 0 episodes remain after Stage-0. |
+| **M3 — `%3D` vs Literal `=` End-to-End Contract** | Inspect every consumer of `protect_equals` / `expose_equals` / `Assignment.finish` / `story_apply` / `PROMPT` and lock ONE consistent rule: either (A) bare prose `=` is valid in story bundles (so escape/permit it cleanly end-to-end without breaking XUAT/CSIF), or (B) bare prose `=` remains forbidden while `%3D` outside markup is permitted without false `"protected spans changed"` / `"tags/variables"` holds. | Which option (A or B) matches actual `core/story_apply.py`, `core/glossary_v4/worker.py`, `core/story_worker.py`, and real PriConne story text (`＝` in titles/dialogue)? Cite exact lines and callers. |
+| **M4 — Worker Auto-Fix Ordering, Rollback & `fix_name()`** | **(a)** Normalize `_audit_line_detailed()` so `auto_fix()` runs once, `bracket_restore` logs exact `post_autofix -> post_bracket`, `latin_middot` is logged when applied, and `_validate_value()` never rejects a line that deterministic auto-fix safely repairs (while keeping hard safety guards like `wire echo`, `<br>`/`/n`, blank/length, ruby intact).<br>**(b)** Extend `_auto_fix_avoid_restored()` rollback check so any newly introduced `enforce == "error"` avoid violation triggers rollback to `pre_autofix`.<br>**(c)** Guard `Assignment.fix_name()` against empty or multi-option (`" / "`) `row["en"]`. | Check whether `audit_partial()` and `_preview()` share the same auto-fix path cleanly, and whether `_validate_value()` ordering has any subtle interaction with `WIRE_ECHO_LEAK` or `protect_equals()`. |
+| **M5 — Verification, Lean Regression Coverage & `v1.6.8` Delivery** | Split execution strictly: **Smart Agent** implements Phase 1 (core fixes + `__init__.__version__ = "1.6.8"`) and stops after compile + AST + Rule 22 check. **Chores Agent** executes Phase 2: real-program `story.bat` read-only smoke + disposable Stage-0 end-to-end smoke, lean regression tests in the 3 existing Tier 2 suites (`test_glossary_v4_core.py`, `test_story_cli_resilience_and_ui.py`, `test_story_workflow_headless_contract.py`), `--tier 1` & `--tier 2` full pass, doc sync (`PROJECT_STATE.md` <= 15 KiB, `CHANGELOG.md`, `MILESTONES.md`), and 2-commit delivery (source+tests+docs commit, then N-4 `MISORA_SYMBOL_INDEX.md` commit with `--check` PASS). | Confirm exact test helpers/fixtures already in those 3 suites so Chores Agent reuses them without brittle synthetic bloat. |
 
 ---
 
-### Phase 2 — Real-Program Verification, Focused Regression Tests, Docs & Delivery (Chores Agent)
+## 3. Hard Invariants to Preserve
 
-#### 2.1 Real-Program Smoke Check First (`story.bat` / CLI)
-Run direct real-program checks (using `py -3.12 -B -W error::SyntaxWarning`, `PYTHONDONTWRITEBYTECODE=1`):
-1. Launch / invoke `story.bat` status banner against live `misora_config.json` (read-only check; never mutate real game files):
-   - Confirm out-of-workspace `work_dir` warning displays cleanly when `work_dir` is outside `D:\Misora-Editor`.
-   - Confirm `Held`, `Receipt alerts`, and `Unapplied drift` summary lines render cleanly without exceptions or Windows `cp1252` encoding errors.
-2. Run a disposable temp-dir end-to-end Stage-0 recovery smoke test:
-   - Simulate an active run with an isolated/held episode whose candidate passes updated rules -> confirm both `collect()` auto-convergence AND `retry_isolated()` recover and install it at **0 LLM tokens** (proving `FIX-01` is resolved!).
+- `core/story_worker.py`: **100% pure stdlib, zero `core.*` imports**, backward-compatible `audit()` signature `(restored, flags)`.
+- Rule 22: importing `core.*` loads neither `tkinter` nor `UnityPy`.
+- `ADAPTER_V1` & `ADAPTER` replay parity (`Assignment.from_state()`) remains 100% byte-identical for in-flight runs.
+- `C:\[Gacha]\PriconneRe-TL` remains strictly read-only during all checks.
+- Desktop GUI (`misora.py`, `ui/**`) untouched unless Smart Agent proves an actual defect there.
+- No user datamine/research files touched or deleted.
 
-#### 2.2 Lean, High-Signal Headless Regression Tests (Existing Tiered Suites Only)
-Add concise, non-brittle regression tests inside the 3 existing suites (do NOT create new test files or bloat mocks):
-1. `tests/test_glossary_v4_core.py`:
-   - `_auto_fix_avoid_restored()` fixes unambiguous `error`/`warning` avoid hits, skips multi-option `" / "` entries, preserves `STRUCTURAL_PROTECTED_RE` markup, logs `auto_fixes`, and rolls back if post-fix validation fails.
-   - `STRUCTURAL_PROTECTED_RE` permits standalone `%3D`/`=` in prose while rejecting mutated `%3D` inside markup tags; `ADAPTER_V1` & `ADAPTER` replay parity (`Assignment.from_state`).
-   - `Assignment.fix_name()` skips `enforce == "advisory"` and permits canonical `avatar_name` alias/punctuation replacement (`Nephi=Nela` -> `Nephi Nela`).
-   - Single-kanji compound guard (`b0ba0e74`).
-2. `tests/test_story_cli_resilience_and_ui.py`:
-   - `story_worker.auto_fix()` Latin middot normalization (`M・A・O` -> `M·A·O`) without altering katakana middots or tags; `_auto_fix_brackets()` without altering NGUI/ruby/color/mask tags; `_auto_fix_avoid()` on worker `step`.
-   - `_soft_checks()` one-shot advisory persona/address retry (`b0ba0e74`).
-   - `is_path_within()` same-drive/cross-drive safety and launcher `Held`/`Receipt alerts`/`Unapplied drift`/external `work_dir` banner & handoff warnings.
-3. `tests/test_story_workflow_headless_contract.py`:
-   - `FIX-01` regression: `recover_isolations_stage0()` resolves an open isolation even when `sid` is in `lib.busy` for `orig_run` (both via `collect()` auto-convergence and `retry_isolated()` with 0 LLM dispatch), while still refusing recovery when blocked by `_RECEIPT_ALERTS` or claimed by a *different* active run.
-   - `isolation.json` backward compatibility (legacy case without `isolated_candidates`) + partial progress promotion into `preserved_lines`.
-   - Ghost-hold regression: finished worker `.ckpt` with `held` slots and 0 `isolated` slots reports `status = "held"` in `scan()` and quarantines into `isolation.json` on `apply()`.
+---
 
-#### 2.3 Full Tiered Verification, Doc Sync & 2-Commit Delivery
-1. Sync `PROJECT_STATE.md` (size cap <= 15 KiB), `CHANGELOG.md` (`[1.6.8]` + catch-up notes for `1.6.5`–`1.6.7`), and `docs/project/MILESTONES.md`.
-2. Run:
+## 4. Verification Target (For Phase 2 Chores Agent After Final Plan Approval)
+
+1. **Real-Program Smoke First:**
+   - Read-only `story.bat` banner check against live `misora_config.json` (`work_dir` warning, `Held` / `Receipt alerts` / `Unapplied drift`, zero `cp1252` issues).
+   - Disposable temp-dir end-to-end Stage-0 recovery smoke proving active-run `collect()` auto-convergence AND Option 6 / `retry_isolated()` recover at **0 LLM tokens**.
+2. **Lean Headless Regression Coverage (3 Existing Suites Only):**
+   - `tests/test_glossary_v4_core.py`: `_auto_fix_avoid_restored()` (error/warning fix, `" / "` skip, protected markup, rollback on hard error), `%3D`/`=` parity + `ADAPTER_V1`/`ADAPTER` replay invariance, `Assignment.fix_name()` advisory skip + alias/punctuation `avatar_name` fix, single-kanji compound guard (`b0ba0e74`).
+   - `tests/test_story_cli_resilience_and_ui.py`: `M・A・O` → `M·A·O` normalization, `_auto_fix_brackets()` tag safety, `_auto_fix_avoid()` worker step, `_soft_checks()` one-shot advisory retry (`b0ba0e74`), `is_path_within()`, launcher `Held`/`Receipt alerts`/`Unapplied drift`/external `work_dir` warnings, `_collect_all()` Stage-0 when `active_pairs` is empty.
+   - `tests/test_story_workflow_headless_contract.py`: `D1` active-run `lib.busy` Stage-0 recovery (`collect()` + `retry_isolated()` 0-dispatch) + fail-closed guard on `_RECEIPT_ALERTS` / different active run, legacy `isolation.json` compat + partial `preserved_lines` promotion, ghost-hold regression (`scan` → `"held"`, `apply` → `_quarantine`).
+3. **Full Tiered CI & Hygiene:**
    - `py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 1 -v`
    - `py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 2 -v`
-   - Verify 0 new `.pyc` files and `git diff --check` clean.
-3. Commit 1 (source + tests + docs) on branch `fix/v168-stage0-autofix-hardening` (or `main` per owner preference).
-4. Regenerate & verify N-4 symbol index:
-   - `py -3.12 -B -W error::SyntaxWarning tools/generate_symbol_index.py`
-   - `py -3.12 -B -W error::SyntaxWarning tools/generate_symbol_index.py --check` (`CHECK PASS`, exit 0)
-5. Commit 2 (`docs/architecture/MISORA_SYMBOL_INDEX.md`), push branch, and publish verification report to `ImaterialC/A/Misora/Reports/2026-12-31_V168_Post_MimiRev3_Repair_Verification_Report.md`.
-
----
-
-## 3. Hard Invariants
-- `core/story_worker.py` remains 100% pure stdlib (**zero `core.*` imports**).
-- Rule 22 preserved (`core.*` imports load neither `tkinter` nor `UnityPy`).
-- `ADAPTER_V1` / `ADAPTER` replay parity byte-identical for in-flight runs.
-- `C:\[Gacha]\PriconneRe-TL` strictly read-only during all tests/smoke runs.
-- No changes to `misora.py` or `ui/**` unless an actual regression is proven.
+   - `tools/generate_symbol_index.py` + `--check` (`CHECK PASS`), `git diff --check`, `0` new `.pyc`.
