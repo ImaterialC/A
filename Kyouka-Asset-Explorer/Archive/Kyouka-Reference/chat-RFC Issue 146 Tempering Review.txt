@@ -1,0 +1,167 @@
+### ASSISTANT
+I've already obtained the RFC body and three of the four modules. `metadata_catalog.py` was returned in a truncated state — the crucial `search()` / LIKE construction part is missing. I'll fetch the raw file directly, slice it locally, and also grab targeted sections of `gui.py` along with the supporting modules.
+Sandbox has no network access; falling back to targeted extraction of the missing middle of `metadata_catalog.py` (the actual search/LIKE code) and the relevant GUI sections.
+# Independent Tempering Review — RFC #146 (Stage 1 Alias/Romaji Catalog · Stage 2–3 GUI Overhaul)
+
+**Auditor:** Qwen (independent cross-AI tempering)
+**Baseline:** `main` @ `cacab2549a7d60aa1653d148971a31a26d0d0fc5` (`1.0.98`)
+**Verdict:** Stage 1 = **conditional GO** (P0 locks below must land in the spec before the PR). Stage 2 = **NO-GO** until G-01…G-09 are adjudicated. No politeness padding; every finding is actionable.
+
+## 0. Inspection coverage (honest scope)
+
+Read in full: `src/metadata_catalog.py` (incl. `search`, `_search_unit_records`, `_search_unit_skills`, `_resolve_tables`, `list_units`), `src/glossary.py`, `src/preset_resolver.py`, `src/preset_store.py`, `src/mdb.py`, `src/files/file_container.py` (`compile_filter`, `parse_exclude_terms`), `src/translation_export.py` (`JAPANESE_TEXT_GLOB`).
+`src/gui.py` (8079 lines / 355 KB per GitHub) **truncated in the reader**: head + tail captured (`DELTA_PRESET`, `_refresh_preset_entries`, `_apply_exact_download_target`, `_install_control_tooltips`, `_show_metadata_asset_matches`, metadata-queue handlers, `launch_gui`). The exact 7-button Metadata footer build and the preset double-click handler body were **not** captured; G-06/G-08 are grounded in observed patterns + the RFC text and must be re-verified against the live monolith before any Stage 2 PR. Unit/ID facts below were cross-checked against public DBs and are cited.
+
+---
+
+## 1. Stage 1 — Kana → Romaji & Japanese normalization
+
+**N-01 · P0/BLOCKER — Never synthesize Japanese strings; copy them from the live DB.**
+The RFC composite `"s.kyouka" → キョウカ（サマー）` must be produced by *selecting the `unit_data` row* whose `unit_name_jp` contains base + variant kana, **not** by concatenating curated JP fragments. Full-width `（…）` vs half-width `(…)`, `・` separators, and long-vowel `ー` differ across releases; a synthesized term will silently miss `LIKE`. Rule: every JP expansion term is byte-for-byte a DB cell (`unit_name_jp` / `kana`). Test: `assert expansion_term == row["unit_name_jp"]`.
+
+**N-02 · P0/BLOCKER — The RFC's worked example ID is unverified/likely wrong; do not hardcode it.**
+RFC claims `s.kyouka → unit_id 108401`. Public DB lists キョウカ（サマー） under **122701** , and seasonal variants are *separate* `unit_data` rows with their own 6-digit IDs: ヒヨリ（サマー）=122401  vs base ヒヨリ=100101 ; ヒヨリ（ニューイヤー）=108701 ; ヒヨリ（プリンセス）=180101 . `1084xx` is the base-Kyouka series. Consequences: (a) acceptance fixtures must derive IDs from live `unit_data`, never copy the RFC example; (b) `glossary.decode_unit_id`'s "Base ID `uid[:4]` + Rarity/Variant Suffix `uid[4:]`" model is **false for seasonal variants** — do not build alias→ID logic on it; (c) `6*` is a rarity/card-asset concern (separate card IDs, e.g. NY-Hiyori cards 108761/108831 ), **not** a new `unit_id`.
+
+**N-03 · P1/EDGE-CASE — Small kana vs full-size kana.**
+Geminate is ッ U+30C3, **not** ツ U+30C4;同理 ャ≠ヤ, ュ≠ユ, ょ≠ヨ. ハツネ (Hatsune) must transliterate `hatsune` (no gemination); コッコロ (Kokkoro) must yield `kokkoro` **and** accept `kokoro`. Test both visually-identical pairs.
+
+**N-04 · P1/EDGE-CASE — Long vowels: ー and ウ/イ digraphs.**
+Accept drop / double / macron forms and `ou/oo/o`, `uu/u`, `ei/e`. Concrete: キョウカ uses ョ**ウ** (no ー) → `kyouka/kyōka/kyoka`; キャル uses ャ+**ー** → `kyaru/kyāru/kyaaru`; ペコリーヌ リ+ー; クリスティーナ ィ+ー. Generate multiple keys per unit. **NFKC does NOT fold macrons** (ō U+014D survives) — add an explicit `āīūēō → a i u e o` map.
+
+**N-05 · P1/EDGE-CASE — Hepburn ↔ Kunrei dual keys.**
+Accept both: `shi/si`, `chi/ti`, `tsu/tu`, `fu/hu`, `ji/zi`, `ja/zya/jya`, `sha/sya`, `cha/tya`. ヅ → `zu/du/dzu`: real unit ウヅキ (Uzuki, Deremasu collab) . ヂ → `ji/di/dzi` (rare; synthetic fixture). Canonical key = Hepburn; Kunrei stored as alias key.
+
+**N-06 · P1/EDGE-CASE — ン context rules.**
+Final ン → `n`. Before vowels/y → accept **both** `n'` and `n` (synthetic ジュンイチ `jun'ichi/junichi`). Before b/p/m → accept **both** `nb/mb`, `np/mp`, `nm/mm` (synthetic シンブン/サンポ; rare in current roster, so fixtures must be synthetic). Before f → stays `n`: real ランファ (Ranpha) `ranfa`, EN spelling `ranpha` needs Layer 2 . Before n → `nn` (アンナ `anna`). Never unconditionally map ン→m.
+
+**N-07 · P1/EDGE-CASE — Katakana↔Hiragana + half-width folding, without touching the literal needle.**
+NFKC folds half-width katakana→full-width (dakuten recomposed), full-width `（）`→`()`, full-width digits→ASCII. But SQLite `LIKE` on raw DB text does **not** fold kana scripts. Rule: DB-side expansion terms come from the DB in its actual script (N-01); the *romaji index key* may NFKC + katakana→hiragana fold. **Never NFKC the literal SQL needle** (it would rewrite `①→1`, full-width digits, etc., changing exact-search semantics).
+
+**N-08 · P1/EDGE-CASE — `kana` column is optional.**
+`list_units` already selects `kana` only "if column in available". Layer 1 must fall back to `unit_name_jp` (strip parenthetical variant) when `kana` is absent; do not assume all 465+ rows carry it.
+
+**N-09 · P2/REFINEMENT — Layer 2 is mandatory, not optional, for EN users.**
+Non-phonetic EN names cannot be reached by Layer 1: Karyl≠`kyaru`, Pecorine (silent e), Chloe クロエ `kuroe`≠`chloe`, Ameth アメス `amesu`≠`ameth`, Labyrista ラビリスタ `rabirisuta`≠`labyrista`, Christina クリスティーナ. Lock Layer 2 as required for the EN-only UI.
+
+---
+
+## 2. Stage 1 — Nickname / variant-token collisions & tokenization/ranking contract
+
+**T-01 · P0/BLOCKER — Variant tokens match only at token boundaries.**
+Recognize `s. p. v. o. w. ny hw xmas 6*` only at start/end or `.`/space-delimited positions, **never as an infix** of a longer alpha token. `nyaru` must not split `ny+aru`; `christmas` must not split `chris+tmas`; `any`/`only` must not trigger `ny`. Use longest-match over curated tokens.
+
+**T-02 · P0/BLOCKER — Short/ambiguous tokens alone → disambiguation, no fan-out.**
+Queries `<3` ASCII chars, or bare `s/p/v/o/w/ny/hw/xmas`, must return a structured "ambiguous — add a base name" note, not expand. `an` (アン, 2 chars) resolves only on exact full-name equality, never substring. `s` alone must not match every summer unit.
+
+**T-03 · P1/EDGE-CASE — Separator & special-char collisions.**
+`s.` vs CDN `s/`, `v.` vs voice `v/`: `/` is **not** a variant delimiter. `6*` carries a regex quantifier `*` (LIKE-literal `*`): `re.escape` any dynamic fragment; never compile the user query as regex. `6*`/`star6` = rarity hint (card-asset space ), not an ID resolver.
+
+**T-04 · P1/EDGE-CASE — Nickname ↔ real-word/name collisions.**
+`kokoro` (single k, a real JP word) vs コッコロ; `ram` ラム / `rem` レム (English words); `chris` vs `christmas`; `o./oedo/ooedo` → オーエド (real: ニノン（オーエド）/クウカ（オーエド） ). Literal-first + tiered ranking keeps text search intact; the banner must disclose alias additions.
+
+**T-05 · P1/EDGE-CASE — Prefix collisions & deterministic ranking.**
+`suzu` hits スズメ **and** スズナ; `kyou` hits キョウカ. Rank exact > word-boundary prefix > substring; tiebreak `(unit_id, table-order-index, PK)`. No `set`/`dict` iteration order anywhere in expansion.
+
+**T-06 · P2/REFINEMENT — Feature synonyms are common English words.**
+`room/still/dear/tower/event/monster/skill` must be additive + disclosed, never replace literal text search or hijack Download-tab filters. Route Layer 3 to `METADATA_GROUPS` keys / `CATEGORY_TABLES` labels, **not** hardcoded single table names (e.g. guildhouse has `room_unit_comments`/`room_unit_comment` variants).
+
+---
+
+## 3. Search safety & performance — `src/metadata_catalog.py`
+
+**S-01 · P0/BLOCKER — The escape contract is `ESCAPE '!'`, not backslash.**
+`search()`, `_search_unit_records()`, `_search_unit_skills()` all do `needle.replace("!","!!").replace("%","!%").replace("_","!_")` + `LIKE ? ESCAPE '!'`. Backslash is **literal by design**. The spec must **not** introduce backslash escaping (it would break existing behavior). Tests: `%`, `_`, `!` escaped; `\` literal; `[` literal in LIKE (special only in GLOB).
+
+**S-02 · P0/BLOCKER — Alias→ID expansion must be column-scoped.**
+`search()`'s numeric branch sweeps generic `_ID_COLUMNS` (`id, skill_id, action_id, comment_id, …`). An alias-resolved `unit_id` injected into that sweep will "exact-match" unrelated PK rows (e.g. skill #108401) and rank them as exact. Restrict alias-driven ID predicates to verified unit relations: `unit_id`, `target_unit_id`, and `story_detail.requirement_id` (only for 7-digit `1…` stories, per existing `_unit_asset_annotations`).
+
+**S-03 · P0/BLOCKER — Ranking invariant needs an explicit tiered merge, not "literal first".**
+`search()` has **no `ORDER BY`** and per-table `LIMIT 40` (`20` for All-Japanese-text); an exact-ID row can be truncated *today*. "Run literal first" alone does not guarantee the invariant. Define tiers: `0` numeric-ID exact (unit-scoped) → `1` literal casefold substring in title/name → `2` literal substring anywhere → `3` alias canonical `unit_id` → `4` alias text expansion. Run an ID-first subquery (PK-indexed) per table, then stable-sort the merged list. Dedup by `(table_name, key)` with a row-hash fallback when `_record_key()==""`.
+
+**S-04 · P0/BLOCKER — Python-side recheck silently discards alias matches.**
+`_search_unit_records()` (and its skill loop) re-filters rows with `query.casefold() in value.casefold()`. If SQL is expanded but `query` stays literal, **every alias match is dropped downstream**. Thread the resolved matched-term set into the recheck (or recheck against all expansion terms). This is the single most likely "feature appears to do nothing" bug.
+
+**S-05 · P1/EDGE-CASE — Concrete fan-out caps.**
+≤6 canonical expansions; ≤3 LIKE terms each; added LIKE predicates/table ≤120; total bound params ≤900 (older SQLite `SQLITE_MAX_VARIABLE_NUMBER=999`); OR-chain expression depth ≤900 (`SQLITE_LIMIT_EXPR_DEPTH=1000`, else *"Expression tree is too large"*). Prefer ID-equality over text `LIKE`. Alias pass fills only the remaining budget (`active_limit − literal_hits`), per-table alias cap ≤ `min(20, remaining)`; never raise literal caps. Note `_search_unit_skills` already loads `unit_skill_data` up to 10 000 rows/query and annotations run per row — do not multiply that path per term.
+
+**S-06 · P1/EDGE-CASE — `str.isdigit()` numeric guard.**
+`"²".isdigit()`/`"①".isdigit()` are `True` but `int()` raises `ValueError` → `search()` fails. Use `needle.isascii() and needle.isdigit()` (or try/except). Full-width digits `１０８４０１` pass `int()` fine; keep them literal (N-07).
+
+**S-07 · P1/EDGE-CASE — Cache invalidation on DB swap.**
+The alias/kana index must key by MDB identity (+TruthVersion) and clear alongside `MetadataCatalog.clear_japanese_text_cache()` and the GUI `list_units` cache; otherwise stale aliases survive `db_updater` replacing `master.db`. Note `_japanese_fields_cache_by_database` holds strong MDB refs (existing leak) — do not replicate without an invalidation hook.
+
+**S-08 · P1/EDGE-CASE — `user_aliases.json` hardening.**
+Size cap ≤256 KB; ≤2000 entries; key/value length caps; `str`/`list[str]` only; casefold+NFKC keys; reject `<2`-char/punct-only keys. Values may not name arbitrary tables (validate against `sqlite_master`/`CATEGORY_TABLES`; `_columns` raises `ValueError` on unknown tables → would crash search). Values never compiled as regex. Malformed file → packaged defaults + **explicit** warning (not silent). Define override semantics: user entry replaces same-key packaged entry.
+
+**S-09 · P1/EDGE-CASE — Dual DB source via a tiny protocol; fix the read-only claim.**
+Keep Stage 1 Master-DB-first; accept decoded `0003.cdb` `unit_data` through a callable `unit_rows() -> Iterable[{unit_id, unit_name, unit_name_jp, kana?}]` rather than importing `cdb_anchor_map` into `alias_catalog`. Schema-probe (`kana` optional). **Doc/code mismatch:** `mdb.py` uses `?mode=ro` only — the RFC claims `immutable=1` + `PRAGMA query_only=ON`. Add `PRAGMA query_only=ON` (safe) or correct the RFC; **do not** add `immutable=1` (the DB file can be replaced while open).
+
+**S-10 · P2/REFINEMENT — Regex/ReDoS.**
+`compile_filter` has no length/timeout guard (`preset_store` caps 512 for presets only). The alias layer must not route through it; static tokenization regexes only; `re.escape` dynamic fragments. Existing ReDoS risk is out of Stage 1 scope — don't amplify it.
+
+**S-11 · P2/REFINEMENT — Thread/UX atomicity.**
+Build the index lazily inside the existing search worker (MDB lock serializes reads); never on the GUI main thread. Return `AliasResolution` in the **same** result envelope as the rows (atomic), with a generation counter like `_preview_render_generation`, to avoid a stale banner racing a newer search.
+
+---
+
+## 4. Stage 2 — GUI risk locks (freeze before any PR)
+
+**G-01 · P0/BLOCKER — Preset schema is a whitelist; new fields are silently dropped.**
+`preset_store._normalize_preset` builds an explicit dict and coerces `preset_kind` to `{"download","delta"}`. CDB panel options and a `"cdb"` kind must be added explicitly or they vanish on save/load. Add round-trip tests + a golden `1.0.98` `user_presets.json` fixture loaded unchanged; keep unknown-kind coercion for forward/backward compat.
+
+**G-02 · P0/BLOCKER — Two parallel discriminators already exist.**
+Built-in `DELTA_PRESET` uses `"preset_type":"delta"`; `preset_store` uses `"preset_kind"`. Stage 2 must key capability off **one** source of truth (map `preset_type→preset_kind` explicitly). Do not add a third discriminator.
+
+**G-03 · P1/EDGE-CASE — Panel switching mechanics.**
+Stacked frames in one grid cell via `grid_remove()`/`grid()` (preserves options) or `tkraise`; **not** destroy/recreate (loses focus/scroll/tooltip attachment) and **not** `pack_forget` (drops pack options). Keep widget→variable bindings alive so hidden panels still serialize; explicitly zero Unity filter/conversion values for CDB recipes so hidden widgets don't leak stale values; restore prior values on switch-back.
+
+**G-04 · P1/EDGE-CASE — Focus / scroll / geometry traps.**
+On switch, `focus_set()` the first widget of the new panel (Tk leaves focus on an unmapped widget → dead keyboard). Fix container height or per-panel `minsize` to avoid resize jitter; don't toggle `pack_propagate`; test at 125%/150% DPI. Re-run `_install_control_tooltips` via `after_idle` on swapped panels (observed Toplevel pattern).
+
+**G-05 · P1/EDGE-CASE — `Export... ▾` must be a real Menubutton.**
+Use `ttk.Menubutton` + `tk.Menu` (native posting/keyboard), **not** `ttk.Button` + `Menu.post(x,y)` (loses keyboard semantics; DPI/multi-monitor post-position traps). `takefocus=1`; bind Return/Space; `menu.entryconfigure(state=…)` must mirror per-export enable/disable logic. `tk.Menu` items are not widgets → `_install_control_tooltips` won't cover them (add status hints). Keep each export a callable method so headless tests invoke without posting.
+
+**G-06 · P1/EDGE-CASE — Alias banner must live outside the results tree.**
+Metadata results are referenced by `iid=str(index)` into `_metadata_results` (observed pattern). Inserting a banner *row* shifts iids → wrong record selection. Banner = separate label; results rebuild must clear selection. *(Re-verify exact footer/tree code in the monolith before PR.)*
+
+**G-07 · P1/EDGE-CASE — CDB handoff whitelist & resolver reuse.**
+`build_exact_target_filters` accepts only `{.unity3d,.awb,.acb,.usm}`; `.cdb/.sig` raise `ValueError`. `_apply_exact_download_target` / Download-Metadata queue must keep rejecting `.cdb` (scope lock: never route `.cdb` through UnityPy) or add an explicit CDB path — do not silently widen the whitelist. CDB presets already resolve via `resolve_preset_targets(target_family="cdb")` (recent fix `29407b9`); reuse it, don't bypass.
+
+**G-08 · P1/EDGE-CASE — Action-bar overflow.**
+7→3 buttons; grid footer with `columnconfigure(weight=…)`; measure `winfo_reqwidth` at minsize 980×680 and 125/150% DPI. `Download Metadata (N)` grows with count → reserve width or give it its own row. Observed footers elsewhere use `pack(side="right")` chains that clip the leftmost widget when narrow — avoid that for the new bar.
+
+**G-09 · P1/EDGE-CASE — Headless CI determinism.**
+Extract a pure `CapabilityProfile` resolver (preset→profile dataclass) into `src/ui/` or `src/preset_capabilities.py`, unit-testable without Tk. GUI state-transition tests call handlers directly with fake vars + `cget` assertions; no `mainloop`/`after` timing. Ubuntu behind xvfb/DISPLAY skip-guard; Windows runners have a session. Drain the UI queue synchronously in tests.
+
+**G-10 · P2/REFINEMENT — Modular seam.**
+`gui.py` keeps variable ownership; `src/ui/*` builders import only `config`/`preset_store`/`preset_resolver` (never `gui`) to avoid cycles; new core in `src/alias_catalog.py` per RFC. `gui.py` is 8079 lines/355 KB — add no monolith code.
+
+**G-11 · P2/REFINEMENT — Preset lock can freeze the GUI.**
+`_preset_transaction_lock` retries `msvcrt.locking(LK_NBLCK)` forever (no timeout). Saving/deleting from the main thread can hang if another process holds the lock. Move save/delete to a worker or add a timeout.
+
+**G-12 · P2/REFINEMENT — Write down disabled-vs-hidden per widget.**
+The RFC table mixes "locked/grayed" and "hides". Disabled widgets still serialize; hidden ones need explicit recipe handling. Lock a per-widget state table before any Stage 2 PR.
+
+---
+
+## 5. Acceptance-criteria amendments (add to `tests/test_alias_catalog.py` + GUI tests)
+
+- Derive all unit IDs from a live/fixture `unit_data`; **no hardcoded RFC example IDs** (N-02).
+- Expansion terms equal DB cells byte-for-byte; full-width vs half-width paren fixture (N-01/N-07).
+- ッ/ツ and ャ/ヤ discrimination; ー drop/double/macron; Hepburn+Kunrei; ン context (synthetic シンブン/サンポ/ジュンイチ + real ランファ/アンナ/ウヅキ) (N-03…N-06).
+- Token-boundary tests: `nyaru`, `christmas`, `any`, bare `s/ny/an`, `6*`, `s/` vs `s.` (T-01…T-03).
+- Escape contract: `%/_/!` escaped, `\` and `[` literal (S-01).
+- ID-scoping: alias `unit_id` must not hit generic `id/skill_id` rows (S-02).
+- Tiered ranking + dedup incl. empty-key fallback; exact-ID survives per-table cap (S-03).
+- Recheck-term threading: alias matches survive `_search_unit_records` Python filter (S-04).
+- Fan-out caps: params ≤900, expr-depth ≤900, ≤6 expansions; alias never raises literal caps (S-05).
+- `²`/`①` numeric guard; NFKC never rewrites literal needle (S-06/N-07).
+- DB-swap cache invalidation; malformed/oversized `user_aliases.json` resilience + table-name validation (S-07/S-08).
+- Preset round-trip + golden 1.0.98 fixture; `preset_type`/`preset_kind` unification (G-01/G-02).
+- Headless `CapabilityProfile` resolver; Menubutton keyboard/state; banner-outside-tree; `.cdb` handoff rejection (G-05…G-09).
+
+## 6. Decision
+
+- **Stage 1:** proceed only after N-01, N-02, S-01, S-02, S-03, S-04, S-05, S-08, S-09 are written into the implementation spec. The two highest-risk "looks-done-but-isn't" traps are **S-04** (Python recheck drops alias hits) and **N-02/S-02** (wrong/over-broad ID expansion).
+- **Stage 2:** frozen until G-01…G-09 are adjudicated and the exact Metadata-footer / preset-handler code is re-inspected in the monolith.
+- **Stage 3:** out of scope for this review; reuse Stage 1 alias/glossary lookup only after Stage 1 ships.

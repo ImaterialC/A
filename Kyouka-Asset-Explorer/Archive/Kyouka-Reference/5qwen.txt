@@ -1,0 +1,85 @@
+# FINAL QA REVIEW — Kyouka F1 Quick Guide Hotfix
+
+**Reviewer:** Qwen (Independent QA)  
+**Repository:** `ImaterialC/Kyouka-Asset-Explorer-Beta`  
+**PR:** #83  
+**Head SHA:** `d2e3d78ac046e5fb3f6b2cdcdcc9dac9bfe6115c`  
+**Base SHA:** `b6fe5f4340bb5557fd1a1c745e31fe543807be31`  
+
+---
+
+## Verdict: **PASS**
+
+The implementation successfully addresses all previously identified defects, adheres to the narrow-scope hotfix mandate, and is fully supported by robust regression testing and CI evidence. No merge blockers remain from a technical QA perspective.
+
+---
+
+## Severity-Ranked Findings
+
+### ✅ No Blocking Findings
+All critical and major issues raised in prior reviews have been conclusively resolved.
+
+### ℹ️ Positive Observations (Informational)
+1. **Elegant Mocking:** The introduction of `_FakeClassicLabel` (lines 78–83 of `tests/test_quick_guide_dialog.py`) is an excellent, lightweight way to enforce the Tcl/Tk scalar screen-distance contract in a headless environment, guaranteeing the "red-before-green" failure mode.
+2. **Robust Cleanup:** The real-Tk integration test correctly employs a `try...finally` block to ensure `root.destroy()` is called even if an intermediate assertion fails, preventing test runner resource leaks.
+3. **Behavioral Assertion Fix:** The previously invalid bound-method identity assertion (`assertIs(stored_callback, win.destroy)`) has been correctly replaced with a behavioral assertion that invokes the callback and verifies the side effect (`win.destroyed` is `True`).
+
+---
+
+## Exact File and Line References
+
+1. **`src/gui.py` (Lines 974–977)**  
+   - **Fix:** Changed `pady=(0, 8)` to `pady=0` in the `tk.Label` constructor kwargs.  
+   - **Fix:** Added `pady=(0, 8)` to the `body_label.pack(...)` geometry manager call.  
+   - *Assessment:* Exact, minimal two-line correction preserving original visual spacing without violating Tcl/Tk constraints.
+
+2. **`tests/test_quick_guide_dialog.py`**  
+   - **Lines 44–46:** `_FakeWidget` now includes `def set(self, _first: str, _last: str) -> None: pass`, repairing the missing scrollbar method.  
+   - **Lines 78–83:** `_FakeClassicLabel` explicitly raises `tk.TclError` if `padx` or `pady` is a tuple, enabling red-before-green validation.  
+   - **Lines 155–180:** Headless test verifies 14 labels (7 headings, 7 bodies), asserts `pady` is not a tuple in widget init, asserts `pady=0` in widget init, and asserts `pady=(0, 8)` in the single `pack_calls` entry.  
+   - **Lines 175–180:** Close callback is retrieved, verified as callable, invoked, and followed by `self.assertTrue(win.destroyed)`.  
+   - **Lines 182–234:** Real-Tk integration test safely attempts `tk.Tk()`, skips with a descriptive message on `tk.TclError`, validates 14 descendant labels and heading presence, verifies 1 Close button, and cleans up via `finally: root.destroy()`.
+
+3. **Version Synchronization**  
+   - `src/__init__.py` (Line 1): `__version__ = "1.0.47"`  
+   - `README.md` (Line 3): `**Version 1.0.47**`  
+   - `LEDGER.md` (Line 3): `**Ledger revision:** 1.0.47`  
+
+4. **`docs/history/ENGINEERING_HISTORY.md` (Lines 579–587)**  
+   - Accurately documents the P1 fix, the fake scrollbar repair, the red-before-green evidence, and the version synchronization state.
+
+---
+
+## Regression Test Defect Detection (Red-Before-Green)
+
+**Yes, the test truly detects the original defect.**  
+By patching `src.gui.tk.Label` with `_FakeClassicLabel`, the test suite simulates the exact Tcl/Tk parser behavior. When the production code passes `pady=(0, 8)` to the widget constructor, `_FakeClassicLabel` immediately raises `tk.TclError: bad screen distance "0 8"`. This guarantees that without the `src/gui.py` fix, the test fails at the precise point of the original crash. Once the fix is applied, the test passes. This is a textbook red-before-green validation.
+
+---
+
+## CI Support for Implementation Claims
+
+**Yes, CI fully supports the claims.**  
+- **Push Run 47107740685** and **Pull Request Run 47107746236** both report **Success** for `windows-latest` and `ubuntu-latest`.  
+- The PR description accurately and transparently states that the **Windows real-Tk test passed**, while the **Ubuntu real-Tk test was skipped** due to the absence of a display.  
+- This aligns perfectly with the test code (`self.skipTest(f"Real Tk display unavailable...")`) and GitHub Actions runner realities. The Ubuntu skip is correctly treated as a skip, not as Linux real-Tk validation, satisfying the review constraints.
+
+---
+
+## Remaining Merge Blockers
+
+**None.**  
+- The diff contains exactly the 6 expected files with no unrelated changes.  
+- Versioning is synchronized.  
+- Engineering history is updated.  
+- The PR remains correctly marked as **Draft**, respecting the procedural gate that requires independent QA and adversarial review before the project owner's final Windows GUI smoke test and merge adjudication.
+
+---
+
+## Readiness for Adversarial Review
+
+**Yes, this PR is ready for adversarial review.**  
+The implementation is minimal, highly focused, and defensively programmed. The test coverage is comprehensive, addressing both headless mock validation (with enforced Tcl/Tk constraints) and real-Tk integration (with safe cleanup). The evidence chain from defect reproduction to fix validation is complete and logically sound. 
+
+*Recommendation:* Proceed to GPT Red-Team adversarial review. Upon their concurrence, the project owner may safely perform the final Windows GUI smoke test and consider merging.
+

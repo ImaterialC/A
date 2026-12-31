@@ -1,0 +1,305 @@
+### USER
+https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta
+tolong periksa apa yang kurang dari program ini,
+saya tidak menemukan relasi antara master.db dan cdn yang membuat saya bisa mendownload konteks tertentu melalui cdn, hanya storydata yang bisa saya download.
+
+### ASSISTANT
+Baik, saya akan mengaudit repositori ini sebagai reviewer teknis. Saya mulai dengan memetakan struktur kode sumbernya dulu.
+Saya sudah menelusuri repositori `Kyouka-Asset-Explorer-Beta` (main per 4 Des 2026) — membaca `metadata_asset_links.py`, `dataminer.py`, `preset_resolver.py`, `preset_store.py`, `cli.py` (PRESETS), `metadata_catalog.py`, `delta_update.py`, `file_container.py`, `glossary.py`, plus `RESEARCH_NOTES.md`, `IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, dan ledger `MASTER_DB.md` / `INVENTORY_AND_EVIDENCE.md`. Berikut hasil auditnya.
+
+## Verdict singkat
+
+Relasi master.db → CDN **sudah ada di kode, tetapi bentuknya "kandidat nama file berbasis konvensi", bukan pemetaan relasional yang lengkap**. Hanya satu pemetaan yang terverifikasi dan di-scope ketat: `story_id → storydata_<id>.unity3d @ storydata2_assetmanifest`. Sisanya要么 media pendukung (voice/icon/still),要么 pencarian substring angka yang belum di-scope. Ditambah satu fakta data-model yang penting: **sebagian besar teks yang mungkin Anda cari memang tidak ada di CDN sebagai bundle** — sumbernya master.db itu sendiri. Jadi perasaan "hanya storydata yang bisa didownload" itu sebagian benar secara desain, bukan semata bug.
+
+## 1. Fitur yang sudah ada (mungkin terlewat)
+
+Alur DB → CDN → download sebenarnya sudah terpasang, tapi letaknya di tab **Metadata**, bukan Download:
+
+1. Metadata → cari/pilih baris DB → tombol **"Find Related CDN Assets"** → `build_metadata_search_plan()` membuat query bertipe (role + evidence + scope manifest).
+2. `Dataminer.find_cdn_asset_queries()` memuat **semua** manifest aktif (asset + sound + movie), bukan hanya storydata.
+3. Hasilnya bisa langsung diunduh: **"Download Selected CDN Files"** (`download_cdn_assets()`, revalidasi manifest/path/hash/size), **"Add Selected to Download Queue"** (tombol "Download Metadata (N)" di tab Download), atau **"Use as Download Target"** (filter eksak via `build_exact_target_filters`).
+
+Relasi yang sudah dipakai saat ini:
+
+| Baris DB | Query yang dihasilkan | Scope |
+|---|---|---|
+| `story_detail` / `event_story_detail` / `seven_story_data` / dear / tower | `story_id` | `storydata2_assetmanifest` (ketat) |
+| `skill_data.icon_type` | `icon_skill_<icon_type>` | `icon2_assetmanifest` (ketat, ikon saja) |
+| `unit_comments` / `room_unit_comments` | `vo_cmn_<unit_id>` / `vo_room_<unit_id>` | soundmanifest |
+| `unit_data` / `unit_profile` | `prefab_id`, `bg_id`, `still_id` | **tanpa scope** (substring angka) |
+| Delta Update scope Unit/Event | token numerik dari `UNIT_RECORD_FIELDS`/`EVENT_RECORD_FIELDS` | semua manifest, hanya untuk konten baru/berubah vs baseline |
+
+## 2. Kenapa terasa "hanya storydata"
+
+Dua penyebab, dan keduanya perlu dibedakan:
+
+- **Batas data-model (bukan kekurangan kode).** Riset repo sendiri (`RESEARCH_NOTES.md` §3, ROADMAP M3) sudah menetapkan: teks Homescreen, Guildhouse, Skill, Monster, navi comment, dll. **tersimpan di Master DB**, bukan di bundle CDN. CDN hanya memegang media pendukungnya (`vo_cmn_*`, `vo_room_*`, `icon_skill_*`). Untuk keluarga ini, "download konteks via CDN" memang tidak mungkin — yang benar adalah export dari master.db (sudah ada: Export Category Corpus) atau menambang CDB-nya (belum ada, lihat G7).
+- **Kekurangan implementasi nyata.** Hanya storydata yang merupakan pemetaan "isi bundle = konten yang dicari" yang terverifikasi. Sisanya kandidat numerik yang berisik, tanpa scope, atau belum diimplementasi sama sekali. Ini yang bisa diperbaiki.
+
+## 3. Yang benar-benar kurang (temuan konkret)
+
+**G1 — Voice story (`vo_adv_<story_id>`) tidak di-wire.** Konvensi ini sudah didokumentasikan di `RESEARCH_NOTES.md` §3 dan glossary (`adv`), tetapi `build_metadata_search_plan()` untuk baris story hanya mengemisi `story_id` + requirement unit. Akibat: memilih satu episode story memberi script-nya saja, tanpa voice-nya. Ini gap paling murah untuk ditutup karena konvensinya sudah terdokumentasi.
+
+**G2 — Tidak ada agregasi "context pack" per Unit/Event/Story.** `MetadataCatalog` sudah bisa mengumpulkan baris terkait satu unit (story via `story_detail.requirement_id`, still via `still.story_id + my_page_flag=1`, skill via slot resolver), tapi tidak ada aksi satu-klik yang mengubah kumpulan baris itu menjadi rencana target CDN (script + voice + still + bg + spine + icon) → preview → download. Pengguna harus mengklik "Find Related CDN Assets" per baris satu per satu. Delta Update punya agregasi, tapi hanya untuk perubahan vs baseline, bukan konten existing.
+
+**G3 — Presisi pencarian filename tidak konsisten.** `get_files(needle, literal=True)` = substring case-insensitive pada basename (`file_container.py`). Query `100111` bisa match `2100111`, `1001110`, dll. Padahal pencarian inventory lokal (`find_object_identifier_matches`) sengaja menegakkan token utuh dan menolak suffix tertanam. Repo sendiri mengakui collision namespace (`1209003` = story_id sekaligus skill_id). Kanal CDN seharusnya memakai token boundary atau template ter-anchor per keluarga.
+
+**G4 — Keluarga visual unit belum punya template terverifikasi.** Icon unit, fullart, cut-in, prefab battle hanya dicari sebagai substring `unit_id`/`prefab_id` tanpa scope manifest. Glossary menyebut manifest `unit`/`icon` tapi tanpa template nama file, sehingga resolusi tidak bisa diandalkan.
+
+**G5 — Konteks event tidak punya resolver DB-driven.** `EVENT_RECORD_FIELDS` hanya `story_id`. Tidak ada pemetaan `event_id → aset hatsune/shiori` (CG event, BGM, movie, boss). Yang tersedia hanya preset bulk `hatsune`/`shiori` di tab Download.
+
+**G6 — Tabel teks-DB-only jatuh ke fallback generic.** `caravan_navi_comment`, `event_navi_comment`, `login_bonus_message_data`, `hatsune_diary_script`, `voice_group*`, dll. tidak diklasifikasi seperti `unit_comments`/`skill_data` ("teks ada di DB"), sehingga menghasilkan kandidat numerik yang menyesatkan. Seharusnya UI menyatakan eksplisit: *Master DB text — no CDN target*.
+
+**G7 — CDB reader belum ada — ini relasi master.db↔CDN yang sesungguhnya di level database.** master.db pada dasarnya adalah payload SQLite dari `a/masterdata_master_0003.cdb` yang terenkripsi (Coneshell V3) di CDN. Jalur download+dekripsi ini masih di balik gate riset Issue #100 / M4 (kandidat reader terisolasi di Kyouka-Reference, belum diintegrasikan). Selama gate ini belum lulus, "download master data terbaru langsung dari CDN" memang belum bisa — hanya mirror roboninon.
+
+**G8 (minor) — Drift dokumentasi & discoverability.** `decode_story_id()` di `glossary.py` tertinggal dari `metadata_catalog.py` (prefix 6/7/9 tidak ada; label 4/5 berbeda), dan entri glossary `storydata` menulis path ganda `storydata_storydata_<id>`. README "Typical workflow" juga tidak menyebut alur Metadata → Find Related CDN Assets sama sekali — wajar Anda tidak menemukannya. Batas tampilan 500 match + fair-share per query bisa memotong konteks besar (ada warning, tapi context pack butuh paging).
+
+## 4. Rekomendasi prioritas
+
+Sesuai disiplin evidence proyek sendiri (M3: jangan menebak join semantik):
+
+1. **Resolver registry** — lapisan data yang memetakan keluarga DB → (scope manifest, template filename, kind, level evidence). Mulai dari yang sudah terdokumentasi: `storydata_<id>@storydata2`, `vo_adv_<id>@soundmanifest v/`, `vo_cmn/vo_room`, `icon_skill_<icon_type>@icon2`. Keluarga baru (still/bg/icon unit/fullart) diverifikasi dulu dengan sampling manifest live — alat browse manifest sudah ada untuk ini — baru di-scope.
+2. **Context Pack builder** — pilih Unit/Event/Story → kumpulkan baris DB terkait via relasi yang sudah ada di `MetadataCatalog` → hasilkan rencana target bertipe → preview ukuran → download via `download_cdn_assets()` yang sudah ada. Bedakan tegas kandidat vs terverifikasi di UI.
+3. **Samakan presisi** — token boundary untuk query numerik di pencarian filename CDN, atau template ter-anchor `^(?:storydata_<id>)$` per keluarga.
+4. **Klasifikasi eksplisit DB-text-only** untuk tabel tanpa relasi CDN (G6).
+5. **Jangka menengah:** jalur CDB read-only setelah M4 lulus — itu baru membuka "download konteks master data" langsung dari CDN.
+6. Perbaiki glossary yang drift dan tambahkan alur DB→CDN ke Quick Guide/README.
+
+## 5. Workaround tanpa kode baru (untuk kebutuhan sekarang)
+
+- **Per unit:** Metadata → *Specific Unit (ID)* → klik baris `story_detail` satu per satu → Find Related CDN Assets → queue storydata-nya. Voice story: preset Character Voice + File Filter `vo_adv_<story_id>` (manual). Spine: tab Spine (sudah one-click per unit).
+- **Per event:** preset `hatsune`/`shiori` (bulk) + baris story dari `event_story_detail`/`seven_story_data`.
+- **Teks skill/monster/homescreen/guildhouse:** jangan cari di CDN — pakai Export Category Corpus dari master.db.
+
+Kesimpulan: programnya tidak "rusak", tapi lapisan relasi DB→CDN-nya baru selesai untuk storydata; yang kurang adalah resolver keluarga lain yang terverifikasi, agregasi konteks, presisi pencarian, dan (di level database) reader CDB. Kalau mau, saya bisa susun ini menjadi spesifikasi/prompt implementasi untuk alur Gemini → audit saya → Antigravity, dengan G1 (vo_adv) + G3 (token boundary) sebagai patch kecil pertama dan Context Pack sebagai milestone terpisah.
+
+### USER
+alur kerja kami adalah untuk melakukan raw data pada priconne.
+
+tujuan mendownload asset tersebut agar digunakan oleh program CAT lain yang end to end menerjemahkan text. lalu dalam game dilakukan asset swap.
+
+### ASSISTANT
+Paham — dan ini memang persis alur yang tertulis di `PROJECT_BRIEF.md`: Kyouka berhenti di **handoff datamining yang terdokumentasi**, CAT menerjemahkan end-to-end, lalu asset swap diterapkan di lingkungan PriconneRe-TL (BepInEx + XUnity.AutoTranslator + plugin swap Anda). Dengan tujuan itu, kriteria audit saya ubah: bukan "bisa download apa", melainkan **"untuk tiap keluarga teks: sumber → akuisisi → export yang bisa dikonsumsi CAT → target swap + jalur rebuild-nya"**.
+
+## Poin kunci: ada DUA relasi yang dibutuhkan pipeline ini
+
+"Relasi master.db ↔ CDN" yang Anda cari sebenarnya dua hal berbeda, dan selama ini tercampur:
+
+1. **Relasi sumber-teks** (dari mana CAT mendapat teks): story → bundle `storydata` ✓; teks Homescreen/Guildhouse/Skill/Monster/navi → **master.db itu sendiri** ✓ (export sudah ada); subtitle movie/consttext → bundle `a/` (belum tuntas).
+2. **Relasi target-swap** (file apa yang harus diganti di game dengan versi terjemahan): story → bundle `storydata_<id>.unity3d` (rebuild = Misora); teks DB → **`a/masterdata_master_0003.cdb`** — dan di sinilah relasi yang "hilang" itu sebenarnya: counterpart CDN dari master.db adalah CDB terenkripsi, yang jalur baca/tulisnya **belum ada di Kyouka** (gate riset M4/Issue #100), atau alternatifnya runtime XUnity tanpa swap file.
+
+Jadi untuk keluarga teks-DB, rantai end-to-end Anda saat ini putus di tahap swap, bukan di tahap download.
+
+## Matriks kesiapan per keluarga (untuk CAT → swap)
+
+| Keluarga | Sumber teks | Akuisisi | Export CAT-ready | Target swap / rebuild |
+|---|---|---|---|---|
+| Story script | `storydata2` bundle | ✓ | JSON ✓ tapi **lossy** (lihat T1) + cakupan parser baru 3 sampel | Bundle storydata → Misora ✓ |
+| Voice story | `vo_adv_<story_id>` | ✗ belum di-wire (G1) | — (audio, konteks) | — |
+| Teks DB (homescreen/guildhouse/skill/monster/navi/login…) | master.db | ✓ (mirror roboninon) | JSON/CSV/TSV + entry_id + provenance ✓; delta-changed ✓ | **CDB rebuild+sign ✗ belum ada di repo mana pun**, atau runtime XUnity |
+| Subtitle movie | MonoBehaviour `recordList` di bundle `a/` | ✓ (bulk) | ✗ tidak ada parser terstruktur (T2) | Bundle → belum ada jalur |
+| consttext / teks bundle lain | `consttext_consttext.unity3d` dll. | ✓ | belum diinspeksi/diklasifikasi | unresolved |
+
+## Temuan baru yang spesifik untuk pipeline CAT → swap
+
+**T1 — Export story JSON saat ini lossy terhadap round-trip.** `BundleFile._extract_text()` memakai `deserialize_story()` (varian display-normalized: placeholder `{0}` diganti, escape newline/quote dinormalisasi), sedangkan inventory sengaja memakai `deserialize_story_raw()` demi byte-faithful. Untuk CAT → Misora → rebuild → swap, JSON yang dinormalisasi berisiko menghilangkan placeholder/escape saat direkonstruksi. Perlu varian raw-faithful (atau dual output + pemetaan command-level) sebagai kontrak resmi ke Misora. Ini murah diperbaiki dan kritis untuk swap.
+
+**T2 — Subtitle movie belum CAT-ready.** Glossary menjanjikan "movie_subtitle … exported as JSON", tetapi `BundleFile` hanya mengekstrak TextAsset/gambar/spine — tidak ada parser `recordList` MonoBehaviour. Teksnya mungkin tertangkap scan TypeTree generik dan masuk *Export Indexed Unity Text*, tapi itu bukan export subtitle terstruktur, dan belum diverifikasi dengan sampel nyata. Consttext juga belum diklasifikasi. Untuk klaim "end-to-end", keluarga ini harus ditutup atau dinyatakan eksplisit di luar scope.
+
+**T3 — Belum ada "translation package" per konteks.** Potongan-potongnya ada (raw, parsed, corpus DB, provenance, delta), tetapi tidak ada satu paket per unit/event/story yang menyatukan: `raw/ + parsed/ + corpus.json + provenance.json` dengan kunci round-trip **entry_id ↔ tabel/key/field ↔ file raw ↔ manifest/path/pool token/MD5/size ↔ TruthVersion ↔ target swap**. Inilah kontrak handoff (M5) yang dibutuhkan CAT end-to-end dan plugin swap Anda untuk menemukan kembali file asli yang tepat setelah game update. Tanpa ini, tiap program downstream harus menebak-nebak pasangan teks↔file.
+
+**T4 — Cakupan parser story belum boleh dianggap lengkap untuk CAT.** Baru 3 sampel real yang lolos acceptance; CAT end-to-end tidak boleh ada command yang hilang diam-diam. Parser Lab sudah menghitung unknown command IDs — bagus — tapi angka itu harus ikut di export per bundle (coverage report: parsed / no_commands / failed / unknown), dan acceptance perlu diperluas lintas keluarga story (event, dear, tower, main, guild).
+
+## Prioritas ulang untuk pipeline Anda
+
+- **P0:** T3 kontrak handoff/translation package (M5) + source-map dengan kolom *target-swap* (perluasan M3). Ini jawaban langsung untuk "relasi yang tidak ditemukan".
+- **P0:** T1 raw-faithful story export — patch kecil, dampak besar ke swap.
+- **P1:** G1 (`vo_adv`) + G2 (context pack) + G3 (token boundary) — kelengkapan & presisi akuisisi.
+- **P1:** T4 coverage report + perluasan sampel story.
+- **P2:** CDB reader (M4) — memverifikasi mirror roboninon ↔ CDB live dan membuka delta teks-DB langsung dari CDN. Writer/repack tetap di luar Kyouka, tapi menjadi blocker pipeline jika swap teks-DB lewat file CDB.
+- **P2:** T2 parser subtitle/consttext bila masuk scope terjemahan.
+
+## Satu pertanyaan yang menentukan prioritas
+
+Untuk teks-DB (skill, homescreen, monster, dll.), mekanisme swap Anda yang mana: **mengganti file CDB**, atau **runtime replacement via XUnity.AutoTranslator**?
+
+- Kalau runtime: CDB writer **bukan** blocker; export Kyouka yang sudah mempertahankan `source_text` persis + provenance sudah cocok sebagai kunci terjemahan, dan fokusnya tinggal T3 (kontrak handoff) + kelengkapan export.
+- Kalau ganti file CDB: rebuild + signature adalah blocker end-to-end yang belum dimiliki repo mana pun, dan itu harus masuk roadmap downstream secara eksplisit — Kyouka cukup menyediakan reader/verifikasi (M4), bukan writer.
+
+Kalau mau, saya susunkan spesifikasi **kontrak handoff (T3) + patch T1/G1** dalam format prompt untuk alur Gemini → audit saya → Antigravity, dengan kriteria acceptance yang bisa diuji per keluarga teks.
+
+### USER
+ganti file CDB
+alasan belum ada repo seperti misora karena tidak bisa dibuilt dan tidak ada alasan dibuilt karena tidak bisa dimining, alasan itulah HARUSNYA tugas kyouka, baru setelah itu CAT mirip Misora akan dibuat kusus untuk itu.
+
+### ASSISTANT
+Setuju dengan urutan dependensinya, dan itu memang sequencing yang benar: **mine dulu (Kyouka) → baru CAT/editor CDB khusus (repo baru seperti Misora) → swap**. Tidak masuk akal membangun editor untuk format yang belum bisa ditambang secara andal. Tapi sebagai reviewer saya perlu meluruskan satu hal yang mengganjal di premis Anda, karena justru itu yang membuka jalannya.
+
+## "Mining (read)" dan "build (write)" itu dua kapabilitas terpisah
+
+Premis Anda: *"tidak bisa dibuilt, dan tidak ada alasan dibuilt karena tidak bisa dimining — mining HARUSNYA tugas Kyouka."*
+
+- Bagian **"mining = tugas Kyouka"**: benar, dan sebenarnya **sudah sejalan** dengan `PROJECT_BRIEF.md` + ROADMAP. CDB **read-only** (akuisisi → dekripsi → SQLite → verifikasi) memang ditetapkan sebagai kapabilitas datamining Kyouka (Priority 0/1, gate M4). Yang dinyatakan di luar scope hanya **writer/repack/signature**. Jadi Anda tidak sedang meminta sesuatu yang bertentangan dengan brief — Anda meminta agar statusnya naik dari "riset tertunda" menjadi **milestone aktif**.
+- Bagian yang perlu dikoreksi: **"tidak bisa dibuilt (write)" bukan alasan menunda "mining (read)"**. Keduanya independen. Mining justru prasyarat yang membuat desain writer mungkin — Anda tidak bisa merancang rebuild/re-encrypt/sign tanpa memahami format dari binary asli lebih dulu. Menunda read sampai write可行 adalah urutan terbalik.
+
+Kabar baiknya: secara riset ini **bukan "tidak bisa dimining"**. Dokumen repo mencatat Qwen sudah melaporkan keberhasilan dekripsi `0003.cdb` Windows 10071800 (ConeshellV3 → SQLite, quick_check ok, verifikasi RSA) — statusnya *researcher-reported, menunggu replay independen*, dan kandidat reader terisolasi di Kyouka-Reference PR #8. Jadi jalannya adalah **verifikasi + integrasi**, bukan mulai dari nol.
+
+## Jalur mining konkret yang harus dikerjakan Kyouka (read-only, bertahap)
+
+**Stage A — Akuisisi raw CDB dari CDN.** Ini murni datamining dan **sudah bisa dilakukan mesin Kyouka yang ada**: `0003.cdb`, `0004.cdb`, dan `.sig` adalah entri `a/` di manifest, dan downloader Kyouka sudah memverifikasi size + content-MD5 untuk entri manifest apa pun. Yang kurang hanya mengakui CDB sebagai target yang dikenal (preset "Master Data") + provenance SHA-256. **Tidak butuh reader, tidak melanggar batas apa pun**, dan langsung membuka replay independen. Ini patch kecil pertama yang aman.
+
+**Stage B — Reader read-only ConeshellV3 → SQLite + laporan verifikasi.** Output: SQLite `manifest/master.mdb` + laporan (AES-GCM auth, verifikasi RSA signature, `quick_check`, schema, row count). Keputusan lisensi wajib di sini: **jangan copy PCRCalculator** (lisensi noncommercial/source-sharing) dan **jangan bundle `coneshell.dll` proprietary Cygames** — clean-room dari algoritma terdokumentasi, atau reader berlisensi. Replay independen atas binary persis (bukan sintetis).
+
+**Stage C — Buktikan relasi master.db ↔ CDB.** Bandingkan SQLite hasil dekripsi dengan mirror roboninon + SQL exports (byte atau row-multiset). **Inilah "relasi master.db ↔ CDN yang hilang" yang Anda cari** — terbukti bahwa master.db = payload CDB yang didekripsi. Setelah itu, jalankan `MetadataCatalog` / export korpus / delta Kyouka **langsung di DB hasil tambang CDN**, bukan cuma mirror. Klasifikasikan `0004` dan `.sig` yang masih opaque.
+
+**Stage D — Kontrak handoff untuk CAT/editor CDB masa depan.** Kyouka emits: raw CDB + SQLite + provenance per-baris (`table/key/field ↔ versi/hash CDB`) + **dokumentasi format** (header, layout VFS, parameter enkripsi, skema signature). Ini semua yang dibutuhkan repo baru untuk mengimplementasikan WRITE. Kyouka berhenti di sini.
+
+## Pertanyaan feasibilitas KRITIS untuk rencana "ganti file CDB"
+
+Ini yang wajib saya tandai sebagai reviewer, dan **harus dijawab saat mining (Stage B/C), bukan diasumsikan**:
+
+> Apakah game **memverifikasi RSA signature saat memuat CDB**?
+
+- Kalau **ya**: CDB hasil rebuild tidak akan membawa signature Cygames yang valid → swap file CDB mentah kemungkinan **ditolak game**. Solusinya bukan "membuat signature valid" (mustahil tanpa private key Cygames), melainkan **hook/bypass verifikasi di runtime** lewat plugin BepInEx Anda. Itu menentukan desain CAT/editor + plugin swap.
+- Kalau **tidak**: rebuild → re-encrypt saja cukup, dan swap file lebih langsung.
+
+Jadi "ganti file CDB" feasible **hanya jika jalur signature/runtime ini diselesaikan**. Mining Kyouka harus membuktikan yang mana yang berlaku — ini justru alasan tambahan mengapa mining harus jalan lebih dulu.
+
+## Batas yang tetap dijaga
+
+| Kyouka (sekarang) | CAT/editor CDB baru (nanti, seperti Misora) |
+|---|---|
+| Acquire raw CDB, read-only decrypt, verifikasi, bukti relasi master.db↔CDB, delta teks-DB dari CDN, provenance + dokumentasi format | Edit baris SQLite → rebuild CDB → re-encrypt → penanganan signature → file swap-ready → acceptance game |
+
+Jangan masukkan writer ke Kyouka (sesuai brief Anda sendiri). Dan disiplin evidence (replay independen, clean-room, tanpa kode proprietary) **bukan birokrasi** — reader yang salah menghasilkan master data korup yang akan meracuni seluruh pipeline CAT end-to-end Anda. Justru itu yang melindungi tujuan akhirnya.
+
+## Langkah berikutnya
+
+Saya bisa susunkan **spesifikasi CDB mining Kyouka (Stage A–D)** lengkap dengan kriteria acceptance per stage, keputusan lisensi/clean-room, dan pertanyaan signature yang harus dijawab — dalam format prompt untuk alur Gemini → audit saya → Antigravity. **Stage A** saya rekomendasikan sebagai patch pertama: kecil, aman, tidak butuh reader, dan langsung membuka verifikasi independen atas `0003/0004/.sig`.
+
+Mau saya mulai dari spesifikasi Stage A + kontrak handoff Stage D, atau langsung seluruh roadmap CDB mining A–D?
+
+### USER
+ya tolong!
+laporkan itu kepada GPT secara lengkap dan suruh dia melakukan pr
+
+### ASSISTANT
+Siap. Satu catatan peran dulu supaya tidak salah alamat: di sesi ini **saya adalah GPT reviewer** dan saya tidak punya akses tulis ke repo Anda, jadi saya tidak bisa membuka PR sendiri. Yang saya deliver di bawah ini adalah **laporan handoff lengkap + directive PR** yang siap Anda tempel ke implementer (Antigravity, atau sesi GPT/Codex yang punya akses repo) — persis kanal dokumen antar-AI seperti biasa. Dokumen saya tulis dalam bahasa Inggris agar konsisten dengan `AGENTS.md`/ledger dan siap masuk repo; bilang saja kalau mau versi Indonesia. Sesuai alur kerja Anda: PR dibuka oleh implementer, **merge/rilis tetap menunggu sign-off eksplisit Project Lead**.
+
+Berikut laporannya — salin mulai dari garis di bawah.
+
+---
+
+# HANDOFF REPORT & PR DIRECTIVE — Kyouka CDB Mining (Stage A first)
+
+**To:** Implementing agent (GPT/Antigravity) for `ImaterialC/Kyouka-Asset-Explorer-Beta`
+**From:** GPT independent technical reviewer, on behalf of Project Lead **Cornelia**
+**Date:** 2026-12-04 · **Baseline reviewed:** `main` (README 1.0.77; status ledger 1.0.83/1.0.84 candidate)
+**Authority:** Project Lead has explicitly directed this work. Open the PR; **do not merge or release without explicit Project Lead sign-off.** Follow `AGENTS.md` / `AI_INDEX.md`; for all CDB work start from `CDB_PHASE_B_STATUS.md`.
+
+## 1. Strategic decision (Project Lead, confirmed this session)
+
+The end-to-end pipeline is: **Kyouka datamining → external CAT (end-to-end text translation) → asset swap in PriconneRe-TL** (BepInEx + XUnity.AutoTranslator + the Lead's asset-swap plugin).
+
+- For Master-DB text families (Homescreen, Guildhouse, Skills, Monsters, navi comments, etc.), the swap mechanism is **replacing the CDB file** — not runtime text hooking.
+- **Dependency order is mandatory:** CDB **mining (read)** must be established by Kyouka **first**. Only afterwards will a dedicated CDB CAT/editor (a new downstream repo, Misora-like) be built to handle the **write** path (edit → rebuild → re-encrypt → signature handling → swap-ready file).
+- Therefore **CDB read-only mining is Kyouka's responsibility** and must be promoted from "deferred research" to an **active milestone**. CDB **write/repack/signature generation remains out of Kyouka** (per `PROJECT_BRIEF.md`) and belongs to the future downstream editor.
+- The "missing master.db ↔ CDN relation" the Lead could not find **is the CDB chain**: `master.db` ≈ the decrypted SQLite payload of `a/masterdata_master_0003.cdb`. Proving this identity is a core Kyouka deliverable.
+
+**Reviewer clarification accepted by this directive:** "cannot be built (write)" is **not** a reason to delay "mining (read)". They are independent capabilities; mining is the prerequisite that makes the writer's design possible.
+
+## 2. Audit findings that led here (summary)
+
+DB→CDN discovery today is **filename-candidate based**, not a complete relational map. Only `story_id → storydata_<id>.unity3d @ storydata2_assetmanifest` is verified and tightly scoped. Most DB text lives in `master.db`/CDB, **not** in CDN bundles. Concrete gaps:
+
+- **G1** `vo_adv_<story_id>` story voice documented but not wired into `build_metadata_search_plan`.
+- **G2** No per-Unit/Event/Story "context pack" aggregation.
+- **G3** CDN filename search uses case-insensitive substring on basename (`file_container.get_files`), inconsistent with the token-boundary precision of the local Unity inventory search; numeric namespace collisions possible (e.g. `1209003` = story_id and skill_id).
+- **G4** Unit visual families (icon/fullart/cut-in/battle prefab) unscoped; **G5** no event_id→hatsune/shiori resolver; **G6** DB-text-only tables fall to generic numeric candidates.
+- **G7** No CDB reader in Kyouka (the central gap this directive addresses).
+- **G8** Glossary drift (`decode_story_id` missing prefixes 6/7/9; `storydata_storydata_<id>` typo).
+- **T1** Story export JSON uses `deserialize_story()` (display-normalized: `{0}` replaced, escapes normalized) → **lossy for CAT→Misora→rebuild round-trip**; inventory uses raw-faithful `deserialize_story_raw()`.
+- **T2** Movie subtitle (`recordList` MonoBehaviour) and `consttext` not CAT-ready (no structured parser/export).
+- **T3** No unified "translation package" handoff (raw + parsed + DB corpus + provenance keyed for round-trip).
+- **T4** Story parser real-sample acceptance covers only 3 bundles; CAT end-to-end needs per-bundle coverage reporting (parsed/no_commands/failed/unknown).
+
+## 3. Current CDB research state (attributed, not yet independently verified)
+
+Pinned research snapshot — **JP TruthVersion 10071800**. Re-resolve the live TruthVersion before any acquisition; do **not** treat 10071800 as a permanent constant.
+
+| Entry | Expected size | Content MD5 (field 2) | CDN pool token (field 3) |
+|---|---:|---|---|
+| `a/masterdata_master_0003.cdb` | 30,409,188 | `70030f0182609d42e5ed6981a2003c7c` | `09a0933e0a0055cd` |
+| `a/masterdata_master_0004.cdb` | 112,844,800 | `cb9938046b2f08303502fe1a3f177168` | `857a740bd1113507` |
+| `masterdata_master_0004.cdb.sig` | 256 | `3b049863334904e9cc6bfe7998eb768b` | `30abb23d2457dca9` |
+
+- **Qwen1 reported** a successful Windows 10071800 `0003` download + ConeshellV3 decryption + SQLite `quick_check=ok` + embedded RSA verification. Status: **researcher-reported, pending rerunnable script + independent replay.** Not a Kyouka capability.
+- A hardened read-only candidate is **isolated in Kyouka-Reference PR #8** (exact head `528bbf3…`); synthetic CI passed (Ubuntu 35 / Windows 34, one FIFO-only skip). **Not integrated into Kyouka Beta.**
+- **PCRCalculator** uses `ConeshellV3.FromTally(...).DecryptVfs()`; custom noncommercial/source-sharing license → **research reference only; do not copy its source.**
+- **`esterTion/unity-texture-toolkit/redive/Coneshell_call`** (MIT wrapper) calls `OpenCustomVFS` through a **proprietary Cygames `coneshell.dll`**; extraction-only, no writer. **Do not bundle the proprietary DLL.**
+- Public mirror `redive_jp.db` = 112,132,096 bytes (30-Nov-2026; `.br` 18,623,597) — equals Qwen's reported decrypted output length but **not byte-compared**.
+- `0004.cdb` and the detached `.sig` remain **opaque**. No current CDB has been parsed inside Kyouka.
+- The GPT reviewer runtime **could not download the CDB (CDN DNS failure)** — a network/access failure, **not** evidence the entries are missing or invalid.
+
+## 4. PR DIRECTIVE — Stage A: Raw CDB acquisition (implement now)
+
+**This is the PR to open first.** It is small, safe, requires **no reader/decryption**, violates no boundary, and immediately unblocks independent replay.
+
+**Goal:** Acquire the raw CDB entries (and `.sig` companion) from the CDN as recognized, integrity-verified, provenance-recorded raw targets — using Kyouka's **existing** manifest download machinery.
+
+**Scope:**
+1. Add a recognized **"Master Data (CDB)"** quick target preset / target family for `masterdata_master_*.cdb` and its `.sig` companion. Resolve it **dynamically** against the live manifest index via the existing `resolve_preset_targets` semantics (exact manifest-name filters; include a manifest only when matching entries exist). Confirm the exact manifest name from the live index during implementation; do not hardcode a guessed manifest.
+2. Download with the **existing exact-size + content-MD5 (field 2) contract**; normal `DownloadMode.SKIP` revalidates cached bytes. Record an independent **SHA-256** for research provenance. CDB entries have declared sizes — keep the exact-size contract; do **not** reuse the sound/movie unknown-size ceilings.
+3. Treat `.cdb` and `.sig` as **opaque raw formats**: **never** dispatch them through UnityPy or treat them as Unity AssetBundles. **Parser Lab must continue to report `.cdb`/`.sig` as explicitly unsupported** (no fabricated parse result). The `.sig` is an opaque companion — do not infer its role from the extension.
+4. Emit an **atomic per-batch provenance report** (JSON) recording: TruthVersion/platform, manifest name, original CDN raw path, pool token, expected size, content MD5, actual local size/MD5/SHA-256, retrieval UTC time, application version. Preserve raw bytes unchanged.
+5. No blanket download; bounded preview before acquisition (reuse existing Preview semantics).
+
+**Acceptance criteria (testable):**
+- Preset resolves only when live manifest entries match; exact-name filters; zero targets → honest "no targets" (no silent success).
+- Size+MD5 verified on download and on Skip reuse; integrity mismatch is a non-retryable failure that leaves no partial file and does not replace an existing destination.
+- Regression test: Parser Lab on `.cdb`/`.sig` reports `unsupported` stage explicitly; no UnityPy dispatch for these extensions.
+- Provenance JSON written atomically with all identity fields incl. SHA-256; raw bytes unchanged before/after.
+- Path-safety containment applies to CDB output paths (reuse `path_safety`).
+- Synthetic tests cover: cdb/sig manifest rows, integrity-mismatch rejection, unsupported-format reporting, provenance fields, preset resolution.
+- **Exact-head CI green on Windows + Ubuntu**; version bump + `README`/`IMPLEMENTATION_STATUS`/`ROADMAP`/`LEDGER`/`CDB_PHASE_B_STATUS` synchronization per repo convention.
+
+**Real-world acceptance (network-capable machine):** acquire the exact current (and/or pinned 10071800) `0003`/`0004`/`.sig`; record actual SHA-256; compare against the pinned expected size/MD5 above. This produces the exact binaries needed to **independently replay the Kyouka-Reference PR #8 reader candidate**.
+
+**Explicitly NOT in this PR:** decryption, reader integration, SQLite extraction, signature verification/generation, any writer/repack. Those are Stage B+ below, separately gated.
+
+## 5. Subsequent stages (separate, gated PRs — do not bundle into Stage A)
+
+- **Stage B — Read-only ConeshellV3 reader → SQLite + verification report.** Clean-room reimplementation from the documented algorithm **or** a licensed reader; **no PCRCalculator source copying, no proprietary DLL bundling.** Independent replay over the exact Stage A binaries; separate AES-GCM authentication, RSA signature verification, SQLite `quick_check`, schema/row results; independent security review (Issue #100 / M4 gate). **Must answer the critical feasibility question in §6.**
+- **Stage C — Prove master.db ↔ CDB identity.** Byte or row-multiset reconciliation of decrypted SQLite vs the roboninon mirror + the five 10071800 SQL exports. Then run Kyouka's `MetadataCatalog` / corpus export / Delta **against the CDN-mined DB** (not only the mirror). Independently classify `0004` and `.sig`.
+- **Stage D — Handoff contract for the future CDB CAT/editor.** Kyouka emits: raw CDB + decrypted SQLite + per-row provenance (`table/key/field ↔ CDB version/hash`) + **format documentation** (header, VFS layout, encryption parameters, signature scheme). **Kyouka stops here.** The write path belongs to the new downstream repo.
+
+## 6. CRITICAL feasibility flag for "replace CDB file" swap (must be resolved by evidence, not assumed)
+
+> **Does the game verify the RSA signature when loading the CDB at runtime?**
+
+- If **yes**: a rebuilt CDB cannot carry a valid Cygames signature → a raw CDB file swap will likely be **rejected by the game**. The resolution is **runtime hook/bypass of signature verification via the Lead's BepInEx plugin** — *not* forging a valid signature (infeasible without Cygames' private key). This determines the design of both the future CDB editor and the swap plugin.
+- If **no**: rebuild → re-encrypt may suffice and file swap is more direct.
+
+Stage B/C **must determine which case holds from real binary/game-code evidence.** Do not assume either outcome. "Replace CDB file" is feasible **only if** this signature/runtime path is solved.
+
+## 7. Responsibility boundary (keep intact)
+
+| Kyouka (this repo) | Future CDB CAT/editor (new downstream repo) |
+|---|---|
+| Acquire raw CDB; read-only decrypt; verify; prove master.db↔CDB; DB-text delta from CDN; provenance + format documentation | Edit SQLite rows → rebuild CDB → re-encrypt → signature handling → swap-ready file → game acceptance |
+
+Do **not** add a writer/repack/signature-generation path to Kyouka. Evidence discipline (independent replay, clean-room, no proprietary code, exact hashes/versions, "network failure ≠ file failure", "synthetic tests ≠ real-file acceptance") is **not bureaucracy** — a wrong reader yields corrupt master data that would poison the entire CAT pipeline.
+
+## 8. Secondary small PRs (independent of CDB; may proceed in parallel, lower priority than Stage A)
+
+- **T1** Raw-faithful Story export (or dual raw+display output with command-level mapping) for the CAT→Misora→rebuild round-trip.
+- **G1** Wire `vo_adv_<story_id>` typed sound query into the Story search plan.
+- **G3** Token-boundary precision for numeric queries in CDN filename search (align with `find_object_identifier_matches`).
+
+## 9. Instruction to the implementing agent
+
+**Create the Stage A PR now** against `Kyouka-Asset-Explorer-Beta` exactly per §4. Keep it narrowly scoped (acquisition + provenance + unsupported-format reporting only). Run exact-head CI on Windows + Ubuntu and report the run IDs and test counts. Update the status/ledger/handoff docs. **Open the PR; do not merge or release.** Return the PR link, exact head SHA, CI evidence, and the real-world acquisition SHA-256 results to the GPT reviewer for audit, then await **explicit Project Lead (Cornelia) sign-off** before merge. Stage B+ requires the separate M4/Issue #100 gate and a documented license/clean-room decision before any reader integration.
+
+---
+
+Itu laporan lengkapnya. Begitu implementer membuka PR Stage A, kirimkan link PR + head SHA + bukti CI ke saya — saya audit terhadap kriteria acceptance §4 sebelum Anda beri sign-off. Mau saya sekalian siapkan **prompt implementasi terpisah untuk T1/G1/G3** (patch kecil paralel), atau fokus tunggu PR Stage A dulu?

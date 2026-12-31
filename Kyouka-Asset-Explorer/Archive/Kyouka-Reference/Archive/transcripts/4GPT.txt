@@ -1,0 +1,225 @@
+Saya mengidentifikasi target sebagai PR #83 — [DRAFT] Fix F1 Quick Guide construction failure (1.0.47), head commit 74ca886d5f2bdea295e4fecc4aec084ea14e9845, berbasis main pada b6fe5f4340bb5557fd1a1c745e31fe543807be31.
+
+Ada satu fakta penting sejak awal: head PR yang saat ini tersedia belum berisi perubahan pada src/gui.py. Diff-nya hanya mencakup regression test dan tiga pembaruan versi. Jadi saya akan menilai commit yang benar-benar ada, bukan patch dua baris yang baru dijelaskan dalam deskripsi PR.
+Independent Red-Team Review — F1 / Quick Guide Hotfix
+NO-GO
+Current PR head must not be merged
+
+Target reviewed: PR #83 — Fix F1 Quick Guide construction failure
+Item	Exact revision
+Base	b6fe5f4340bb5557fd1a1c745e31fe543807be31
+Head	74ca886d5f2bdea295e4fecc4aec084ea14e9845
+Branch	fix/quick-guide-f1-crash
+Application version on branch	1.0.47
+PR status	Draft
+
+I verified that the PR's base SHA is still the current main SHA and that its head has not changed during this review.
+1. Executive verdict
+The root cause is real, and the proposed two-line correction is technically appropriate. However, the exact head commit being reviewed does not contain that correction.
+
+The head still passes a tuple to the pady option of a classic tk.Label. On Windows, the real-Tk regression test reproduces the original error. The mock regression test also has two independent defects that prevent it from completing successfully, even after the proposed GUI correction is applied.
+
+Consequently, this is not yet a mergeable hotfix. It is a draft containing version metadata and tests for a fix that has not been committed.
+2. Critical findings
+C-01 — The actual GUI fix is absent from the PR head
+CRITICAL — merge blocker
+Files and references:
+- src/gui.py, lines 966–979
+- PR changed-file list
+The current source still contains:
+body_label = tk.Label(    inner,    text=description,    ...    padx=0,    pady=(0, 8),)body_label.pack(fill="x", anchor="w")
+
+
+
+I independently checked both revisions:
+- Base src/gui.py blob: e611a9c05002ba0b055c320392c40bc49f23f176
+- Head src/gui.py blob: e611a9c05002ba0b055c320392c40bc49f23f176
+They are identical.
+
+The head changes only:
+- LEDGER.md
+- README.md
+- src/__init__.py
+- tests/test_quick_guide_dialog.py
+The root problem therefore remains in production code.
+
+Construction impact: _show_help() fails while constructing the first section's body label. The remaining six sections are never constructed. The subsequent scroll bindings, footer, Close button, Escape binding, and centering code are also never reached.
+
+The Windows CI result independently confirms the original error remains.
+3. Major findings
+M-01 — The mock test fails before reaching the widget being tested
+MAJOR — test must be repaired
+References:
+- tests/test_quick_guide_dialog.py, lines 21–46
+- tests/test_quick_guide_dialog.py, lines 152–162
+- src/gui.py, line 892
+The test replaces ttk.Scrollbar with _FakeWidget:
+patch(    "src.gui.ttk.Scrollbar",    side_effect=lambda master=None, **kw: _FakeWidget(master, **kw),)
+
+
+
+But _FakeWidget does not implement the real ttk.Scrollbar.set() method.
+
+The application subsequently executes:
+canvas.configure(yscrollcommand=scrollbar.set)
+
+
+
+The mock test therefore fails with:
+AttributeError: '_FakeWidget' object has no attribute 'set'
+
+
+It never reaches the first body label. It cannot demonstrate that the fake regression test detects the original pady defect.
+
+This is not a hypothetical concern. It is the actual failure recorded on both CI platforms.
+
+Required correction: implement the relevant set() interface in the fake scrollbar, or use a more faithful scrollbar test double. Then verify that the test reaches all seven sections and the footer.
+M-02 — The Close-button callback assertion uses incorrect object identity
+MAJOR — test will still fail after M-01 is fixed
+Reference: tests/test_quick_guide_dialog.py, line 198
+
+The test asserts:
+self.assertIs(close_buttons[0].init_kwargs.get("command"), win.destroy)
+
+
+
+This is an incorrect identity check for a normal Python bound method.
+
+When the application stores win.destroy as the button callback, Python creates a bound-method object. Accessing win.destroy again in the assertion creates another bound-method object. Those objects refer to the same instance and function, but are not identical objects.
+
+Therefore, after repairing the missing scrollbar method and applying the GUI fix, this assertion is still expected to fail.
+
+Required correction: verify the callback's bound instance and function, or invoke the stored callback and assert that the fake window was destroyed.
+
+The real-Tk test does not compensate for this assertion: it verifies that a Close button exists, but does not invoke it.
+M-03 — Linux CI does not execute the real-Tk integration test
+MAJOR — cross-platform evidence gap
+References:
+- Ubuntu CI job
+- Windows CI job
+- tests/test_quick_guide_dialog.py, lines 201–206
+The real-Tk test skips when tk.Tk() cannot initialize a display.
+
+That is what happened on Ubuntu. Its test suite reported one skip. The Windows runner did initialize Tk and reached the original widget error.
+
+The current CI evidence therefore consists of:
+- Windows: real Tk construction attempted and failed on the invalid option.
+- Ubuntu: mock construction failed before reaching the label; real Tk test skipped.
+The Tkinter API documents external pack(pady=...) padding as accepting a pair of distances, which supports the proposed correction. 
+
+Python 3.14.7 documentation+1
+
+Nevertheless, a real Linux Tk construction test has not been demonstrated. Running that integration test under a virtual display such as Xvfb would close this gap.
+4. Findings about the proposed two-line correction
+The PR description proposes:
+-                pady=(0, 8),
++                pady=0,
+             )
+-            body_label.pack(fill="x", anchor="w")
++            body_label.pack(fill="x", anchor="w", pady=(0, 8))
+
+
+My assessment: technically correct in principle.
+
+It moves the asymmetric vertical spacing from the classic Label's widget configuration to the geometry manager:
+- The label receives scalar pady=0.
+- pack() receives the two-sided external padding (0, 8).
+That is the appropriate separation of responsibilities. The label and its containing frame both use the same surface background, so moving the eight-pixel bottom spacing outside the widget should not introduce an obvious background seam or materially alter the intended visual gap.
+
+The change does not alter the section data, scrolling callbacks, Escape binding, or Close-button wiring.
+
+However, this is an assessment of the proposed diff in the PR description—not a verification of code present in the head commit. The exact correction still needs to be committed and tested.
+5. Regression-test adversarial assessment
+Requirement	Current test coverage	Assessment
+Reject tuple/list pady on tk.Label	_FakeClassicLabel checks it	Good idea, but unreachable in the current mock test
+Construct all seven sections	Fake test intends to check 14 labels	Not currently reached
+Construct Close button	Fake and real test check existence	Real-Tk check is useful; callback assertion is defective
+Verify button actually closes	Not executed	Missing
+Verify Escape destroys dialog	Fake checks binding exists only	Incomplete
+Verify F1 opens the dialog	No test	Missing
+Verify Help → Quick Guide opens the dialog	No test	Missing
+Verify scroll-wheel behavior	Fake methods are no-ops	Not tested
+Verify actual Tk widget options	Real-Tk test	Useful on Windows; skipped on Ubuntu
+Verify tooltip installation lifecycle	_install_control_tooltips is mocked	Not covered
+
+Could the test pass while the actual GUI remains broken?
+Yes, under certain conditions.
+
+The fake widgets mostly accept arbitrary options. Only _FakeClassicLabel performs a specific type check. It does not implement Tcl/Tk's complete validation behavior.
+
+The real-Tk test is the safeguard against that weakness, but it can skip. If a future CI environment has no display, the suite could rely on the mock implementation without exercising real widget creation.
+
+The test also calls _show_help() directly rather than triggering the menu command or F1 binding. The actual application wiring is present and correctly points both entry paths to _show_help():
+
+- Help menu command, src/gui.py lines 794–809
+
+This direct call is reasonable for testing the construction function, but it does not prove both user entry paths work end-to-end.
+
+The real test also replaces _install_control_tooltips with a mock. It therefore does not exercise the production tooltip installer scheduled through after_idle().
+6. CI reproduction evidence
+Exact-head CI: FAILED
+Workflow run: 47100141293
+CI job	Result	Relevant failure
+Validate (ubuntu-latest)	Failed	Mock test fails on missing scrollbar.set; real-Tk test skipped
+Validate (windows-latest)	Failed	Mock test fails on missing scrollbar.set; real-Tk test reproduces original TclError
+
+Windows log evidence:
+AttributeError: '_FakeWidget' object has no attribute 'set'
+
+
+Then, independently, the real-Tk test reports:
+_tkinter.TclError: bad screen distance "0 8"
+
+
+The Windows suite reports:
+Ran 396 tests
+FAILED (errors=2, skipped=1)
+
+
+Ubuntu reports:
+Ran 396 tests
+FAILED (errors=1, skipped=1)
+
+
+The CI results are useful because they independently confirm the runtime defect. They are not passing results and cannot justify approval.
+7. Minor findings and project conventions
+M-04 — Entry-point and dialog-lifecycle coverage is incomplete
+The application has both expected entry points:
+- Help → Quick Guide invokes self._show_help.
+- F1 invokes self._show_help.
+The test only calls the method directly. It does not invoke either entry point, trigger Escape, or execute the Close callback.
+
+This is not a new production defect introduced by the current diff, but the test should not be described as full end-to-end F1/Help lifecycle coverage.
+M-05 — Engineering history update is absent
+The three version indicators are internally consistent:
+- src/__init__.py: 1.0.47
+- README.md: 1.0.47
+- LEDGER.md: 1.0.47
+This follows the versioning rule in AGENTS.md: the next patch version is 1.0.47 from the current 1.0.46 main revision, and those three locations are synchronized.
+
+However, docs/history/ENGINEERING_HISTORY.md is not changed. LEDGER.md explicitly assigns fixed-defect and chronological PR decisions to that history file. The PR description itself says a 1.0.47 entry is still pending.
+
+This is a documentation-completion issue, not the primary merge blocker.
+Unrelated behavior
+I found no unrelated application behavior changes in the actual diff. The change set is narrowly scoped to the regression test and version metadata. The external Help-file feature is not part of this review.
+8. Required changes before merge
+I recommend the following exact sequence:
+1. Commit the actual two-line src/gui.py fix on the existing PR branch. Do not merge while the production source still contains the invalid tuple.
+2. Repair _FakeWidget so the fake scrollbar implements set().
+3. Repair the Close callback assertion so it verifies behavior or the bound method's instance/function rather than object identity.
+4. Run the focused regression tests and confirm that the mock test reaches all seven section pairs and the footer.
+5. Run exact-head CI on both Windows and Ubuntu. The Windows real-Tk test must complete without TclError; the mock test must complete without unrelated mock errors.
+6. Obtain real Linux Tk coverage, preferably by running the integration test under Xvfb rather than accepting a skip as platform validation.
+7. Perform a post-fix Windows GUI smoke test using the actual application: open via F1, open via Help → Quick Guide, scroll through all sections, close with the button, reopen, and close with Escape.
+8. Complete the 1.0.47 engineering-history entry before treating the version/documentation work as finished.
+9. Final Project Lead decision
+NO-GO
+Not safe to approve or merge at head 74ca886d5f2bdea295e4fecc4aec084ea14e9845.
+
+The production correction is absent, the mock regression test fails before it checks the bug, and a second assertion is defective. Windows real-Tk CI independently confirms that the original GUI failure is still present.
+
+The proposed two-line code change is sound and narrowly scoped. I would not reject that approach. But the current head is not the completed hotfix.
+
+It is safe for the Project Lead to use this review to hold the PR and request completion of the listed changes. It is not safe for a final merge decision in favor of the current revision.
+
+Review boundaries: I made no repository edits, did not create commits, did not open another PR, and did not modify the existing PR.

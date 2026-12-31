@@ -1,0 +1,363 @@
+{
+  "os": {
+    "platform": "Windows-11-10.0.26100-SP0",
+    "version": "10.0.26100",
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
+  },
+  "dpi": {
+    "system_dpi": 96,
+    "tk_scaling_initial": 1.2496924969249692
+  },
+  "runs": [
+    {
+      "mode": "mecab_exe_explicit",
+      "message": "OK (mecab_exe, utf-8) · 新(あたら)しい物語(ものがたり)が始(はじ)まる / 食(た)べた (47.8 ms / 0.4 ms)",
+      "orphans": [
+        "30908|D:\\Reference\\Misora-Reference\\T++\\3rdParty\\MeCab\\bin\\mecab.exe"
+      ]
+    },
+    {
+      "mode": "mecab_exe_blank_dic_dir",
+      "message": "OK (mecab_exe, utf-8) · 新(あたら)しい物語(ものがたり)が始(はじ)まる / 食(た)べた (40.0 ms / 0.3 ms)",
+      "orphans": [
+        "36972|D:\\Reference\\Misora-Reference\\T++\\3rdParty\\MeCab\\bin\\mecab.exe"
+      ]
+    }
+  ],
+  "checks": {
+    "explicit_dictionary_pass": true,
+    "orphan_after_explicit_test": [
+      "30908|D:\\Reference\\Misora-Reference\\T++\\3rdParty\\MeCab\\bin\\mecab.exe"
+    ],
+    "blank_dic_probe_pass": true,
+    "blank_probe_processes": [
+      "36972|D:\\Reference\\Misora-Reference\\T++\\3rdParty\\MeCab\\bin\\mecab.exe"
+    ],
+    "fugashi_test": "OK (python:fugashi, utf-8) · 新(あたら)しい物語(ものがたり)が始(はじ)まる / 食(た)べた (0.4 ms / 0.1 ms)",
+    "toggle_on_processes": [
+      "22776|D:\\Reference\\Misora-Reference\\T++\\3rdParty\\MeCab\\bin\\mecab.exe"
+    ],
+    "toggle_off_processes": [],
+    "raw_text": {
+      "ruby_manager": "pack",
+      "text_manager": "",
+      "scroll_manager": "",
+      "text_alive": 1,
+      "text": "日本語(にほんご)の美(うつく)しい物語(ものがたり)を食(た)べた。 [rub:にほんご]日本語[/rub]",
+      "ruby_tokens": 12
+    },
+    "clean_jp_copy": "日本語の美しい物語を食べた。 [rub:にほんご]日本語[/rub]",
+    "wakati": {
+      "text": "日本語 の 美しい 物語 を 食べ た 。 [rub:にほんご]日本語[/rub]",
+      "ruby_manager": "",
+      "text_manager": "pack"
+    },
+    "dialogue_source": {
+      "ruby_manager": "pack",
+      "text_manager": "",
+      "source_alive": 1,
+      "text": "日本語(にほんご)の美(うつく)しい物語(ものがたり)を食(た)べた。 [rub:にほんご]日本語[/rub]",
+      "scroll_x_manager": "",
+      "box0_mode": null,
+      "box0": {
+        "ruby_manager": "",
+        "text_manager": "pack",
+        "scroll_x_manager": "",
+        "wrap": "word"
+      }
+    },
+    "source_off_on_roundtrip": {
+      "off_slaves": [
+        ".!panedwindow.!frame2.!panedwindow.!frame.!frame6.!canvas.!frame.!frame.!panedwindow.!frame2.!frame4.!scrollbar",
+        ".!panedwindow.!frame2.!panedwindow.!frame.!frame6.!canvas.!frame.!frame.!panedwindow.!frame2.!frame4.!text"
+      ],
+      "off_geometry": [
+        228,
+        630
+      ],
+      "on_geometry": [
+        228,
+        630
+      ],
+      "geometry_error_px": 0
+    },
+    "all_script_pool": [
+      {
+        "win_id": 1,
+        "source": "",
+        "target": ""
+      },
+      {
+        "win_id": 2,
+        "source": "",
+        "target": ""
+      },
+      {
+        "win_id": 3,
+        "source": "",
+        "target": ""
+      },
+      {
+        "win_id": 4,
+        "source": "",
+        "target": ""
+      },
+      {
+        "win_id": 5,
+        "source": "",
+        "target": ""
+      },
+      {
+        "win_id": 6,
+        "source": "美(うつく)しかった景色(けしき)です。",
+        "target": "美しかった景色です。"
+      },
+      {
+        "win_id": 7,
+        "source": "日本語(にほんご)の美(うつく)しい物語(ものがたり)を食(た)べた。 [rub:にほんご]日本語[/rub]",
+        "target": "日本語の美しい物語を食べた。 [rub:にほんご]日本語[/rub]"
+      }
+    ],
+    "options": {
+      "disclosure_present": true,
+      "save_test_states": [
+        "normal",
+        "normal"
+      ],
+      "labels": [
+        "OPTIONS & SETTINGS",
+        "Appearance & Customize",
+        "Paths & Folders",
+        "MTL & XUAT Settings",
+        "AI Quick Launch",
+        "Log",
+        "MTL & XUAT Settings",
+        "XUAT Cache Source",
+        "Active Game",
+        "…a]\\PriconneRe-TL\\src\\BepInEx\\Translation\\en\\Text",
+        "BackUp Translation",
+        "D:\\Misora-Editor\\backups\\BackUp Translation",
+        "XUAT Cleanup Archive",
+        "D:\\Misora-Editor\\backups\\xuat_archive",
+        "TRANSLATION & XUAT TOOLS",
+        "Open MTL Drawer",
+        "Open AI Prompt Drawer",
+        "Configure MTL Sources & Keys...",
+        "XUAT Cleanup & Archive Settings...",
+        "Configure LLM System Prompt...",
+        "Apply Translation from Clipboard...",
+        "Copy AI Translation Prompt",
+        "ENABLED MTL ENGINES (MTL Drawer Card Visibility)",
+        "Controls which cards appear in the right MTL Drawer. Offline engine trust/consent is configured in 'Configure MTL Sources & Keys...'.",
+        "XUAT Cache",
+        "Google",
+        "DeepL",
+        "Local / Sugoi",
+        "Custom Offline HTTP",
+        "ATLAS V14 (32-bit Bridge)",
+        "LLM / OpenAI",
+        "Automatically back up XUAT files before cleanup edits",
+        "MeCab Furigana (Render-Only)",
+        "Backend:",
+        "Python: fugashi available",
+        "Render Style:",
+        "Reading:",
+        "mecab.exe Path:",
+        "Browse...",
+        "Clear",
+        "Dictionary Dir:",
+        "Browse...",
+        "Clear",
+        "I trust this local mecab.exe & dictionary to run as a supervised background worker (DEC-26)",
+        "Note: Windows Job Object supervision provides process lifecycle containment only — it is not a security sandbox.",
+        "Save MeCab Settings",
+        "Test",
+        ""
+      ]
+    },
+    "options_test": {
+      "state_before_save": "disabled",
+      "state_after_save": "normal",
+      "status": "OK (mecab_exe, utf-8) · 新(atara)しい物語(monogatari)が始(haji)まる / 食(ta)べた (0.4 ms / 0.2 ms)"
+    },
+    "draft_hold_processes": [],
+    "consent_after_cancel": "OK (mecab_exe, utf-8) · 新(あたら)しい物語(ものがたり)が始(はじ)まる / 食(た)べた (38.0 ms / 0.3 ms)",
+    "weakref_after_destroy": true,
+    "orphan_after_destroy": []
+  },
+  "screenshots": [
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\raw_text_ruby_light.png",
+      "width": 860,
+      "height": 640,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\dialogue_dual_ruby_light.png",
+      "width": 860,
+      "height": 640,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\all_script_dual_inline_light.png",
+      "width": 860,
+      "height": 640,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\options_mecab_light.png",
+      "width": 900,
+      "height": 650,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\raw_text_ruby_dark.png",
+      "width": 860,
+      "height": 640,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\dialogue_dual_ruby_dark.png",
+      "width": 860,
+      "height": 640,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\all_script_dual_inline_dark.png",
+      "width": 860,
+      "height": 640,
+      "printwindow": 1
+    },
+    {
+      "file": "D:\\Reference\\Misora-Reference\\issue46_mecab_qa_screenshots\\options_mecab_dark.png",
+      "width": 900,
+      "height": 650,
+      "printwindow": 1
+    }
+  ],
+  "fugashi": {
+    "hiragana": [
+      {
+        "input": "食べた",
+        "inline_text": "食(た)べた",
+        "backend": "python:fugashi",
+        "error": null
+      },
+      {
+        "input": "美しかった",
+        "inline_text": "美(うつく)しかった",
+        "backend": "python:fugashi",
+        "error": null
+      }
+    ],
+    "katakana": [
+      {
+        "input": "食べた",
+        "inline_text": "食(タ)べた",
+        "backend": "python:fugashi",
+        "error": null
+      },
+      {
+        "input": "美しかった",
+        "inline_text": "美(ウツク)しかった",
+        "backend": "python:fugashi",
+        "error": null
+      }
+    ],
+    "romaji": [
+      {
+        "input": "食べた",
+        "inline_text": "食(ta)べた",
+        "backend": "python:fugashi",
+        "error": null
+      },
+      {
+        "input": "美しかった",
+        "inline_text": "美(utsuku)しかった",
+        "backend": "python:fugashi",
+        "error": null
+      }
+    ],
+    "wakati": [
+      {
+        "input": "食べた",
+        "inline_text": "食べ た",
+        "backend": "python:fugashi",
+        "error": null
+      },
+      {
+        "input": "美しかった",
+        "inline_text": "美しかっ た",
+        "backend": "python:fugashi",
+        "error": null
+      }
+    ]
+  },
+  "result": "Functional Windows live checks PASS; native 125% DPI condition NOT MET (system DPI 96).",
+  "final_orphan_processes": [],
+  "environment": {
+    "windows": "Windows 11 Pro 10.0.26100 (Build 26100)",
+    "python": "CPython 3.12.10 x64 (AMD64)",
+    "fugashi": "Installed; observed backend python:fugashi",
+    "monitors": [
+      "DISPLAY1 primary 1920x1080",
+      "DISPLAY2 1024x768"
+    ],
+    "native_system_dpi": 96,
+    "native_scale": "100%",
+    "tk_scaling": 1.2496924969249692,
+    "geometry": "compact 860x640; Options modal 900x650",
+    "dpi_note": "Tk scaling was set to approximately 1.25 for compact QA captures. Native monitor DPI remained 96 (100%); this is not a native 125% DPI run."
+  },
+  "commands": {
+    "teardown": "py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_stab_w0_02_teardown_lifecycle -v",
+    "pa02b": "py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_pa02b_live_tk -v",
+    "live": "py -3.12 -B -W error::SyntaxWarning %TEMP%\\issue46_live_qa\\issue46_live_qa.py",
+    "live_pythonioencoding": "PYTHONIOENCODING=utf-8 (console output only)",
+    "phase1_reference": "Issue46_Phase1_Implementation_Report.md records py -3.12 -B -W error::SyntaxWarning syntax check: 13 modules PASS",
+    "phase2a_2b": "Phase 2A/2B handoff artifacts do not record a separate executed command in this workspace snapshot; no Phase 2A/2B suite result is claimed here."
+  },
+  "live_tk_suites": [
+    {
+      "suite": "tests.test_stab_w0_02_teardown_lifecycle",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skip": 0,
+      "error": 0,
+      "result": "PASS",
+      "required_weakref": "weakref.ref(app)() is None passed"
+    },
+    {
+      "suite": "tests.test_pa02b_live_tk",
+      "tests": 7,
+      "pass": 6,
+      "fail": 1,
+      "skip": 0,
+      "error": 0,
+      "result": "6 PASS / 1 documented baseline FAIL",
+      "test_04": "FAIL: expected >=3 category=mtl grid buttons; found 0 (tests/test_pa02b_live_tk.py:509); pre-existing TEST_DEBT.md E.4 PA-03/PA-05a/PA-05b layout baseline"
+    }
+  ],
+  "latency_ms": {
+    "mecab_explicit_ipadic": {
+      "cold": 47.8,
+      "warm": 0.4
+    },
+    "mecab_blank_dic_dir": {
+      "cold": 40.0,
+      "warm": 0.3
+    },
+    "options_live_test": "warm 0.4 / 0.2",
+    "all_warm_below_5ms": true
+  },
+  "process_checks": {
+    "toggle_off": 0,
+    "options_draft_path_edit": 0,
+    "app_destroy": 0,
+    "final": 0
+  },
+  "pyc_files_repository": 0,
+  "config_path": "Isolated TemporaryDirectory config per MisoraApp instance; D:\\Misora-Editor\\misora_config.json unchanged (last write remains 2026-12-14 06:14:07 local)",
+  "binary_policy": "MeCab binaries and dictionaries were read from D:\\Reference\\Misora-Reference\\T++\\3rdParty\\MeCab; no binary or dictionary copied."
+}

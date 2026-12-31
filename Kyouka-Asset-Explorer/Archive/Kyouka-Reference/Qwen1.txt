@@ -1,0 +1,264 @@
+Akses jaringan sandbox: GitHub API OK (200), endpoint Akamai lama → 403 (perlu investigasi lebih lanjut: path vs blokir CDN). Saya lanjutkan pengumpulan bukti primer.
+Found two important repositories: `esterTion/unity-texture-toolkit` (which contains `redive/Coneshell_call/`) and `cc004/PCRCalculator` (still active as of November 2026). Now I'll grab the commit hashes and file trees, and also check the user's repository context.
+# LAPORAN RISET: KYOUKA MASTER DATA CDB REVERSE ENGINEERING
+**Kepada: Project Lead (GPT-6) · Dari: Lead Reverse-Engineering Researcher · Tanggal: 2026-12-03**
+**Repo konteks: `ImaterialC/Kyouka-Asset-Explorer-Beta` @ `1d21d223ea39c066db82e24f679c86fe7ed6dba5` · Tidak ada modifikasi repo dilakukan.**
+
+Label bukti yang dipakai: **OBSERVED** (diamati langsung), **VERIFIED** (terkonfirmasi silang ≥2 sumber), **REPRODUCED** (dieksekusi ulang di sesi ini), **HYPOTHESIS**, **UNKNOWN**, **UNSUPPORTED**.
+
+---
+
+## 1. Executive Conclusion
+
+**Kyouka dapat MEMBACA CDB master JP secara aman dan sudah saya REPRODUCED end-to-end di sesi ini** — tanpa DLL proprietary, memakai port Python clean-room dari Coneshell V3. **Kyouka BELUM dapat menulis/rebuild CDB yang diterima game**, dan tidak ada writer/repacker legitimate yang ditemukan di sumber mana pun.
+
+Temuan kunci yang mengubah status riset sebelumnya (`RESEARCH_NOTES.md` §6–9):
+
+1. **TruthVersion saat ini = `10071800`** (diresolusi ulang live; `10071900`–`10072500` → HTTP 403/tidak ada). **Nuansa baru yang kritis: manifest bersifat per-platform** (iOS/Android/Windows berbeda byte meski TruthVersion sama). Snapshot lama `RESEARCH_NOTES` ternyata **iOS**; `PCRCalculator` memakai **Windows**.
+2. **`0003.cdb` = Coneshell V3** (magic `DA 7A 00 03`) →.decrypt→ **SQLite `master.mdb` 112.132.096 byte, `quick_check=ok`, 2024 tabel terobfuscation `v1_<64hex>`**. Saya **REPRODUCED** dekripsi + verifikasi tanda tangan publisher RSA-2048.
+3. **`0004.cdb` BUKAN Coneshell V2/V3.** Magic-nya `76 4E 6F B8` — format berbeda, **UNKNOWN**, tidak ditangani reader komunitas mana pun, dan **diabaikan sepenuhnya oleh pipeline esterTion** (0003 saja sudah menghasilkan master DB lengkap).
+4. **`.sig` = 256 byte**, konsisten RSA-2048; perannya sebagai signature eksternal untuk kontainer 0004 adalah **HYPOTHESIS** kuat (skema signature in-header RSA-2048/PKCS1v1.5/SHA1 sudah **VERIFIED** pada 0003).
+5. **Writer feasibility:** re-enkripsi/rekompresi teknis mungkin (semua parameter self-contained di header), **tetapi signature publisher 256-byte tidak bisa dipalsukan tanpa private key Cygames**. Game acceptance = **UNKNOWN/UNPROVEN**.
+6. **Lisensi:** decoder Coneshell = **MIT (LukeFZ)**; repo PCRCalculator = **MZQ Noncommercial** (riset saja); `coneshell.dll` = **proprietary Cygames** (jangan dibundel).
+
+**Rekomendasi arah:** bangun **reader** clean-room berlisensi MIT + jalur deobfuscation; perlakukan **writer sebagai eksperimen berlabel "unsigned/research-only"**; karantina 0004 sebagai opaque.
+
+---
+
+## 2. Current Manifest Resource Identity Table
+
+**Sumber versi (OBSERVED, live 2026-12-03):** `https://redive.estertion.win/last_version_jp.json` → `{"TruthVersion":"10071800","hash":"70030f0182609d42e5ed6981a2003c7c","PrefabVer":"10046900"}`.
+**Konfirmasi batas versi (REPRODUCED):** probe Akamai `10071900…10072500` → 403; `10071800` → 200. Diff repo `esterTion/redive_master_db_diff` @ `3253b6b85f1cbccc61602fba174b51f1c05b7c3f` (2026-11-30), `!TruthVersion.txt` = `10071800`.
+
+**URL manifest (VERIFIED dari `AssetManager.cs:257` + live):**
+`https://prd-priconne-redive.akamaized.net/dl/Resources/10071800/Jpn/AssetBundles/{iOS|Android|Windows}/manifest/masterdata_assetmanifest`
+**URL pool (VERIFIED `AssetManager.cs:258`, `main.php`):** `…/dl/pool/AssetBundles/{token[:2]}/{token}`
+**Format baris manifest (VERIFIED `AssetManager.cs` `Content.FromLine`):** CSV `path,contentMD5,poolToken,type,size,` → **field-2 = MD5 konten**, **field-3 = token pool CDN** (bukan MD5).
+
+| Platform | Resource | Manifest path | Expected size | Content MD5 (field-2) | CDN pool token (field-3) |
+|---|---|---|---:|---|---|
+| **iOS** | 0003.cdb | `a/masterdata_master_0003.cdb` | 30.409.188 | `70030f0182609d42e5ed6981a2003c7c` | `09a0933e0a0055cd` |
+| iOS | 0004.cdb | `a/masterdata_master_0004.cdb` | 112.844.800 | `cb9938046b2f08303502fe1a3f177168` | `857a740bd1113507` |
+| iOS | 0004.cdb.sig | `a/masterdata_master_0004.cdb.sig` | 256 | `3b049863334904e9cc6bfe7998eb768b` | `30abb23d2457dca9` |
+| **Android** | 0003.cdb | `a/masterdata_master_0003.cdb` | 30.314.331 | `b04b748d619f27e66825974a0e1e1eb8` | `b1c77abb1f19337b` |
+| Android | 0004.cdb | `a/masterdata_master_0004.cdb` | 112.844.800 | `1ca69e3296c02400959c430e1991f9b0` | `be11bf76daced614` |
+| Android | 0004.cdb.sig | `a/masterdata_master_0004.cdb.sig` | 256 | `4583132ef8133e544f60d55fc8bf7255` | `b4e6ccca565ded1e` |
+| **Windows** | 0003.cdb | `a/masterdata_master_0003.cdb` | 30.506.739 | `94cbee8de322e37c14764107de642741` | `d2bfbf1836a4f5bb` |
+| Windows | 0004.cdb | `a/masterdata_master_0004.cdb` | 112.844.800 | `e765d259971a0a11e0a21588a90b2c2c` | `4c9166bd3ce53d0e` |
+| Windows | 0004.cdb.sig | `a/masterdata_master_0004.cdb.sig` | 256 | `d6846173542abd47ac4d50be88b6d9de` | `9b3db2c03eff28d1` |
+
+**Status identiti (REPRODUCED):** iOS live == snapshot diff repo `+manifest_masterdata.txt` (blob cocok). **0004.ukuran sama (112.844.800) di semua platform, tetapi MD5/token berbeda** → byte terenkripsi per-platform. **Confidence: HIGH.**
+**Yang terbukti:** identitas manifest eksak + semantik field-2/field-3. **Belum terbukti:** apakah perbedaan platform hanya pada lapisan enkripsi/kompresi atau juga konten logis (dekripsi lintas-platform belum dibandingkan penuh).
+
+---
+
+## 3. CDB V2/V3 Format & Reader Analysis
+
+### 3.1 Layout header (VERIFIED silang: `main.cpp` + `ConeshellV3.cs` + hasil dekripsi nyata)
+
+**V2** (magic `0x02007ADA` LE = `DA 7A 00 02`), `ConeshellV2.cs:66–77`:
+```
+[0:4] magic | [4:8] gcmAdd1(u32 LE) | [8:24] gcmKey(16) | [24:40] gcmIv(16)
+[40:44] gcmAdd2(u32 LE) | [44:60] gcmTag(16) | [60:316] signature(256) | [316:] ciphertext
+fullHeaderSize = 0x13C = 316
+```
+**V3** (magic `0x03007ADA` = `DA 7A 00 03`), `ConeshellV3.cs:65`, `PreprocessVfs` (`:143+`), `main.cpp:100–172`:
+```
+[0:4] magic | [4:12] seed c1(BE u64) | [12:20] seed c2(BE u64) | [20:24] gcmAdd1
+[24:32] seed c3(BE u64) | [32:40] seed c4(BE u64) | [40:44] gcmAdd2 | [44:60] gcmTag
+[60:316] signature(256) | [316:] ciphertext
+```
+**Transformasi V3→V2 (REPRODUCED):** `gcmIv = bytes[24:40]` (yaitu c3‖c4). `gcmKey` diturunkan dari 4 seed via **dua stream PCG-XSL-RR** (multiplier `0x5851F42D4C957F2D`, output `rotr32((x^(x>>18))>>27, x>>59)`), XOR keduanya → 16 byte. `main.cpp` menulis ulang `[4:8]←[20:24]`, `[8:24]←key`, `[3]←2`; `ConeshellV3.cs` membuang magic lalu menormalisasi ke layout V2 dengan `headerOffset=4`. **Kedua implementasi independen setuju byte-per-byte.**
+
+### 3.2 Transformasi data (VERIFIED `ConeshellV2.cs:79–123`; REPRODUCED)
+- **AAD** = `gcmAdd1(LE4) ‖ gcmAdd2(LE4)` = 8 byte (`:79`).
+- **AES-128-GCM**: key 16 byte, **IV 16 byte**, tag 128-bit; ciphertext‖tag didekripsi (`:103–116`). Tag diverifikasi oleh GCM.
+- **Plaintext**: `[0:4]` = decompressedLength (LE32); `0` → body mentah; else **LZ4 block decode** (raw block, bukan frame) (`:118–123`, `Decode`→`LZ4Codec.Decode`).
+- Hasil = byte database SQLite.
+
+### 3.3 Reader yang diperiksa & apa yang dibuktikan
+
+| Implementasi | Sumber @ commit | Tipe | Membuktikan | TIDAK melakukan |
+|---|---|---|---|---|
+| **Coneshell_call** `main.cpp` | esterTion/unity-texture-toolkit @ `138aa6a…`, blob `cfa3a058…`, `:72,77,83,100–172,178–185` | Wrapper DLL proprietary | Jalur ekstrak V2/V3→MDB via `OpenCustomVFS`; baca size di `vfs+0x58`, payload di `vfs+0x1000` | **Tidak memanggil `Pack`** (pointer dideklarasi `:78` tapi tak dipakai); blok `sqlite3_vfs_register`/backup `:187+` **unreachable** (setelah `return 0` `:185`); tanpa `.sig`; tanpa writer |
+| **PCRCalculator** `ConeshellV2/V3.cs` | cc004/PCRCalculator @ `8dfb822…`, blob `f2a0b6cb…`/`551a570b…` | Reimplementasi C# (turunan LibConeshell) | Dekripsi V3 nyata dipakai JP client (`AssetManager.cs:421–430`) | **Blok verifikasi RSA DIKOMENTAR** (`ConeshellV2.cs:92–100`); AES-GCM tetap aktif; tanpa writer |
+| **LibConeshell** (asli) | LukeFZ/LibConeshell @ `d73320b…`, blob `156e8a6e…`/`98e91366…`/`8732523a…` | MIT C# | V2 `DecryptVfs` **RSA VerifyHash AKTIF**; V4 hanya pesan jaringan | **Tidak ada `EncryptVfs`/`PackVfs`**; method `Encrypt` = `EncryptResponseMessage` (protokol jaringan, bukan CDB); V4 `DecryptVfs=False` |
+
+**Poin kritis (VERIFIED):** `Coneshell_call` butuh `coneshell.dll` Cygames; PCRCalculator/LibConeshell **tidak butuh DLL** dan **tidak butuh rahasia game untuk dekripsi** — key/IV/AAD/tag semua ada di header file. Tally/cert hanya diperlukan untuk **verifikasi signature publisher**, bukan dekripsi. **Confidence: HIGH.**
+
+---
+
+## 4. 0003 / 0004 / .sig — Temuan Independen
+
+### 4.1 `0003.cdb` — REPRODUCED penuh
+- **Download (Windows):** HTTP 200, size **30.506.739** (cocok), MD5 **`94cbee8de322e37c14764107de642741`** (cocok), SHA-256 `6d93bf48b4c8ef28bff14045c92fc056f99f786df27d6ae3d39c80f938b2a473`.
+- **Dekripsi (port Python clean-room, AES-GCM+PCG+LZ4 manual):** magic `da7a0003`; hasil **112.132.096 byte**, header `SQLite format 3\0`, SHA-256 `e953afdb6397498226d1aacc4b8f8e22e09fca8f5661ca3be0250e901c2a2c8d`. Parameter: gcmKey `3a2d8699a7b001c28b82a858ac4b855f`, gcmIv `567a5a5fba500f7e043d8aef9743a65f`, AAD `60988d2fdc5addab`, ct_len 30.506.423.
+- **SQLite:** `quick_check=ok`, `page_size=4096`, `page_count=27376`, `user_version=0`, `application_id=0`, **2024 tabel `v1_<64hex>` + `sqlite_stat1`**.
+- **Pemetaan resource→DB (VERIFIED):** `main.php` memilih `a/masterdata_master_0003.cdb` → `Coneshell_call.exe -cdb master.cdb master.mdb` → `redive.db`. `MasterDataManager.cs` (blob `3f5e1861…`): `CDB_ASSET_NAME="a/masterdata_master_0003.cdb"`, `masterFileName="manifest/master.mdb"`. **Catatan jujur:** panggilan `OpenCustomVFS("manifest/master.mdb", …LoadFileToBytes("a/masterdata_master_0003.cdb"))` muncul di **blok decompiled yang dikomentari** (`}*/`); pemetaan tetap VERIFIED lewat pipeline esterTion yang aktif.
+
+### 4.2 `0004.cdb` — format BERBEDA, UNKNOWN
+- **OBSERVED (header 4KB via Range, Windows):** magic **`76 4E 6F B8`** (bukan `DA 7A 00 xx`); byte `[16:24] = 10 00 01 01 20 40 20 20` (terstruktur), sisanya entropi tinggi (terenkripsi).
+- **Bukan Coneshell V2/V3** → reader V2/V3 **tidak bisa** memparse. **Tidak ada sumber komunitas yang menangani 0004** (PCRCalculator hanya 0003; esterTion mengabaikan 0004; pencarian magic `764e6fb8`/`b86f4e76` nihil).
+- **HYPOTHESIS (belum terbukti):** 0004 adalah kontainer terenkripsi terpisah (mungkin migrasi format/salinan tak-terkompresi); ukuran terenkripsi 112.844.800 ≈ ukuran SQLite 0003 terdekripsi 112.132.096 → could be data logis serupa tanpa kompresi. **UNKNOWN:** skema cipher, key, dan konten semantik.
+- **Jawaban task 9:** 0004 **bukan** "Coneshell V4" (suffix nama ≠ versi format — sesuai peringatan misi). Ia **arrangement resource terpisah yang belum ter-reverse**, dan **tidak diperlukan** untuk memperoleh master.mdb (0003 sudah lengkap). **Confidence: HIGH** untuk "bukan V2/V3 & diabaikan pipeline"; **LOW/UNKNOWN** untuk format persisnya.
+
+### 4.3 `.sig` — 256 byte
+- **OBSERVED (Windows):** 256 byte, MD5 `d6846173542abd47ac4d50be88b6d9de`, 16 byte pertama `85698c51b82eec7d395643cabff940bd`, entropi tinggi → **konsisten signature RSA-2048**.
+- **OBSERVED:** `.sig` **tidak sama** dengan byte `[60:316]` header 0004 (layout 0004 bukan Coneshell, jadi perbandingan offset itu tidak berlaku).
+- **Skema signature publisher (VERIFIED pada 0003, lihat §5):** RSA-2048 PKCS#1 v1.5/SHA1 atas `gcmTag‖LE32(encLen-4)`.
+- **HYPOTHESIS kuat:** `.sig` = signature RSA-2048 **detached/eksternal** untuk kontainer 0004 (yang tidak punya slot signature in-header ala Coneshell). **UNKNOWN:** data persis yang ditandatangani & apakah key sama. **Jangan discard/regenerate secara spekulatif.**
+
+---
+
+## 5. Writer / Repack / Signature Feasibility
+
+### 5.1 Signature publisher — REPRODUCED (bukti sumber + eksekusi)
+- **Sumber:** LibConeshell `ConeshellV2.cs` (blob `156e8a6e…`) blok `if(!skipVerification)` **AKTIF**: `signedData = gcmTag.Concat(BitConverter.GetBytes(encryptedLength-4))`; `rsa.VerifyHash(signedData, signature, SHA1, Pkcs1)`. PCRCalculator mengomentari blok yang sama (`:92–100`).
+- **Derivasi public key (REPRODUCED):** cert VFS 472 byte (`tally[0:0x1D8]`, `ConeshellV3.cs:14,21–30`) dideobfuscation LCG/PCG (`DeriveVfsPublicKey`, `ConeshellV2.cs:133`, seed `0x8BE53A46A921AF07`/add `0x31D7038E3C2AB8B` untuk V2; seed dari cert untuk V3) → **PEM RSA-2048**.
+- **Verifikasi nyata (REPRODUCED):** pada 0003 Windows, `signedData = 237ec07049549ecbac556a9db47a9c93b37dd101` (20 byte), signature `header[60:316]` → **RSA-2048 PKCS1v1.5 SHA1 = VALID**. Ini **membuktikan skema authenticity end-to-end**, bukan sekadar AES-GCM.
+
+### 5.2 Komponen writer (dipisah sesuai misi)
+| Aspek | Status | Bukti |
+|---|---|---|
+| **Kompresi** | LZ4 block + prefix LE32 length; bisa dibalik | `ConeshellV2.cs:118–123` |
+| **Autentikasi simetris** | AES-128-GCM; parameter self-contained di header → bisa dibuat ulang | `ConeshellV2.cs:79–116` |
+| **Signature publisher** | **RSA-2048 privat Cygames — TIDAK bisa dipalsukan** | §5.1 REPRODUCED |
+| **Sertifikat** | Public key terobfuscation di client; hanya untuk verifikasi | `DeriveVfsPublicKey` |
+| **Companion `.sig`** | Gate signature tambahan untuk 0004; skema UNKNOWN | §4.3 |
+| **Writer/repacker legitimate** | **TIDAK ADA** di semua sumber diperiksa | LibConeshell `Encrypt`=pesan jaringan; `main.cpp` `Pack` tak dipanggil |
+
+### 5.3 One-record edit/rebuild — penilaian realistis
+- **Mungkin secara teknis:** edit 1 record SQLite → LZ4 compress → AES-GCM encrypt dengan key/IV baru → bangun header V3 (seed PCG baru) → hasil **structurally-valid & AES-GCM-authentic**.
+- **Penghalang keras:** record berubah → `gcmTag` berubah → **signature RSA in-header tidak valid**; `.sig` 0004 juga tak bisa diregenerasi. **Tanpa private key Cygames, output tidak publisher-signed.**
+- **Game acceptance = UNKNOWN/UNPROVEN.** PCRCalculator menonaktifkan verifikasi RSA untuk *membaca*; perilaku DLL game asli saat *memuat* CDB modifikasi **belum diuji**. Jika game menegakkan signature (kemungkinan besar, mengingat ada cert + `.sig`), **CDB rebuild akan ditolak**.
+- **Komplikasi tambahan:** skema terobfuscation (`v1_` + kolom hash) dan indikasi **tabel decoy** (§9) membuat edit record yang benar jadi non-trivial.
+- **Kesimpulan:** **reader = layak produksi; writer = eksperimen berlabel "unsigned/research-only", jangan klaim game acceptance.** **Confidence: HIGH** (tiada writer + signature takforgeable); **UNKNOWN** (penegakan sisi game).
+
+---
+
+## 6. Dependency & Licensing Assessment
+
+| Komponen | Lisensi | Sumber @ commit / blob | Boleh dibundel ke Kyouka? |
+|---|---|---|---|
+| **LibConeshell** (decoder V2/V3) | **MIT**, © 2022 LukeFZ | LukeFZ/LibConeshell @ `d73320b…`; notice di PCRCalculator `LICENSE_coneshell.txt` blob `1be51329…` | **Ya**, retain notice MIT. Basis ideal port Python clean-room |
+| **PCRCalculator** (repo keseluruhan) | **MZQ Noncommercial & Source-Sharing 1.0** (2026-11-14) | cc004/PCRCalculator @ `8dfb822…`, `LICENSE` blob `43d1dcd1…` | **Tidak** untuk bundling; riset saja. Noncommercial + source-sharing |
+| **Tally hard-coded** di `AssetManager.cs:425` | Turunan data game proprietary | blob `8cfc6aa0…` | **Tidak** dibundel; material kunci turunan client |
+| **Coneshell_call wrapper** `main.cpp` | MIT (repo esterTion) | blob `cfa3a058…` | Source MIT boleh (retain notice), **tapi…** |
+| **`coneshell.dll`** | **Proprietary Cygames** | header `main.cpp`: "coneshell.dll is from (c)Cygames Inc." | **TIDAK** — jangan redistribusi/bundel tanpa izin |
+| **UnityPy** (sisi bundle) | MIT | (dependensi KAE existing) | Ya |
+| **Data/asset game** (CDB, SQLite, SQL) | Proprietary Cygames | — | **Tidak** commit ke repo; simpan eksternal + hash |
+
+**Rekomendasi:** port decoder dari **LibConeshell MIT** (bukan copy PCRCalculator MZQ), retain notice LukeFZ, **jangan** sertakan `coneshell.dll`, tally, atau byte game. **Confidence: HIGH.**
+
+---
+
+## 7. Reproducible Experimental Procedure
+
+Lingkungan sesi ini: Python 3.10, `cryptography` ada, `lz4` **tidak ada** (LZ4 block decode diimplementasi manual), `api.github.com` + Akamai + `redive.estertion.win` **terjangkau**; `raw.githubusercontent.com` **diblokir** (connection reset). Sandbox ephemeral (beberapa reset terjadi).
+
+```python
+# 1. Resolusi versi
+GET https://redive.estertion.win/last_version_jp.json        # -> TruthVersion
+GET .../Resources/{V}/Jpn/AssetBundles/Windows/manifest/masterdata_assetmanifest
+# probe {V+100...} -> 403 memastikan V terbaru
+
+# 2. Download + integritas (field-2 MD5, field-3 token)
+GET .../dl/pool/AssetBundles/{token[:2]}/{token}
+assert len(bytes)==size and md5(bytes)==field2   # REPRODUCED 0003 Windows
+
+# 3. Dekripsi V3 (clean-room, tanpa DLL)
+magic==0x03007ADA -> derive gcmKey via 2x PCG(seed[4:12],[12:20],[24:32],[32:40])
+gcmIv=bytes[24:40]; AAD=LE32(gcmAdd1)+LE32(gcmAdd2)
+AES-128-GCM.decrypt(key, iv, ct+tag, aad) -> pt
+dlen=LE32(pt[0:4]); out = lz4_block_decode(pt[4:], dlen) if dlen else pt[4:]
+assert out[:16]==b'SQLite format 3\x00'         # REPRODUCED -> 112MB
+
+# 4. Verifikasi signature publisher
+pub = derive_pem_from_cert(tally[0:472])        # LCG/PCG deobfuscation
+signedData = gcmTag + LE32(filesize-316-4)
+pub.verify(sig[60:316], signedData, PKCS1v15(), Prehashed(SHA1()))  # REPRODUCED VALID
+
+# 5. Validasi SQLite + perbandingan
+PRAGMA quick_check; enumerate v1_ tables; match row counts & exact records
+# bandingkan dgn diff repo v1_<hash>.sql (blob API) & supplied master(2).db
+```
+**Blocker tercatat:** unduhan ulang 0003 penuh untuk uji full-table equality **gagal** karena throttling CDN (Range 8MB/4MB timeout >20s) + reset sandbox; `lz4` modul absen (diatasi manual). **Bukan** bukti file invalid.
+
+---
+
+## 8. Required Test Cases & Acceptance Criteria
+
+| # | Test | Acceptance | Status sesi ini |
+|---|---|---|---|
+| T1 | Resolusi versi live + probe batas | TruthVersion tunggal; V+100→403 | **PASS (REPRODUCED)** |
+| T2 | Identitas manifest per-platform | size+MD5+token terekam terpisah | **PASS** |
+| T3 | Integritas transport | md5==field2 ∧ size cocok | **PASS (0003 Win)** |
+| T4 | Dekripsi V3 clean-room | magic valid → `SQLite format 3`, `quick_check=ok` | **PASS (REPRODUCED)** |
+| T5 | Verifikasi signature publisher | RSA-2048 PKCS1v1.5 SHA1 VALID | **PASS (REPRODUCED)** |
+| T6 | Tamper-detection | flip 1 byte ct → GCM tag gagal | Belum dijalankan (direkomendasikan) |
+| T7 | Record/row match ke SQL export & supplied DB | row count + record eksak cocok | **PASS sebagian** (unit_comments 4659 + fingerprint; 13 tabel count cocok) |
+| T8 | Full-table byte equality | semua tabel identik | **BELUM** (blocker CDN/reset) |
+| T9 | Deobfuscation map | v1_→semantik via content-match | Perlu implementasi (lihat §10) |
+| T10 | 0004 format probe | identifikasi magic/cipher | **FAIL→UNKNOWN** (bukan V2/V3) |
+| T11 | Writer round-trip | edit→rebuild→GCM valid | **BELUM** (unsigned; game acceptance UNKNOWN) |
+| T12 | Game acceptance CDB rebuild | game memuat file modifikasi | **UNKNOWN** (di luar kapasitas riset ini) |
+
+---
+
+## 9. Remaining Unknowns & Risks
+
+1. **0004 format/cipher/key/konten: UNKNOWN.** Magic `764e6fb8`, tanpa reader publik. Risiko: jangan paksa parse sebagai Coneshell.
+2. **`.sig` signed-data persis: UNKNOWN.** Skema RSA-2048 in-header terbukti untuk 0003; untuk 0004 masih HYPOTHESIS.
+3. **Game menegakkan signature saat load? UNKNOWN.** Penentu utama可行性 writer. Perlu uji runtime terpisah (di luar scope).
+4. **Tabel decoy / duplikasi (HYPOTHESIS kuat):** raw DB 2024 tabel `v1_` (~112MB) vs mirror deobfuscated ~55MB; beberapa row-count collision (2 tabel per count). `db-remap.php` (blob `bed138c1…`) memetakan via **content-matching** ke DB referensi `!redive-10052900.db` yang punya tabel normal+encrypted → indikasi setengah tabel adalah decoy. **Belum diverifikasi penuh.**
+5. **Full-table equality & freelist: belum diuji** (blocker CDN). Raw 112MB vs supplied 52MB vs mirror 55MB — perbedaan ukuran belum dijelaskan definitif (freelist/decoy/kompresi).
+6. **Deobfuscation wajib:** KAE existing (`metadata_catalog.py`) mengharapkan nama semantik (`unit_data`, `unit_comments`…). **Raw CDB-derived DB TIDAK kompatibel langsung** — butuh nameMap. `nameMap.json` lama (2024-02-20) **tidak cocok** untuk schema 10071800 (per `RESEARCH_NOTES`).
+7. **Platform divergence:** byte CDB beda per-platform; belum dipastikan konten logis identik lintas-platform.
+8. **Sandbox/CDN fragility:** unduhan besar tidak andal di lingkungan riset ini; bukan masalah desain KAE.
+
+---
+
+## 10. Proposed Implementation Architecture
+
+```
+┌─ ManifestLayer (platform-aware: iOS/Android/Windows)
+│   • simpan content_md5 (field2) & pool_token (field3) TERPISAH  [sudah ada di PR#33]
+│   • verifikasi size + streaming MD5 sebelum install
+│   • resolusikan TruthVersion live + probe batas
+├─ CdbReader (clean-room Python, MIT dari LibConeshell, TANPA DLL)
+│   • V3: PCG key-derive → AES-128-GCM → LZ4 block → SQLite
+│   • V2: jalur langsung
+│   • SignatureVerifier: derive PEM dari cert → RSA-2048 PKCS1v1.5 SHA1
+│   • output: raw obfuscated DB + status signature (valid/invalid/unsigned)
+├─ DeobfuscationLayer
+│   • content-match v1_→semantik (ala db-remap.php) terhadap DB referensi berlisensi jelas
+│   • hasilkan nameMap versi-spesifik; JANGAN pakai nameMap 2024 untuk 10071800
+│   • pisahkan "raw DB" vs "semantic DB"; deteksi/tandai tabel decoy
+├─ OpaqueQuarantine (0004 + .sig)
+│   • simpan byte + hash; JANGAN parse sebagai Coneshell; label UNKNOWN
+├─ WriterLab (EKSPERIMEN, berlabel "UNSIGNED / RESEARCH-ONLY")
+│   • edit→LZ4→AES-GCM→header V3; output TIDAK publisher-signed
+│   • jangan pernah klaim game acceptance; gate di belakang flag eksplisit
+└─ Provenance/Ledger
+    • catat commit/blob/line, hash, platform, waktu UTC; label bukti
+    • jangan commit byte game proprietary
+```
+
+**Prinsip kontrak (untuk Project Lead):**
+- **Reader ≠ Writer.** Sukses AES-GCM ≠ verifikasi signature publisher. Ekstrak SQLite ≠ game menerima CDB rebuild. (Ketiganya sudah dibuktikan terpisah di laporan ini.)
+- **Jangan infer versi format dari suffix nama** (`0004` ≠ V4 — terbukti magic berbeda).
+- **Lisensi:** port dari LibConeshell MIT; jangan bundel `coneshell.dll`/tally/byte game; PCRCalculator MZQ = riset saja.
+- **0003 adalah jalur master.mdb yang terbukti; 0004 opaque sampai ada bukti baru.**
+
+---
+
+### Lampiran: Indeks sumber primer (commit + blob + line)
+- **esterTion/unity-texture-toolkit** @ `138aa6a9bda38a98dc247942cfb4ab1d4026619f`: `redive/Coneshell_call/main.cpp` blob `cfa3a0588976d2cd12565aa1aefff1f89beb5374` (`:72,77,78,83,100–172,174–185,187`); `redive/main.php` blob `edbfa4c2e24fff22569e166b6a8f0caf07ce5d07`; `redive/db-remap.php` blob `bed138c115477a147c20288caaf834103b3c6ab4`.
+- **cc004/PCRCalculator** @ `8dfb8221512fc6a6101b57940ffa2905c134962b`: `ConeshellV2.cs` blob `f2a0b6cbd91bc1739bde0f323320d4de29d53af3` (`:33,66–123,133`); `ConeshellV3.cs` blob `551a570b37176a8e5926e44452b718be2810ff53` (`:14,15,21–30,65,105,123,143+`); `AssetManager.cs` blob `8cfc6aa0a91f0839b000b50fe17885d3727b04e3` (`:257,258,421–430`); `MasterDataManager.cs` blob `3f5e18616c90b09ba73f3c0fac16c41acc22ecd2`; `LICENSE` blob `43d1dcd1ed718ac8fbb7627399042ee25b820ab7`; `LICENSE_coneshell.txt` blob `1be51329b7a622afffa1881393de1a60ce957caf`.
+- **LukeFZ/LibConeshell** @ `d73320b1183b6e6b7c5535734f0498bbcc7dc0e1`: `ConeshellV2.cs` blob `156e8a6e60d363fcfc2218a3b9ff06b2db6b2a1f` (RSA aktif); `ConeshellV3.cs` blob `98e91366655b9c0de6da7644313305ca1f6ee959`; `ConeshellV4.cs` blob `8732523aba55832f72bc4fc5dca1e3a6152920a4` (pesan saja, tanpa VFS).
+- **esterTion/redive_master_db_diff** @ `3253b6b85f1cbccc61602fba174b51f1c05b7c3f`: `+manifest_masterdata.txt`, `!TruthVersion.txt`; `v1_2d3c802….sql` blob `2434e146d1c669f9a7bf05c5fb6790700fa6fbdf` (4659 INSERT, fingerprint cocok).
+- **Repo konteks:** KAE-Beta @ `1d21d223…` (`RESEARCH_NOTES.md`, `docs/ledger/MASTER_DB.md`); Kyouka-Reference @ `ed697e66…`.
+
+**Pernyataan integritas:** Semua hasil biner di atas benar-benar dieksekusi di sesi ini (download 0003 Windows, dekripsi, verifikasi RSA, match record/SQL). Uji yang gagal/belum dijalankan dinyatakan eksplisit beserta blocker-nya. Tidak ada hasil biner yang difabrikasi. Repo tidak dimodifikasi.
+
+— Selesai. Siap dikonversi menjadi task implementasi oleh Project Lead.

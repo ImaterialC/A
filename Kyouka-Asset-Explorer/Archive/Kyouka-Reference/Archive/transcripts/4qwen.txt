@@ -1,0 +1,67 @@
+## QA REVIEW STATUS: **HOLD — not yet reviewable**
+
+**Overall verdict: HOLD** (a formal PASS / PASS WITH CONCERNS / FAIL will be issued only against the exact final head SHA the implementation owner provides).
+
+I am complying with the explicit instruction to **wait until the implementation owner provides the hotfix PR URL and exact head SHA**. That handoff has not occurred in this task thread. All my actions so far have been **read-only** (GitHub GETs + one sandbox probe); I have made no edits, commits, pushes, or competing PRs, and I have not touched the future external-Markdown-Help feature.
+
+I did perform baseline reconnaissance so the review can start immediately once the head is handed off. Below is what I found, why a verdict now would be misleading, and the preliminary risks I will test against the final diff.
+
+---
+
+### 1. Why I am not issuing a verdict yet
+
+I located the candidate PR myself via the API (not via owner handoff):
+
+- **PR #83 — "[DRAFT] Fix F1 Quick Guide construction failure (1.0.47)"**, branch `fix/quick-guide-f1-crash`, head **`74ca886d5f2bdea295e4fecc4aec084ea14e9845`**, base `main` @ **`b6fe5f4340bb5557fd1a1c745e31fe543807be31`**.
+
+The PR body states, explicitly, that **this head does NOT contain the fix**:
+- The 2-line `src/gui.py` patch is **pending / uncommitted** (the author deferred it because GitHub MCP only offers full-file overwrite and `src/gui.py` is 359,347 bytes).
+- Current head contains only `tests/test_quick_guide_dialog.py` + version sync (`src/__init__.py`, `README.md`, `LEDGER.md` → 1.0.47).
+- The `ENGINEERING_HISTORY.md` 1.0.47 entry is also pending.
+- The head is **intentionally "red-before-green"** — CI is *expected to fail* the new tests against unmodified `src/gui.py`.
+
+Therefore `74ca886d` is a deliberately incomplete, red intermediate artifact — **not the hotfix**. Issuing PASS or FAIL against it would review the wrong target. The reviewable head (with the `src/gui.py` fix committed) does not yet exist / has not been provided. **I will not approve or reject an intermediate state.**
+
+---
+
+### 2. Baseline facts established (read-only, evidence-tagged)
+
+| Item | Evidence | Status |
+|---|---|---|
+| Live `main` | `src/__init__.py` raw → `__version__ = "1.0.46"`; PR #83 base.sha `b6fe5f43` | SOURCE-OBSERVED |
+| CI gate | `.github/workflows/quality.yml`: matrix `ubuntu-latest` + `windows-latest`, Py 3.12, `compileall`, import `src.gui`, **`python -m unittest discover -s tests -v`**. **No Xvfb/display setup on Ubuntu.** | SOURCE-OBSERVED |
+| House dialog-test style | `tests/test_support_dialog.py` = pure contract tests, **no Tk instantiation** | SOURCE-OBSERVED |
+| Version discipline | `ACTIVE_AUDIT_HANDOFF.md`: each merged PR increments `1.0.x` once; sync `src/__init__.py` + `README.md` + `LEDGER.md` in same PR; never merge stale branch | SOURCE-OBSERVED (note: handoff itself is stale — says 1.0.44/`be9f183a`) |
+| Defect location | PR body cites `src/gui.py` `KyoukaAssetExplorerApp._show_help`, `body_label = tk.Label(..., pady=(0, 8))` ~L968–976 | REPORTED (author + owner repro; **I will verify against source at final head**) |
+
+**Independent execution limitation (disclosed):** my review sandbox is Python 3.10.9 **without `_tkinter`** (probe executed: `ModuleNotFoundError: No module named '_tkinter'`). I **cannot run real Tk here**. The failure-mode analysis below is therefore **static knowledge, not an executed reproduction**:
+- Classic `tk.Label(pady=(0, 8))`: Tkinter serializes the int-tuple to the string `"0 8"`; Tcl's screen-distance parser rejects it → `_tkinter.TclError: bad screen distance "0 8"`. Consistent with the owner's Windows reproduction.
+- `widget.pack(pady=(0, 8))` **is** valid (pack/grid accept a `(top, bottom)` tuple). So the proposed idiom — scalar `pady=0` on the Label + `pady=(0, 8)` on `pack` — is the correct, spacing-preserving fix. Real-Tk execution evidence must come from **exact-head Windows CI** (or owner manual smoke), since Ubuntu CI is headless.
+
+---
+
+### 3. Preliminary concerns to test against the final head (pre-review, mapped to your objectives)
+
+These are **not findings against a submitted patch**; they are the specific traps I will check once the fix is committed:
+
+1. **Fix actually present & spacing preserved (obj 1–2):** verify the committed `src/gui.py` diff is exactly `pady=(0,8)`→`pady=0` on the Label and `.pack(..., pady=(0,8))`, at the cited lines, with no other spacing/label changes. The PR-body diff is a *claim*, not evidence.
+2. **Red-before-green is real (obj 3):** the headless test uses `_FakeClassicLabel` that raises on tuple padding. This only fails pre-fix **if the fake actually intercepts `_show_help`'s label creation** (correct patch target in `src.gui`'s namespace). A wrong patch target → test passes pre-fix → worthless. I will inspect the patch mechanism and pull the actual CI check-runs for `74ca886d` to confirm it went red.
+3. **All 7 sections + Close footer proven (obj 4):** verify assertions truly enumerate 7 headings + 7 bodies (14 labels) in order, the footer frame, and `Close`→`win.destroy`, and that the fake doesn't short-circuit construction.
+4. **Mocks hiding real Tk (obj 5):** the fake re-implements Tk's scalar contract; it cannot prove real Tk accepts fonts/ttk styles/geometry. The real-Tk test is the mitigation but **skips on headless Ubuntu** → Ubuntu green ≠ real-Tk proof. I will confirm the real-Tk test **runs (not skips) on `windows-latest`** and that its skip condition is narrow (only `Tk()` init failure), not swallowing assertion errors.
+5. **Determinism / CI safety (obj 6):** real-Tk test must withdraw the root, avoid focus/grab/timing dependence, and destroy + GC in `finally`/tearDown so it doesn't leak a Tk interpreter across the full `unittest discover` run.
+6. **No unrelated changes / no file corruption (obj 7):** because the fix will land via full-file overwrite, verify the final `src/gui.py` blob differs from main by ~the 2 lines only (size/line-count sanity vs 359,347 bytes), not a wholesale rewrite. Confirm no stray files.
+7. **Version sync (obj 8):** at final head, `src/__init__.py` + `README.md` + `LEDGER.md` all = 1.0.47 **and** `ENGINEERING_HISTORY.md` has the 1.0.47 entry; single increment. **Governance flag:** merging the draft as-is would ship 1.0.47 with the bug still present (version bumped, fix absent) — must not merge until the `gui.py` commit lands.
+8. **Unsupported test claims (obj 9):** author explicitly claims **no local execution**. Any "tests pass" assertion must be backed by exact-head CI run IDs for **both** OSes. I will treat CI as the execution evidence and label my own analysis static.
+
+---
+
+### 4. What I need from the implementation owner to proceed
+
+Please have Gemini 4 Neon provide:
+1. The **final PR URL** and the **exact head SHA** *after* the `src/gui.py` 2-line fix **and** the `ENGINEERING_HISTORY.md` 1.0.47 entry are committed (and PR marked ready, not draft).
+2. Confirmation of the **base SHA** (`main` `b6fe5f43`) and that the branch is current, not stale.
+3. The **exact test commands** claimed and the **CI run IDs** for Ubuntu + Windows at that head (optionally the red-head run ID for `74ca886d`).
+
+On receipt I will: fetch the exact `base...head` diff; read the changed `src/gui.py` region and `tests/test_quick_guide_dialog.py`; verify the version trio + history entry; pull check-runs for the exact SHA; and issue the formal verdict with severities, file/line evidence, missing-test cases, and adversarial-review readiness. Since this sandbox lacks `_tkinter`, I will rely on exact-head **Windows** CI as the real-Tk execution evidence and clearly separate it from my static analysis.
+
+**Bottom line:** the hotfix is not yet in a reviewable state. I am holding, read-only, and ready to review the exact final head the moment it is handed off.

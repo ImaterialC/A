@@ -1,0 +1,588 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T2 legacy mapping contract | PROPOSED HIGH",
+  "x-audit": {
+    "timestamp": "2026-12-13T23:13:43+07:00",
+    "agent": "Codex / GPT-6",
+    "branch": "codex/t2-legacy-census",
+    "base_sha": "d8b372e9845b88b03128e135be9f46b809031097",
+    "pr_issue": "none (T2)",
+    "tl_master_head": "5ec159e2c37ce1f2b887054f58f98de4b5bff32b",
+    "mimi_main_head": "7393a2f8099c5e0ff36628ba15a94ae41280c68f",
+    "ci": "Report N/A. Mimi 49050096154 success. TL 49022323787 backup failed.",
+    "verification": "1824 global streams, 245525 lines, 45254 probes. Synthetic examples only.",
+    "file_path": "Mimi/reports/2026-12-13_schema_t2-legacy-mapping-contract.json",
+    "status": "PROPOSED",
+    "confidence": "HIGH",
+    "evidence": "Companion T2 census and XUAT hazards reports."
+  },
+  "description": "A proposed ledger for one immutable snapshot. All paths relative to the configured Text root. Synthetic examples have no authority to move files. Cross-record, path safety, approval and runtime gates in the companion report remain mandatory.",
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*[. ](?:/|$))[^\\\\:<>\"|?*\\x00-\\x1f\\x7f]+$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "old_path",
+        "old_line_ref",
+        "old_file_sha256",
+        "new_category",
+        "new_path",
+        "key_sha256",
+        "matched_source_id",
+        "classification",
+        "migration_action",
+        "reason",
+        "confidence",
+        "status",
+        "evidence",
+        "quality_status",
+        "authored_by",
+        "translated_at"
+      ],
+      "properties": {
+        "old_path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "old_line_ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "member",
+            "line",
+            "stream_sha256",
+            "line_sha256"
+          ],
+          "properties": {
+            "member": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/relativePath"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "stream_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "line_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "description": "One-based physical line. Hash original stream bytes and line bytes excluding CR/LF terminators. Use null member for loose sources. For ZIPs use the exact internal name, member stream hash and outer file hash. Refuse ambiguous member names."
+        },
+        "old_file_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "new_category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "new_path": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^Datamine/[A-Za-z][A-Za-z0-9_-]{0,63}/[A-Za-z0-9][A-Za-z0-9()_ -]{0,119}_[0-9]+\\.txt$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lowercase SHA-256 over exact decoded key UTF-8, before trimming, including any rule prefix. Null only for records with no reliable key. Never substitute an empty digest."
+        },
+        "matched_source_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^src:[0-9a-f]{64}$"
+            },
+            {
+              "const": "UNRESOLVED"
+            }
+          ],
+          "description": "Opaque src: plus lowercase SHA-256 of UTF-8 Mimi entry_id bound to the catalog snapshot, or UNRESOLVED. No raw text or personal information."
+        },
+        "classification": {
+          "enum": [
+            "mapped",
+            "global",
+            "regex",
+            "ambiguous",
+            "invalid",
+            "out_of_scope"
+          ]
+        },
+        "migration_action": {
+          "enum": [
+            "ANCHOR",
+            "HOLD",
+            "MOVE_ATOMIC"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "UNIQUE_SOURCE_VERIFIED",
+            "SHARED_KEY",
+            "UNRESOLVED_OWNER",
+            "NO_DERIVED_LINK",
+            "CONFLICT",
+            "FORM_OVERLAP",
+            "RULE_ORDER",
+            "SCOPE",
+            "SPECIAL_STREAM",
+            "ENCODING",
+            "REJECTED_LINE",
+            "PRESERVE_NOTE",
+            "OUTSIDE_PROFILE",
+            "UI_CONTEXT",
+            "WAITING_FOR_QA"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        },
+        "status": {
+          "enum": [
+            "VERIFIED",
+            "PROPOSED"
+          ]
+        },
+        "evidence": {
+          "enum": [
+            "EXACT_DERIVED_JOIN",
+            "WHITESPACE_ONLY",
+            "RUNTIME_RULE",
+            "DUPLICATE_SCAN",
+            "PHYSICAL_SCAN",
+            "READER_REJECT",
+            "SPECIAL_FILE",
+            "NO_MATCH"
+          ]
+        },
+        "quality_status": {
+          "enum": [
+            "UNAUDITED",
+            "NEEDS_REVIEW",
+            "MECHANIC_AUDIT_REQUIRED",
+            "PASS"
+          ]
+        },
+        "authored_by": {
+          "const": "unknown"
+        },
+        "translated_at": {
+          "const": "unknown"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "classification": {
+                "const": "mapped"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "matched_source_id": {
+                "type": "string",
+                "pattern": "^src:[0-9a-f]{64}$"
+              },
+              "key_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "evidence": {
+                "const": "EXACT_DERIVED_JOIN"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "classification": {
+                "not": {
+                  "const": "mapped"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "matched_source_id": {
+                "const": "UNRESOLVED"
+              },
+              "migration_action": {
+                "enum": [
+                  "ANCHOR",
+                  "HOLD"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "classification": {
+                "enum": [
+                  "global",
+                  "regex",
+                  "ambiguous"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "key_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "classification": {
+                "const": "regex"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "const": "RUNTIME_RULE"
+              },
+              "reason": {
+                "const": "RULE_ORDER"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "migration_action": {
+                "const": "MOVE_ATOMIC"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "old_path": {
+                "pattern": "\\.[tT][xX][tT]$"
+              },
+              "old_line_ref": {
+                "properties": {
+                  "member": {
+                    "const": null
+                  }
+                }
+              },
+              "classification": {
+                "const": "mapped"
+              },
+              "new_path": {
+                "type": "string",
+                "pattern": "^Datamine/[A-Za-z][A-Za-z0-9_-]{0,63}/[A-Za-z0-9][A-Za-z0-9()_ -]{0,119}_[0-9]+\\.txt$"
+              },
+              "new_category": {
+                "type": "string"
+              },
+              "reason": {
+                "const": "UNIQUE_SOURCE_VERIFIED"
+              },
+              "confidence": {
+                "const": "HIGH"
+              },
+              "status": {
+                "const": "VERIFIED"
+              },
+              "quality_status": {
+                "const": "PASS"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "migration_action": {
+                "enum": [
+                  "ANCHOR",
+                  "HOLD"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "new_path": {
+                "const": null
+              },
+              "new_category": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "old_path": {
+                "pattern": "\\.[zZ][iI][pP]$"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "old_line_ref": {
+                "properties": {
+                  "member": {
+                    "$ref": "#/$defs/relativePath"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "old_path": {
+                "not": {
+                  "pattern": "\\.[zZ][iI][pP]$"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "old_line_ref": {
+                "properties": {
+                  "member": {
+                    "const": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "tl_commit",
+    "derived_sha256",
+    "records"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": 1
+    },
+    "tl_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "derived_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "examples": [
+    {
+      "contract_version": 1,
+      "tl_commit": "0000000000000000000000000000000000000000",
+      "derived_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "records": [
+        {
+          "old_path": "Example/Fixture1.txt",
+          "old_line_ref": {
+            "member": null,
+            "line": 1,
+            "stream_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+            "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "old_file_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "new_category": "Example",
+          "new_path": "Datamine/Example/Fixture_101.txt",
+          "key_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+          "matched_source_id": "src:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "classification": "mapped",
+          "migration_action": "MOVE_ATOMIC",
+          "reason": "UNIQUE_SOURCE_VERIFIED",
+          "confidence": "HIGH",
+          "status": "VERIFIED",
+          "evidence": "EXACT_DERIVED_JOIN",
+          "quality_status": "PASS",
+          "authored_by": "unknown",
+          "translated_at": "unknown"
+        },
+        {
+          "old_path": "Example/Fixture2.txt",
+          "old_line_ref": {
+            "member": null,
+            "line": 2,
+            "stream_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+            "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "old_file_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "new_category": null,
+          "new_path": null,
+          "key_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2",
+          "matched_source_id": "UNRESOLVED",
+          "classification": "global",
+          "migration_action": "ANCHOR",
+          "reason": "SHARED_KEY",
+          "confidence": "MEDIUM",
+          "status": "PROPOSED",
+          "evidence": "DUPLICATE_SCAN",
+          "quality_status": "UNAUDITED",
+          "authored_by": "unknown",
+          "translated_at": "unknown"
+        },
+        {
+          "old_path": "Example/Fixture.zip",
+          "old_line_ref": {
+            "member": "Example/Rule.txt",
+            "line": 3,
+            "stream_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "old_file_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "new_category": null,
+          "new_path": null,
+          "key_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb3",
+          "matched_source_id": "UNRESOLVED",
+          "classification": "regex",
+          "migration_action": "ANCHOR",
+          "reason": "RULE_ORDER",
+          "confidence": "MEDIUM",
+          "status": "PROPOSED",
+          "evidence": "RUNTIME_RULE",
+          "quality_status": "UNAUDITED",
+          "authored_by": "unknown",
+          "translated_at": "unknown"
+        },
+        {
+          "old_path": "Example/Fixture4.txt",
+          "old_line_ref": {
+            "member": null,
+            "line": 4,
+            "stream_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+            "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "old_file_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "new_category": null,
+          "new_path": null,
+          "key_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb4",
+          "matched_source_id": "UNRESOLVED",
+          "classification": "ambiguous",
+          "migration_action": "HOLD",
+          "reason": "FORM_OVERLAP",
+          "confidence": "MEDIUM",
+          "status": "PROPOSED",
+          "evidence": "WHITESPACE_ONLY",
+          "quality_status": "UNAUDITED",
+          "authored_by": "unknown",
+          "translated_at": "unknown"
+        },
+        {
+          "old_path": "Example/Fixture5.txt",
+          "old_line_ref": {
+            "member": null,
+            "line": 5,
+            "stream_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+            "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "old_file_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "new_category": null,
+          "new_path": null,
+          "key_sha256": null,
+          "matched_source_id": "UNRESOLVED",
+          "classification": "invalid",
+          "migration_action": "HOLD",
+          "reason": "REJECTED_LINE",
+          "confidence": "MEDIUM",
+          "status": "PROPOSED",
+          "evidence": "READER_REJECT",
+          "quality_status": "UNAUDITED",
+          "authored_by": "unknown",
+          "translated_at": "unknown"
+        },
+        {
+          "old_path": "Example/Fixture6.txt",
+          "old_line_ref": {
+            "member": null,
+            "line": 6,
+            "stream_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+            "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "old_file_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "new_category": null,
+          "new_path": null,
+          "key_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb6",
+          "matched_source_id": "UNRESOLVED",
+          "classification": "out_of_scope",
+          "migration_action": "ANCHOR",
+          "reason": "OUTSIDE_PROFILE",
+          "confidence": "MEDIUM",
+          "status": "PROPOSED",
+          "evidence": "NO_MATCH",
+          "quality_status": "UNAUDITED",
+          "authored_by": "unknown",
+          "translated_at": "unknown"
+        }
+      ]
+    }
+  ]
+}

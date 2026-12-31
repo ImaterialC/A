@@ -1,0 +1,175 @@
+I'll execute this audit by actually fetching the exact pinned commits into my sandbox, running the required verification commands, and then performing the line-by-line review. Starting with environment checks and fetching the exact target commit.
+Network access confirmed and the exact commit tree resolves. Now I'll download every file in `sandbox/coneshell-v3/` pinned to that commit, plus the pinned upstream LibConeshell sources.
+The batch download hit an error. Let me retry with per-file error handling and retries.
+The sandbox appears to be temporarily unresponsive. While it recovers, let me locate the pinned upstream reference files.
+# GATE 4 INDEPENDENT FINAL SECURITY & SOURCE-PARITY AUDIT
+**Auditor:** Qwen (independent) · **For:** Lead Developer Gemini Neon
+**Target:** `ImaterialC/Kyouka-Reference` @ `ceb660cb6ad6fea183a8176bcbf4f081a3a7d8f7` → `sandbox/coneshell-v3/`
+**Reference:** `LukeFZ/LibConeshell` @ `d73320b1183b6e6b7c5535734f0498bbcc7dc0e1` (`ConeshellV2.cs`, `ConeshellV3.cs`)
+**Audit date:** 2026-12-05 · **Method:** exact-commit fetch into sandbox + line-by-line inspection + independent differential re-implementation of the pinned C# algorithms. No audit-from-memory; no reuse of any older draft.
+
+---
+
+## 1. Sandbox Verification Block (verbatim)
+
+**Fetch provenance.** GitHub API tree for the exact commit returned `tree sha: ceb660cb6ad6fea183a8176bcbf4f081a3a7d8f7`. All 11 package files were fetched at that pinned ref via the GitHub contents API (raw.githubusercontent egress was reset-by-peer in this sandbox; API path used instead). `coneshell_v3.py` = 46,618 bytes, **1,016 lines**, SHA-256 re-verified on 4 separate fetches:
+
+```
+ac400e71ca4cbecaf0b136908b8e34f8b95a8e46ef7b5ff9c9f099dc872f7235
+```
+→ exact match to the task-pinned hash and to `SHA256SUMS.txt`.
+
+**SHA256SUMS check — 7/7:**
+```
+=== $ cd sandbox/coneshell-v3 && sha256sum -c SHA256SUMS.txt ===
+coneshell_v3.py: OK
+test_coneshell_v3.py: OK
+README.md: OK
+PHASE_B_STATUS.md: OK
+LICENSE: OK
+requirements.txt: OK
+requirements-dev.txt: OK
+exit code: 0
+```
+
+**compileall:**
+```
+=== $ python -m compileall -q sandbox/coneshell-v3 ===
+exit code: 0
+```
+(no output in quiet mode = success)
+
+**pytest** (no `pytest` console script on PATH in this sandbox; module invoked via `python -m pytest`. First plain run hit a sandbox-environment `INTERNALERROR` from the auto-loaded `pytest-qt` plugin — broken system PyQt5, `invalid ELF header`, unrelated to the package — so plugin autoload was disabled; disclosed verbatim):
+```
+=== $ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -v sandbox/coneshell-v3/test_coneshell_v3.py ===
+============================= test session starts ==============================
+platform linux -- Python 3.10.9, pytest-7.4.4, pluggy-1.5.0 -- /var/fc/lang/python3.10/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/workspace
+collecting ... collected 35 items
+
+sandbox/coneshell-v3/test_coneshell_v3.py::test_source_v3_header_and_aes_key_vector_matches_qwen_report PASSED [  2%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_certificate_transform_matches_source_and_signature_verifies PASSED [  5%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_exact_tally_length_and_first_472_bytes_only PASSED [  8%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_lz4_bounded_literal_block_and_bad_offsets PASSED [ 11%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_signed_prefix_negative_and_short_payload_rejected PASSED [ 14%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_max_output_and_expansion_ratio_are_enforced_before_decompression PASSED [ 17%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_lz4_match_overlap_and_output_overrun PASSED [ 20%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_success_complete_verifies_rsa_gcm_sqlite_and_atomic_output PASSED [ 22%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_valid_certificate_signature_completes_run PASSED [ 25%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_missing_certificate_fails_but_gcm_is_reported_independently PASSED [ 28%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_invalid_rsa_fails_even_if_gcm_authenticates PASSED [ 31%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_invalid_tag_fails_and_output_is_not_promoted PASSED [ 34%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_expected_input_hash_mismatch_is_hard_failure_and_stops_crypto PASSED [ 37%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_expected_output_hash_mismatch_blocks_promotion PASSED [ 40%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_non_sqlite_payload_is_rejected_and_not_promoted PASSED [ 42%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_existing_output_is_preserved_on_failure_and_needs_explicit_overwrite PASSED [ 45%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_report_input_output_path_collisions_are_rejected PASSED [ 48%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_symlink_input_is_rejected PASSED [ 51%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_wrong_magic_is_unsupported_not_success PASSED [ 54%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_short_header_and_ciphertext_boundary_rejected PASSED [ 57%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_certificate_wrong_length_is_failure PASSED [ 60%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_unicode_and_uri_metacharacter_output_path PASSED [ 62%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_overwrite_is_only_after_validation_and_output_has_expected_hash PASSED [ 65%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_sqlite_inventory_includes_internal_and_named_tables PASSED [ 68%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_atomic_promotion_does_not_clobber_concurrent_destination PASSED [ 71%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_read_limits_reject_invalid_or_unbounded_values PASSED [ 74%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_schema_inventory_limits_fail_without_truncation PASSED [ 77%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_cli_exit_codes_fail_closed_for_hash_and_default_rsa PASSED [ 80%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_report_and_output_alias_is_rejected_without_touching_input PASSED [ 82%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_output_workspace_limit_preflights_before_lz4_expansion PASSED [ 85%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_cli_usage_errors_return_64 PASSED [ 88%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_staged_output_is_hashed_from_disk_before_promotion PASSED [ 91%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_input_workspace_limit_rejects_before_aes_decrypt PASSED [ 94%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_missing_complete_source_identity_is_partial_not_complete PASSED [ 97%]
+sandbox/coneshell-v3/test_coneshell_v3.py::test_fifo_input_is_rejected_before_read_open PASSED [100%]
+
+============================== 35 passed in 1.26s ==============================
+exit code: 0
+```
+(An earlier identical run in the same audit session reported `35 passed in 0.93s`.)
+
+**Environment versions (verbatim):**
+```
+Python: 3.10.9 (main, Dec 18 2022, 08:34:39) [GCC 8.3.0]
+cryptography: 41.0.7
+pytest: 7.4.4
+sqlite3 (lib): 3.27.2 | module: 2.6.0
+Platform: Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.28
+```
+⚠️ **Version delta disclosed:** package pins `cryptography==46.0.4`, `pytest==9.0.2` (requirements files, hash-verified); package CI used Python 3.13.5 / cryptography 46.0.4 / SQLite 3.46.1. This sandbox could not install the pinned stack; **all 35 tests nevertheless pass on the older 41.0.7 / 7.4.4 / SQLite 3.27.2 stack**, which is a positive cross-version compatibility signal. Recorded as an environment limitation, not a package defect.
+
+**Independent auditor differential harness (my own fresh transcription of the pinned C#, not the package's code, used as oracle):**
+```
+AES-key/header/prehash differential trials: 400, mismatches: 0
+independent C#-transcription key for published vector: 3a2d8699a7b001c28b82a858ac4b855f
+package key for same vector:                          3a2d8699a7b001c28b82a858ac4b855f
+certificate transform differential (ASCII-output crafted certs): 200 /200 match
+random-cert UTF-8 fail-closed agreement: 300 /300
+E2E independent fixture -> outcome: complete exit: 0 rsa: verified gcm: authenticated
+output bytes == original sqlite: True
+corrupt-sig -> outcome: failed exit: 1 rsa: invalid gcm: authenticated output exists: False
+skip-signature -> outcome: partial exit: 2
+valid-stream differential (incl. overlapping matches): 500 /500
+fuzz 3000 random/malformed inputs | CdbError: 3000 | non-CdbError exceptions: 0 []
+offset-0 rejected: Invalid LZ4 match offset.
+bomb rejected: Declared LZ4 output exceeds 1024 bytes.
+truncated-offset rejected: Truncated LZ4 match offset.
+offset-beyond-output rejected: Invalid LZ4 match offset.
+```
+The E2E fixture was constructed **entirely from my independent C# transcription** (key schedule, cert inverse, prehash, RSA signing) — not from the package's test helper — so it is an independent cross-implementation vector, partially compensating for the package's self-round-trip synthetic cert tests.
+
+---
+
+## 2. Audit Checklist Table
+
+All line numbers refer to `sandbox/coneshell-v3/coneshell_v3.py` @ `ac400e71…` (1,016 lines) unless noted. Upstream = pinned `ConeshellV2.cs`/`ConeshellV3.cs` @ `d73320b1…`, fetched and inspected verbatim.
+
+| Area | Exact File:Lines Checked | Status | Evidence |
+|---|---|---|---|
+| V3 VFS magic `0x03007ADA` | `coneshell_v3.py:35,154–160` vs `ConeshellV3.cs` `VfsHeaderMagic => 0x03007ADA` | **PASS** | LE u32 read at offset 0; wrong magic → `unsupported`, exit 3 (`_fail` 702–708); test `test_wrong_magic_is_unsupported_not_success` |
+| Exact 316-byte header layout | `:36,161–176` vs `ConeshellV2.DecryptVfsInternal` `fullHeaderSize = 4+4+16+16+4+16+256 = 316`, V3 `headerOffset=4` | **PASS** | Field map verified byte-for-byte: c1 BE64@4, c2 BE64@12, AAD1 LE32@20, c3 BE64@24, c4 BE64@32, AAD2 LE32@40, tag@44:60, sig@60:316, ct@316:. Equivalent to C# `PreprocessVfs` remap (`processed[0:4]=orig[20:24]`, `processed[4:20]=derivedKey`, iv=`orig[24:40]`, add2=`orig[40:44]`, tag=`orig[44:60]`, sig=`orig[60:316]`). 400/400 random differential trials match |
+| Key/nonce/AAD preprocessing; 16-B nonce, 8-B AAD, 16-B tag | `:92–148` (`_rotr32`,`_pcg_loop`,`derive_v3_aes_key`), `:173–174,277–287` vs `ConeshellV3.PreprocessVfs`/`InternalVfsPreprocessLoop`, `ConeshellV2` GCM init | **PASS** | TC=`0x5851F42D4C957F2D`; m1..m4 seeding, PCG-XSH-RR outputs, conditional affine-loop advance all match; `while` vs C# `do…while` proven equivalent because callers guard `rot != 0` (uint32). AES-128 key (16 B), nonce `raw[24:40]` (16 B, GHASH-J0 semantics identical in BouncyCastle/OpenSSL), AAD = LE32@20‖LE32@40 (8 B), tag 16 B appended to ct for `AESGCM.decrypt`. Published vector key independently reproduced |
+| 256-byte embedded signature offset | `:176,247–248` vs `ConeshellV2` `signature = ReadBytes(0x100)` | **PASS** | `raw[60:316]`, exactly 256 B enforced |
+| 472-B cert / 524-B tally; cert→PEM word order | `:37–38,201–217,220–243` vs `ConeshellV3.FromTally`/`DecryptVfs` cert block + `ConeshellV2.DeriveVfsPublicKey` | **PASS** | Exactly-one-of cert/tally; exact lengths; tally→`tally[:472]` (= C# `tally[..0x1d8]`); seeds BE64@4/@12, `add=(2*c2)|1`, `round=add+TC*(add+c1)`; 113 LE u32 words from cert[20:472]; LE output; `output[:-1]` = C# `result[..^1]` → 451-B PEM; strict UTF-8 gate (stricter than C#, fail-closed). 200/200 + 300/300 differential |
+| 20-B RSA prehash `tag‖LE32(ct_len−4)`, Prehashed(SHA1), PKCS#1 v1.5 | `:163–165,178–180,263–271` vs `ConeshellV2` `signedData = gcmTag.Concat(BitConverter.GetBytes(encryptedLength - 4))`, `VerifyHash(..., SHA1, Pkcs1)` | **PASS** | `ct_len = fileLen−316` = C# `encryptedLength`; ct<4 rejected pre-pack (no u32 wrap); explicit "do not SHA1 twice" comment; `utils.Prehashed(hashes.SHA1())` + `PKCS1v15()`. E2E independent fixture verifies; corrupt sig → `invalid` |
+| Size/MD5/SHA-256/output-SHA-256 mismatch hard-fail, never promote | `:777–799,907–918,940–943` | **PASS** | Manifest mismatch raises before header parse/crypto (799); output hash from **staged disk file** (907) compared before promote (911–913→921); any raise → `_fail` exit 1/3, promotion unreachable. Tests 13,14,28 + my corrupt-sig E2E (`output exists: False`) |
+| RSA required by default; invalid/missing fails closed | `:755–756,830–868,881–882` | **PASS** | Missing cert → `missing_certificate`; invalid → `invalid`/`invalid_certificate`; hard gate at 881–882 blocks promotion even when GCM authenticates (independent reporting preserved). Tests 10,11 |
+| `--skip-signature` never `complete` (partial/exit 2) | `:753–754,826–829,926–934,974` | **PASS** | Skip+cert/tally combo rejected; skip forces `partial_reasons` → exit 2. My E2E: `partial exit: 2`; test 8 |
+| Incomplete source identity → `partial` | `:800–807,929–934` | **PASS** | `complete` requires all of size+MD5+SHA-256 supplied & matched; else exit 2. Test 34 |
+| Signed Int32 prefix; negative/overflow rejected | `:364–369,376–377` vs `ConeshellV2` `ReadInt32LittleEndian` | **PASS** | `<i` unpack; negative → reject; 0 → uncompressed (C# parity); >max_output → reject before allocation. Test 5 |
+| Workspace preflight before read & before AES/LZ4 | `:44–66,472–476,809–810,373–375,391–393,884–888` | **PASS** | `4*st_size` before read; `4*len(raw)` before parse/AES; LZ4 estimate `3*raw + plaintext + 2*declared`; ratio ≤64 bomb gate (384). Tests 30,33 |
+| Bounded raw-LZ4 decoder (OOB, offset 0, truncation, bombs) | `:290–354` | **PASS** | Per-append bounds; literal input/output overrun checks; offset 0 / >outlen rejected; truncated offset/extension rejected; overlap copy invariant `src_idx ≤ len(out)−1` holds; exact final length required (349). 500/500 valid differential + 3000/3000 fuzz CdbError-only, 0 crashes |
+| Strict SQLite on staged file before hash & promote | `:39,530–532,535–615,891–905` | **PASS** | `SQLite format 3\x00` + `PRAGMA quick_check` exactly `['ok']` (`fetchmany(2)`, len==1); URI `mode=ro&immutable=1`; bounded schema inventory fails whole on limit. Order: stage(894)→validate(902)→hash(907)→promote(921). Tests 15,24,27 |
+| Non-regular/FIFO/symlink rejection before read-open; `O_NOFOLLOW`; fd/stat TOCTOU | `:415–448,450–491` | **PASS** | Component-wise lstat walk; final lstat regular-file check **before** `os.open` (FIFO can't block); `O_NOFOLLOW` (458); `samestat(path,fd)` (462); size/mtime/ctime re-check after read (485–490); Windows reparse via `st_file_attributes`. Tests 18,35 |
+| Overwrite protection, path collisions, staging isolation, temp cleanup | `:494–516,655–699,751–769,894–895,921–922,944–946` | **PASS** | Existing dest needs `--overwrite`; `st_nlink>1` rejected; input/output/report/cert/tally alias checks (canonical + `samefile`); mkstemp staging in dest dir (same-FS atomicity); no-clobber `os.link(follow_symlinks=False)` (679) vs opt-in `os.replace` (675); finally-unlink on every failure path. Tests 16,17,23,25,29 |
+| Zero writer/signer/repacker/0004/DLL/PCRCalculator; MIT attribution | whole file grep; `LICENSE`; `README.md`; `PACKAGE_CONTENTS.txt` | **PASS** | Case-insensitive grep: `pcrcalculator/.dll/unitypy/repack/signer/def sign/rsa.generate/private_key/MZQ` → **no code hits** (only docstring negations at :4–5; `encrypted_word` is a cert-transform variable). No `0004` parser. LICENSE = MIT © 2022 LukeFZ + © 2026 Kyouka contributors, pinned-commit attribution, scope notice. Fixture constructor exists only in `test_coneshell_v3.py:25–112` |
+| CLI exit-code contract | `:702–708,934,938,959–963,987–1016` | **PASS** | complete 0 / failed 1 / partial 2 / unsupported 3 / usage 64. Tests 28,31 |
+
+---
+
+## 3. Detailed Findings
+
+**No P0. No P1.** All four prior GPT6-CDB-01…04 P1 gaps are confirmed fixed in this exact head (staged readback hash :618–655/907; 4× workspace preflight :472/809; pre-open regular-file + identity binding :450–491; identity-complete gate :800/929). Non-blocking observations:
+
+| ID | Sev | Location | Scenario | Minimal fix |
+|---|---|---|---|---|
+| QWEN-G4-01 | **P2** | `README.md` "Source parity retained" bullet 1 | Doc says magic `0x007ADA`; code/upstream use full LE u32 `0x03007ADA` (:35,154). Doc-only drift; could mislead future porters. | README → `0x03007ADA` (bytes `DA 7A 00 03`). |
+| QWEN-G4-02 | **P2** | `:907→921` (hash→promote gap); `:679–680` | Hostile local actor with write access to the destination dir could swap the staged inode after `_hash_staged_file` and before `_atomic_promote` (no re-`samestat` at promote). Also, if `staged_path.unlink()` (680) fails after `os.link` succeeded, the validated destination exists but the report says `failed/promoted=False`. Requires a concurrent same-dir writer — outside the tool's stated threat model; already acknowledged as residual in `GPT6_REVIEW.md`. | Re-lstat/`samestat` staged file immediately before promote; treat post-link unlink failure as success-with-warning. |
+| QWEN-G4-03 | **P2** | `:255–256` and `:349–353` | Intentional fail-closed deviations from upstream: RSA-2048 enforcement (C# imports any PEM) and exact-length LZ4 output (K4os returns `decompressed[..result]`, possibly shorter). Both are stricter, correct for the real format (256-B sig ⇒ 2048-bit), and cannot produce false `complete`. | None required; document as deliberate hardening in README parity notes. |
+| QWEN-G4-04 | **P2** | `:518–527` | `_read_certificate_path` is defined but never referenced (dead code; inspect uses `_validate_input_file`+`_read_certificate_material` directly at 834–851). | Remove or wire in; no security impact. |
+| QWEN-G4-05 | **P2** | `:570–590` (schema inventory); `:947–956` (report write) | Aggregate schema **name** bytes and query work/time not separately bounded (SQL text + object count are); report-persistence failure after a valid promotion keeps the success/partial exit code with `report_write_error` in stdout. Both already flagged as pre-integration decision items in GPT6 residual notes. | Bound name bytes / add statement timeout before GUI integration; decide a distinct ancillary-result code for report-write failure. |
+
+**Scope limitations (disclosed, not Gate-4 code blockers):** tests are synthetic; no retail Windows `0003.cdb`/tally/certificate was replayed (task forbids bundling such bytes — none were used or emitted; all my fixtures were generated in-sandbox); the committed cert test is a self-round-trip (my independent transcription differentials above mitigate, but a pinned-C#-generated golden vector should still be committed per `PHASE_B_STATUS.md`); Windows-specific behavior is evidenced by the package's CI report (34 passed + 1 FIFO skip, run 47189624857) — this audit executed on Linux only. SQL-export reconciliation (2,024 vs 2,030) and `0004.cdb` remain out of scope/open.
+
+**Compliance:** `Kyouka-Asset-Explorer-Beta` was not touched. No proprietary DLL, retail tally, or certificate bytes were fetched, bundled, or referenced. **Phase C is NOT authorized by this audit.**
+
+---
+
+## 4. Final Gate 4 Verdict
+
+## `GATE4_PASS_NO_BLOCKERS`
+
+Exact-head `ceb660cb6ad6fea183a8176bcbf4f081a3a7d8f7` (`coneshell_v3.py` SHA-256 `ac400e71…f7235`): 7/7 manifest entries verified, compileall clean, 35/35 tests pass, full source-parity with pinned `LibConeshell d73320b1` confirmed line-by-line **and** by independent cross-implementation differential testing (400 header/key/prehash vectors, 200 cert vectors, 300 UTF-8 gate cases, independent E2E complete/partial/fail-closed runs, 500 LZ4 valid streams, 3000 malformed-input fuzz with zero non-`CdbError` escapes). **Zero P0/P1 items.** Five P2 hardening/documentation notes above are non-blocking.
+
+This verdict closes the Gate-4 independent security & source-parity review only. It does **not** close retail-binary replay, the independent C# golden-vector commitment, SQLite/SQL-export reconciliation, or Phase C authorization — those remain explicitly open per `PHASE_B_STATUS.md` and are outside this gate's mandate.

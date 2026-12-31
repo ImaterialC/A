@@ -1,0 +1,79 @@
+INDEPENDENT ADVERSARIAL CODE REVIEW — Draft PR #162
+Repository: ImaterialC/Kyouka-Asset-Explorer-Beta
+Reviewed head: 71973efb244d56fba1212d3e897a3c0b766a2a70
+Base: main @ 86e58796c31bbc7c031ed43865a0a18587cf989e
+Scope: Wave 5A (1.0.110), Refs #161
+
+POSTING STATUS
+Review successfully posted as a top-level PR comment and independently verified:
+https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/pull/162#issuecomment-7512422772
+
+DISPOSITION
+COMMENT — no P0 or P1 defect found in the reviewed diff. One confirmed P2 tooltip-coverage gap remains. Additional P2 validation/lifecycle gaps are recorded below; they are not evidence of a reproduced data-loss or download-safety defect.
+
+P0: NONE
+P1: NONE
+
+P2-01 — Six shared conversion checkboxes still receive generic fallback tooltips
+File: src/ui/download_right_panel.py — field_var_labels / quick_conv_checks construction loop.
+
+The six per-format controls (Images, Storydata, TextAssets, Spine, Audio, Video) are created in the loop but never passed to bind_tooltip(). Only the master quick_enable_conv_check, Flatten, and Prefix controls receive explicit providers. Consequently _install_control_tooltips() attaches the generic _tooltip_widget_text() fallback, e.g. “Turn on or off: Images (.png/.webp).”
+
+These controls are in the shared Download Options run_box shown for Standard and Delta workflows, so this is within the Lead's pre-tempering note 4 (“Remaining Download Right-Panel Controls (Delta / Standard)”). It means the broad “remaining generic fallback tooltips” audit is not fully closed even though the CDB panel and Explorer controls are covered.
+
+Recommendation: bind one concise, action-specific tooltip per conversion field in the field_var_labels loop (explain what is extracted/converted and the output type), and extend the UI test to enumerate the shared run_box controls and reject generic fallback wording. Test both Standard and Delta visibility if their differing allowed-conversion profiles matter.
+
+P2-02 — High-DPI zero-clipping claim is not established by the new test
+File: src/ui/completion_dialog.py — compute_gif_budget() and _position_window(); tests/test_completion_popup_and_tray.py.
+
+compute_gif_budget() derives its cap only from winfo_screenheight(); it does not inspect Tk scaling or establish whether the reported screen height and Tk widget/font metrics use the same coordinate scale. _position_window() likewise clamps the requested dialog height to screen_h - 40 but does not make the overall content area scrollable. Packing actions first is a good protection for the bottom buttons, but does not by itself prove all other dialog content remains visible under enlarged metrics.
+
+The new test patches winfo_screenheight() to 720 and exercises the real-Tk branch at the runner's default scaling. It does not set or verify actual Windows 125%/150% DPI, nor demonstrate the physical/logical coordinate behavior raised in the Lead note. I found no reproduced clipping failure, but the specific 1080p 125%/150% acceptance claim remains unverified.
+
+Recommendation: run a real Windows DPI matrix at 100%, 125%, and 150% (including 980x680 and maximized layouts), record tk scaling and screen dimensions, and assert both action buttons and the required content are mapped and within the dialog. Adapt the cap/geometry if those measurements show a mismatch.
+
+P2-03 — Scroll-controller platform matrix is partly simulated, not integration-tested
+File: tests/test_scroll_helper.py.
+
+The deterministic tests cover X11 Button-4/Button-5 using fake widgets, and the Windows real-Tk test covers MouseWheel over Entry, a CLOSED Combobox, and Text passthrough. However:
+- Ubuntu's real-Tk tests are skipped because the runner has no $DISPLAY; the X11 wheel path is therefore not exercised against a real Tk/X11 event loop in CI.
+- The real-Tk test does not open the Combobox dropdown and wheel over its popdown list, so the “do not hijack dropdowns” case is not directly tested.
+- The test does not explicitly assert the winfo_containing(x_root, y_root) hit-resolution branch with controlled pointer coordinates.
+
+The implementation's local bindtag design, passthrough classification, and cleanup look sound on source inspection; I did not reproduce a scroll hijack. Treat these as acceptance-test gaps, not confirmed runtime defects. Add an Xvfb/X11 integration test where available and a real open-dropdown wheel test.
+
+P2-04 — Explicit tooltip registry retains destroyed widget keys
+File: src/gui.py — _bind_tooltip_provider(), _explicit_widget_tooltips, HoverTooltip._hide().
+
+HoverTooltip's active set is a WeakSet and its <Destroy> handler calls _hide(), so active/pending tooltip popups are cleaned up correctly. Separately, _bind_tooltip_provider() stores each widget as a strong key in self._explicit_widget_tooltips, and the destroy handler does not remove that key. If an explicitly tooled subtree is destroyed and rebuilt during the application's lifetime, the registry will keep the old widget (and its master reference chain) alive. I did not find a current normal-use path that repeatedly rebuilds these tab controls, so this is a conditional lifecycle-retention risk rather than a demonstrated user-visible leak.
+
+Recommendation: use weak widget keys (for example WeakKeyDictionary) or remove the widget's registry entry on <Destroy>; add a destroy/rebuild test if dynamic tab rebuilding is supported.
+
+LEAD PRE-TEMPERING NOTES
+1. DPI: not closed by evidence; see P2-02.
+2. Export Directory hint wrapping: the label still uses wraplength=460. The right_canvas embedded window is resized to the viewport width on <Configure>, and its scrollregion is taken from the canvas-item bbox, so I found no source-level path that should widen the horizontal scrollregion. However, the new test checks only hint text, not a live 980x680 layout or actual wrapping/clipping. Add that geometry assertion; no confirmed defect.
+3. Bindtag / destroy / tooltip lifecycle: bindtag is unique per canvas (kyouka_scroll_{id(canvas)}), cleanup unbinds the class tag and strips tracked widget tags, and fake plus Windows real-Tk tests cover cleanup. The remaining concerns are the untested winfo_containing branch and the strong tooltip-registry keys (P2-03/P2-04). No bindtag collision or scroll-controller cleanup failure was reproduced.
+4. Delta / Standard controls: the six per-format conversion checkboxes still fall back to generic tooltip text (P2-01). The Delta Include A/V and Run Delta Update controls have explicit providers.
+
+GUARDRAIL / SCOPE CHECK
+- Geometry managers: PASS in the changed UI code; no pack/grid mixing among siblings found. Nested pack/grid uses are under different parent widgets.
+- Classic tk.Label tuple pady: PASS; tuple padding found is on geometry-manager calls, not tk.Label construction/configuration.
+- UI-module boundary: PASS for the changed src/ui modules; no src.gui import found in them.
+- Worker-thread Tk calls: no new worker/tray-thread Tk calls introduced; the new wheel handlers execute as Tk event callbacks.
+- English-only / raw Japanese / binary assets: no raw Japanese literals or binary assets were added in the reviewed diff.
+- CDB safety / G-07: the display-only Stage A target box was removed, but locked constants and the existing capability/handoff enforcement remain outside the edited UI code; no backend CDB writer, signer, repacker, or UnityPy route was introduced.
+- G-06/G-07 are the only numbered G-guards explicitly named in the linked tracker comment I could locate. The Issue #161 body lists the general GUI safety rules but does not define a complete G-01..G-12 ID-to-rule matrix. I checked every concrete rule visible in the issue/AGENTS contract, but will not claim individual certification of undocumented G-ID mappings.
+- Wave 5B and Wave 5C remain out of scope; no progress telemetry or two-pane Explorer implementation was introduced.
+- Version sync: src/__init__.py reports 1.0.110, consistent with the stated 1.0.109 base -> 1.0.110 patch promotion.
+
+CI / TEST EVIDENCE
+Exact head 71973efb244d56fba1212d3e897a3c0b766a2a70:
+- Validate (windows-latest): SUCCESS — 747 tests, 25 skipped. New Explorer, CDB tooltip, completion-dialog and real-Tk scroll tests ran; the new tests passed.
+- Validate (ubuntu-latest): SUCCESS — 747 tests, 36 skipped. Headless scroll-helper tests passed; display-dependent GUI tests were skipped because no $DISPLAY was available.
+- No test failures. The Windows log did emit a non-failing Tcl “invalid command name ..._refresh” diagnostic when a test root was torn down with a pending _schedule_download_panel_refresh() after_idle callback. The same diagnostic also appears in an existing real-Tk test, so I cannot attribute it as a new functional regression from this diff. Still, the callback is not retained/cancelled; consider tracking its after ID and cancelling it on canvas destruction, or explicitly draining pending idle callbacks in test teardown.
+
+TRACKER TRACEABILITY
+Issue #161 is still open and its body still says “NO implementation authorized until GPT and Gemini Neon tempering feedback is adjudicated.” PR #162 describes the Wave 5A work as adjudicated, but the visible tracker body/status has not been reconciled with that statement. This may simply be stale tracker text; update the issue's decision/status before taking the PR out of Draft so the authorization record is unambiguous.
+
+FINAL
+No P0/P1 blocker found. The implementation is broadly scoped and the exact-head CI matrix is green. Before calling Wave 5A fully tempered/closed, I recommend fixing or explicitly deferring P2-01, recording the DPI and X11/open-Combobox validation limits, and reconciling Issue #161's stale authorization text.

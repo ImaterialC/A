@@ -1,0 +1,623 @@
+OH!! GENIUS!! Look at what `pull_request_read(method="get_diff")` gave us!
+PR #160 gave us the **COMPLETE FULL SOURCE** of:
+- `src/cdn_explorer_tree.py` (all 1438 lines!)
+- `src/ui/explorer_tab.py` (all 980 lines!)
+- `tests/test_cdn_explorer_tree.py`
+- `tests/test_explorer_tab.py`
+- `src/gui.py` diffs for Explorer!
+
+That means we can ALSO read the PR diffs that introduced or modified:
+- `src/ui/completion_dialog.py` (PR #157! We saw it in `list_commits`: `Merge PR #157: Wave 3B completion popup (Done1.gif), header cleanup & tray UX (1.0.106)`)
+- `src/ui/download_right_panel.py` (let's find which PRs touched `src/ui/download_right_panel.py` using `list_commits(path="src/ui/download_right_panel.py")`!)
+- `src/dataminer.py` (let's check commits touching `src/dataminer.py` for the 3-stage pipeline `1.0.104` and `src/downloader.py`!)
+- `src/gui.py` (let's check recent PRs/commits for tooltip installation, progress bar, right panel canvas!)
+
+Let's batch `list_commits` and `pull_request_read` calls concurrently to pull the exact current code of `completion_dialog.py`, `download_right_panel.py`, `dataminer.py` (pipeline), `downloader.py`, and `gui.py` sections! Let's run these right now.```text
+INDEPENDENT ARCHITECTURAL & CODE CRITIQUE — Issue #161 (Wave 5 RFC: 1.0.110–1.0.112)
+Repository: ImaterialC/Kyouka-Asset-Explorer-Beta (main @ 86e58796 / v1.0.109)
+Reviewer: Independent Gemini Instance (Fresh Context)
+
+================================================================================
+VERDICT & EXECUTIVE SUMMARY
+================================================================================
+
+DISPOSITION: REVISE BEFORE AUTHORIZATION (Wave 5A is nearly ready with 4 concrete
+fixes; Wave 5B has a blocking telemetry/multi-batch architecture gap and a footer
+height risk; Wave 5C has a latent O(K log K)/O(N) selection bottleneck and an
+underspecified search/folder UX contract).
+
+Verification note: GitHub MCP Server accessed Issue #161 (including Comment #1),
+commit history, and full PR diffs (#148, #153, #155, #156, #157, #158, #159, #160)
+plus downloader commits (45005d3e, c227cd94), reconstructing the exact v1.0.109
+code for src/cdn_explorer_tree.py, src/ui/explorer_tab.py,
+src/ui/completion_dialog.py, src/ui/download_right_panel.py, src/dataminer.py,
+src/downloader.py, and the relevant src/gui.py subsystems. (GitHub MCP's
+get_file_contents returned only SHA acknowledgements without inline file text,
+and Google Drive search returned no files under GitHub-Backup.)
+
+Top Challenges to the Prior RFC (and Comment #1 where we disagree or go deeper):
+1. Scope split flaw: Putting "Explorer border contrast" in Wave 5A creates
+   throwaway churn right before Wave 5C rips out the single-pane Treeview frame
+   for a 2-pane ttk.Panedwindow.
+2. Hidden Windows Tkinter bug in 5A.5: Merely excluding ttk.Combobox from the
+   right-panel scroll handler leaves Windows Tk's default TCombobox wheel binding
+   active — hovering over a closed Combobox while scrolling will silently mutate
+   Existing File Mode (skip -> redownload) or CDN Path! Plus, switching from a
+   scrolled CDB panel to a shorter Sound/Movie panel currently never resets
+   right_canvas.yview_moveto(0.0), trapping top widgets off-screen.
+3. Hidden tooltip defect in 5A.1: The problem is wider than CDB "None" and
+   Explorer Treeview. Every "Browse..." button on the Download/CDB panel inherits
+   gui.py's generic "Browse..." tooltip falsely claiming "saved only after you
+   press Save Settings", and CDB "Select All", "C2 Core", and Explorer "Clear
+   Filter" all lack explicit tooltips.
+4. Wave 5B blind spots missed by both RFC and Comment #1:
+   - A "per-file" Download bar breaks visually under 4-12 concurrent worker
+     threads (threads overwrite each other every 60ms, causing backwards jitter).
+   - Delta Update (_download_delta_selection) calls _run_pipeline() TWICE in one
+     job (added/candidates, then changed/REDOWNLOAD), and retry_failed_tasks()
+     loops per retry_scope group. Naive per-pipeline bars will hit 100% and
+     snap back to 0% mid-job.
+   - 3 vertically stacked bars will consume ~110-140 logical px at 1080p 150%
+     DPI (~628px usable client height), crowding out the workspace unless laid
+     out in a compact 2-row (or idle-collapsible) footer.
+5. Wave 5C UX contradiction (directly challenging Comment #1): Scoping search
+   only to the currently selected folder in a 2-pane Explorer breaks Kyouka's
+   flagship cross-root AliasCatalog queries ("kyouka" -> unit_103601 + v/vo_*,
+   "subtitle" -> a/storydata_movie_* + m/movie_*). Also, the Left Folder Tree
+   has <100 nodes total even at 50k files (needs zero lazy placeholders), while
+   the Right Pane should use fixed-window paging (<=250 rows forever) instead of
+   appending __more__ sentinels.
+
+================================================================================
+SECTION 1 — SCOPE SPLIT & CROSS-WAVE ARCHITECTURE CRITIQUE
+================================================================================
+
+The 3-release split (5A polish -> 5B telemetry -> 5C 2-pane Explorer) is good
+risk management, EXCEPT for two structural seams:
+
+1. Move Explorer border contrast (5A.6) into Wave 5C — OR make it a reusable
+   border style/wrapper.
+   - Currently src/ui/explorer_tab.py wraps a single ttk.Treeview in an unstyled
+     ttk.Frame (tree_frame). Wave 5C replaces that with a ttk.Panedwindow,
+     two bordered panes, and a top address bar.
+   - Either define a reusable bordered frame helper/style in 5A that also
+     sharpens Download's preset_tree and Metadata's metadata_tree, OR defer
+     Explorer-specific pane borders to 5C so you don't style-and-discard.
+
+2. Respect the 980x680 & 1080p@150% DPI vertical budget across 5A + 5B + 5C.
+   - At 1920x1080 with 150% Windows DPI scaling, effective logical client height
+     after taskbar + titlebar + menubar + header is roughly ~540-570px for the
+     Notebook + Footer combined.
+   - Wave 5B's 3-bar footer directly eats into Download/Explorer/Metadata height.
+     Wave 5A's right-panel mousewheel fix + CDB Locked Targets removal directly
+     alleviates Download height, and Wave 5B MUST keep its footer compact (see
+     Section 3.5).
+
+================================================================================
+SECTION 2 — WAVE 5A (1.0.110) CRITIQUE
+================================================================================
+
+2.1 Tooltip Audit: Scope Is Broader Than Listed (and One Tooltip Is Factually Wrong)
+Severity: MODERATE
+Verified in src/gui.py, src/ui/download_right_panel.py, src/ui/explorer_tab.py:
+- _install_control_tooltips() does NOT overwrite explicit tooltips (it checks
+  _kyouka_tooltip_attached), so the defect is missing bind_tooltip() coverage
+  plus an overly broad text-keyed fallback dictionary in _tooltip_widget_text().
+- Concrete defects found in current source:
+  a) FACTUALLY WRONG TOOLTIP ON CDB PANEL: src/gui.py maps any button labeled
+     "Browse..." to: "Open a file/folder picker for the setting shown beside
+     this button. The chosen path is saved only after you press Save Settings."
+     In src/ui/download_right_panel.py, ALL FIVE CDB Browse... buttons
+     (cdb_output_sqlite_browse_btn, cdb_export_dir_browse_btn,
+     cdb_cert_browse_btn, cdb_tally_browse_btn, cdb_local_input_browse_btn) have
+     no bind_tooltip(), so all 5 falsely instruct users to press "Save Settings"
+     on the Download tab!
+  b) MISSING CDB TOOLTIPS: btn_cdb_cat_all ("Select All"), btn_cdb_cat_c2
+     ("C2 Core"), btn_cdb_cat_none ("None"), cdb_mode_combo,
+     cdb_export_format_combo, all 5 CDB path Entry widgets, and all 10 CDB
+     category Checkbuttons lack bind_tooltip() calls.
+  c) MISSING EXPLORER TOOLTIPS: btn_clear_search ("Clear Filter") and tree
+     (ttk.Treeview) lack bind_tooltip() in src/ui/explorer_tab.py.
+- Recommendation:
+  - Attach explicit bind_tooltip() calls in build_download_right_panel() and
+    build_explorer_tab() for every interactive control listed above.
+  - Fix the global "Browse..." fallback text in src/gui.py to be workspace-
+    neutral (remove the "Save Settings" claim since Settings already registers
+    explicit per-widget tooltips on all its Browse buttons!).
+  - Add a permanent regression test that walks every interactive descendant of
+    Download right panel and Explorer tab and fails if any widget resolves to
+    generic fallback phrases ("Run the '", "Select one or more rows", "Enter or
+    choose a value", or "Save Settings" outside Settings tab).
+
+2.2 CDB Category Labels — Removing "(opt)"
+Severity: LOW
+- Change CDB_EXPORT_CATEGORY_LABELS entries in src/ui/download_right_panel.py
+  from "EX Equip (opt)" / "Caravan (opt)" to "EX Equip" / "Caravan".
+- Keep backend optional=True / optional_missing semantics untouched in
+  src/cdb_anchor_map.py, and explain version-gated optionality in the explicit
+  per-checkbox tooltips for EX Equip and Caravan (in addition to the
+  cdb_export_nonstory_check tooltip).
+
+2.3 Removing "Locked Stage A Targets" Box in CDB Panel
+Severity: MODERATE
+- Verified in src/ui/download_right_panel.py: none of the three readonly Entry
+  widgets inside cdb_target_box are stored on DownloadRightPanelWidgets or read
+  by logic; Stage A locks are enforced authoritatively by
+  src/preset_capabilities.py (CDB_CDN_PATH_FILTER, CDB_MANIFEST_FILTER,
+  CDB_ASSETBUNDLE_FILTER) and sanitize_filters_for_capability().
+- Safe to remove the LabelFrame and 3 Entry rows (~115px saved).
+- MUST KEEP VISIBLE: Retain a concise 1-line muted info banner at the top of
+  cdb_panel stating BOTH:
+  1. Stage A targets are locked to official CDB/signature manifest files
+     (hover tooltip can show the exact regex constants for power users).
+  2. 0004.cdb and detached .sig remain raw/unsupported; zero UnityPy or CDB
+     repacking. (Do not bury this caveat solely inside a tooltip.)
+
+2.4 CDB "Export Directory" Override Hint Precision Gap
+Severity: MODERATE
+- Current hint in src/ui/download_right_panel.py says:
+  "Default when blank: <out>/cdb_nonstory_export (auto-uses run_YYYYMMDD_HHMMSS
+  subfolder if occupied)"
+- Verified actual behavior in src/gui.py (_execute_cdb_c1_c2) and
+  src/cdb_anchor_map.py (resolve_default_cdb_export_dir):
+  1. Auto run_YYYYMMDD_HHMMSS subfolder ONLY runs when Export Directory is LEFT
+     BLANK and overwrite is unchecked AND the default folder already contains a
+     requested category output file or cdb_text_export_provenance.json.
+  2. Unrelated files do NOT trigger a run_* subfolder.
+  3. If the user enters an EXPLICIT custom Export Directory and overwrite is
+     unchecked, an occupied target file FAILS cleanly at export_write (no auto
+     run_* subfolder is created).
+- Recommendation: Make the hint truthful on both cases (e.g., "Leave blank to
+  use Settings Output Folder (<path>); when Overwrite is unchecked, reruns with
+  existing export/provenance files automatically write to a run_YYYYMMDD_HHMMSS
+  subfolder. Custom folders require Overwrite checked if export files already
+  exist."), and make the tooltip reinforce the distinction.
+
+2.5 Right-Panel Mousewheel Scrolling — THREE Real Tkinter Traps Exposed
+Severity: HIGH
+Verified in src/gui.py (_build_tab_download right_canvas setup & _show_help
+Quick Guide bindtag pattern):
+
+Trap A — Closed ttk.Combobox Value Mutation on Windows (Challenging Comment #1):
+- Comment #1 suggests excluding ttk.Combobox from the scroll handler. On Windows
+  Tk, a closed ttk.Combobox has a default class binding for <MouseWheel> that
+  CHANGES THE SELECTED DROPDOWN VALUE even without focus!
+- If the user hovers over the right panel and rolls the wheel downward, passing
+  over "Existing File Mode" or "CDN Path" or "Include bundles containing" will
+  silently switch "skip" -> "redownload" or change their CDN root!
+- Fix: Attach a local subtree bindtag (kyouka_dl_right_scroll_<id>) BEFORE the
+  widget class tag on right_canvas, right, and all descendants of right.
+  - Because a Combobox's open dropdown is a separate Tk Toplevel popdown
+    (ComboboxPopdown / Listbox), it is NOT a descendant of right and will NOT
+    receive this bindtag — so an open dropdown scrolls normally!
+  - When the pointer is over a CLOSED ttk.Combobox inside right, the bindtag
+    handler scrolls right_canvas AND returns "break", preventing stray wheel
+    ticks from silently mutating user settings!
+  - Still pass through (do NOT consume) if the hovered widget is a ttk.Treeview,
+    tk.Text, tk.Listbox, tk.Spinbox/ttk.Spinbox, or ttk.Scale.
+
+Trap B — Unreset Scroll Offset When Switching Capability Panels:
+- In src/gui.py, _sync_download_capability_ui() calls panel.apply_capability()
+  and _sync_right_filter_scroll(), which hides right_scroll via grid_remove()
+  when the new panel fits vertically — WITHOUT resetting yview!
+- Repro: Scroll to the bottom of the tall CDB panel -> click a short Sound or
+  Movie preset -> right_scroll disappears while right_canvas stays scrolled down
+  at y > 0, stranding "Target Filters" off-screen!
+- Fix:
+  1. In _sync_right_filter_scroll(), whenever not needs_scroll, explicitly call
+     right_canvas.yview_moveto(0.0).
+  2. When switching panel_mode (delta <-> cdb <-> standard), reset
+     right_canvas.yview_moveto(0.0).
+  3. Inside the wheel handler, check first, last = right_canvas.yview(); if
+     first <= 0.0 and last >= 1.0 (content fits completely), return "break" on
+     closed Comboboxes (to prevent mutation) or None elsewhere without calling
+     yview_scroll().
+
+Trap C — Windows 11 Precision Touchpad Overspeed:
+- Quick Guide's formula:
+  step = int(-delta / 120) if abs(delta) >= 120 else (-1 if delta > 0 else 1)
+  converts every tiny precision-touchpad event (delta = -15 or -20) into a full
+  -1 unit scroll, making trackpad scrolling violently fast.
+- Fix: Use a lightweight fractional accumulator on the scroll helper (resetting
+  on sign flip or >250ms idle gap): on Windows accumulate -delta / 120.0 (on
+  macOS aqua, -delta directly), emit int(accum) units when abs(accum) >= 1.0,
+  and subtract emitted integer steps. Keep <Button-4>/<Button-5> for X11/Linux
+  at -1/+1 units. Unbind the bindtag cleanly on right_canvas <Destroy>.
+
+2.6 Datamine Summary (DownloadCompleteDialog) GIF Sizing & High-DPI Clipping
+Severity: HIGH
+Verified in src/ui/completion_dialog.py and tests/test_completion_popup_and_tray.py:
+- BLOCKER FACT: assets/Done1.gif is natively 240x130 px, and completion_dialog.py
+  calls rgb.thumbnail(MAX_GIF_SIZE, Image.Resampling.LANCZOS). Pillow's
+  thumbnail() NEVER upscales. Raising MAX_GIF_SIZE from (280, 180) to (420, 200)
+  will render Done1.gif at the exact same 240x130 px!
+- TEST CONFLICT: tests/test_completion_popup_and_tray.py currently enforces BOTH:
+  - img.width <= 280 and img.height <= 280 (test_done1_gif_exists_and_under_500kb_budget)
+  - size == (240, 130) (test_download_complete_dialog_lifecycle_cdb_section_and_actions)
+  - file size <= 512,000 bytes (500 KiB)
+- Decision required before coding 5A:
+  - Option A (Recommended): Supply a new higher-resolution source assets/Done1.gif
+    (e.g., ~400x200 or 384x208 native, palette-optimized to stay <= 500 KiB and
+    <= 40 frames), raise MAX_GIF_SIZE to (420, 200) (aspect-preserving, NEVER
+    stretching 240x130 into 400x200), and update the asset dimension test.
+  - Option B (If keeping current 240x130 GIF): Explicitly opt into bounded
+    aspect-preserving upscaling (e.g., ImageOps.contain up to 1.5x = 360x195)
+    only if visual quality is checked on Windows — note that upscaling an
+    already palette-quantized 240x130 GIF softens edges and multiplies decoded
+    PhotoImage RAM by 2.25x.
+- LAYOUT FIX (Mandatory regardless of Option A/B):
+  - Currently body packs banner -> header -> duration -> stats -> cdb_box ->
+    actions top-to-bottom in a non-resizable window capped at screen_h - 40.
+    At 1080p 150% DPI with a 10-category CDB summary + warnings + 200px GIF,
+    req_h exceeds screen_h - 40, and Tk's pack() clips actions OFF THE BOTTOM!
+  - Fix:
+    1. Pack actions FIRST with actions.pack(side="bottom", fill="x", pady=(8, 0))
+       (stays 100% pack-only inside body, satisfying G-01) so Open Kyouka Output
+       and Explore Again can NEVER be clipped.
+    2. Compute dynamic max GIF height from the live screen height before loading
+       frames: reserve chrome budget (higher when cdb_post_summary is present),
+       e.g., cap GIF height to min(200, max(120, int(screen_h * 0.25) - (40 if
+       has_cdb else 0))).
+    3. If cdb_section_text exceeds ~6 lines, render it inside a bounded-height
+       read-only scrollable tk.Text (height=6) instead of an unbounded Label.
+
+================================================================================
+SECTION 3 — WAVE 5B (1.0.111) CRITIQUE
+================================================================================
+
+3.1 Challenge to "Download Progress (active per-file / transfer progress)"
+Severity: BLOCKER
+Verified in src/downloader.py, src/abc/abstract_manifest_file.py, src/dataminer.py:
+- Gap 1 (Missing hook): RobustDownloader.download() loops over 64 KiB chunks via
+  resp.iter_content(), but exposes zero byte-progress callback, and
+  AbstractManifestFile.download() does not accept or forward one.
+  DatamineCallbacks.on_progress currently fires only once per finished file.
+- Gap 2 (Multi-worker UX flaw in RFC): Kyouka downloads up to 12 files in
+  parallel (default 4). If Bar 2 tries to display "the active file's %",
+  4 concurrent workers will constantly stomp on each other every 60ms tick
+  (file A 85% -> file B 10% -> file C 90% -> file D 5%), producing chaotic
+  backwards flicker.
+- Cleaner, Monotonic Alternative for Bar 2 (Download Progress):
+  - Aggregate across ALL targets in the download batch using byte-weighted
+    progress with live in-flight bytes:
+    - Add an optional on_transfer_event callback (or thread-safe
+      TransferTelemetryTracker) to RobustDownloader.
+    - Each worker updates its own slot inflight[transfer_id] = (name,
+      bytes_written, expected_or_content_length) throttled every >=64 KiB or
+      >=80ms (resetting slot to 0 on retry, removing on finish/cancel/error).
+    - Known-size batch (total_expected_bytes > 0):
+      dl_ratio = (completed_bytes + sum(min(b, exp) for active)) / total_expected_bytes
+      (where skipped and failed targets credit their expected_size to
+      completed_bytes on terminal download disposition).
+    - Unknown-size/mixed batch fallback (any target has size == 0):
+      Use fractional target units: each target = 1.0 unit; finished/skipped/
+      failed = 1.0; active in-flight with known Content-Length = min(0.99,
+      bytes / content_length); active without Content-Length = 0.0 (show live
+      MiB received in text).
+  - Why this wins:
+    - Single 30.5 MB 0003.cdb or 120 MB .usm: Bar 2 glides smoothly 0% -> 100%
+      byte-by-byte!
+    - 500 small bundles across 8 threads: Bar 2 glides smoothly 0% -> 100% with
+      ZERO thread-fight jitter!
+    - Bar 2's inline status text shows active context: e.g., single active file
+      shows "masterdata_master_0003.cdb · 14.2 / 30.5 MiB"; multiple active
+      shows "4 active · 42/120 files · 18.4 / 45.2 MiB".
+
+3.2 Telemetry Math Gaps & Hidden Multi-Batch Callers (Missed by RFC & Comment #1)
+Severity: BLOCKER
+Verified in src/dataminer.py and src/gui.py:
+- Bug 1 (Growing Convert Denominator): In src/dataminer.py _run_pipeline(),
+  convert_scheduled_total starts at 0 and increments inside _enqueue_conversion()
+  as downloads finish. Reporting convert_done / max(convert_done,
+  convert_scheduled_total) causes Convert % to jump to 100% after target #1 and
+  then drop backwards to 50%, 33%, 25% as more downloads arrive!
+- Bug 2 (Hidden Multi-Batch Runs):
+  - Delta Update (src/gui.py _download_delta_selection) invokes
+    dm.download_cdn_assets() TWICE inside ONE GUI task (first `other` targets,
+    then `changed_targets` with REDOWNLOAD)!
+  - Retry Failed (src/dataminer.py retry_failed_tasks) loops over retry_scope
+    groups and invokes _run_pipeline() ONCE PER GROUP!
+  - If telemetry state initializes per _run_pipeline() call, both Delta Update and
+    Retry Failed will climb to 100% on batch 1, then suddenly reset to 0% on
+    batch 2!
+- Bug 3 (Other Non-Datamine Callers of self.progress_bar):
+  - Local Converter tab (convert_local_files) has ZERO download work.
+  - Preview Targets, Explorer Load (_start_load_explorer_manifests), Manifest
+    Load, and Master DB Update all directly call self.progress_bar.configure() /
+    .start() / .stop() and self.progress_pct_var.set()!
+  - Stage 2 Inspection (content_profile != "all" or index_asset_inventory=True)
+    can run even when enable_convert=False — if Convert bar is N/A while Stage 2
+    scans 500 bundles, Total would stall at 100% for minutes while UnityPy works!
+- Concrete Fixed-Denominator Contract:
+  1. Introduce a pure headless PipelineTelemetryState (in src/ui/ or src/) owned
+     at the GUI job level (spanning multi-batch Delta & Retry runs!) with a
+     monotonic run_token so stale callbacks from cancelled runs are ignored.
+  2. Establish fixed denominators BEFORE starting the job:
+     - N_dl = total download targets across all batches (0 for Local Converter).
+     - N_proc = count of targets eligible for Stage 2 inspection or Stage 3
+       conversion under active settings (strictly excluding CdbFile targets,
+       which never enter UnityPy/conversion).
+       Note: Explicitly check _conversion_enabled_for_kind(kind, settings) per
+       target so a mixed run with convert_audio=False does not inflate N_proc
+       with SoundFiles that are guaranteed no-ops!
+  3. Every eligible target in N_proc resolves its processing unit EXACTLY ONCE
+     on any terminal outcome: converted, skipped_convert, content_filtered in
+     Stage 2, upstream download failure (resolved immediately when Stage 1 fails
+     so Convert & Total never get stuck < 100%!), or conversion failure.
+  4. Unified Total formula:
+     - If N_dl > 0 and N_proc > 0:
+       total_ratio = (dl_fractional_done + proc_resolved) / (N_dl + N_proc)
+     - If N_proc == 0: total_ratio = dl_ratio (Convert bar shows "Disabled / Raw only")
+     - If N_dl == 0: total_ratio = proc_ratio (Download bar shows "Local files")
+     - Clamp monotonic display ratio during active run (reset only on new
+       run_token) so transient retry-byte resets never visibly tick backwards.
+  5. Keep a clean single-bar compatibility facade on the telemetry widget for
+     indeterminate/single-stage jobs (Explorer load, Preview, Master DB check)
+     so Download/Convert bars stay dimmed or collapsed rather than stuck at 0%.
+
+3.3 tk.Canvas 3-Color Gradient Bar: Vector Strips Beat PhotoImage
+Severity: HIGH (Memory / Performance / Portability)
+- Do NOT create/delete Canvas items or allocate PhotoImage objects on progress
+  ticks.
+- Compare the two O(1)-item implementations:
+  - Option A (RECOMMENDED — Fixed Vector Strips + Dual Mask):
+    - Pre-create K = 48 (or 64) thin fill rectangles once per bar, interpolated
+      across the 3-stop Little Lyrical gradient (blue-purple -> pink ->
+      yellow-orange), PLUS 2 opaque track-color mask rectangles (left_mask,
+      right_mask) and 1 outer border rectangle.
+    - Determinate tick (p in [0, 1]): left_mask hidden (0, 0, 0, 0), right_mask
+      moved to (int(W * p), 0, W, H). Only 1 canvas.coords() call per tick!
+    - Indeterminate tick: slide [x1, x2] window by moving left_mask (0..x1) and
+      right_mask (x2..W) — reuses the exact same gradient with ZERO extra items!
+    - Resize (<Configure> coalesced via after_idle): reposition the K strips via
+      canvas.coords() — ZERO object allocation, ZERO Tcl pyimage handle table
+      churn, ZERO Pillow dependency, trivial headless testing!
+    - Across a 500-900px desktop bar, 64 strips = ~8-14px per strip (<3 RGB
+      levels per step), visually seamless at 100%/125%/150% DPI.
+  - Option B (Pure tk.PhotoImage 1px strip + zoom):
+    - Works without Pillow, only 3-4 canvas items, but requires careful Tcl image
+      reference management on every resize and cannot construct in headless unit
+      tests without a live Tk root.
+- Choose Option A (48-64 pre-created strips + 2 masks + 1 border). Assert in
+  tests that len(canvas.find_all()) stays strictly constant across 5,000 ticks
+  and 50 resize events.
+
+3.4 Connection Signal & Lossy Queue Hygiene
+Severity: HIGH
+- Verified in src/gui.py: _ui_queue has maxsize=5000 and silently drops events
+  under backpressure; _drain_queue runs every 60ms.
+- NEVER push per-64KiB-chunk transfer updates or +1/-1 connection-count deltas
+  through _ui_queue! Chunk events at 50 MB/s (~800/s) will saturate the activity
+  queue and drop log lines, and a dropped -1 delta leaves the signal stuck "on".
+- Architecture:
+  1. Use a thread-safe TransferTelemetryMailbox (protected by threading.Lock)
+     holding latest immutable snapshot state: active_http_count (int),
+     inflight_transfers (dict), bytes/unit totals, run_token.
+  2. Increment active_http_count right before session.get() enters and decrement
+     in finally (excluding retry sleep/backoff so backoff doesn't fake an active
+     connection). Hook BOTH RobustDownloader.download() and .get() (and
+     optionally DatabaseUpdater) so manifest/version/DB network traffic lights
+     up the signal honestly.
+  3. _drain_queue() reads the mailbox once per 60ms tick (~16 FPS max) and
+     updates the 3 bars + connection signal on the Tk thread.
+  4. Timer hygiene: Use ONE shared after() handle inside the telemetry widget
+     (~80-100ms cadence) driving both the connection signal pulse and any
+     indeterminate bar sweep. Start only when active_http_count > 0 or
+     indeterminate; stop immediately when idle, minimized/in-tray (_in_tray /
+     <Unmap>), or destroyed (<Destroy>). Resume on  / _restore_from_tray
+     from current live state.
+
+3.5 Footer Vertical Ergonomics at 980x680 & 150% DPI
+Severity: MODERATE
+- Stacking 3 full-width bars vertically plus stage + stats + buttons adds
+  ~50-65px to the footer (pushing total footer height to ~120-140px).
+- Recommended compact layout (saves an entire row and keeps footer <= ~86px):
+  - Row 0: [Signal Canvas 18x14] [Stage text ...]             [Stats text ...]
+  - Row 1: Total [================gradient================] 62.4% [Tray] [Cancel]
+  - Row 2 (visible while active, or compact 10px slim bars):
+           DL [=====gradient=====] 84% (18/22 MiB)  |  Conv [===gradient===] 40% (12/30)
+  - On desktop (>=980px wide), splitting Row 2 50/50 gives ~400px per sub-bar
+    (plenty for readable gradients + compact readouts), cuts height by ~26px,
+    and avoids hiding the workspace at 150% DPI. Optional: collapse Row 2 via
+    grid_remove() while idle so browsing tabs keeps maximum vertical room.
+
+================================================================================
+SECTION 4 — WAVE 5C (1.0.112) CRITIQUE
+================================================================================
+
+4.1 Latent Performance Bomb in src/cdn_explorer_tree.py Exposed by 2-Pane UX
+Severity: HIGH
+Verified directly in src/cdn_explorer_tree.py (lines 1172-1290):
+- Problem 1: get_selection_summary() calls get_selected_targets(), which builds
+  and SORTS ALL checked ExplorerTarget objects with a 4-tuple key on EVERY
+  single checkbox toggle (via update_selection_bar())!
+  - In a 2-pane UI where users check a 40,000-file folder in the Left Pane and
+    then uncheck individual files in the Right Pane, EVERY single right-pane
+    click allocates and sorts 40,000 objects!
+- Problem 2: get_check_state(node_id) scans ALL active descendant leaves
+  (sum(1 for lid in active_leaves if lid in self._checked_leaf_ids)). Clicking
+  1 file in the Right Pane triggers refreshing Left Pane folder markers, scanning
+  40,000+ leaves on root:asset_bundles + 10,000+ on grp:* per click!
+- Fix (Pure Model Upgrade in src/cdn_explorer_tree.py):
+  1. Split lightweight selection bar stats from full sorted handoff targets:
+     maintain O(1) incremental counters on CdnExplorerTree (_checked_bytes,
+     _checked_cdb_count, and per-container _checked_count_by_node[cid] updated
+     only for the <=3 ancestors of a toggled leaf, or recomputed once across
+     the <100 containers on bulk folder toggle).
+  2. Call get_selected_targets() (with sorting) ONLY when the user clicks
+     "Send Selection to Download"!
+  3. Tighten RFC wording: model memory is O(N) in loaded targets (~50k records);
+     what is bounded to O(1)/O(page) is Tk Treeview widget materialization and
+     per-click UI refresh.
+
+4.2 Challenging the 2-Pane Search & Folder Semantics (Crucial UX Contract)
+Severity: HIGH
+This is the #1 design decision Wave 5C must lock BEFORE writing code:
+
+1. Search MUST NOT be trapped inside a single previously selected folder!
+   - Comment #1 suggests: "Search must return matching descendant files under
+     the current folder context."
+   - CHALLENGE: That breaks Kyouka's core Stage 1 AliasCatalog workflow!
+     Suppose the user clicked "Backgrounds (bg)" in the Left Pane, then types
+     "kyouka" (which matches a/unit_unit_103601.unity3d AND v/vo_cmn_103601.acb)
+     or "subtitle" (which matches a/storydata_movie_* AND m/movie_*). If search
+     is silently confined to "bg", the user sees 0 results and thinks alias
+     search is broken!
+   - Recommended Windows-Explorer-aligned behavior:
+     - Add a virtual top-level root node "CDN" (root:all) above AssetBundles,
+       Sound, and Movie in the Left Pane.
+     - Keep filter_tree(query) global across the whole loaded model (matching
+       current Wave 4C tests).
+     - When a non-empty filter is active:
+       - Left Pane filters down to folders containing >=1 match (showing
+         matched/total counts).
+       - If the currently selected folder has 0 matches (or user is at CDN
+         root), switch the Right Pane to show all global matches across CDN
+         (Address Bar: "Search Results in CDN for '<query>' (N files)"), with a
+         Folder/Group column visible so provenance is clear.
+       - Clicking any folder in the Left Pane while a filter is active narrows
+         the Right Pane to matching descendants inside that folder (Address Bar:
+         "Search Results in <Folder> for '<query>'").
+       - Clicking "Clear Filter" restores the unfiltered contents of the user's
+         current folder (or prior folder before global search).
+
+2. Define explicitly what clicking a parent-of-folders node displays:
+   - CdnExplorerTree has 2-level folders (root -> group -> files) AND a 3-level
+     branch (root:asset_bundles -> grp:asset_bundles:other -> sub:* -> files).
+   - Recommended deterministic rule:
+     - Left Pane shows ONLY folder nodes (root:all -> 3 roots -> ~22 groups ->
+       catch-all subgroups). Because total folder count is <100 even at 50,000+
+       files, the Left Pane needs ZERO __placeholder__ or __more__ sentinels!
+     - Right Pane shows ONLY file/asset rows: all descendant files under
+       current_folder_id (intersected with visible_leaf_ids if filtered), in
+       deterministic order, with a "Folder / Group" column visible when viewing
+       a multi-group parent (root:all, root:*, or grp:asset_bundles:other) so
+       users always know which group each file belongs to.
+     - Selecting a subgroup narrows the Right Pane cleanly.
+
+4.3 Right-Pane Pagination: Fixed-Window Paging Beats "__more__" Sentinels
+Severity: MODERATE
+- In Wave 4C's single-pane tree, "__more__:<parent>:<offset>" appended 250 rows
+  at a time into the Treeview — requiring is_sentinel_iid(), parse_load_more_iid(),
+  and _suppress_next_double_click hacks, AND allowing the Treeview to grow
+  unboundedly (2,500+ rows) if a user clicked "Show next 250" repeatedly on
+  icon2_assetmanifest (~20,056 files).
+- In Wave 5C's dedicated Right Pane, replace "__more__" sentinels with a compact
+  pagination strip at the bottom of the Right Pane:
+  [|< First] [< Prev]  Page 1 / 81 (1–250 of 20,056)  [Next >] [Last >|]
+  (hidden or compact when total <= 250).
+- Benefits:
+  - Right Treeview NEVER holds more than 250 rows (guaranteed O(250) memory and
+    O(250) label refreshes, even at 50k+ files).
+  - Completely eliminates sentinel row hacks and double-click bleed-through bugs.
+  - Plays cleanly with column sorting (sort over the model slice / pre-sorted
+    index, then slice [offset : offset + 250]).
+  - Note: Check if any external code imports PLACEHOLDER_PREFIX /
+    LOAD_MORE_PREFIX / is_sentinel_iid / parse_load_more_iid from src/ui/
+    (currently only src/ui/__init__.py and tests/test_explorer_tab.py do —
+    cleanly deprecate or migrate them with tests).
+
+4.4 Tkinter Treeview Icons, DPI Rowheight Clipping & Contrast Traps
+Severity: MODERATE
+- Tk Treeview constraint: ttk.Treeview ONLY renders image= inside column #0
+  (never inside values=() columns). Therefore the Right Pane MUST use
+  show="tree headings" with #0 displaying icon + checkbox marker + asset name
+  (e.g., [icon] [ ] unit_unit_103601.unity3d), and data columns for Size, Type,
+  Manifest (and Folder when viewing a parent container).
+- DPI rowheight bug: ttk.Treeview does NOT auto-grow rowheight for icons! At
+  125%/150% DPI, a 20px icon in an 18px-tall row gets clipped top and bottom.
+  - Fix: Compute rowheight explicitly on a dedicated Explorer.Treeview style:
+    rowheight = max(tkfont.Font(font=...).metrics("linespace") + 6, icon_px + 6).
+- Icon design & zero-dependency generation:
+  - Generate 6 shared cached icons programmatically with stdlib tk.PhotoImage
+    (zero Pillow, zero binary assets, created lazily only when a real Tk root
+    exists; headless FakeTree tests receive "" cleanly):
+    1. folder (Left Pane)
+    2. unity_bundle (.unity3d)
+    3. audio (.acb / .awb)
+    4. video (.usm)
+    5. cdb_raw (.cdb / .sig — visually distinct lock/warning badge)
+    6. generic (fallback for any unexpected extension)
+  - Contrast trap: Give each icon a light interior or crisp 1px contrasting
+    border so it stays legible against BOTH white unselected rows AND dark
+    accent selected-row highlights on Windows vista/clam themes.
+  - Keep strong references on ExplorerTabWidgets._icon_images and clear on
+    <Destroy> so Python GC never blanks out Treeview icons.
+
+4.5 Address Bar, Navigation History & Layout Ergonomics
+Severity: MODERATE
+- Keep the Address Bar read-only (clickable breadcrumb segments + Back + Up); do
+  NOT over-engineer an editable path parser when Filter/Alias already exists.
+- State contract:
+  - Track current_folder_id: str (stable model node ID, NEVER display labels),
+    back_stack: list[str] (capped at 50), and model_generation: int.
+  - Clicking a Left Pane folder navigates only (never bulk-checks). Toggling a
+    folder checkbox is explicit (Space key, Toggle Check button, or clicking the
+    [ ] checkbox hitbox in the Left Pane — keep a generous ~28px logical hitbox
+    scaled by Tk scaling, not a hardcoded pixel offset!).
+  - Clicking a breadcrumb segment or Up navigates to that ancestor and pushes
+    the previous folder onto back_stack.
+  - Raw CDN Path toggle updates ALL THREE surfaces in-place: Left Folder labels,
+    Top Breadcrumb text, and Right Item names — without clearing history, page,
+    or selection.
+  - Same-TruthVersion reload: preserve current_folder_id if it still exists
+    (else fall back to nearest existing ancestor -> root:all), restore valid
+    checked leaf IDs, keep back_stack filtered to existing IDs.
+  - Changed-TruthVersion reload or reset_tree(): increment model_generation,
+    clear selection, clear back_stack, reset current_folder_id to root:all,
+    cancel pending debounced filter.
+- Existing bug to fix in src/ui/explorer_tab.py during 5C:
+  - alias_banner_label currently hardcodes wraplength=920, which clips/stretches
+    horizontally on 980px windows at 125%/150% DPI. Bind container <Configure>
+    to update wraplength=max(320, event.width - 36).
+  - Preserve the existing ExplorerTabWidgets public interface used by src/gui.py
+    (set_tree, reset_tree, set_busy, apply_filter, search_var, dispose) so
+    Wave 5C requires near-zero churn in src/gui.py.
+
+================================================================================
+SECTION 5 — CONCRETE GO / NO-GO GATE CHECKLIST BEFORE CODING
+================================================================================
+
+Before authorizing Wave 5A (1.0.110):
+[ ] Decide GIF policy for assets/Done1.gif: higher-res source asset (<=500 KiB,
+    <=40 frames) vs explicit bounded upscaling, and pack actions side="bottom"
+    first so buttons cannot clip at 1080p 150% DPI.
+[ ] Lock closed-Combobox wheel suppression on Windows (bindtag ahead of class
+    tag; scroll canvas + return "break" on closed Combobox; leave open popdown
+    untouched) + reset yview_moveto(0.0) on panel switch / non-scrollable fit +
+    fractional delta accumulator for precision touchpads.
+[ ] Audit ALL missing tooltips (CDB Browse... buttons, Select All / C2 Core /
+    None, CDB inputs/categories, Explorer Clear Filter & Treeview) + fix global
+    "Browse..." fallback copy.
+[ ] Clarify Export Directory hint for blank default (auto run_*) vs explicit
+    custom directory (fail-closed unless Overwrite checked).
+[ ] Decide whether Explorer border contrast (5A.6) moves to 5C or ships as a
+    reusable bordered style shared with Download/Metadata trees.
+
+Before authorizing Wave 5B (1.0.111):
+[ ] Lock Bar 2 semantics to byte-weighted batch progress (with live in-flight
+    bytes and fractional-unit fallback for unknown-size media) rather than a
+    jittery multi-thread single-file bar.
+[ ] Lock fixed-denominator PipelineTelemetryState (N_dl + N_proc) supporting
+    multi-batch jobs (Delta Update's 2 batches, Retry Failed's grouped batches),
+    Stage 2 inspection when enable_convert=False, Local Converter (N_dl=0), and
+    a single-bar facade for Explorer/Preview/Master DB tasks.
+[ ] Lock lock-guarded TransferTelemetryMailbox polled at 60ms (zero chunk events
+    pushed into _ui_queue) + active_http_count across download() and get() +
+    single shared after() timer paused on tray/minimize and cancelled on Destroy.
+[ ] Lock 48-64 fixed vector strips + 2 masks + 1 border for the Canvas gradient
+    bar and the compact 2-row (idle-collapsible) footer layout for 980x680 /
+    150% DPI.
+
+Before authorizing Wave 5C (1.0.112):
+[ ] Upgrade CdnExplorerTree with O(1) incremental selection/container counts so
+    right-pane clicking never triggers O(K log K) sorting or O(50k) scans.
+[ ] Lock 2-pane search behavior: global search across CDN (with virtual CDN
+    root) + Left Pane folder narrowing on click, so cross-root aliases like
+    "kyouka" and "subtitle" never silently return 0 matches.
+[ ] Lock Left Pane (<100 folders, zero placeholders) + Right Pane fixed-window
+    pagination (<=250 rows/page, Prev/Next bar, zero __more__ sentinels).
+[ ] Lock explicit Explorer.Treeview DPI-aware rowheight and high-contrast stdlib
+    tk.PhotoImage icons (6 types) with headless fallback + dynamic alias banner
+    wraplength.
+```

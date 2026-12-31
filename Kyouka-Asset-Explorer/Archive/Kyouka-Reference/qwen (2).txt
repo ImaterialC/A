@@ -1,0 +1,238 @@
+I've retrieved all four issues (including the owner comment on #149). Now let me inspect the actual code modules at the pinned commit. Let me first check whether the sandbox has network access for precise line-level inspection.
+The sandbox is unavailable, so I'll pull the pinned sources directly via raw GitHub. Fetching the compact modules first.
+Issues retrieved. Now fetching the core extraction and pipeline modules at the pinned commit.
+Berikut empat blok audit independen (read-only) siap diarsipkan verbatim oleh Gemini ke masing-masing Issue. Semua temuan diverifikasi terhadap `main @ b3542aa1` kecuali yang ditandai eksplisit sebagai "perlu verifikasi lokal".
+
+### FOR ISSUE #149
+
+**Independent Tempering Audit — ChatGPT (read-only)**
+Scope: `src/cdb_anchor_map.py`, `src/gui.py` (`_start_download`, `_execute_cdb_c1_c2`, `_on_pipeline_finished`, `_start_cdb_local_action`), `src/preset_capabilities.py`, `src/config.py`, `src/delta_update.py`, `src/dataminer.py`. Commit `b3542aa11c8244a1e6caf7c9c4950dad9e380dfa` (`1.0.101`).
+
+**Verdict:** Part 1 root cause is confirmed in code. Part 2 (C3) is feasible but has one latent exporter defect that C3 will amplify. Point #14 (provider demotion) has two concrete architectural traps that must be resolved before any default flip.
+
+---
+
+**149-F1 — `P0/BLOCKER` — Silent C1/C2 failure is structural, not cosmetic.**
+Evidence: in `gui.py::_start_download._task`, post-download C1/C2 runs only when `summary.failed_downloads == 0`; a non-`complete`/`partial` report (or `CdbError`/`OSError`/`ValueError`) is emitted only as `cb.on_log("warn", ...)`. `_on_pipeline_finished` builds the status bar exclusively from `DatamineSummary`, so a failed export still renders "Complete — 0 downloaded · 0 converted · 0 failed".
+Invariant: a CDB run must never report success when C1/C2 failed or was skipped. The completion payload must carry a dedicated CDB section: `outcome` (`complete`/`partial`/`failed`/`skipped`), `first_failed_stage`, `message`, per-category exported entry counts, and resolved destination paths. Do **not** fake `summary.converted` — C1/C2 are not Unity conversions; keep counters semantically separate.
+Required tests: (a) headless GUI-callback test: Stage A `0 downloaded, 2 skipped` + pre-existing export + `overwrite=False` → completion payload contains `outcome=failed` and the exact `Destination already exists` message; (b) Stage A `.sig` download failure with valid `0003.cdb` → C1/C2 either runs (skip-signature path) or is reported as `skipped` with reason — never silent.
+
+**149-F2 — `P0/BLOCKER` — `overwrite=False` rerun is blocked by the provenance file alone.**
+Evidence: `export_cdb_nonstory_texts()` calls `_validate_output_target(provenance_path, overwrite=overwrite, stage="export_write")` **before** any category export, and validates every `<category>.<fmt>` plus the output SQLite (`inspect_cdb_v3(..., overwrite=cdb_overwrite)`). A leftover `cdb_text_export_provenance.json` from a prior run aborts the whole export even if all category files were deleted.
+Invariant: with `overwrite=False`, a rerun must either (a) write to a fresh deterministic destination (timestamped run subfolder `cdb_nonstory_export/run_YYYYMMDD_HHMMSS/`, which also relocates provenance) or (b) produce a visible, actionable completion-summary error. It must never silently no-op. Note the default SQLite path (`<output>/a/masterdata_master_0003.sqlite`) is a **fixed** path — a timestamped export subfolder does not solve SQLite collision; define a separate SQLite policy (reuse-if-byte-identical via SHA-256, else explicit error or timestamped sibling).
+Required tests: rerun matrix `{provenance exists} × {category files exist} × {sqlite exists} × overwrite∈{False,True}` asserting the invariant above; worker-thread safety test asserting no `messagebox` is created off the Tk main thread (current C1/C2 runs in a background task — an interactive prompt there would be a threading violation; prefer the non-interactive timestamped policy).
+
+**149-F3 — `P1/EDGE-CASE` — Invisible defaults and dual-button ambiguity.**
+Evidence: blank `Output SQLite` / `Export Directory` resolve to defaults that are never displayed; the panel exposes both `Inspect / Export Local 0003.cdb` and the footer `Start Download`.
+Invariant: resolved default paths are shown as muted hints and recompute when the output folder changes; button hierarchy distinguishes Stage A (`Download / Update Raw CDB`) from C1/C2 (`Decode / Export 0003.cdb Now`).
+Required tests: headless widget-state test asserting hint text equals the resolved default for a changed output dir; label-contract test for the two actions.
+
+**149-F4 — `P0/BLOCKER` (C3 design gate) — `entry_id`/`record_key` collisions on composite-PK tables.**
+Evidence: `_export_categories_from_sqlite()` builds `entry_id = f"{logical_table}:{pk_val}:{field}"` and `record_key = f"{spec.key_column}={pk_val}"` from a **single** key column, ordered by `ORDER BY key_phys ASC` only. `room_unit_comments` already declares `pk_arity=4`; C3 candidates such as `unique_equipment_enhance_data` / `room_item_detail` (verify exact PKs locally) are composite. Duplicate single-key values will produce duplicate `entry_id`s and non-deterministic tie ordering — this silently corrupts translation alignment downstream.
+Invariant: `entry_id` and `record_key` must encode the **full composite PK tuple** and be unique per exported row; export ordering must be deterministic (ORDER BY full PK). This must be fixed for existing C2 tables before C3 lands.
+Required tests: synthetic obfuscated-SQLite fixture with two rows sharing `key_column` but differing in other PK columns → asserts distinct `entry_id`s, stable ordering across two runs, and byte-identical CSV/TSV/JSON outputs.
+
+**149-F5 — `P1/EDGE-CASE` — C3 anchor reliability: optional tables, empty early rows, text revisions.**
+Evidence: `resolve_cdb_anchor_map()` fails the whole export when any **required** table is unresolved; twin verification is warning-only (`twin_count != 2`, row-count divergence); anchors are exact-text SHA-256 (`anchor_digest(key, text)`), so a Cygames text revision breaks a column match.
+Invariant: version-gated C3 tables (caravan/ex-equipment families may be absent or empty in older pinned TruthVersions) must be `optional=True` with per-category resolved/unresolved status surfaced in provenance and the GUI; anchor pairs must be chosen from launch-era rows with non-empty, immutable text (≥3 pairs, `min_anchor_hits=2`, twin-pair verification, ambiguity → fail-closed — keep the existing `DEFAULT_ANCHOR_SPECS` pattern). Decide explicitly whether one stale C3 category blocks all categories (current required-table behavior) or is isolated.
+Required tests: fixture DB missing an optional table → export succeeds with warning + provenance status; fixture with ambiguous twin text columns → fail-closed; zero JP dialogue strings in source (extend the existing source-scan guard).
+Note: the exact C3 table/column names in the RFC (`item_data.item_name`, `ex_equipment_data.name`, etc.) are hypotheses — they must be confirmed against a locally decoded JP `10071800` `0003.cdb` before anchor generation; do not hardcode from memory.
+
+**149-F6 — `P2/REFINEMENT` — `consttext` belongs to a CDN preset, not CDB.**
+Agreed with the RFC: `consttext_consttext.unity3d` is a Unity TextAsset bundle, not a `0003.cdb` table. Track it as a built-in preset under #152; keep CDB export strictly `0003.cdb`-sourced. `0004.cdb`/`.sig` remain `unsupported`; read-only URI (`mode=ro&immutable=1` + `PRAGMA query_only`) invariant unchanged.
+
+**149-F7 — `P0/BLOCKER` (Point #14 milestone) — Provider allowlist silently resets unknown sources.**
+Evidence: `RuntimeSettings.load()` sanitizes `master_db_source not in {"robo_ninon","custom"}` → resets to `robo_ninon`.
+Invariant: promoting "Official Direct CDN (`0003.cdb`)" requires adding the new enum value to this allowlist **and** `DatabaseUpdater.for_settings` **and** migration tests in the same PR; otherwise a user's selection silently reverts on next load. Default flip only after C3 coverage sign-off; Robo Ninon stays selectable.
+Required tests: config round-trip with the new provider value; legacy config migration; provider-switch invokes `Dataminer.reset_database_cache()` (clears `_mdb`, `_cysp2skel`, `Cysp2Skel._unit_class_data`, `MetadataCatalog` cache) — assert no stale DB handle survives a switch.
+
+**149-F8 — `P0/BLOCKER` (Point #14 architecture) — ATTACH + logical VIEW layer is incompatible with the current Delta/Metadata snapshot machinery.**
+Evidence: `delta_update.build_master_record_snapshot()` discovers tables via `sqlite_master WHERE type='table'` (VIEWs are `type='view'` → excluded entirely) and derives row identity from `PRAGMA table_info` PK columns or `rowid`. A VIEW exposes neither PK metadata nor `rowid`; the fallback `row:{digest}:{index}` identity is position-dependent and will generate false "changed" rows across versions.
+Invariant: the cleanest strictly read-only architecture is a **derived temp/in-memory SQLite cache with real tables** (logical names, declared PRIMARY KEYs) populated via `SELECT` from the attached read-only decoded DB — or extend the snapshot/catalog code to accept explicit key-column specs from `cdb_anchor_map`. Never write to the decoded `.sqlite` or raw `.cdb`; anchor-resolution failure must degrade to an explicit status (fall back to Robo Ninon / disable DB features), not crash or silently produce an empty baseline.
+Required tests: snapshot built over the mapped cache produces stable `row_key`s across two identical runs; a decoded DB with unresolved anchors yields `master_snapshot_available=False` with a visible warning, not a corrupt state file; the decoded file's SHA-256 is unchanged after every operation.
+
+**149-F9 — `P2/REFINEMENT` — English-only UI policy violation in the completion log.**
+Evidence: `_on_pipeline_finished` logs `"=== RINGKASAN (...) ==="`; `tests/test_gui_localization.py` only guards Settings labels.
+Invariant: all user-facing strings English (project policy). Replace with `SUMMARY` and extend the localization test to scan completion-summary strings.
+
+**Tempering checklist answers:** (1) prefer timestamped run subfolder + explicit completion-summary error over an interactive popup (thread-safety, determinism); SQLite needs its own reuse-or-error policy. (2) Verify C3 tables locally; composite-PK and empty-early-row caveats above are the real anchor risks. (3) Yes — dedicated `consttext` preset, separate from CDB.
+
+---
+
+### FOR ISSUE #150
+
+**Independent Tempering Audit — ChatGPT (read-only)**
+Scope: `src/bundle_content_index.py`, `src/files/bundle_file.py`, `src/asset_bundle.py`, `src/config.py`, `src/cysp2skel.py`, `src/path_safety.py`, reference `Kyouka-Reference/AtlasCommon.json`. Commit `b3542aa1`.
+
+**Verdict:** The `.skel.txt` diagnosis is confirmed exactly. The UIAtlas feature has a **spec-level blocker**: the reference artifact does not match the schema the RFC claims. Flatten/prefix is safe only under strict raw-path invariants.
+
+---
+
+**150-F1 — `P0/BLOCKER` — `.skel.txt` root cause confirmed; fix location is the classifier, not the writer.**
+Evidence: `classify_text_asset_name()` returns `SPINE_ONLY` only when `".cysp" in name`; otherwise `storydata` name/bundle fallback → `STORY_ONLY`; else `TEXT_ONLY`. `BundleFile.extention` appends `.txt` for `TEXT_ONLY` and `""` for spine. So a TextAsset named `*.skel` / `*.skel.bytes` becomes `*.skel.txt`.
+Invariant: the exported payload must remain **byte-identical** to `m_Script` (the surrogateescape round-trip in `process_data()` already guarantees this); only the filename changes. Spine binary → `.skel`; strip a trailing `.bytes` from `.skel.bytes`; Spine JSON skeleton → `.json`; `.atlas` stays text (`.atlas.txt`); `.cysp` behavior unchanged.
+Required tests: byte-hash equality before/after rename; classification table test for `{foo.skel, foo.skel.bytes, foo.atlas, foo.cysp, story bytes, plain text}`.
+
+**150-F2 — `P0/BLOCKER` — Classifier ordering: spine suffix must precede the storydata bundle fallback.**
+Evidence: the `storydata` check matches the **bundle name**, so a `.skel` TextAsset inside any `storydata*` bundle currently classifies `STORY_ONLY` → `deserialize_story` fails → `.raw` fallback + a counted conversion failure. The current `".cysp" in value` check is also substring-based (false positives like `foo.cysp_backup`).
+Invariant: use suffix checks (`endswith`) evaluated **before** the storydata fallback; classification must be a deterministic pure function of `(asset_name, bundle_name[, payload prefix])`.
+Required tests: `.skel` inside a `storydata`-named bundle classifies as spine; substring decoys do not.
+
+**150-F3 — `P0/BLOCKER` — Content-index cache must be invalidated when the classifier changes.**
+Evidence: `BundleContentIndex` persists per-bundle `spine_assets`/`text_assets` counts keyed by `INDEX_FORMAT_VERSION = 3` + manifest MD5/local SHA-256. Reclassifying `.skel` from text→spine changes profile routing (`TEXT_ONLY` excludes spine; `SPINE_ONLY` includes it), but cached entries would keep the old counts.
+Invariant: bump `INDEX_FORMAT_VERSION` (or embed a classifier version in the key) so pre-change caches are treated as misses; `skip_unindexed_content_bundles` and profile filters must never route on stale classification.
+Required tests: a v3 cache file is ignored after the bump; a bundle cached as text-only is re-inspected and re-routed under the new classifier.
+
+**150-F4 — `P1/EDGE-CASE` — Conversion-gating regression for existing presets.**
+Evidence: `.skel` currently passes `settings.convert_text`; after reclassification it passes `settings.convert_spine`, and `RuntimeSettings.convert_spine` defaults to **False**. Saved presets with `convert_text=True, convert_spine=False` would silently stop extracting `.skel`.
+Invariant: no silent extraction loss on upgrade. Decide explicitly: (a) transitional union gate (`convert_text or convert_spine`) for `.skel`, or (b) preset/config migration enabling `convert_spine` where `convert_text` was enabled, plus release note. Update the profile label `"Spine .cysp only"` → `"Spine (.cysp/.skel)"` and the spine preset description.
+Required tests: a legacy preset extracts `.skel` after upgrade under the chosen policy; label contract test.
+
+**150-F5 — `P1/EDGE-CASE` — Binary sniff must be bounded and false-positive-proof.**
+Invariant: detect Spine 3.8 binary via fixed-offset structure (8-byte hash, then length-prefixed version string such as `3.8.75` at offset 8) on the recovered bytes, reading ≤64 bytes; never scan the whole payload. Name suffix decides the family; the sniff only distinguishes binary vs JSON within `.skel`. Story `.bytes` must not false-positive (suffix gate + fixed offset). Unknown payload → `.txt` + warning, never a guess that rewrites bytes.
+Required tests: synthetic Spine 3.8 header, JSON skeleton, story bytes, and truncated/garbage payloads; assert classification and that no payload mutation occurs.
+
+**150-F6 — `P0/BLOCKER` (spec) — The reference `AtlasCommon.json` does NOT have the schema the RFC describes.**
+Evidence (verified from `Kyouka-Reference/AtlasCommon.json`, 128,590 bytes): top-level keys are `material` (`{"instanceID":22170}`), `mSprites` (entries with `name,x,y,width,height,borderLeft/Right/Top/Bottom,paddingLeft/Right/Top/Bottom`), and `mPixelSize:1.0`. There are **no** `atlas`, `textureWidth`, `textureHeight`, `spriteCount`, or `uv*` fields. Sprite coordinates reach 2048 on both axes (e.g. `common_shop_btn_buy` y=1997+h=51; `common_bg_serif` y=1870+h=178), contradicting the RFC's "2048×1024"; the "328 sprites" claim is also unverified (file size implies several hundred entries — recount required).
+Invariant: the Lead must redefine the target schema explicitly. Recommended: a documented Kyouka schema v1 (`atlas`, `textureWidth`/`textureHeight` read from the bundle's `Texture2D`, `pixelSize`, `spriteCount`, `sprites[]` mirroring `mSprites` fields, plus `uv*` clearly marked **derived**). The RFC's acceptance criterion "matching the clean AtlasCommon.json schema / verify UV math matching AtlasCommon.json" is unachievable as written because those fields do not exist in the reference.
+Required tests: (a) `mSprites` field-parity golden test against the reference for the shared fields; (b) UV convention validated by cropping the reference `AtlasCommon.png` at the computed UV rects (test both top-down and bottom-up) — not by comparing to nonexistent reference UV values; (c) texture dimensions asserted from the actual `Texture2D`, not hardcoded.
+
+**150-F7 — `P0/BLOCKER` — UIAtlas extraction cannot go through `BundleFile`; use a dedicated bounded TypeTree pass.**
+Evidence: `BundleType` enum = `{Texture2D, Sprite, TextAsset}` only; `BundleFile.__init__` would raise for `MonoBehaviour`. However `asset_bundle.inspect_bundle_details()` already implements the exact safe pattern: `obj.read(check_read=False)`, `read_monoscript_metadata`, `has_game_specific_typetree`, `read_typetree()` with graceful failure.
+Invariant: emit `<AtlasName>.json` via a read-only TypeTree pass reusing that machinery; bounded reads (sprite count cap, string-length cap, TypeTree node budget); a missing/unparseable TypeTree must **never** fail the raw download or `Texture2D` extraction; parser status recorded in provenance/inventory (`content_parse_status` pattern). `material.instanceID` is file-local — do not emit it as provenance; resolve the linked texture name/dimensions within the same bundle or emit null + warning.
+Required tests: bundle with stripped TypeTree → PNG still extracted, JSON skipped with status; live `atlasngui_atlascommon.unity3d` smoke (owner artifact) before coding; atomic JSON write + overwrite semantics consistent with `BundleFile.extract`.
+
+**150-F8 — `P1/EDGE-CASE` — Unity 6 TypeTree availability is a live verification item.**
+Evidence: `configure_unitypy()` sets `FALLBACK_UNITY_VERSION = "6000.0.58f2"`. Whether JP atlas bundles carry readable TypeTrees or need generated-class fallback must be verified on the real bundle; do not assume `read_typetree()` succeeds.
+Required tests: mock both TypeTree-present and TypeTree-absent paths; assert degradation behavior.
+
+**150-F9 — `P0/BLOCKER` — Flatten/prefix must never touch raw CDN paths or identity state.**
+Evidence: raw paths come from `AssetBundle.path` (category/assetbundle canonical layout); skip-mode revalidation, `ManifestTarget.local_path` in Delta state, and inventory digest binding all key on those paths. `BundleFile.path` applies `resolve_output_path` traversal checks.
+Invariant: flatten/prefix applies **only** to converted derivatives (`.png/.webp/.wav/.mp4/.json/.txt/.skel`); raw `.unity3d/.awb/.usm/.cdb/.sig` stay canonical. After a flatten run, a second skip-mode run must still report 0 downloaded, and Delta state/inventory identities must be byte-identical to a non-flatten run.
+Required tests: two-run skip revalidation with flatten enabled; Delta state diff = empty; inventory `raw_path`/`local_path` unchanged.
+
+**150-F10 — `P1/EDGE-CASE` — Deterministic collisions, Windows path limits, reserved names.**
+Invariant: collision suffixes must be deterministic (bundle-name prefix + `path_id`/digest), never run-order counters; detection must be casefold-aware (Windows); reserved names (CON/PRN/AUX/NUL/COM1-9/LPT1-9), trailing dots/spaces (existing `_sanitize_filename`), and the 260-char budget **including** temp-file overhead (`.{name}.{pid}.{uuid}.tmp` ≈ +45 chars) and the `.raw` fallback must be enforced via `path_safety`. Same input bytes + same settings → identical output paths (idempotent reruns). Decide scope explicitly: recommend Unity/audio/video derivatives only; CDB exports keep their user-configured directory.
+Required tests: two same-named objects in one bundle; same-named objects across bundles; case-only collision; reserved name; near-260-char path; rerun idempotence.
+
+**150-F11 — `P2/REFINEMENT` — UX/provenance polish.**
+Amber warning label for flatten; auto-suggest prefix when flatten is on; record layout mode in provenance; inventory "open object" links must resolve to the actual flattened derivative path. Sort atlas sprites by name for stable diffs; include `mPixelSize`.
+
+**Tempering checklist answers:** (1) detection = suffix-first + bounded fixed-offset sniff (150-F1/F2/F5); (2) UnityPy TypeTree readability must be verified live; UV math cannot be validated against the reference JSON as claimed — use PNG-crop goldens (150-F6/F7/F8); (3) flatten traps covered by 150-F9/F10.
+
+---
+
+### FOR ISSUE #151
+
+**Independent Tempering Audit — ChatGPT (read-only)**
+Scope: `src/dataminer.py` (`_run_pipeline`, `_iter_worker_results`, `_convert_target_worker`, `_inspect_bundle_content_worker`, `_handle_download_result`, `_save_failed_records`), `src/bundle_content_index.py`, `src/gui.py` (`_ui_queue`, `_on_close`, `_on_pipeline_finished`), `src/process_control.py`, reference `Done1.gif`. Commit `b3542aa1`.
+
+**Verdict:** The pipelining goal is sound, but the RFC's two-stage design omits the existing middle content-inspection/inventory stage, which is load-bearing for the #141/#142/#144 protections. Split into PR A (core pipeline) and PR B (popup/tray) — agreed — with the completion payload contract fixed in PR A.
+
+---
+
+**151-F1 — `P0/BLOCKER` — Preserve the content-inspection/inventory stage and its ordering.**
+Evidence: `_run_pipeline` currently runs Stage 1 downloads → per-bundle inspection in a bounded process pool (`MAX_BUNDLE_INSPECTION_WORKERS = 2`) with **parent-only** `inventory.index_bundle(..., expected_local_sha256=...)` and `content_index.store(...)` commits, each guarded by before/after `_local_file_integrity` equality checks → profile filtering (including deletion of newly-downloaded non-matching bundles **after** a digest re-check) → Stage 2 conversion.
+Invariant: per bundle the order must remain: verify raw → inspect (worker) → parent re-verify digest → commit inventory/index → profile decision (delete non-matching new download **before** any conversion) → enqueue conversion → convert → parent counters. A streaming design may use three stages or fold inspection into the conversion worker, but it must not (a) write derivatives before the profile/retention decision, (b) commit inventory without the digest re-check, or (c) move SQLite/index writes into workers.
+Required tests: streaming run with a non-matching profile asserts the raw is removed before conversion and no derivative exists; digest-mutation-during-inspection test asserts the commit is rejected and the raw retained; inventory/content-index writes occur only in the parent process.
+
+**151-F2 — `P0/BLOCKER` — Deadlock and cancellation contract for the bounded queue.**
+Evidence: current code bounds pending futures (`workers*2`, `worker_count*2`), uses `wait(FIRST_COMPLETED, timeout=0.2)`, a spawn-context `ProcessPoolExecutor` with `_initialize_process_pool_cancel_event`, and an inline single-worker fallback.
+Invariant: the producer must use `queue.put` with timeout + `cancel_event` checks (a full bounded queue with a stopped consumer must not block forever); a single scheduler loop (or dedicated collector) drains results while downloads continue; on cancel: stop new downloads, set the shared process event, cancel pending futures, let running jobs reach their safe boundary, terminate converter child trees via `process_control`, join both pools, and persist the failure queue in `finally`. Zero zombie processes, zero deadlocks.
+Required tests: cancel with a full queue and a deliberately slow converter asserts termination within a bounded time, no orphan processes, and a consistent `failed_tasks.json`; `Config.disable_multiprocessing` inline path still works headless.
+
+**151-F3 — `P0/BLOCKER` — Raw-first safety and counter separation must not regress.**
+Evidence: `_handle_download_result` increments `downloaded/skipped/failed_downloads`; conversion results increment `converted/skipped_convert/failed_converts`; `_save_failed_records` merges under `_FAILED_TASKS_LOCK` + `_failed_tasks_process_lock` keyed by `_failed_record_identity` (includes `failure_stage`).
+Invariant: a conversion failure must never delete or corrupt a valid raw download; download and conversion counters/failure records stay separate; a worker crash (`BrokenProcessPool`) marks remaining conversion jobs failed gracefully (raw retained) instead of hanging.
+Required tests: converter subprocess crash mid-run → raw intact, `failed_converts` recorded, remaining jobs resolved, queue persisted; success-after-failure resolves the correct stage record only.
+
+**151-F4 — `P0/BLOCKER` — Spawn/pickle and Tk-thread discipline.**
+Evidence: workers are module-level functions taking plain tuples (`kind, raw_path, base_dir, settings, file_filter, literal, content_profile`); GUI marshals via `_ui_queue` (maxsize 5000, droppable progress) and `_ui_control_queue` (SimpleQueue, never-evict completion) drained by `after(60)`.
+Invariant: all cross-process payloads remain pickle-safe; zero Tk calls from worker threads/processes; completion/failure events use the control queue. Interleaved `download`/`convert` progress events must be tolerated by the status bar (no assumption of sequential stages).
+Required tests: pickle round-trip of every job payload; headless callback test asserting completion arrives exactly once via the control queue under progress backpressure.
+
+**151-F5 — `P1/EDGE-CASE` — CDB targets, failure-queue flushing, and memory bounds in streaming mode.**
+Evidence: CDB files bypass conversion (`ready_targets` excludes `cdb`); CDB provenance report is written after Stage 1; inventory object-record lists are released per result (`del object_records`).
+Invariant: CDB C1/C2 (Issue #149) fires exactly once after both pools join; failure queue is flushed periodically and in `finally` (a cancelled run must not lose already-resolved records); large inspection results are committed and released promptly to bound RAM; worker caps (`MAX_DOWNLOAD_WORKERS=12`, `MAX_CONVERSION_WORKERS=8`, `available_cpu_count`) preserved.
+Required tests: cancelled streaming run persists resolved+failed records; CDB hook invoked once; memory-bounded inspection under a synthetic large record list.
+
+**151-F6 — `P1/EDGE-CASE` — Completion dialog must carry the full run truth.**
+Invariant: the dialog shows Downloaded/Skipped/Failed/Converted **plus** the CDB C1/C2 outcome and resolved destination paths (149-F1), elapsed time, and `Open Kyouka Output` / `Explore Again`. Keep `Open Output Folder...` in the Options menu (verified `_open_output_folder` exists) so removing the header button never removes idle access.
+Required tests: headless completion-payload contract test (includes CDB section); menu-contract test for idle folder access.
+
+**151-F7 — `P1/EDGE-CASE` — GIF animation lifecycle and asset budget.**
+Evidence: `Kyouka-Reference/Done1.gif` is 3,649,488 bytes (confirmed).
+Invariant: optimize to ≤300–500 KB with capped dimensions/frame count before bundling in `assets/`; preload frames as `PhotoImage` (decoded memory ≈ frames×W×H×4 — budget it); the `after()` animation loop must `after_cancel` on dialog `<Destroy>` (no callbacks into destroyed widgets, no TclError leak).
+Required tests: mocked-`after` headless test asserting cancellation on destroy; asset-size ceiling test.
+
+**151-F8 — `P0/BLOCKER` (UX safety) — Tray/close contract must never trap the user.**
+Evidence: current `_on_close` asks confirmation when busy, then `_request_cancel()` + `_wait_for_cancelled_task_before_close()` drains before `root.destroy()`.
+Invariant: tray right-click menu always contains `Quit / Exit Kyouka`; close-to-tray is active only while a job runs (with clear confirmation) or as an opt-in setting (default: prompt when busy, normal exit when idle); the existing drain-before-destroy contract is preserved; tray icon is removed on exit (no ghost icon; handle explorer restart if using `Shell_NotifyIconW`).
+Required tests: pure/mocked state-machine tests for close/tray/quit transitions runnable headless on Ubuntu/Windows CI without a display or tray daemon.
+
+**151-F9 — `P1/EDGE-CASE` — Tray dependency and attention policy.**
+Invariant: prefer optional lazy-imported `pystray` degrading to `root.iconify()` when absent (headless/minimal installs never break); a Windows-only ctypes helper is acceptable but must satisfy 151-F8. On finish while minimized/tray: taskbar flash (`FlashWindowEx`) + tray toast by default; "bring to front" is opt-in — no forced `SetForegroundWindow`.
+Required tests: import-absent fallback path; flash-vs-foreground policy test (mocked ctypes).
+
+**151-F10 — `P2/REFINEMENT` — English summary string.**
+Replace `"=== RINGKASAN ==="` with English `SUMMARY` (project English-UI policy); extend `tests/test_gui_localization.py`.
+
+**Tempering checklist answers:** (1) yes — PR A core pipeline + tests, PR B popup/tray; the middle inspection stage is mandatory (151-F1); deadlock/cancel/backpressure contracts in 151-F2; inventory/index writes stay parent-side (151-F1/F5). (2) GIF lifecycle/budget in 151-F7. (3) optional pystray + iconify fallback + strict close contract (151-F8/F9). (4) confirmed — Options-menu folder access preserves one-click idle access (151-F6).
+
+---
+
+### FOR ISSUE #152
+
+**Independent Tempering Audit — ChatGPT (read-only)**
+Scope: `src/ui/download_right_panel.py`, `src/preset_capabilities.py`, `src/preset_store.py`, `src/config.py`, `src/gui.py` (`_install_control_tooltips`, `_tooltip_widget_text`, `_show_help` via its test), `src/cli.py` (`PRESETS`), `tests/test_quick_guide_dialog.py`, `tests/test_gui_localization.py`. Commit `b3542aa1`.
+
+**Verdict:** All five defects are real. The Delta panel change is **not** a UI-only edit — it collides with the capability sanitizer contract and must be wired end-to-end. The codec blank-field bug and the tooltip root cause are confirmed in code.
+
+---
+
+**152-F1 — `P0/BLOCKER` — Delta panel controls must flow through the capability contract, not around it.**
+Evidence: `preset_capabilities._PROFILE_BY_KIND[DELTA]` sets `show_bundle_content_filter=False`, `allowed_conversion_fields=()`, `show_file_filter=False`; `sanitize_settings_for_capability()` therefore forces `enable_convert=False` and `asset_content_profile="all"` for Delta; `sanitize_filters_for_capability()` clears Delta filters. The Delta panel currently exposes only `delta_scope_combo` (`All new / changed` / `Event-linked only` / `Unit-linked only`) and `delta_include_media_check`.
+Invariant: rendering `Filter by Bundle Content` + `Download Options` for Delta requires updating the DELTA `CapabilityProfile` **and** the sanitizers **and** the actual Delta download/convert execution path in the same PR, so the selected profile/conversion flags genuinely reach the pipeline (`download_cdn_assets`/`_run_pipeline`). Decorative controls are a guardrail violation. (Exact current Delta execution wiring in `gui.py` middle section should be re-confirmed by the implementer; the capability contract above is verified.)
+Required tests: headless test asserting a Delta run with `content_profile=images` and `convert_images=True` passes those values into the pipeline call; capability-sanitizer test asserting Delta no longer strips them; negative test that CDB capability still strips conversion.
+
+**152-F2 — `P0/BLOCKER` — `delta_scope` backward compatibility must be explicit, not silent.**
+Evidence: `preset_store._normalize_preset()` persists `delta_scope ∈ {all,event,unit}` (default `all`) and `delta_include_media`; legacy `user_presets.json` recipes may carry `event`/`unit`.
+Invariant: removing the dropdown must not silently change the behavior of saved scoped recipes. Choose: (a) honor the saved scope and show a visible "Legacy scope: Event-linked only" chip, or (b) migrate to `all` with an explicit notice. Never corrupt or silently drop the field; loading legacy files must remain non-destructive (existing corrupt-file backup behavior preserved).
+Required tests: load a legacy recipe with `delta_scope="event"` → file intact, behavior matches the chosen policy, UI surfaces it; round-trip save/load preserves unknown-but-valid fields.
+
+**152-F3 — `P1/EDGE-CASE` — `Include A/V` semantics and Delta state invariants.**
+Evidence: the current `Include A/V` tooltip states A/V is downloaded raw-only and not converted in the Delta workflow.
+Invariant: decide whether Delta conversion toggles now apply to A/V; if yes, update the tooltip and allowed conversion fields; if no, keep `convert_audio/video` disabled for Delta and label it. Delta state contracts (`prepare_delta_plan`, `resolve_delta_targets`, `resolve_master_translation_records`) must remain: targets resolve from the pending queue only after successful persistence; conversion failure must not erase pending state.
+Required tests: A/V conversion policy test; failed-conversion Delta run leaves pending targets retryable.
+
+**152-F4 — `P0/BLOCKER` — Codec blank fields: show resolved paths without mutating user overrides.**
+Evidence: Settings fields bind to `settings.vgmstream_path` / `settings.usmtoolkit_path` (empty when auto-discovered), while the status pills use `resolve_vgmstream_path()` / `resolve_usmtoolkit_path()` whose candidate order is explicit setting → `Config` default (`APP_ROOT/usmtoolkit/UsmToolkit.exe`, `APP_ROOT/usmtoolkit/vgmstream/vgmstream-cli.exe`) → `shutil.which(PATH)`. Hence green pills + empty boxes. (Note: the bundled tools dir is `usmtoolkit/`, not `tools/` as the RFC wording suggests.)
+Invariant: opening Settings displays the resolved path as a hint/placeholder (`Auto-detected: <path>`) and renames labels to `Audio Codec` / `Video Codec` with dynamic `(vgmstream-cli)` / `(UsmToolkit)` suffixes, but must **not** write the resolved path into settings; only an explicit `Auto-Detect` click populates the field; `Save Settings` persists only the field value; manual `Browse...` override priority is preserved; with no tool installed, the pill is not OK and Auto-Detect reports not-found leaving the field unchanged.
+Required tests: headless matrix `{explicit path, bundled default, PATH-only, none}` asserting field value, hint text, and pill state; auto-detect-never-overwrites-manual-path test; headless CI with neither tool installed.
+
+**152-F5 — `P0/BLOCKER` — Tooltips: replace the global text-keyed heuristic with an explicit per-widget registry.**
+Evidence: `_install_control_tooltips()` walks all widgets; `_tooltip_widget_text()` looks up a single global `common` dict keyed by widget **text** (shared across tabs, so `Browse...`, `Cancel`, `Clear`, `Close` get generic/cross-tab text), falls back to a generic "LabelFrame section → action" string, skips labels unless their cursor is `hand2`/`hand` (so most Settings labels get **no** tooltip), and `_kyouka_tooltip_attached` prevents later correction.
+Invariant: Settings controls get explicit per-widget tooltips registered at construction (keyed by widget identity, not display text, so dynamic labels like `Audio Codec (vgmstream-cli)` and `Download Metadata (N)` don't break mapping); every Settings control has a distinct, accurate tooltip matching its function.
+Required tests: headless enumeration of Settings widgets asserting each has a non-empty, distinct, function-accurate tooltip; regression that a renamed/dynamic label keeps its tooltip.
+
+**152-F6 — `P0/BLOCKER` — Quick Guide scroll wiring is untested and must be fixed with lifecycle-safe bindings.**
+Evidence: `tests/test_quick_guide_dialog.py` verifies `_show_help` constructs a `tk.Canvas` + 14 `tk.Label`s (7 sections) + scrollbar + Close, but asserts **nothing** about scrolling; the fake canvas stubs `yview`/`yview_scroll`.
+Invariant: `scrollregion` tracks `canvas.bbox("all")` and updates on the inner frame's `<Configure>`; mousewheel works over the dialog **and all child widgets** (`<MouseWheel>` on Windows/macOS, `<Button-4>`/`<Button-5>` on Linux); if `bind_all` is used it is removed on `<Destroy>` so scrolling never leaks to the main window; scrollbar↔canvas `yview` wiring is correct.
+Required tests (extend `tests/test_quick_guide_dialog.py`): simulated wheel changes `yview`; after dialog destroy the main window's wheel behavior is unaffected; real-Tk test skips gracefully when headless.
+
+**152-F7 — `P0/BLOCKER` — Preset-first guide must be 1:1 validated against `PRESETS`.**
+Evidence: current `PRESETS` labels include `Master Data (CDB) — Raw CDN acquisition`, `Story / Dialog Visual Novel (storydata -> .json)`, `Story Event Assets (hatsune)`, `Side Stories / Permanent Event Archive (shiori)`, `Story & Bond CG Illustrations (still)`, `Spine2D Chibi Animation Rig (spine)`; the guide test asserts 7 exact section headings.
+Invariant: every Quick Guide task references an exact existing preset label, enforced by a `unittest` parsing guide references against `cli.PRESETS`; the existing `EXPECTED_SECTION_HEADINGS` assertion must be updated in the same PR as the rewrite. Any common goal lacking a preset is a catalog gap → add the preset.
+Required tests: guide↔PRESETS 1:1 test; updated headings contract test.
+
+**152-F8 — `P1/EDGE-CASE` — New built-in presets must be verified against live JP manifests before landing.**
+Evidence: proposed presets (`consttext`, `atlasngui`, movie subtitles, `icon`, `card`, `unit`) name manifests/bundles (`consttext2_assetmanifest`, `Elements.SubtitleData`, etc.) that are hypotheses at this commit; `preset_resolver.resolve_preset_targets` validates against live manifests at double-click (a wrong preset fails loudly there, but QA must pre-verify).
+Invariant: verify each new preset's manifest/asset filters against JP TruthVersion `10071800` before coding; `consttext` uses the text profile; `atlasngui` pairs with the #150 UIAtlas JSON export (sequence after #150 or ship with an explicit note); large presets (`unit`) carry a size warning.
+Required tests: preset-resolution smoke against cached/live manifests; profile-contract test per new preset.
+
+**152-F9 — `P2/REFINEMENT` — Localization guard coverage.**
+Extend `tests/test_gui_localization.py` beyond Settings labels to the completion summary and new guide/preset strings (English-only policy; see 149-F9/151-F10).
+
+**Tempering checklist answers:** (1) Delta controls must update the capability profile + sanitizers + execution path together (152-F1); `delta_scope` compat handled explicitly (152-F2). (2) tooltip root cause is the global text-keyed map + generic fallback + hand-cursor label gate (152-F5). (3) Auto-Detect never mutates overrides unless clicked; headless-safe when tools absent (152-F4). (4) wheel-binding cleanup on destroy + 1:1 preset validation (152-F6/F7); verify new preset manifest filters against `10071800` (152-F8).
+
+**Cross-issue sequencing note:** #152 Delta conversion wiring depends on the #151 pipeline contract; #152 `atlasngui` preset depends on #150 UIAtlas export; #149 completion payload is consumed by #151's dialog. Recommend order: #149 Part 1 + #150 classifier fixes → #151 PR A → #152 → #151 PR B → #149 C3/Point #14.

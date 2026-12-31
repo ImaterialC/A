@@ -1,0 +1,135 @@
+### USER
+saya berencana membuat ulang program datamine
+https://github.com/ImaterialC/Kyouka-Asset-Explorer
+
+hasil rencana sudah dibuat oleh para AI master plan dan prompt sudah dibuat.
+anda dimohon mengkritisi, menyempurnakan draft rencana ini sebelum akirnya di eksekusi dengan sangat efisien dan tepat sasaran tanpa harus refisi dan banyak token..
+
+semua masterplan dan draft prompt ada di:
+https://github.com/ImaterialC/Kyouka-Reference/tree/main/Kyouka_v2_MasterPlan_and_All_Phase_Prompts_v1.4
+
+### ASSISTANT
+Saya sudah membaca gambaran repo asli dan struktur folder masterplan. Sekarang saya baca isi dokumen rencananya secara langsung.
+# Review & Kritik Master Plan Kyouka v2 (paket v1.4)
+
+Saya sudah membaca seluruh paket (00–05 + 9 prompt fase), memverifikasi silang dengan **kondisi live repo GitHub per hari ini (1 Des 2026)**, tabel resolver yang benar-benar ter-commit, dan metadata PyPI. Kesimpulan umum: **arsitektur dan disiplin eksekusinya sangat matang — layak eksekusi, tetapi ada 1 blocker faktual + beberapa kontradiksi internal yang hampir pasti memicu G2 stop / loop revisi kalau tidak dipatch dulu.** Semua patch di bawah siap tempel (bahasa Inggris, sesuai G4), jadi cukup 1 commit dokumen sebelum eksekusi.
+
+---
+
+## 1. Yang sudah solid — jangan diubah
+
+- **Kontrak CDN 2-hash & 3 endpoint pool** (T2/T4) konsisten di semua dokumen; pola `a/storydata_<id>.unity3d` dan `icon_icon_*` sudah benar terhadap manifest live.
+- **Versi paket terverifikasi ada di PyPI**: UnityPy 1.25.0 (rilis 2026-02-23; kontrak `surrogateescape`/`m_Name`/`FALLBACK_UNITY_VERSION` cocok dengan dokumentasi upstream), requests 2.34.2 (2026-05-14), Pillow 13.0.0 (2026-10-16, `requires_python >=3.11` — cocok dengan target 3.12). Pin `UnityPy>=1.25.0,<1.26.0` tepat.
+- **Detail SQLite yang sering salah justru sudah benar**: `ATTACH` URI butuh koneksi `uri=True` (sudah dispesifikasikan), `IS NOT` untuk NULL, trigram ≥3.34, keyset pagination, single-writer WAL, `immutable=1` tanpa sidecar.
+- **Desain same-SHA updater + migrasi path legacy + preservasi `acknowledged_at`/`archive_path`** (7.8) sangat rapi. Crash-replay `BrokenProcessPool` dengan `completed_keys` juga benar.
+- **Token discipline** (load hanya 03 + prompt aktif + G8 summary, split 1A/1B dan 5B-1/2, tes `slow` di gate) sudah efisien. Urutan fase valid terhadap dependensi.
+- **UsmToolkit memang tool nyata** (pola `UsmToolkit.exe extract` → mux ffmpeg terdokumentasi di wiki modding GFL)  — rantai P2 media valid, tidak perlu diganti.
+- Urutan Commit 1→2→3 Phase 1A aman untuk tes: `test_story_codec_characterization.py` dimigrasi di Commit 2 **sebelum** `modules/` dihapus di Commit 3; `test_manifest_parser_fixture.py` self-contained (saya baca isinya) sehingga tetap hijau setelah cleanup.
+
+---
+
+## 2. Temuan KRITIS (wajib patch sebelum eksekusi)
+
+### K1 — BLOCKER: "Facts" resolver bertentangan dengan tabel yang benar-benar ter-commit
+
+Ini temuan terbesar. Saya membaca `docs/audit/resolver-rule-table.md` **live di main (setelah PR #1 merge)**. Isinya:
+
+| Rule | Status aktual di repo | Klaim di 02 §5 / Phase 2 prompt |
+|---|---|---|
+| STORY-01/02/03 | VERIFIED, pola konkret | ✅ cocok |
+| DATE-01 | VERIFIED, N/A (context_only) | ✅ cocok |
+| **UNIT-01, UNIT-02** | **DISABLED** (join kandidat gagal: `no such column: d.unit_id`) | diklaim VERIFIED `cdn_mapping` |
+| **VISUAL-01, ITEM-01** | **DISABLED** ("no live filename correlation") | diklaim VERIFIED `cdn_mapping` |
+| **EVENT-01** | **VERIFIED** (pola prosa "hatsune_* unresolved") | diklaim DISABLED |
+| **EVENT-02** | **VERIFIED** (pola prosa "shiori_* unresolved") | diklaim VERIFIED dengan pola konkret |
+
+Dampak: tes parity wajib Phase 2 (`assert ... EVENT-02 = cdn_mapping, EVENT-01 = DISABLED`) **dijamin gagal** terhadap file asli → G2 stop, atau lebih buruk: Codex "memperbaiki" tabel evidence agar cocok dengan prompt (= fabrikasi verifikasi, melanggar A1/G2). Klaim "unit → bond story via `unit_id // 100`, verified in Phase 0b" juga tidak didukung evidence (tabel justru mencatat join-nya gagal).
+
+**Patch (3 file):**
+
+`02_PHASE0_VERIFIED_BASELINE.md` §5 — ganti daftar kind dengan:
+> `cdn_mapping` (VERIFIED + concrete pattern): currently **only STORY-01, STORY-02, STORY-03**. `context_only`: DATE-01. `DISABLED` in the committed table: UNIT-01, UNIT-02, STORY-04, VISUAL-01, SKILL-01, ITEM-01, DIALOGUE-01. EVENT-01 and EVENT-02 are VERIFIED but their CDN Pattern cells are unresolved prose; they classify as `cdn_mapping` yet are **runtime-disabled with a structured warning** (invalid pattern, per 03 §7.4). No rule status may be inferred from this document; the committed table is the only source of truth.
+
+`prompts/PHASE_2_CONTEXT_DB.md` — ganti contoh di §1.4 dan bullet parity test §2.4 dengan:
+> Parity test: parse the first 7-column table and assert the registry derives every enabled flag and kind **from the parsed row only — zero hardcoded status expectations**. DISABLED → enabled=False. VERIFIED + "N/A" → context_only. VERIFIED + valid concrete pattern + binding → enabled cdn_mapping. VERIFIED + prose/invalid pattern or missing binding → cdn_mapping **disabled at runtime** with structured warning. Do not edit resolver-rule-table.md to match code.
+
+Dan ganti Execution Lock #1 ("Include these verified rules: UNIT-01…") dengan:
+> Implement executable RULE_BINDINGS only for rules enabled by the table: STORY-01/02/03 (single-table lookups) and the DATE-01 static allowlist. Bindings for UNIT-01/02, EVENT-02, VISUAL-01, ITEM-01 are OPTIONAL dormant entries that must never execute while disabled. The `unit_id//100` bond-story join is an **unverified heuristic**, not Phase 0b evidence; it stays disabled until empirically verified.
+
+Tambahkan catatan yang sama di atas `03_` §7.11. **Keputusan owner yang perlu Anda sadari:** dengan tabel saat ini, mapping DB→CDN v2.0 efektif **hanya story** (+ metadata konteks DATE-01). Kalau Anda ingin mapping unit/icon/event, jadwalkan sesi kecil "Phase 0c" (probe beberapa path kandidat ke manifest live, update tabel dengan evidence) — jangan diselundupkan sebagai "verified".
+
+### K2 — Phase 1B: rumus observation bounds salah tulis, bertentangan dengan tes wajibnya sendiri
+
+Prompt 1B menulis `get_entry_observation_bounds` "(using **MIN/MAX(snapshot_id)**…)". `MAX(snapshot_id)` = kemunculan terakhir, yang **maju walau MD5 sama** — padahal tes wajib di prompt yang sama (dan 03 §7.17) menuntut MD5 sama tidak menggeser Last Content Change. Implementasi literal = tes gagal = loop.
+
+**Patch** — ganti kurung tersebut dengan:
+> (First Seen = truth_version of the earliest snapshot_id containing the path; Last Content Change = truth_version of the latest snapshot_id where the path is new/re-added or its md5_hash differs from the immediately previous committed snapshot. Compare by snapshot_id, never lexical truth_version. See 03 §2 and §7.17.)
+
+Sekalian hapus satu dari dua bullet tes observation-bounds yang terduplikasi di akhir prompt 1B.
+
+### K3 — Regex `glossary.json` di kontrak §3.2 rusak (backslash hilang)
+
+Tertulis `"regex": "^a/storydata_(d+).unity3d$"` — tanpa `\d` dan `\.`, decoder story ID tidak akan pernah match. **Patch:**
+```json
+"regex": "^a/storydata_(\\d+)\\.unity3d$"
+```
+
+### K4 — Semantik SelectionSpec kosong belum didefinisikan → risiko delta preset mengantre seluruh katalog
+
+03 §7.15: "includes are **unioned with base-filter matches**". Bila tidak ada base filter, apa itu "base matches"? Jika diinterpretasikan "semua entry", maka `delta-text` (yang mengirim hasil diff sebagai explicit includes) akan memilih **seluruh snapshot**. **Patch — tambahkan ke §7.15:**
+> If no base filters are supplied, the base match set is empty; explicit includes alone define the selection. A spec with neither base filters nor includes selects nothing. Delta job iterators pass diff identities as explicit includes with no base filters. Add a test: include-only selection never returns non-included entries.
+
+### K5 — Preflight 00 sudah kedaluwarsa (fakta berubah per hari ini)
+
+Saya cek via API GitHub:
+- **PR #1 sudah MERGED** (30 Nov 2026 12:57 UTC, merge commit `19a30be8`). Item "merge PR #1" selesai — tinggal `git pull`.
+- **Tag remote masih kosong** (`/tags` → `[]`), dan **`daf8ac17…` TIDAK ada di history remote** (remote: `a3f47e9 → 089f8aa → 0098225 → 8d792cf → fa9030b → 19a30be`). Artinya tag lokal menunjuk commit yang kemungkinan hanya ada di repo lokal → history lokal vs remote bisa divergen.
+
+**Patch — ganti 00 §2 item 1–3 dengan:**
+> 1. PR #1 is MERGED (19a30be8, 2026-11-30). Run `git fetch origin` then `git pull` in D:\Kyouka-Asset-Explorer.
+> 2. Verify local history contains origin/main: `git merge-base --is-ancestor origin/main HEAD`. If histories diverged/unrelated, STOP (G2): re-clone fresh from GitHub into a new directory and copy untracked user data (master.db, exports/, input/, text/, output/, manifests/) manually. Never force-push.
+> 3. Verify local tag `legacy-v1-archive` → daf8ac17… and the ZIP locally. Push the tag only after confirming the tagged commit is an ancestor of local HEAD (pushing a tag publishes that commit) and contains no unwanted data. Remote tags were still absent on 2026-12-01.
+
+Fakta sidecar terkonfirmasi akurat di remote: `master.db-wal` 0 byte, `master.db-shm` 32 KB — cek T8 valid, `git rm --cached` aman.
+
+### K6 — Bahaya WAL "panas" pada legacy root `master.db` (belum ditangani kontrak)
+
+`immutable=1` **mengabaikan isi -wal**; `shutil.copy2` untuk arsip hanya menyalin file utama. Repo Anda sendiri pernah punya sidecar WAL (buktinya ter-commit), jadi akses mode WAL pernah terjadi. Jika `master.db` root user punya -wal non-empty, pembacaan bisa basi dan arsip baseline V1 kehilangan data. **Patch — tambahkan ke 03 §7.8 dan Phase 2 §1.1:**
+> Before opening or archiving an active master.db, check for a sibling `-wal` file. If it exists and is non-empty, never open that path with immutable=1 and never archive the bare file: copy db+wal+shm into a staging folder under data/db/, open the copy once read-write to run PRAGMA wal_checkpoint(TRUNCATE), close it, then use the checkpointed copy as the active/archive source. Log the recovery. Never modify the legacy root files.
+
+### K7 — Dua gap kecil tapi nyata
+
+- **`cdn.truth_version_override` tidak ada di skema `settings.default.json`** (03 §3.1) padahal diwajibkan 7.14/7.15/1B/5A. Tambahkan `"truth_version_override": ""` ke blok `cdn` (dan pastikan settings loader/dialog mempertahankan key ini).
+- **Search bar terpadu tidak masuk scope eksplisit 5B-1 maupun 5B-2.** Tambahkan satu baris di scope 5B-1: *"Unified search bar with Catalog and DB→CDN modes calling existing services via ServiceWorker; Extracted mode is a disabled stub until 5B-2."*
+
+---
+
+## 3. Temuan minor (perbaiki sekalian dalam 1 commit, murah)
+
+| # | Lokasi | Masalah → perbaikan |
+|---|---|---|
+| m1 | 01 §2 vs Phase 1A | Rentang Python `>=3.11,<3.15` vs pyproject `>=3.12,<3.13` → samakan dokumen ke **3.12-only** (lebih efisien, sudah diverifikasi Phase 0) |
+| m2 | 01 §3.2 | "Fallback identity: UTC timestamp + manifest_set_hash" sudah mati/dilarang oleh 7.14 → hapus kalimatnya |
+| m3 | Judul 01 & 03, Phase 6 §1.3 | Masih tertulis "(v1.3)" / "locked v1.3 design" → ganti v1.4 agar tidak membingungkan otoritas |
+| m4 | 03 §3.3 | Contoh `tree_rules.json` belum memuat prefix `a/storydata_still_` & `a/storydata_spine_still_` (wajib per 7.13) → tambahkan ke contoh agar tidak terlewat copy-paste |
+| m5 | Phase 4 §1.3 | Label "First Observed" → "First Seen" (konsisten v1.4) |
+| m6 | Phase 1A | Dua perintah instal editable berbeda (Commit 1 `pip install -e ".[dev]"` vs exit gate `--no-deps -e .`) → pilih satu; daftar "retain" belum menyebut `docs/ARCHITECTURE.md` & `docs/DEVELOPER_GLOSSARY.md` → tegaskan retain (di-rewrite di Phase 6); opsi "merge fixture test in Commit 4" melampaui Allowed Files 1B → ubah jadi **retain saja** (tesnya self-contained, sudah saya verifikasi) |
+| m7 | 03 §7 | Nomor loncat 7.9 → 7.11 (kosmetik); Phase 1B: bullet tes observation bounds duplikat |
+| m8 | Phase 5A | T5 guard "new/total download" ambigu → tegaskan **new (uncached) download bytes** |
+| m9 | Phase 1B | Klarifikasi query prefix tanpa filter pool: jalankan range per-pool memakai PK `(snapshot_id, pool, logical_path)`; EXPLAIN harus menunjukkan index/PK search (indeks existing sudah cukup, **tidak perlu ubah DDL**) |
+| m10 | Evidence nit | 7.3 menyebut "verified icon2/**unit2**" padahal baseline hanya menunjukkan bukti icon2/storydata2; classificação fallback `other` sudah aman — cukup turunkan klaim atau verifikasi unit2 di Phase 0c.Multiplier preflight extract 4× bisa kurang untuk tekstur (PNG ≫ ASTC) — tegaskan itu warning heuristik, bukan hard gate |
+| m11 | README v2 (Phase 6) | Wajib memuat bagian "Removed vs v1" (reinject-db, CAT export, dll. pindah ke Misora/parked) agar user v1 tidak bingung; catat juga estimasi pertumbuhan snapshot (~puluhan MB per sync berubah, kebijakan keep-all) |
+
+Catatan packaging: metadata PyPI UnityPy 1.25.0 menegaskan dependensi native `texture2ddecoder, etcpak, astc-encoder-py, fmod_toolkit, brotli, lz4` — jadi pendekatan Phase 6 "collect dari pip freeze aktual" sudah tepat dan ASTC **akan** ikut ter-collect secara sah (bukan spekulasi).
+
+---
+
+## 4. Rekomendasi efisiensi eksekusi
+
+1. **Satu commit patch dokumen** (K1–K7 + minor) ke `Kyouka-Reference` → beri label v1.4.1. Tidak perlu redesain; semua perubahan bersifat koreksi fakta/klarifikasi, bukan arsitektur.
+2. **Preflight owner** (±10 menit): `git pull` (PR #1 sudah merged) → cek ancestri `origin/main` → verifikasi tag & ZIP lokal → push tag → `git status --ignored --short`. Jangan mulai 1A sebelum ini hijau.
+3. **Jangan ubah urutan fase.** Satu-satunya kandidat pemecahan tambahan: **Phase 2** adalah sesi terberat (6 modul + tes, prompt 16 KB). Jika executor Anda punya batas output kecil, pecah jadi 2A (`master_db` + `updater` + `fts_index`) dan 2B (`resolver` + `annotator` + parity); kalau tidak, biarkan utuh — kontraknya sudah cukup presisi setelah patch.
+4. **Kunci anti-loop sudah bagus** (G2 tiga-kegagalan, facts-per-prompt, G8 ≤30 baris). Setelah patch K1/K2, tidak ada lagi "fakta" yang saya temukan bertabrakan dengan realitas repo/PyPI — sisanya risiko implementasi normal yang memang dijaga tes.
+5. Saat gate Phase 2 dan 6, minta bukti eksplisit: parity resolver terhadap tabel **apa adanya**, dan `pip freeze` + smoke ProcessPool pada exe beku (sudah ada di prompt — pertahankan).
+
+**Verdict akhir:** paket ini di atas rata-rata dalam presisi kontrak; masalahnya bukan desain, melainkan **sejumlah "fakta verified" yang tidak sinkron dengan artefak nyata** (terutama tabel resolver) dan dua ambiguitas semantik (observation bounds, selection kosong). Terapkan patch di atas sekali, lalu eksekusi 1A→6 sesuai urutan — peluang selesai tanpa revisi besar jadi jauh lebih tinggi.

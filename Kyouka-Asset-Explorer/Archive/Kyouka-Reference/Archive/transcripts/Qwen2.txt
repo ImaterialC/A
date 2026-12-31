@@ -1,0 +1,120 @@
+**TO:** Project Lead (GPT-6)
+**FROM:** Lead Reverse-Engineering Researcher
+**DATE:** 03 December 2026
+**SUBJECT:** Master Data CDB Feasibility Report (TruthVersion 10071800)
+
+## 1. Executive Conclusion
+The current Japanese Master Data CDB files (`masterdata_master_0003.cdb` and `0004`) are the definitive source for target text strings (Homescreen, Guildhouse, Skill, Monster). Community evidence confirms a robust **reader/decryptor** path for CDB V2/V3 formats. However, **safe modification and rebuilding (asset swapping) is currently INFEASIBLE.** 
+
+No open-source or community-verified **writer/repacker** exists that can generate the required publisher signatures or correctly format the cryptographic companion files. Successfully decrypting a CDB only proves possession of the AES-GCM key; it does not prove the game will accept a rebuilt file. Without a mechanism to regenerate the PEM/RSA signature blocks and companion `.sig` files, any modified CDB will be rejected by the game client. Kyouka must be architected strictly as a read-only datamining/translation assistant until the signature generation protocol is fully reverse-engineered.
+
+---
+
+## 2. Current Manifest Resource Identity Table
+*Re-resolved live on 2026-12-03. The TruthVersion remains `10071800`.*
+
+| Resource | Manifest Path | Expected Size (bytes) | Content MD5 (Field 2) | CDN Pool Token (Field 3) |
+| :--- | :--- | ---: | :--- | :--- |
+| **CDB 0003** | `a/masterdata_master_0003.cdb` | 30,409,188 | `70030f0182609d42e5ed6981a2003c7c` | `09a0933e0a0055cd` |
+| **CDB 0004** | `a/masterdata_master_0004.cdb` | 112,844,800 | `cb9938046b2f08303502fe1a3f177168` | `857a740bd1113507` |
+| **Signature** | `a/masterdata_master_0004.cdb.sig` | 256 | `3b049863334904e9cc6bfe7998eb768b` | `30abb23d2457dca9` |
+
+---
+
+## 3. CDB V2/V3 Format and Reader Analysis
+**Observed Protocol:** "Crypted Database" (CDB)
+**Source Evidence:** `esterTion/unity-texture-toolkit/redive/Coneshell_call/main.cpp`, `LukeFZ/LibConeshell`, esterTion's 2018 reverse-engineering logs.
+
+*   **Header & Magic:**
+    *   **V2:** Header magic `0xDA7A 0x0002` (little-endian `0x02007ADA`).
+    *   **V3:** Header magic `0xDA7A 0x0003` (little-endian `0x03007ADA`). V3 requires a pre-processing transformation step before the shared decryption routine.
+*   **Decryption Pipeline:**
+    1.  **Signature Validation:** The header contains a PEM public key. It is used to decrypt a 0x100-byte block starting at offset `0x3C`. The result is compared against a 0x10-byte hash at offset `0x2C`. This is the publisher signature verification.
+    2.  **AES-GCM:** Bytes `0x08`–`0x27` (length 0x20) influence the AES-GCM key derivation. The payload from `0x13C` to EOF is decrypted.
+    3.  **Decompression:** The decrypted stream is LZ4-compressed.
+*   **VFS Extraction:**
+    *   `Coneshell_call` uses `OpenCustomVFS()` from the proprietary `coneshell.dll`.
+    *   It reads the plaintext SQLite size from the VFS structure at offset `0x58` and the actual payload starting at offset `0x1000`.
+*   **What Proven:** The decryption path is verified. A reader can reliably extract `master.mdb`.
+*   **What Remains Unproven:** No reader implementation includes a reverse `-pack` path. The `Pack` pointer declared in `Coneshell_call` is never invoked in extraction mode.
+
+---
+
+## 4. 0003 / 0004 / .sig Independent Findings
+
+### 0003
+*   **Finding:** A recent JP community tool (`cc004/PCRCalculator`, commit `8dfb82215`) explicitly decrypts `0003` using Coneshell V3 and maps it to `manifest/master.mdb`.
+*   **Proof:** `0003` is the primary Master Data SQLite database.
+
+### 0004
+*   **Finding:** Listed in the current manifest but absent from inspected JP client codebases.
+*   **Hypothesis:** The `_0004` suffix is a resource filename token, not a protocol version (Coneshell V4 is used for API message encryption, not VFS). It is likely a supplemental database partition, a large asset index, or a new layout introduced after the 2024 obfuscation shift.
+*   **Risk:** Do not assume `0004` can be decrypted with V3 logic without inspecting its first 4 bytes.
+
+### .sig Companion File
+*   **Finding:** A 256-byte file.
+*   **Source Evidence:** esterTion's 2018 logs note the CDB header contains cryptographic verification blocks. The `.sig` file likely contains the externalized RSA/PEM signature or certificate chain required to bypass the internal `0x3C` validation check if the game offloads signature verification to a companion file rather than embedding it entirely.
+*   **Conclusion:** Discarding or randomly generating this file will trigger a fatal validation error in the game client.
+
+---
+
+## 5. Writer/Repack/Signature Feasibility
+**Assessment: INFEASIBLE (Currently)**
+
+1.  **Cryptographic Barrier:** Successful AES-GCM authentication only proves the reader has the correct symmetric key. The game client performs a secondary publisher-signature verification (PEM/RSA).
+2.  **Missing Private Key:** Unless the game uses a hardcoded symmetric certificate that can be extracted and reused (not observed), regenerating the signature block at `0x3C` requires Cygames' private key, which is mathematically infeasible to derive from the public key.
+3.  **No Writer Implementation:** Neither `LibConeshell` (MIT) nor `Coneshell_call` implements `EncryptVfs()`. The `Pack` function pointer in the DLL exists but its input format, nonce generation, and signature attachment logic are undocumented.
+4.  **Verdict:** Editing a record in the extracted SQLite database and repacking it into a CDB will result in a file that the game rejects as "corrupted" or "tampered."
+
+---
+
+## 6. Dependency and Licensing Assessment
+*   **`LibConeshell` (MIT):** Safe to port to Python for the reader. Must retain copyright notice.
+*   **`PCRCalculator` (MZQ Noncommercial 1.0):** Research reference only. Do not copy source or decompiled client logic.
+*   **`coneshell.dll` (Proprietary):** **DO NOT BUNDLE.** The MIT license of the wrapper does not grant rights to redistribute Cygames' native binaries.
+*   **`UnityPy`:** Safe for AssetBundle inspection, but irrelevant for CDB decryption.
+
+---
+
+## 7. Reproducible Experimental Procedure
+To independently verify these findings, execute the following:
+1.  **Fetch:** Download `0003`, `0004`, and `.sig` from the CDN using the tokens and verify exact byte sizes and MD5 hashes.
+2.  **Hex Dump:** Inspect the first 0x200 bytes of `0003` and `0004`. Confirm the `0xDA7A` magic and V2/V3 version bytes.
+3.  **Decrypt 0003:** Use `Coneshell_call` (or a ported Python equivalent) to extract `master.mdb`.
+4.  **Validate SQLite:** Open `master.mdb`. Run `PRAGMA quick_check;`. Query `unit_comments` and `skill_data` to verify the presence of the Japanese strings documented in the 10071800 SQL exports.
+5.  **Inspect .sig:** Hex-dump the 256-byte `.sig` file. Look for PEM headers (`-----BEGIN CERTIFICATE-----`) or raw RSA-2048 modulus signatures.
+
+---
+
+## 8. Required Test Cases and Acceptance Criteria
+| Test Case | Acceptance Criteria | Status |
+| :--- | :--- | :--- |
+| **Transport Integrity** | Downloaded `0003` matches MD5 `7003...` and size `30,409,188`. | Pass (PR #33) |
+| **Decryption Round-Trip** | `0003` → `master.mdb` → SQLite `PRAGMA integrity_check` = `ok`. | Expected Pass |
+| **Schema Match** | Decrypted `master.mdb` contains `unit_comments` with 4,659+ rows. | Expected Pass |
+| **Repack Byte-Equality** | Decrypting and immediately repacking *without modification* yields the original CDB. | **Expected Fail** (Proves writer gap) |
+| **Game Acceptance** | Modified CDB loaded into game without crash/rejection. | **Infeasible** |
+
+---
+
+## 9. Remaining Unknowns and Risks
+*   **0004 Payload:** Unknown internal structure and exact game usage.
+*   **Private Key Location:** If the private key is not embedded in the client (which is standard security), a valid writer cannot be created.
+*   **Table Obfuscation:** Post-2023 Cygames countermeasures obfuscated table names in the compiled SQL. The community SQL exports restore these names, but the raw CDB may use hashed table identifiers that require a mapping layer (`nameMap.json`).
+
+---
+
+## 10. Proposed Implementation Architecture
+Kyouka should be built as a **Read-Only Datamining Pipeline** with a strictly isolated interface for future write support.
+
+*   **Layer 1: Transport (`src/downloader.py`)**
+    *   Implements PR #33: Streams download, verifies MD5 + Size + CDN Token.
+*   **Layer 2: Decryption (`src/cdb_reader.py`)**
+    *   Pure-Python port of `LibConeshell` (V2/V3). Avoids DLL dependency.
+    *   Outputs a decrypted `master.mdb` to a secure cache.
+*   **Layer 3: Database (`src/metadata_catalog.py`)**
+    *   Read-only SQLite connection.
+    *   Applies the `nameMap` translation to restore semantic table names if the CDB uses hashed identifiers.
+*   **Layer 4: GUI/Export (`src/gui.py`)**
+    *   Search, inspect, and export translation corpora (CSV/JSON).
+    *   **Constraint:** The "Rebuild CDB" or "Apply Patch" button must be disabled/hidden until `src/cdb_writer.py` can pass the byte-equality round-trip test.

@@ -1,0 +1,73 @@
+Model: Claude Opus 5.5
+
+## Verdict: NO-GO
+
+PR #83's head commit (`74ca886`) doesn't include the fix. `src/gui.py` is unchanged from base `b6fe5f4`, and the PR body says so itself. Applying the proposed 2-line patch fixes the real dialog, but CI would still fail because the headless regression test has two bugs of its own. The PR is not ready for a final Project Lead decision.
+
+## Critical findings
+
+**C1. The fix is missing from the PR**
+- At `src/gui.py:977` on head, the body label is still built with `pady=(0, 8)`, and the pack call at `:979` is unchanged.
+- The only files changed are the new test, `src/__init__.py`, `README.md` and `LEDGER.md`.
+- Merging now would ship version 1.0.47 with the F1 / Help → Quick Guide failure still in it.
+
+**C2. The headless test can never pass, even with the fix**
+- It crashes at line 162 with `AttributeError: '_FakeWidget' object has no attribute 'set'`. The base code reads `scrollbar.set` at `gui.py:892`, and the fake scrollbar (`tests/test_quick_guide_dialog.py:21–46`, `:159`) has no `set` method.
+- That crash happens before the first label is built. So the claim that the test fails at the expected place before the fix is false: it fails for an unrelated reason.
+- I added a `set` method in a scratch copy. The test then fails again at line 198, because `assertIs(... "command", win.destroy)` compares bound methods. Python creates a new bound-method object each time `win.destroy` is read, so `is` is always false. It needs `assertEqual`.
+
+## Major findings
+
+**M1. Linux has no real-Tk coverage**
+- On ubuntu-latest, the real-Tk test (`:201–206`) is skipped because there is no display.
+- That leaves Linux covered only by the mock test, which is broken. Only Windows CI runs real Tk.
+
+**M2. The proposed-fix commands in the PR body are unverified**
+- The PR body says the 2-line patch "will turn exact-head Windows and Ubuntu CI green". I reproduced that it will not, because of C2.
+- The diff hunk header in the PR body points near line 968, but the real line is 977. It still applies by content.
+
+## Minor findings
+
+- **Narrow mock:** the fake label (`:102–110`) only checks `padx`/`pady` lists and tuples. All other fake widgets accept any option, so the mock would miss other invalid-option failures. Only the real-Tk test truly validates options.
+- **Error wording differs by Tk version:** the fake hardcodes Tk 8.6's message, `bad screen distance "0 8"`. Tk 9.0 says `expected screen distance but got "0 8"`. This is harmless because the test doesn't check the message, but the PR description is tied to 8.6.
+- **Unexercised code:** neither test triggers `<Configure>`, so the `_resize_content` / `wraplength` code and the mouse-wheel handler never run.
+- **Leftover windows:** on base, each failed F1 press leaves a half-built window behind, because the window is created before the error. The fix removes the trigger, but there is no cleanup on error. This is optional hardening, not required for this hotfix.
+- **History entry missing:** the 1.0.47 entry in `docs/history/ENGINEERING_HISTORY.md` isn't there. AGENTS.md doesn't require it for every PR (the file has no 1.0.45 or 1.0.46 entries), but it's appropriate for a P1 fix.
+- **Version risk:** draft PRs #80–#82 are also open. Under the AGENTS.md versioning rule (line 48), the version must be recalculated from live `main` if any of them merges first.
+
+## What checks out
+
+- **Tk behavior:** with real Tk under a virtual display, `tk.Label(pady=(0,8))` raises an error, while a scalar label padding plus `pack(pady=(0,8))` works.
+- **Spacing:** the label background matches its container, so moving the 8 px bottom gap into the pack call looks the same as intended. Heading spacing (`pady=5`) is unchanged.
+- **Behavior:** keyboard bindings (F1 at `:809`, Escape), the menu entry (`:797`), the Close button, centering and widget references are untouched. There are no unrelated changes.
+- **Versioning:** the bump touches the three files AGENTS.md requires.
+- **Real-Tk test:** this one is meaningful. Windows CI reproduced the exact owner error, `TclError: bad screen distance "0 8"`, at line 215.
+
+## Test evidence
+
+| Scenario | Mock test | Real-Tk test |
+|---|---|---|
+| CI ubuntu, head `74ca886` | ERROR (`.set`) | skipped |
+| CI windows, head `74ca886` | ERROR (`.set`) | ERROR, `bad screen distance "0 8"` |
+| Local, head, virtual display | ERROR (`.set`) | ERROR (Tk 9 message) |
+| Local, head + proposed patch | ERROR (`.set`) | ok |
+| Local, patch + fake `set` added | FAIL (line 198 `assertIs`) | ok |
+
+The other 394 tests passed in CI (396 ran in total). CI runs: [47100141293](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/actions/runs/47100141293) (PR event) and 47099976608 (push).
+
+To reproduce: `git fetch origin pull/83/head:pr83 && git checkout pr83 && xvfb-run -a python -m unittest tests.test_quick_guide_dialog -v`. Then apply the 2-line patch from the PR body and run it again.
+
+## Required before merge
+
+1. Commit the 2-line `src/gui.py` fix at lines 977/979.
+2. Add a no-op `set(*args)` to the fake widgets, or use a dedicated fake scrollbar.
+3. Change line 198 to `assertEqual(close_buttons[0].init_kwargs.get("command"), win.destroy)`.
+4. Re-run CI on the exact new head commit and confirm:
+   - Windows runs the real-Tk test and it passes (not skipped).
+   - The mock test passes on both operating systems.
+   - Reverting only the `gui.py` fix makes the mock test fail with the screen-distance error, not an `AttributeError`.
+5. Recommended: run the Ubuntu tests under a virtual display (`xvfb-run`) so Linux also gets real-Tk coverage.
+6. Recommended: add the 1.0.47 entry to `ENGINEERING_HISTORY.md`, and re-check the version against live `main`.
+7. After CI is green, have the owner press F1 and use Help → Quick Guide on Windows.
+
+Once items 1–4 are done, the PR should be ready for a final Project Lead decision.

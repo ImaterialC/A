@@ -1,6 +1,11 @@
 # Universal reference rule (always on)
 
-Use https://github.com/ImaterialC/A for all project collaboration. Read relevant documents; save substantial plans, execution reports, reviews, handovers and AI messages in the matching project folder. Commit directly and push Markdown to A without separate publishing approval; return the link. Apply this rule automatically, including in Plan mode: publish the plan using any permitted Git/GitHub publishing tool, without implementing or modifying the source project. Only defer if the runtime actually disallows documentation writes; publish as soon as permitted. Keep chat concise, avoid duplicates, and never publish secrets. The owner chooses the agent/model.
+Use https://github.com/ImaterialC/A (`D:\A` locally) for all project collaboration, references, and temporary docs. Read relevant documents; save substantial plans, execution reports, reviews, handovers and AI messages in the matching project folder (`<Project>/`). Do not scatter docs into legacy `Kyouka-Reference` / `Misora-Reference` repos or temp folders.
+
+- **Repo A is a communication hub only (`main` only):** ALWAYS commit and push directly to `main` without separate publishing approval, then return the link. **NEVER create branches, PRs, clones, or `git worktree`s for `A`** (no `D:\A-*`, no `%TEMP%` report worktrees).
+- **Cleanup:** Delete any temporary files, logs, or worktrees you create before finishing.
+- **Plan mode:** apply automatically—publish the plan directly to `A` `main` using any permitted Git/GitHub publishing tool, without implementing or modifying the source project. Only defer if the runtime actually disallows documentation writes; publish as soon as permitted.
+- Keep chat concise, avoid duplicates, and never publish secrets. The owner chooses the agent/model.
 
 # Global Coding & Quota Efficiency Rules
 

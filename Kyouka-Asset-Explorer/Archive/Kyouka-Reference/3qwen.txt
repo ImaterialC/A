@@ -1,0 +1,453 @@
+Semua berkas paket **sudah dibuat, diuji (22 lulus), dan diverifikasi same-run** terhadap sampel Windows 10071800. Status ringkas:
+
+- **22 uji sintetis LULUS** (`22 passed`), mencakup 8 uji lama + 14 uji hardening wajib.
+- **Verifikasi same-run (self-verify peneliti, BUKAN independen):** input SHA-256 `6d93bf48…` ✓, output SHA-256 `e953afdb…` ✓, `rsa=VALID`, `classification=COMPLETE`, exit 0 — kedua flag `--expect` cocok dalam satu run.
+- **15 koreksi wajib** diimplementasikan; **core kriptografi V3 tidak diubah** (diverifikasi terhadap pinned LibConeshell `d73320b…`, baris dikutip di README).
+- Saya **tidak punya kredensial tulis GitHub**, jadi setiap berkas diserahkan sebagai artefak berlabel terpisah, siap ditempatkan di `Kyouka-Reference/CDB_V3_REPRODUCTION/` pada branch terpisah. Tidak memodifikasi KAE-Beta; tidak ada writer/repacker/signer; tidak ada byte game/tally/sertifikat game yang disertakan (fixture uji memakai kunci & sertifikat RSA **sintetis**).
+
+Berikut kesembilan berkas.
+
+---
+
+## `CDB_V3_REPRODUCTION/coneshell_v3.py`
+
+```python
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""coneshell_v3.py -- hardened clean-room Coneshell V3 CDB READER + separate RSA
+publisher-signature verifier. READER ONLY: no writer/repacker/signer.
+
+Cryptographic core (rotr32, be64, pcg_loop, v3_derive_key, LZ4 block decode loop,
+V3->V2 header normalization, AES-128-GCM, RSA prehashed input) is unchanged from
+the experiment reported in Qwen1.txt / 2Qwen.txt and matches pinned
+LukeFZ/LibConeshell @ d73320b1183b6e6b7c5535734f0498bbcc7dc0e1 (MIT, (c) 2022
+LukeFZ). Hardening adds validation/limits/file-safety only; for valid inputs the
+output bytes are identical. No PCRCalculator (MZQ) source is copied.
+
+Pinned-source anchors (LibConeshell/ConeshellV2.cs):
+  :300      fullHeaderSize = 0x4+0x4+0x10+0x10+0x4+0x10+0x100 (316)
+  :306-311  gcmAdd1,key,iv,gcmAdd2,tag,signature(0x100)
+  :313      AAD = LE32(gcmAdd1) || LE32(gcmAdd2)
+  :315      encryptedLength = dbData.Length - headerSize
+  :326,330  signedData = gcmTag || LE32(encryptedLength-4); VerifyHash SHA1 PKCS1
+  :350      decompressedLength = ReadInt32LittleEndian  -> SIGNED int32
+  :353-358  output preallocated to declared length; decode bounded; -1 -> error
+
+Exit codes: 0=COMPLETE, 1=FAILED, 3=PARTIAL (RSA not checked). 2=argparse usage.
+"""
+import argparse, contextlib, hashlib, json, os, sqlite3, struct, sys, tempfile
+from pathlib import Path
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, utils
+from cryptography.exceptions import InvalidSignature, InvalidTag
+
+TC = 0x5851F42D4C957F2D
+M64 = (1 << 64) - 1
+V3_MAGIC = 0x03007ADA
+V2_MAGIC = 0x02007ADA
+FULL_HEADER = 0x4 + 0x4 + 0x10 + 0x10 + 0x4 + 0x10 + 0x100   # 316
+DEFAULT_MAX_OUTPUT = 512 * 1024 * 1024     # 512 MiB cap on declared output
+DEFAULT_MAX_RATIO = 1024                   # conservative ceiling > LZ4 theoretical ~255:1
+EXIT_COMPLETE, EXIT_FAILED, EXIT_PARTIAL = 0, 1, 3
+TMP_PREFIX = '.cdb_v3_tmp_'
+
+class CDBError(ValueError):
+    """Controlled reader error (bad container / parse / limits)."""
+class CDBParseError(CDBError):
+    pass
+class LZ4Error(CDBError):
+    pass
+class CLIError(Exception):
+    """Controlled CLI/file-safety error."""
+
+# ------------------------------ crypto core ------------------------------
+def rotr32(v, n):
+    v &= 0xFFFFFFFF; n &= 31
+    return ((v >> n) | (v << (32 - n))) & 0xFFFFFFFF
+
+def be64(b, o):
+    return struct.unpack_from('>Q', b, o)[0]
+
+def pcg_loop(inp, loopInput):
+    base = 0; add = 1; loopBase = inp & M64; loopAdd = TC
+    cond = loopInput & 0xFFFFFFFF
+    while True:
+        if cond & 1:
+            add = (add * loopAdd) & M64
+            base = (loopBase + loopAdd * base) & M64
+        loopBase = (loopBase * (loopAdd + 1)) & M64
+        loopAdd = (loopAdd * loopAdd) & M64
+        cond >>= 1
+        if cond == 0:
+            break
+    return base, add
+
+def v3_derive_key(b):
+    c1 = be64(b, 4); c2 = be64(b, 12); c3 = be64(b, 24); c4 = be64(b, 32)
+    m1 = ((2 * c4) | 1) & M64; m2 = (m1 + TC * (m1 + c3)) & M64
+    m3 = ((2 * c2) | 1) & M64; m4 = (m3 + TC * (m3 + c1)) & M64
+    key = bytearray(16)
+    for i in range(16):
+        comb1 = (m1 + TC * m2) & M64
+        rot1 = rotr32((m2 ^ (m2 >> 18)) >> 27, m2 >> 59)
+        rot2 = rotr32((m4 ^ (m4 >> 18)) >> 27, m4 >> 59)
+        key[i] = (rot1 ^ rot2) & 0xFF
+        if rot2 != 0:
+            base, add = pcg_loop(m1, rot2); m2 = (base + add * comb1) & M64
+        else:
+            m2 = comb1
+        comb2 = (m3 + TC * m4) & M64
+        if rot1 != 0:
+            base, add = pcg_loop(m3, rot1); m4 = (base + add * comb2) & M64
+        else:
+            m4 = comb2
+    return bytes(key)
+
+# ------------------------------ LZ4 block reader ------------------------------
+def lz4_block_decode(src, dst_len, max_output=DEFAULT_MAX_OUTPUT, max_ratio=DEFAULT_MAX_RATIO):
+    """Raw LZ4 block decode with strict limits. Guards (hardening, not algorithm):
+    declared length <= max_output; expansion ratio <= max_ratio; every append is
+    bounds-checked against dst_len so output can never exceed the declared length
+    (pinned source preallocates the destination span, LC_V2.cs:353-354)."""
+    if dst_len < 0 or dst_len > max_output:
+        raise LZ4Error("declared output length %d outside [0, %d]" % (dst_len, max_output))
+    if dst_len > 0:
+        if len(src) == 0:
+            raise LZ4Error("empty compressed body with nonzero declared length")
+        if dst_len > max_ratio * len(src):
+            raise LZ4Error("expansion ratio %d:%d exceeds limit %d:1" % (dst_len, len(src), max_ratio))
+    dst = bytearray(); i = 0; n = len(src)
+    while i < n:
+        token = src[i]; i += 1
+        lit = token >> 4
+        if lit == 15:
+            while True:
+                if i >= n: raise LZ4Error("truncated literal length")
+                s = src[i]; i += 1; lit += s
+                if s != 255: break
+        if i + lit > n: raise LZ4Error("literal overruns input")
+        if len(dst) + lit > dst_len: raise LZ4Error("literal append exceeds declared length")
+        dst += src[i:i + lit]; i += lit
+        if i >= n: break
+        if i + 2 > n: raise LZ4Error("truncated match offset")
+        off = src[i] | (src[i + 1] << 8); i += 2
+        if off == 0 or off > len(dst): raise LZ4Error("invalid match offset")
+        match = token & 0xF
+        if match == 15:
+            while True:
+                if i >= n: raise LZ4Error("truncated match length")
+                s = src[i]; i += 1; match += s
+                if s != 255: break
+        match += 4
+        if len(dst) + match > dst_len: raise LZ4Error("match append exceeds declared length")
+        start = len(dst) - off
+        for k in range(match):
+            dst.append(dst[start + k])
+    if len(dst) != dst_len:
+        raise LZ4Error("decompressed length mismatch %d != %d" % (len(dst), dst_len))
+    return bytes(dst)
+
+# ------------------------------ container parse ------------------------------
+def parse_v2_body(buf, max_output=DEFAULT_MAX_OUTPUT, max_ratio=DEFAULT_MAX_RATIO):
+    if len(buf) < FULL_HEADER - 4:
+        raise CDBParseError("CDB header truncated")
+    gcmAdd1 = struct.unpack_from('<I', buf, 0)[0]
+    gcmKey = buf[4:20]; gcmIv = buf[20:36]
+    gcmAdd2 = struct.unpack_from('<I', buf, 36)[0]
+    gcmTag = buf[40:56]; signature = buf[56:312]; ct = buf[312:]
+    aad = struct.pack('<I', gcmAdd1) + struct.pack('<I', gcmAdd2)
+    pt = AESGCM(gcmKey).decrypt(gcmIv, ct + gcmTag, aad)   # InvalidTag on tamper
+    if len(pt) < 4:
+        raise CDBParseError("plaintext shorter than 4-byte length prefix")
+    dlen_raw = struct.unpack_from('<I', pt, 0)[0]
+    # Pinned LC_V2.cs:350 reads SIGNED Int32 LE: high bit set => negative => invalid.
+    if dlen_raw >= 0x80000000:
+        raise CDBParseError("negative signed int32 length prefix (0x%08x)" % dlen_raw)
+    if dlen_raw > max_output:
+        raise CDBParseError("declared length %d exceeds max output %d" % (dlen_raw, max_output))
+    body = pt[4:]
+    out = lz4_block_decode(body, dlen_raw, max_output, max_ratio) if dlen_raw != 0 else body
+    meta = {'gcmAdd1': gcmAdd1, 'gcmAdd2': gcmAdd2, 'gcmKey': gcmKey.hex(),
+            'gcmIv': gcmIv.hex(), 'aad': aad.hex(), 'gcmTag': gcmTag.hex(),
+            'signature_sha256': hashlib.sha256(signature).hexdigest(),
+            'decompressed_length': dlen_raw, 'ciphertext_len': len(ct)}
+    return out, meta
+
+def decrypt_cdb(data, max_output=DEFAULT_MAX_OUTPUT, max_ratio=DEFAULT_MAX_RATIO):
+    """Reader entry. Raises CDBError on bad container, InvalidTag on GCM failure.
+    Does NOT perform RSA verification (separate stage)."""
+    if len(data) < 4:
+        raise CDBParseError("CDB too short for magic")
+    magic = struct.unpack_from('<I', data, 0)[0]
+    if magic == V3_MAGIC:
+        if len(data) < FULL_HEADER:
+            raise CDBParseError("V3 header truncated")
+        key = v3_derive_key(data)
+        proc = bytearray(data[4:]); proc[0:4] = data[20:24]; proc[4:20] = key
+        extra = {'version': 3, 'magic': '%08x' % magic,
+                 'seed_c1': '%016x' % be64(data, 4), 'seed_c2': '%016x' % be64(data, 12),
+                 'seed_c3': '%016x' % be64(data, 24), 'seed_c4': '%016x' % be64(data, 32),
+                 'derived_key': key.hex()}
+        out, meta = parse_v2_body(bytes(proc), max_output, max_ratio)
+        meta.update(extra); return out, meta
+    elif magic == V2_MAGIC:
+        if len(data) < FULL_HEADER:
+            raise CDBParseError("V2 header truncated")
+        out, meta = parse_v2_body(data[4:], max_output, max_ratio)
+        meta.update({'version': 2, 'magic': '%08x' % magic}); return out, meta
+    else:
+        raise CDBParseError("bad magic %08x (not Coneshell V2/V3)" % magic)
+
+# ------------------------------ RSA (separate stage) ------------------------------
+def derive_pubkey_from_cert(cert):
+    if len(cert) != 472:
+        raise CDBParseError("VFS cert must be 472 bytes, got %d" % len(cert))
+    c1 = be64(cert, 4); c2 = be64(cert, 12)
+    m1 = ((2 * c2) | 1) & M64
+    m2 = (m1 + TC * (m1 + c1)) & M64
+    words = [struct.unpack_from('<I', cert, 20 + 4 * i)[0] for i in range(113)]
+    round_ = m2; out = bytearray()
+    for rk in words:
+        rg = (round_ ^ (round_ >> 18)) >> 27
+        rv = rotr32(rg, round_ >> 59) ^ rk
+        out += struct.pack('<I', rv & 0xFFFFFFFF)
+        round_ = (TC * round_ + m1) & M64
+    return bytes(out).decode('utf-8')   # forward order; validated by real-sample RSA verify
+
+def verify_publisher_signature(pem, gcm_tag_hex, encrypted_length, signature):
+    """Exact pinned input (LC_V2.cs:326,330): signedData = gcmTag(16) ||
+    LE32(encryptedLength-4) = 20 bytes, RSA PKCS#1 v1.5 VerifyHash(SHA1)."""
+    pub = serialization.load_pem_public_key(pem.encode())
+    signed_data = bytes.fromhex(gcm_tag_hex) + struct.pack('<I', (encrypted_length - 4) & 0xFFFFFFFF)
+    try:
+        pub.verify(signature, signed_data, padding.PKCS1v15(), utils.Prehashed(hashes.SHA1()))
+        return True, signed_data.hex(), pub.key_size
+    except InvalidSignature:
+        return False, signed_data.hex(), pub.key_size
+
+# ------------------------------ file safety helpers ------------------------------
+def sha256(b): return hashlib.sha256(b).hexdigest()
+def md5(b): return hashlib.md5(b).hexdigest()
+
+def _ident(p):
+    return os.path.normcase(os.path.realpath(os.path.abspath(p)))
+
+def _same_path(a, b):
+    if _ident(a) == _ident(b):
+        return True
+    if os.path.exists(a) and os.path.exists(b):
+        try:
+            return os.path.samefile(a, b)   # hardlink / symlink alias
+        except OSError:
+            return False
+    return False
+
+def _sqlite_ro_uri(path):
+    return Path(path).resolve().as_uri() + '?mode=ro'   # safe on Windows & POSIX
+
+def validate_sqlite(path):
+    with contextlib.closing(sqlite3.connect(_sqlite_ro_uri(path), uri=True)) as con:
+        cur = con.cursor()
+        r = {'quick_check': cur.execute("PRAGMA quick_check").fetchone()[0],
+             'page_size': cur.execute("PRAGMA page_size").fetchone()[0],
+             'page_count': cur.execute("PRAGMA page_count").fetchone()[0],
+             'freelist_count': cur.execute("PRAGMA freelist_count").fetchone()[0],
+             'user_version': cur.execute("PRAGMA user_version").fetchone()[0],
+             'application_id': cur.execute("PRAGMA application_id").fetchone()[0]}
+        tabs = [x[0] for x in cur.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        r['table_count'] = len(tabs)
+        r['v1_table_count'] = sum(t.startswith('v1_') for t in tabs)
+        r['non_v1_tables'] = [t for t in tabs if not t.startswith('v1_')]
+        if r['quick_check'] != 'ok':
+            raise CDBError('SQLite quick_check failed: %s' % r['quick_check'])
+        return r, tabs
+
+# Six named SQL-export identities from prior research (Qwen1.txt sec.6). The five
+# v1_ filenames were observed in esterTion/redive_master_db_diff@3253b6b; semantic
+# labels are RESEARCHER-REPORTED content matches, NOT assumed relationships. The
+# sixth family (enemy_comment_override) had NO identified export filename.
+INVENTORY = [
+    ('unit_comments', 'v1_2d3c80210d1a2d394afce49dd350281d0753b0a4275637e20abf6c34b27b5fff'),
+    ('room_unit_comments', 'v1_4277ab78772940d1077ab778228c21e6ad649b0d02b869eaed13ba88cdadc5db'),
+    ('skill_data', 'v1_252418e9934d816798f32c28d29587a68f9b34003ccbaca9494d252b1669fe51'),
+    ('skill_action', 'v1_24a9312c7e971f8f6f2875ac8905a3947de09f104a05003207d9dc5514fe941b'),
+    ('unit_enemy_data', 'v1_6765820aa815dae20c20c2c16a97cf9b6cd77574e674348ff3d246385b82b63e'),
+    ('enemy_comment_override', None),
+]
+
+def inventory_report(path, tabs):
+    inv = []
+    with contextlib.closing(sqlite3.connect(_sqlite_ro_uri(path), uri=True)) as con:
+        cur = con.cursor()
+        for label, name in INVENTORY:
+            e = {'researcher_reported_label': label, 'export_table_name': name}
+            if name is None:
+                e['status'] = 'UNKNOWN_EXPORT_NAME'
+                e['note'] = 'export filename not identified in prior research; no assumption made'
+            elif name in tabs:
+                e['status'] = 'NAME_PRESENT'
+                e['row_count'] = cur.execute('SELECT COUNT(*) FROM "%s"' % name).fetchone()[0]
+                e['column_count'] = len(cur.execute('PRAGMA table_info("%s")' % name).fetchall())
+                e['note'] = 'exact name match only; semantic mapping researcher-reported, not proof'
+            else:
+                e['status'] = 'NAME_ABSENT'
+            inv.append(e)
+    return inv
+
+# ------------------------------ hardened CLI ------------------------------
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Coneshell V3 CDB reader + separate RSA verifier (reader only)")
+    ap.add_argument('--input', required=True, help='local CDB sample path')
+    ap.add_argument('--output', required=True, help='destination SQLite path (atomic promotion)')
+    ap.add_argument('--tally', help='local 524-byte tally path (cert = first 472 bytes)')
+    ap.add_argument('--cert', help='local 472-byte VFS certificate path')
+    ap.add_argument('--skip-signature', action='store_true', help='skip RSA -> PARTIAL, never COMPLETE')
+    ap.add_argument('--expect-sha256', help='expected input SHA-256; mismatch stops BEFORE decryption')
+    ap.add_argument('--expect-out-sha256', help='expected output SHA-256; mismatch blocks promotion')
+    ap.add_argument('--report', help='JSON report path (must not collide with input/output)')
+    ap.add_argument('--overwrite', action='store_true', help='allow replacing existing output/report')
+    ap.add_argument('--raw', action='store_true', help='explicitly allow non-SQLite payload; skips SQLite stage')
+    ap.add_argument('--max-output', type=int, default=DEFAULT_MAX_OUTPUT, help='max declared output bytes')
+    ap.add_argument('--max-ratio', type=int, default=DEFAULT_MAX_RATIO, help='max LZ4 expansion ratio')
+    a = ap.parse_args(argv)
+
+    report = {'classification': 'FAILED', 'promoted': False, 'exit_code': EXIT_FAILED,
+              'aes_gcm': 'NOT_REACHED', 'rsa_signature': 'NOT CHECKED',
+              'limits': {'max_output': a.max_output, 'max_ratio': a.max_ratio}}
+    tmp_path = None; report_ok = False
+    try:
+        inp, outp = a.input, a.output
+        if not os.path.isfile(inp):
+            raise CLIError('input file not found: %s' % inp)
+        dest_dir = os.path.dirname(os.path.abspath(outp)) or '.'
+        if not os.path.isdir(dest_dir):
+            raise CLIError('destination directory does not exist: %s' % dest_dir)
+        if os.path.isdir(outp):
+            raise CLIError('output path is a directory')
+        if _same_path(inp, outp):
+            raise CLIError('input/output path collision (alias or same file)')
+        if a.report:
+            if _same_path(inp, a.report):
+                raise CLIError('input/report path collision')
+            if _same_path(outp, a.report):
+                raise CLIError('output/report path collision')
+            if os.path.lexists(a.report) and not a.overwrite:
+                raise CLIError('report path exists (use --overwrite)')
+        if os.path.lexists(outp) and not a.overwrite:
+            raise CLIError('output path exists (use --overwrite)')
+        report_ok = True
+
+        with open(inp, 'rb') as f:
+            data = f.read()
+        report['input'] = {'path': inp, 'size': len(data), 'md5': md5(data), 'sha256': sha256(data)}
+        if a.expect_sha256:
+            m = sha256(data) == a.expect_sha256.lower()
+            report['input']['sha256_match'] = m
+            if not m:
+                raise CLIError('input expected SHA-256 mismatch; stopped before decryption')
+
+        out, meta = decrypt_cdb(data, a.max_output, a.max_ratio)
+        report['aes_gcm'] = 'AUTHENTICATED'; report['stage'] = meta
+        report['output'] = {'size': len(out), 'sha256': sha256(out),
+                            'sqlite_header_ok': out[:16] == b'SQLite format 3\x00'}
+        if a.expect_out_sha256:
+            m = sha256(out) == a.expect_out_sha256.lower()
+            report['output']['sha256_match'] = m
+            if not m:
+                raise CLIError('output expected SHA-256 mismatch; promotion blocked')
+
+        fd, tmp_path = tempfile.mkstemp(prefix=TMP_PREFIX, dir=dest_dir)
+        with os.fdopen(fd, 'wb') as f:
+            f.write(out); f.flush(); os.fsync(f.fileno())
+
+        if a.raw:
+            report['sqlite'] = {'status': 'SKIPPED_RAW'}
+        else:
+            if out[:16] != b'SQLite format 3\x00':
+                raise CDBError('decrypted payload is not SQLite (use --raw for non-SQLite payloads)')
+            try:
+                sq, tabs = validate_sqlite(tmp_path)
+            except sqlite3.DatabaseError as e:
+                raise CDBError('SQLite validation failed: %s' % e)
+            report['sqlite'] = sq
+            report['inventory'] = inventory_report(tmp_path, tabs)
+
+        if a.skip_signature:
+            report['rsa_signature'] = 'NOT CHECKED'; report['rsa_note'] = 'explicit --skip-signature'
+        elif a.tally or a.cert:
+            with open(a.tally or a.cert, 'rb') as f:
+                blob = f.read()
+            cert = blob[:472] if len(blob) >= 472 else blob
+            pem = derive_pubkey_from_cert(cert)
+            ok, sd, ksz = verify_publisher_signature(pem, meta['gcmTag'], meta['ciphertext_len'], data[60:316])
+            report['rsa_signature'] = 'VALID' if ok else 'INVALID'
+            pub = serialization.load_pem_public_key(pem.encode())
+            report['rsa_detail'] = {'signed_data_hex': sd, 'key_size': ksz,
+                                    'pubkey_der_sha256': sha256(pub.public_bytes(
+                                        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo))}
+            if not ok:
+                raise CLIError('RSA publisher signature INVALID (AES-GCM was authenticated); no output promoted')
+        else:
+            report['rsa_signature'] = 'NOT CHECKED'; report['rsa_note'] = 'no certificate supplied'
+
+        if os.path.lexists(outp) and not a.overwrite:
+            raise CLIError('output path appeared during run; refusing to replace')
+        os.replace(tmp_path, outp); tmp_path = None
+        report['promoted'] = True
+        if report['rsa_signature'] == 'VALID':
+            report['classification'] = 'COMPLETE'; report['exit_code'] = EXIT_COMPLETE
+        else:
+            report['classification'] = 'PARTIAL'; report['exit_code'] = EXIT_PARTIAL
+    except InvalidTag:
+        report['aes_gcm'] = 'FAILED'
+        report['error'] = 'AES-GCM authentication failed (InvalidTag)'
+    except (CLIError, CDBError, OSError, sqlite3.Error) as e:
+        report['error'] = str(e)
+    finally:
+        if tmp_path is not None:
+            try:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+            except OSError:
+                pass
+    if a.report and report_ok:
+        try:
+            with open(a.report, 'w', encoding='utf-8') as f:
+                json.dump(report, f, indent=1)
+        except OSError:
+            pass
+    print(json.dumps(report, indent=1))
+    return report['exit_code']
+
+if __name__ == '__main__':
+    sys.exit(main())
+```
+
+---
+
+## `CDB_V3_REPRODUCTION/test_coneshell_v3.py`
+
+Fixture hex statis (payload & kunci/sertifikat RSA **sintetis**, bukan material game). Tidak ada fungsi enkripsi/repack/signer yang dikirim.
+
+```python
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Regression tests for coneshell_v3.py (READER). No game binaries.
+Static fixtures were generated offline from SYNTHETIC payloads and a SYNTHETIC
+RSA key/certificate (not game material). No writer/repacker/signer is shipped.
+Run: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest test_coneshell_v3.py -v
+"""
+import io, json, os, struct, contextlib, hashlib
+import pytest
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa, padding, utils
+from cryptography.exceptions import InvalidTag
+import coneshell_v3 as cv
+
+F1   = bytes.fromhex("da7a0003112233445566778899aabbccddeeff00785634120f1e2d3c4b5a69788877665544332211f0debc9a2ff3c3b904bf0325603b78b298d54010" + "00"*256 + "ac01fb2c425d0815b34b25afc3db7a58631a7beca4fb3b2f5603463d6467e76d6d7c68328226e31d01db59384ecdfd")
+F1P  = bytes.fromhex("53594e5448455449432d4344422d56332d5041594c4f41440001020368656c6c6f2d636f6e657368656c6c")
+F1C  = bytes.fromhex("da7a0003112233445566778899aabbccddeeff00785634120f1e2d3c4b5a69788877665544332211f0debc9aa281d780c716ea54b401198cd3387d8d" + "00"*256 + "a501fb2c81481c75b9423ea5cbd7")
+F1CP = bytes.fromhex("4c5a34424c4f434b21")
+F3   = bytes.fromhex("da7a0003112233445566778899aabbccddeeff00785634120f1e2d3c4b5a69788877665544332211f0debc9a03cb76cac4375390a31b73a38464e46faeb986dcfab29300ebad37231cfcd51a413a871d00f3237ad276d3bb038ea333a41ba0ac15d11d611bd1a134d318e04eb1dacc1f888a4043cdf00b6f60379c5b03494f205eb0d07fabe4b3d4835d0967d75ffb2eb65ca055e3d873d938ba28f35c18f06b926d8ed783a8e59d09ed8269ca6581c2cfe4a392c97344bbfaf103f0c3cde27adfd375c25f47dcc907df4917f0d121b6270128d8fdee7f07d47467f00ace5d4e1ca2fa21b55c744d22d5238cee94e88434e46039323b063489911ee96006220c41b636e0a06207ca450249da90c22a118b522e17eb494712ebf924505bc9ed2e61749dc3ca129a01162a85c5fca8c7752c2dd795462119fbbd20d6c1ac01fb2c42550a288f6b5180ef84547d55171edf8bab7b771a0c27596466e56c0519045ced0b80726fbe2a502ba1912dbfcf3f498d0ff129144e7053e43911a92fbe806ed54cfb7aaf3bd65967417a9d07cd3707b9fbfd01f4257c935602887d16527354bff698f4f7eec9bacc395b077900f74315e8e9dfb771ce25991dd129e18b0083a6cb4aae989405234cd9572838a3af6fd341b32a121bdcd607c95c3b03f7685302b272d21728c38ac7d9eed3bc236458d80740adbe6ed36d08f74588c5cb704df4e884f66b38361d6c070e500a3d776fe45c37267db41792776a2b238d57787fb257b2707b469e8701fb0dde0661666dc92fdad1e2ff0abacf496c3bb66f543120cbd7de576eebf7715063220d524651d8f2034c18e232f58fd4d1532d2a45b55c1b5ac8f1d436da095b3550495e14668b711cb22e2b5c81f4819265f136d7ba34b6a6ac2c7435369b0713550a94a1466305707e3b7ad3e358ca7a8a942386af2dd56600dbceeee89baee93411bc5f1b8ac314bfa0fef83f6ec262a098ab4a3946b4824418a1b441976f49013ad253f517acf0bfd7e7b45851245527692518e2d73e91362b12b97818f3bb03002349cfae1e9aed0654d3024bb080291f8ad9022388c3445d5beab83a49447fa82714366e541e99d86589e96e1bb7e1e4f08909fe4db66d3ac501894c4e326d84af5d0b5386f49c2a3d2790f0493790a3b15da6c8b46d481beba8081ec5798b4ed27b82f85255e9179d8ffe303c7dc6d850e2cda085846e32ce34af4c953601753395fbabbca056f5018e233288d323d2f898837b3458383e6bf25f5a4c02a77c2963226d24ed8e0d08615456758219d440cb82847bb38767bd027473ae2e49548289669334205a6ab71360dcc18a6ed7bc277ed4f8f1ad1ce08d21fb8e84c43a0c18392e10ba60f8d2005c4a01a6cad450ff52914357c49e64a213e8705ab83e3725a68da23b5ef3fe678ff45c30c70cac30e38d1f74261c757741350e22405a6811c4ed9924bcd8cf63344879b01c2e901898607f6fe09192f404f063f7e17a31ce02ad0f63e1879bf621d8bbf5b675cc7e632036ab63d514e2d5e851a637a5040ca9690e475f6e31761318835bb93ccc51842b9b14f44f58fbe50d55060cea8f1a527be2302b237334ffec18763cf29ce915d6aadc9d36db102967219a141e2c76c202d33c24b14c01e2f6e38074d976701cf0918b66e0c6fd0c2b57c0593569ae579574439985d65ddb23337ec15fb6eb348f4d29b4fdc11a9bd2d8447f478cbc6b2d0ec9c39186a27f94de806e767edb9f85c92c67640cbe090577b0620df18ccdbd7c24369a5170b6d474abdf78678cb6c025ee7147472a23e487e4f491529cb473b979682449a249a549e90c2e2e2401880c1f254dd5568acc53e66bf923491a8d15e1045d841ba29c3c23dc206962f5")
+F3P  = bytes.fromhex("53514c69746520666f726d61742033000200010100402020000000020000000200000000000000000000000100000004000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000002002e303a0d0000000101d70001d700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000......

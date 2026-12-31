@@ -1,0 +1,82 @@
+# CODEX PROMPT — PHASE 3: DOWNLOADER, PIPELINE & MISORA HANDOFF (`v1.2`)
+
+**Baseline:** `KAE-UNIFY-004` (`v1.2`) + `02_PHASE0_VERIFIED_BASELINE.md` + `03_SHARED_CODEX_RULES_AND_CONTRACTS.md`
+**Workspace:** `D:\Kyouka-Asset-Explorer` | **Runtime:** `py -3.12` (64-bit Windows)
+**Prerequisite:** Phase 2 Exit Report PASS.
+**Scope:** Hardened streaming downloader (`A3`), hash-addressed raw cache, dual-directory preflight, centralized `_unity_env.py`, crash-isolated `PipelineRunner` with `BrokenProcessPool` single-item replay, `unity_ops.py` + `subtitle_ops.py` + offline reprocessing, and `D1` Misora RAW `.unity3d` handoff.
+**Hard Stop:** Do NOT implement Phase 4+ (`delta/`, `db_delta.py`, `PySide6` GUI, or P2 external media tools).
+
+---
+
+## 1. Implementation Requirements
+
+### 1.1 `src/kyouka/cdn/downloader.py` (`A3` — Verified 2-Hash Streaming Downloader)
+1. **Verified 2-Hash Contract (`T4`):**
+   - Download URL: `{akamai_base_url}/dl/pool/{pool}/{url_hash[:2]}/{url_hash}` (`url_hash = col2` 16-hex).
+   - Integrity checksum & cache filename: `md5_hash = col1` (32-hex) stored at `data/cache/{pool}/{md5_hash}`.
+   - Always send `Accept-Encoding: identity` and `unity_user_agent` on pool downloads.
+2. **Thread Safety & Deduplication:**
+   - Maintain per-thread `threading.local()` `requests.Session` instances (never share one `Session` across `ThreadPoolExecutor` workers).
+   - Maintain an in-flight `(pool, md5_hash)` lock/Future map so concurrent requests for the same asset wait on the single active transfer instead of downloading twice.
+3. **Cache-Hit & Resume Hardening:**
+   - **Cache Hit:** Before network I/O, if `data/cache/{pool}/{md5_hash}` exists, verify **BOTH** `file_size == entry.size` AND `MD5(file) == entry.md5_hash`. A same-size corrupted file is treated as a cache miss and re-downloaded.
+   - **HTTP `Range` Resume:** Stream to `<cache_path>.part`. If `.part` exists and is smaller than `entry.size`, send `Range: bytes=<offset>-` (handle `206 Partial Content` append vs `200 OK` restart).
+   - **Retry & Terminal Statuses:** Treat HTTP `403`, `404`, and `410` as non-retryable terminal failures. On transient network/5xx errors, retry with exponential backoff up to `max_retries`.
+   - **Resumed MD5 Mismatch Recovery:** If a resumed `.part` completes with the right size but fails MD5 verification, delete `.part` and retry **once** from byte `0` before marking failed.
+   - **Atomic Commit (`A3`):** On exact size + MD5 match, promote `.part` -> `cache_path` via `core/fsutil.py:replace_with_retry()` and record `stage="downloaded"` in `StateStore.local_inventory`.
+4. **Pause vs. Cancel Semantics (`A3`):**
+   - `pause()`: stops active transfer cleanly and **preserves** `.part` for later Range resume.
+   - `cancel()`: stops active transfer cleanly and **deletes** `.part` and any temp files.
+5. **Dual-Directory Dry-Run Preflight:**
+   - Given selected entries and `stop_at` stage, compute total files, total bytes, verified cached bytes, new download bytes, and required free space on **BOTH** `cache_dir` and `workspace_dir` (via `nearest_existing_ancestor()` + `free_disk_bytes()`), applying expansion multipliers (`download=1.15x`, `extract=4.0x`, `convert=5.0x`). Flag clear warnings if either drive lacks sufficient headroom.
+
+### 1.2 `src/kyouka/pipeline/_unity_env.py` & `unity_ops.py` & `subtitle_ops.py`
+1. **`_unity_env.py`:**
+   - Single helper `configure_unitypy()` importing `UnityPy` and setting `UnityPy.config.FALLBACK_UNITY_VERSION = "6000.0.58f2"`. Every `UnityPy` caller invokes `configure_unitypy()` first.
+2. **Deterministic Output Namespacing & Windows-Safe Filenames:**
+   - Workspace layout: `workspace/{raw,extracted,converted}/{pool}/{logical_path_without_ext}/{md5_hash[:8]}/` (prevents `MODIFIED` versions from colliding or overwriting prior outputs).
+   - Extracted object filenames: `<sanitize_windows_filename(m_Name)>__<path_id>.<ext>` (guarding Windows reserved device names `CON`/`PRN`/`AUX`/`NUL`/`COM1..9`/`LPT1..9` and clamping total output path length `<= 240` characters by hashing/truncating stem safely).
+3. **`unity_ops.py`:**
+   - `extract_bundle(cache_path: str, out_dir: str, asset_class: str)` (plain picklable primitive args/return dict for `ProcessPoolExecutor`):
+     - `story` / `text`: extract raw `TextAsset` payload (`.bytes` / `.txt`) + `.meta.json`.
+     - `subtitle`: extract raw `MonoBehaviour` dump via `subtitle_ops.py`.
+     - `texture`: extract `Texture2D` / `Sprite` directly to lossless `.png` via `Pillow` + `.meta.json` (`m_Name`, `path_id`, format, width, height).
+   - `convert_extracted(...)`:
+     - `story`: decode raw `TextAsset` bytes using pure `kyouka.pipeline.story_codec` (`parse_story` -> `decode_arg` -> `story_to_text`) into readable UTF-8 `.txt` datamine artifact.
+     - `subtitle`: format `MonoBehaviour` `recordList` into structured `.subtitle.json` (`startTime`, `endTime`, `text`).
+     - `texture`: no-op passthrough (PNG already produced in `extract` stage).
+4. **`subtitle_ops.py`:**
+   - Defensive parser for `MonoBehaviour` `recordList` (returns clean empty/error status if absent; thoroughly covered by synthetic fixtures since Phase 0b observed 0 live subtitle rows).
+
+### 1.3 `src/kyouka/pipeline/runner.py` (`class PipelineRunner` + Crash Isolation)
+1. **Explicit Class Name:** Expose `class PipelineRunner` orchestrating `stop_at = "download" | "extract" | "convert"` + `keep_raw_originals` (default `True`), supporting both online runs (`download -> extract -> convert`) and **offline reprocessing** (`reprocess_local()` starting directly from `data/cache/{pool}/{md5_hash}` without touching the network).
+2. **`ProcessPoolExecutor` Isolation & `BrokenProcessPool` Attribution:**
+   - Cap worker processes at `min(config.pipeline.max_workers, 4)` (Windows `spawn` compatible; also support `use_process_pool=False` single-process fallback setting).
+   - Pass ONLY plain picklable primitives (`str`, `int`, `dict`) into worker functions; the parent process performs ALL `StateStore` (`local_inventory`) writes.
+   - **Crash Attribution Protocol:** If a native decoder crashes and raises `concurrent.futures.process.BrokenProcessPool`, shut down the broken pool and replay all unfinished items from that batch **one-by-one** in throwaway 1-worker `ProcessPoolExecutor(max_workers=1)` instances so ONLY the truly crashing bundle is recorded as `FAILED` while healthy siblings complete cleanly.
+
+### 1.4 `src/kyouka/pipeline/handoff.py` (`D1` — Misora-Editor RAW Handoff)
+- Export unmodified RAW `.unity3d` bundles ONLY (`C1`, `C2`, `D1`).
+- Stage copy to `handoff_dir / f".{cdn_basename}.{uuid4().hex}.tmp"` (same directory as destination) -> verify size/MD5 -> promote via `core/fsutil.py:replace_with_retry()` to `handoff_dir / Path(logical_path).name`.
+- Reject non-`.unity3d` inputs clearly; implement ZERO renaming or BepInEx redirection rules.
+
+---
+
+## 2. Mandatory Automated Tests (`tests/test_phase3_*.py`)
+
+1. `test_phase3_downloader.py`: Local HTTP test server verifying 2-hash URL (`col2`) + MD5 (`col1`) check, `Accept-Encoding: identity`, in-flight `(pool, md5_hash)` deduplication (only 1 HTTP request for 2 concurrent callers), same-size corrupted cache file triggering re-download, HTTP `Range` resume, resumed MD5 mismatch auto-retrying once from byte `0`, non-retryable `403`/`404`/`410`, `pause()` preserving `.part` vs `cancel()` deleting `.part`, and dual-directory disk preflight math.
+2. `test_phase3_pipeline.py`:
+   - End-to-end stop-stage transitions (`download`, `extract`, `convert`) and offline reprocessing with zero network calls.
+   - Output namespacing (`md5_hash[:8]`) preventing overwrite when a `MODIFIED` bundle arrives.
+   - Windows-safe filename sanitizer (`CON`, `NUL`, illegal chars, `<= 240` char clamp).
+   - Synthetic `subtitle_ops.py` `recordList` test.
+   - **`BrokenProcessPool` Crash Attribution Test:** Submit a batch of 3 jobs where 1 job executes a module-level worker function calling `os._exit(1)` and 2 jobs succeed; assert ONLY the crashing job is marked `FAILED` and both healthy siblings succeed.
+3. `test_phase3_handoff.py`: Verifies `D1` exact CDN basename preserved, byte-identical raw `.unity3d`, same-dir `.tmp` staging, zero rename/redirection, and rejection of non-`.unity3d` inputs.
+
+---
+
+## 3. Phase 3 Exit Gates & Report (`G8`)
+
+- Run `py -3.12 -m pytest -v` (all Phase 1–3 tests green, including `os._exit(1)` `BrokenProcessPool` replay test).
+- Confirm `03_` §4 dependency boundaries (`pipeline/` may import `core/` and `cdn/`, never `db/`, `delta/`, or `ui/`).
+- Output standardized `G8` Exit Report and STOP before Phase 4.

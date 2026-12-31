@@ -1,0 +1,444 @@
+# Kyouka Coneshell V3 Reader — Phase A Engineering Design (Corrected)
+
+**Target repository:** ImaterialC/Kyouka-Asset-Explorer-Beta  
+**Reference repository:** ImaterialC/Kyouka-Reference  
+**Design date:** 2026-12-03  
+**Supersedes:** Initial Phase A proposal in this file  
+**Scope:** Phase A design only. No Kyouka source files are changed, no implementation branch is created, and no CDB code is implemented. Phase C remains blocked pending the gates in Section 10 and explicit GPT-6 approval.
+
+---
+
+## 0. Corrections against the actual Qwen implementation and source-level red-team findings
+
+This design is reconciled against:
+
+- 2Qwen.txt, including its actual Python implementation and reported Windows 10071800 0003.cdb run;
+- Coneshell_V3_Independent_RedTeam_Validation.md;
+- pinned LukeFZ/LibConeshell commit d73320b1183b6e6b7c5535734f0498bbcc7dc0e1;
+- ConeshellV3.cs and ConeshellV2.cs at that pinned commit.
+
+The following are design invariants:
+
+1. **V3 AES-key derivation and AES-GCM decryption do not require tally material.** V3 preprocessing derives the 16-byte AES-128 key from four big-endian 64-bit constants embedded in the raw V3 CDB header. The nonce, AAD words, tag, and ciphertext are also obtained from the CDB. Qwen's decrypt_cdb() path performs this work without a tally or certificate.
+2. **The 472-byte certificate is for the separate RSA public-key derivation and verification stage.** In a 524-byte tally, only bytes [0x000:0x1D8] (472 bytes) are the VFS certificate. The trailing 32-byte X25519 public key and 20-byte version key are message-protocol material and are not inputs to VFS AES-key derivation or AES-GCM decryption.
+3. **The stages remain distinct:** v3_preprocessing, certificate_key_derivation, rsa_signature_verify, and aes_gcm_decrypt. RSA verification and GCM authentication have independent inputs and independent result fields.
+4. **The exact RSA input is 20 bytes:** gcm_tag (16 bytes) || LE32(ciphertext_length - 4). The pinned .NET implementation passes this value to RSA.VerifyHash(..., SHA1, PKCS1) as an already-computed SHA-1 hash value. A Python port must use utils.Prehashed(hashes.SHA1()); it must not call SHA-1 over the 20 bytes again.
+5. **Raw header metadata is source-cited only.** Do not invent flags, compressed, or similar fields. The raw V3 header contains the exact fields and offsets in Section 2. The decrypted four-byte length prefix is payload/decompression metadata, not a V3 header field.
+6. **Expected input and output hashes are acceptance gates.** A supplied expected size, MD5, input SHA-256, or output SHA-256 mismatch fails the run and blocks output promotion. Reporting a boolean mismatch while returning success is prohibited.
+7. **Invalid RSA is never complete.** It fails the overall run and must never result in outcome="complete" or a promoted SQLite output, even when AES-GCM succeeds.
+8. **LZ4 decoding is bounded.** Both the signed declared output length and the expansion ratio are checked before allocation; the decoder must enforce bounds while processing literals and matches and verify the exact final output size.
+9. **Output is staged and atomically promoted only after all required checks pass.** Direct writes to the final path before RSA, GCM, decompression, SQLite, and expected-output-hash decisions are prohibited.
+10. **0004.cdb and its detached .sig remain unsupported.** Their formats, semantics, and actual client loader path have not been established. The V3 reader must not guess based on filenames or a 256-byte companion file.
+11. **Unity parsing is unchanged and isolated.** The CDB reader is a separate module and must not import or invoke UnityPy or alter existing Unity parsing behavior.
+
+### Qwen implementation details to preserve and harden
+
+The cryptographic separation in Qwen's implementation is correct in concept: decrypt_cdb() preprocesses/decrypts/decompresses the V3 body, while derive_pubkey_from_cert() and verify_publisher_signature() form a separate RSA path. The exact 20-byte RSA value is passed through Prehashed(SHA1) and must remain that way.
+
+The current Qwen CLI/report scaffolding is not an acceptable Phase C safety contract without hardening:
+
+- Expected input/output SHA-256 values are currently recorded as match booleans rather than stopping acceptance gates.
+- The output file is currently written before the optional RSA verification branch completes.
+- The manual LZ4 decode loop in the initial artifact does not enforce a configured output cap during every literal/match append.
+- The initial Qwen length-prefix read is unsigned; the pinned shared decoder reads a signed little-endian Int32. Negative values must be rejected.
+- Its certificate input handling slices the first 472 bytes from any buffer at least that long. The production API must accept only an exact 472-byte certificate or an exact 524-byte tally, then use only the first 472 tally bytes.
+- A failed SQLite check, malformed payload, invalid signature, or failed expected hash must never leave a purportedly successful final output behind.
+
+The Qwen Windows binary/output hashes and RSA result remain **RESEARCHER-REPORTED** until independently replayed with the exact input bytes. Synthetic tests do not upgrade that evidence status.
+
+---
+
+## 1. Module boundaries and public API
+
+### Architectural boundaries
+
+**New isolated module: src/coneshell_v3.py**
+
+Owns only the read-only Coneshell V3 VFS pipeline:
+
+- V3 magic/header parsing and preprocessing;
+- certificate-to-RSA-public-key derivation;
+- prehashed RSA publisher-signature verification;
+- AES-128-GCM authenticated decryption;
+- bounded raw LZ4 block decompression;
+- validation and bounded inventory of the resulting obfuscated SQLite database;
+- staged, safe, atomic output handling.
+
+It must have:
+
+- no imports of UnityPy, src/asset_bundle.py, src/unity_text.py, GUI modules, or unrelated downloader/dataminer modules;
+- no CDB writer, repacker, signer, or 0004 reader;
+- no proprietary coneshell.dll dependency;
+- no copied PCRCalculator/MZQ-licensed implementation or game-derived secret material.
+
+**Existing orchestrator: src/parser_lab.py**
+
+Only orchestrates dispatch and reporting. It does not own crypto, VFS parsing, decompression, or SQLite extraction internals.
+
+- .unity3d / .asset continue through the existing Unity path without behavior changes.
+- .cdb routes to the isolated CDB reader without calling _get_unitypy().
+- .sig is classified as an unsupported signature companion; identity hashes may be reported, but its contents are not interpreted.
+- Existing Unity report fields, tests, and JSON behavior remain backward-compatible.
+
+**Existing src/db_updater.py remains untouched.** Its validation expects deobfuscated tables such as unit_data and unit_enemy_data; the V3 output is an obfuscated VFS database and needs a separate validator.
+
+### Proposed public API
+
+| Symbol | Contract |
+|---|---|
+| CONESHELL_V3_VFS_MAGIC = 0x03007ADA | V3 VFS magic; little-endian bytes DA 7A 00 03. |
+| CONESHELL_V3_RAW_HEADER_SIZE = 316 | Exact fixed raw V3 header size. |
+| CONESHELL_V3_CERT_SIZE = 472 | Exact VFS certificate size. |
+| CONESHELL_V3_TALLY_SIZE = 524 | Exact full tally size; only its first 472 bytes are used by the VFS RSA path. |
+| CdbStageStatus | Literal["passed", "failed", "skipped", "unsupported", "not_reached"]. |
+| CdbSignatureStatus | Literal["verified", "invalid", "skipped_by_config", "missing_certificate", "invalid_certificate", "not_reached"]. |
+| CdbAuthStatus | Literal["authenticated", "failed", "not_reached"]. |
+| CdbProvenance | Platform, truth version, manifest path, optional expected size/MD5/SHA-256, pool token, actual size/MD5/SHA-256. pool_token is provenance only; never treated as an MD5. |
+| CdbReadOptions | Signature policy, optional certificate/tally bytes, optional expected input/output identities, input/output/ratio/workspace limits, bounded SQLite inventory limit, and overwrite policy. |
+| CdbV3HeaderInfo | Only source-cited raw V3 header fields listed in Section 2. No speculative flags or compression fields. |
+| CdbPreprocessInfo | Derived AES-key fingerprint, 16-byte nonce, 8-byte AAD, tag, embedded signature, ciphertext length, and exact 20-byte RSA prehash value. Do not include raw key/certificate/tally bytes in ordinary reports. |
+| CdbPayloadInfo | Post-GCM plaintext length, signed length prefix, compression decision, compressed-body length, final output length, and checked ratio. |
+| CdbRsaVerificationInfo | RSA status, exact prehash hex, public-key size, and public-key DER SHA-256 fingerprint. |
+| CdbSqliteSummary | SQLite header/quick-check status, page metadata, counts by table class, bounded sample table names, and presence of the six known named tables. |
+| CdbReadResult | Provenance, header/preprocess/payload/RSA/SQLite summaries, independent RSA and GCM statuses, ordered stage results, output identity, outcome, first failed stage, and first blocked stage. |
+
+Pure stage functions should be independently testable:
+
+- parse_v3_header(raw_bytes) -> CdbV3HeaderInfo
+- preprocess_v3_container(raw_bytes, header) -> CdbPreprocessInfo
+- load_vfs_certificate_bytes(cert_bytes=None, tally_bytes=None) -> bytes
+- derive_v3_public_key_pem(certificate_472) -> str
+- build_v3_rsa_prehash(gcm_tag, ciphertext_length) -> bytes
+- verify_v3_rsa_signature(public_key, embedded_signature, prehash_20) -> CdbRsaVerificationInfo
+- decrypt_v3_aes_gcm(preprocess_info, ciphertext) -> bytes
+- decompress_v3_payload_bounded(plaintext, limits) -> tuple[bytes, CdbPayloadInfo]
+- validate_obfuscated_sqlite(staged_path, limits) -> CdbSqliteSummary
+- inspect_cdb_v3(sample_path, *, options, provenance=None, output_sqlite_path=None, report_json_path=None) -> CdbReadResult
+
+Certificate loading accepts exactly one of:
+
+- a 472-byte certificate; or
+- a 524-byte tally, from which exactly the first 472 bytes are passed to RSA key derivation.
+
+Supplying both is a configuration error. Any other length is invalid. If RSA verification is explicitly disabled, neither certificate nor tally is required. The AES path must never read or depend on the certificate/tally argument.
+
+---
+
+## 2. Validated V3 header, preprocessing, certificate, and payload structures
+
+Offsets below follow the pinned source: ConeshellV3.cs VFS magic/preprocessing (96–214) and ConeshellV2.cs shared VFS decoder (266–365) at commit d73320b1183b6e6b7c5535734f0498bbcc7dc0e1. The red-team report independently documents these source locations and their meanings.
+
+### A. Raw V3 header — exactly 316 bytes minimum
+
+| Raw offset | Length | Encoding | Field and meaning |
+|---:|---:|---|---|
+| 0x000 | 4 B | UInt32 little-endian | V3 VFS magic 0x03007ADA, bytes DA 7A 00 03. |
+| 0x004 | 8 B | UInt64 big-endian | V3 transform constant c1. |
+| 0x00C | 8 B | UInt64 big-endian | V3 transform constant c2. |
+| 0x014 | 4 B | UInt32 little-endian | GCM AAD word 1. |
+| 0x018 | 8 B | UInt64 big-endian | V3 transform constant c3; raw bytes also form nonce bytes 0–7. |
+| 0x020 | 8 B | UInt64 big-endian | V3 transform constant c4; raw bytes also form nonce bytes 8–15. |
+| 0x028 | 4 B | UInt32 little-endian | GCM AAD word 2. |
+| 0x02C | 16 B | Raw bytes | 128-bit GCM authentication tag. |
+| 0x03C | 256 B | Raw bytes | Embedded RSA publisher signature. |
+| 0x13C | N - 316 B | Raw bytes | Ciphertext, extending to EOF. |
+
+Header invariants:
+
+- The raw header is 316 bytes; a valid container must have at least 316 bytes.
+- The ciphertext length is len(raw_bytes) - 316 and must be at least 4 bytes because the decrypted plaintext must contain the four-byte length prefix.
+- The four transform constants are read as big-endian UInt64 values.
+- Do not add flags, compressed, declared_uncompressed_size, or other fields to CdbV3HeaderInfo: they are not raw V3 header fields in the inspected source.
+- Do not add an unverified payload_offset abstraction; the source-cited ciphertext boundary is the raw offset 0x13C / byte 316.
+
+### B. V3 preprocessing and normalized V2-compatible header
+
+v3_preprocessing does not require a certificate or tally.
+
+- Derive the 16-byte AES-128 key from c1, c2, c3, and c4, using the pinned transform and constant TC = 0x5851F42D4C957F2D.
+- Preserve the exact 16-byte nonce from raw bytes [0x018:0x028]; do not truncate it to 12 bytes.
+- Construct the 8-byte AAD as LE32(aad_word_1) || LE32(aad_word_2).
+- Preserve the 16-byte GCM tag and the 256-byte embedded RSA signature as separate fields.
+- The normalized shared-decoder header is 312 bytes after the four-byte V3 magic is stripped: AAD1 (4) || derived AES key (16) || nonce (16) || AAD2 (4) || tag (16) || signature (256), followed by the original ciphertext.
+- The ciphertext begins at raw offset 316. The signature is not part of the GCM ciphertext or AAD.
+
+The RSA prehash is prepared as a separate value during preprocessing because its ingredients are already available:
+
+~~~text
+prehash_20 = gcm_tag[16] || LE32(ciphertext_length - 4)
+length(prehash_20) = 20 bytes
+~~~
+
+Those 20 bytes are passed directly as the SHA-1 hash argument to RSA PKCS#1 v1.5 verification. No additional SHA-1 hashing is performed.
+
+### C. Certificate structure — RSA stage only
+
+The tally structure in ConeshellV3.FromTally() is exactly 524 bytes:
+
+| Tally range | Length | Purpose |
+|---|---:|---|
+| [0x000:0x1D8] | 472 B | VFS certificate. Used for RSA public-key derivation only. |
+| [0x1D8:0x1F8] | 32 B | X25519 public key for message/request key exchange. Not used by VFS AES preprocessing/decryption. |
+| [0x1F8:0x20C] | 20 B | V3 version key for message-protocol device-secret derivation. Not used by VFS AES preprocessing/decryption. |
+
+The 472-byte certificate transform skips its first four bytes, reads two big-endian UInt64 constants at certificate offsets 4 and 12, then transforms 113 little-endian UInt32 words from offsets [20:472] into a PEM public-key representation. The exact ordering of transformed output words must match the pinned DeriveVfsPublicKey() implementation. The result.Reverse() versus forward-accumulation question is explicitly retained as a Phase B second-pass audit item; do not resolve it by assumption or by relying only on a researcher-reported sample success.
+
+The trailing 52 tally bytes must not be parsed, copied into AES inputs, or exposed in VFS reports.
+
+### D. Decrypted payload and decompression structure — post-GCM only
+
+The first four bytes are available only after authenticated AES-GCM decryption. They belong to CdbPayloadInfo, never CdbV3HeaderInfo.
+
+- decompressed_length_prefix = struct.unpack_from("<i", plaintext, 0)[0] — signed little-endian Int32 as read by the pinned shared decoder.
+- decompressed_length_prefix < 0: invalid payload; fail.
+- decompressed_length_prefix == 0: the remaining bytes are an uncompressed payload; no LZ4 decode is performed.
+- decompressed_length_prefix > 0: the remaining bytes are a raw LZ4 block; bounded decompression must produce exactly the declared number of bytes.
+- Plaintext shorter than four bytes is invalid.
+- Track plaintext length, compressed-body length, declared output length, final output length, and checked compression ratio in CdbPayloadInfo.
+
+Use a raw LZ4 block decoder compatible with the source's LZ4Codec.Decode() behavior, not an LZ4 frame decoder.
+
+---
+
+## 3. Exact V3 stages and dependencies
+
+The execution graph has one shared preprocessing stage followed by independent RSA and AES-GCM branches. The certificate is not a dependency of the AES branch.
+
+~~~text
+input_read
+  -> manifest_integrity
+  -> cdb_header_dispatch
+  -> v3_preprocessing
+       |-> certificate_key_derivation -> rsa_signature_verify --|
+       |                                                        |-> acceptance decision
+       |-> aes_gcm_decrypt -> lz4_decompress -> sqlite_validation
+                                -> sqlite_schema_inventory       |
+                                                                 v
+                                              output_integrity -> atomic_output_write
+~~~
+
+The RSA and AES-GCM branches may be evaluated independently after preprocessing so that reports can distinguish a signature-only failure from a GCM failure. A failed RSA branch always blocks successful acceptance and output promotion, even if the AES branch authenticates.
+
+| # | Stage | Required inputs | Status and exact behavior |
+|---:|---|---|---|
+| 1 | input_read | CDB path | Read in binary read-only mode; reject missing, empty, or oversized input; compute actual size, MD5, and SHA-256. |
+| 2 | manifest_integrity | Actual identity plus supplied expectations | Compare every supplied expected size, MD5, and SHA-256 as a hard gate. Stop on mismatch. Record platform, truth version, manifest path, and pool token separately. If no expectations are supplied, mark this stage skipped, not failed. |
+| 3 | cdb_header_dispatch | Raw CDB bytes | Require four-byte magic. Only DA 7A 00 03 is supported by this reader. Require at least 316 bytes and ciphertext length >= 4. Unknown/V2/0004 magic is unsupported in generic dispatch; direct V3 API calls reject non-V3 magic. |
+| 4 | v3_preprocessing | Raw V3 header | No external material. Parse exact fields, derive AES key, preserve nonce/AAD/tag/signature/ciphertext boundaries, and construct the exact 20-byte RSA prehash value. |
+| 5 | certificate_key_derivation | Exactly 472-byte certificate or first 472 bytes of an exactly 524-byte tally | If signature verification is enabled, missing material yields missing_certificate; wrong length or malformed key material yields invalid_certificate; successful source-equivalent transform yields a public key. If verification is explicitly disabled, mark skipped. AES preprocessing/decryption does not consume this stage's output. |
+| 6 | rsa_signature_verify | Certificate-derived public key, 256-byte embedded signature, prehash_20 | Verify PKCS#1 v1.5 using the prehashed SHA-1 API. verified only on actual cryptographic success. Invalid signature is a failure, never a warning or success. Explicit configuration skip is skipped_by_config, never verified. |
+| 7 | aes_gcm_decrypt | V3-derived key, 16-byte nonce, 8-byte AAD, 16-byte tag, ciphertext | No certificate/tally input. Authenticate and decrypt. Any invalid tag or GCM error fails this stage. Never pass unauthenticated plaintext to decompression. |
+| 8 | lz4_decompress | Authenticated plaintext | Parse signed Int32 prefix, reject negative/short payload, pass through when zero, otherwise bounded raw-block decode with exact-length verification. |
+| 9 | sqlite_validation | Fully decoded payload staged to a temporary file | Require SQLite magic, open read-only/immutable, run PRAGMA quick_check, collect bounded page metadata, and close the connection. Non-SQLite data is a failure for this SQLite-only path. |
+| 10 | sqlite_schema_inventory | Validated staged SQLite | Read sqlite_master and report hashed v1_* tables, named game tables, and SQLite internal tables separately. Do not infer table equality from counts. |
+| 11 | output_integrity | Staged output and optional expected output SHA-256 | Compute SHA-256 over the exact staged output. If an expected output hash was supplied, mismatch fails the run and deletes the staged output. |
+| 12 | atomic_output_write | All required gates passed | Promote only after RSA policy, GCM, LZ4, SQLite, and supplied hash gates have passed. In inspect-only mode, mark this stage skipped by configuration and discard staged output after reporting its hash. |
+
+### Exact stage dependency rules
+
+- v3_preprocessing is self-contained. It derives the AES key from raw header constants and does not read the tally.
+- certificate_key_derivation depends only on externally supplied certificate/tally material.
+- rsa_signature_verify depends on the V3 prehash/signature and the certificate-derived public key.
+- aes_gcm_decrypt depends only on V3 preprocessing outputs and the ciphertext.
+- lz4_decompress cannot run unless GCM authentication passed.
+- SQLite validation/inventory cannot run unless payload decoding passed.
+- Output promotion cannot run unless every required acceptance gate passed. In particular, RSA invalid, missing_certificate, or invalid_certificate blocks promotion even when GCM succeeds.
+
+---
+
+## 4. Outcome and exit-code policy
+
+### Outcome rules
+
+1. **failed**: any required stage fails, including missing/invalid certificate when signature verification is enabled, invalid RSA, GCM failure, LZ4 failure, SQLite failure, expected-hash mismatch, or output-safety/write failure.
+2. **unsupported**: format dispatch establishes that the input is outside the implemented V3 reader scope and no earlier required stage failed.
+3. **partial**: all non-RSA required stages pass, but RSA verification was explicitly disabled by the caller. The signature status is skipped_by_config; it is never verified. A decoded/validated output may be promoted only when all other gates and supplied hashes pass. The result is still not complete.
+4. **complete**: all required stages pass, RSA status is verified, GCM status is authenticated, LZ4/passthrough succeeds, SQLite checks succeed, and every supplied expected identity hash matches. Inspect-only mode may still be complete because no output file was requested; its staged file is discarded after validation.
+
+A missing certificate is **not** equivalent to an explicit RSA skip. With verification enabled, missing certificate means failure. A caller who intentionally wants AES-GCM extraction without publisher verification must explicitly disable RSA verification and receive a partial result.
+
+### Exit codes
+
+| Exit | Meaning | Required outcome |
+|---:|---|---|
+| 0 | All acceptance gates passed and RSA signature verified. | complete |
+| 1 | Input, certificate, RSA, GCM, LZ4, SQLite, hash, I/O, or output-safety failure. | failed |
+| 2 | Explicit RSA verification skip; all other requested checks passed. | partial |
+| 3 | Unsupported format (0004.cdb, detached .sig, V2, or unknown magic in generic dispatch). | unsupported |
+| 64 | Invalid CLI usage or conflicting options before a CDB run starts. | No CDB outcome |
+
+### Required scenario matrix
+
+| Scenario | RSA status | GCM status | LZ4 / SQLite | Promote output? | Outcome / exit |
+|---|---|---|---|---|---|
+| Valid V3, valid certificate/signature, all checks and supplied hashes pass | verified | authenticated | pass | Yes, only if requested | complete / 0 |
+| Missing certificate with verification enabled | missing_certificate | May independently authenticate; result is still rejected | May run only for diagnostic status; no promotion | No | failed / 1 |
+| Malformed certificate or tally length | invalid_certificate | May independently authenticate; result is still rejected | May run only for diagnostic status; no promotion | No | failed / 1 |
+| Explicit RSA skip, no certificate required | skipped_by_config | authenticated | pass | Yes, only if requested and every other gate passes | partial / 2 |
+| Invalid embedded RSA signature; signature-only mutation | invalid | authenticated is expected for signature-only mutation | Do not continue to LZ4/SQLite acceptance | No | failed / 1 |
+| Valid RSA but GCM ciphertext/tag/AAD/nonce/key failure | verified | failed | not reached | No | failed / 1 |
+| LZ4 corruption, negative prefix, or bound violation | verified or skipped | authenticated | LZ4 failed; SQLite not reached | No | failed / 1 |
+| Non-SQLite payload or failed SQLite quick check | verified or skipped | authenticated | LZ4 pass; SQLite failed | No | failed / 1 |
+| Input size/MD5/SHA-256 expectation mismatch | not_reached | not_reached | not reached | No | failed / 1 |
+| Expected output SHA-256 mismatch | verified or skipped | authenticated | decoded and SQLite pass | No; staged file removed | failed / 1 |
+| 0004.cdb, detached .sig, V2, or unknown magic | not_reached | not_reached | not reached | No | unsupported / 3 |
+| CLI option conflict or invalid invocation | not_reached | not_reached | not reached | No | Usage error / 64 |
+| Atomic promotion failure or destination collision | verified or skipped | authenticated | validation passed | No | failed / 1 |
+
+The implementation may continue the independent GCM branch after certificate/RSA failure to report cryptographic status separation, but no later processing or output promotion may turn that failed result into success. At minimum, an invalid RSA result must never be represented as complete.
+
+---
+
+## 5. Expected identity hashes are hard acceptance gates
+
+The expected identities are optional inputs, but when supplied they are mandatory gates:
+
+- expected_size: exact integer byte count.
+- expected_md5: exactly 32 hexadecimal characters; compared with MD5 of the raw input bytes.
+- expected_sha256: exactly 64 hexadecimal characters; compared with SHA-256 of raw input bytes.
+- expected_output_sha256: exactly 64 hexadecimal characters; compared with SHA-256 of the fully decoded staged output.
+
+Input checks run before V3 parsing/decryption. An input mismatch stops the run before crypto. Output SHA-256 is calculated over the exact decoded bytes staged for SQLite validation; mismatch deletes the temporary output and prevents promotion.
+
+The manifest's field-3 pool_token is a separate 16-hex provenance value. It is never parsed as MD5, compared to computed MD5, or accepted as expected_md5.
+
+No TruthVersion-specific hash is hardcoded into production code. Platform identities stay distinct; Windows, iOS, and Android manifest rows must not be interchanged.
+
+---
+
+## 6. Output safety, input immutability, and memory bounds
+
+### Input and path safety
+
+- Open the CDB and certificate/tally only in binary read-only mode. Never modify or truncate an input.
+- Before crypto work, verify path types, parent existence, allowed output leaf name, and collision rules.
+- Reject an output/report path that resolves to the input, certificate, tally, or the other output path. Check normalized absolute paths and os.path.samefile() where paths exist, covering symlink and hard-link aliases.
+- Reject output targets that are directories or symlinks. Reject existing targets unless explicit overwrite is enabled.
+- Apply the existing src/path_safety.py::validate_output_path_component() policy for Windows reserved names, alternate data streams, invalid characters, and trailing space/dot.
+- No final output or report is written before the required acceptance decision.
+
+### Staged SQLite and atomic promotion
+
+1. Create a collision-safe temporary file in the destination directory with tempfile.mkstemp() so staging and destination are on the same filesystem.
+2. Write the fully decoded payload to the temporary file; flush and fsync.
+3. Validate only the staged file, opened using a correctly encoded SQLite URI in read-only/immutable mode. Do not open the source CDB as SQLite.
+4. Run PRAGMA quick_check; collect bounded schema metadata; close every SQLite cursor/connection before promotion.
+5. Recompute the output SHA-256 from the staged file and compare any expected output hash.
+6. For no-overwrite promotion, use an atomic no-clobber primitive such as same-filesystem os.link(temp, destination) followed by unlinking the temporary name. If the platform/filesystem cannot provide a safe no-clobber operation, fail closed; do not fall back to a check-then-os.replace() sequence that can overwrite a racing destination.
+7. For explicit overwrite, use same-filesystem os.replace() only after all checks pass.
+8. fsync the destination directory where supported. Remove temporary files in finally, including after SQLite/hash/promotion failures.
+9. Write JSON reports through their own temporary file and atomic promotion path. Apply the same collision rules to report and database destinations.
+
+### Resource bounds
+
+Defaults and hard ceilings are design limits; caller overrides must never exceed the hard ceiling.
+
+| Resource | Default | Hard ceiling / rule |
+|---|---:|---|
+| Raw input size | 128 MiB | 256 MiB; reject empty or larger input before full read. |
+| Decoded output size | 512 MiB | 1 GiB; validate signed declared length before allocation. |
+| LZ4 expansion ratio | 32:1 | Output must also remain <= max_output_bytes; no permissive ratio floor. |
+| SQLite table-name samples | 50 | 500; count via bounded iteration/query, do not load rows or an unbounded table list. |
+| Diagnostic entries | 50 | 500 characters per message; never include raw key, certificate, tally, or SQLite row contents. |
+| Workspace budget | 768 MiB | Reject option combinations whose calculated workspace exceeds the configured budget. |
+
+Memory discipline:
+
+- Use views for header/ciphertext slices where possible; avoid repeated whole-file copies.
+- The one-shot AEAD path may require a bounded ciphertext || tag buffer and a plaintext buffer. The implementation must account for them in its workspace estimate rather than pretending those copies are free.
+- Release raw/preprocessed/ciphertext buffers after GCM when no longer needed.
+- During LZ4, keep only the bounded plaintext and bounded output buffer; do not retain raw input copies.
+- Check every LZ4 literal extension, offset, match length, and append against the declared output size and hard maximum before writing/appending. Reject offset zero, offset beyond produced output, input truncation, length overflow, output overrun, and final-length mismatch.
+- Drop the decoded Python buffer after writing the staged SQLite file and before PRAGMA quick_check.
+- Set SQLite cache limits for validation and avoid selecting data rows.
+- A suitable conservative workspace estimate is max(3 * max_input_bytes, max_input_bytes + max_output_bytes) + 128 MiB for bounded library/SQLite overhead; reject configured limits if this exceeds max_workspace_bytes. The implementation must measure/verify actual peak memory in Phase B tests.
+
+---
+
+## 7. SQLite inventory and evidence language
+
+The decrypted V3 result is an obfuscated SQLite database. It is not the deobfuscated schema expected by DatabaseUpdater.
+
+Inventory must report separate categories:
+
+- hashed obfuscated game tables named v1_*;
+- named game tables, including checks for visual_customize, voice_group, voice_group_chara, vote_data, vote_info, and vote_unit;
+- SQLite internal/auxiliary tables such as sqlite_stat1.
+
+The public 10071800 SQL export tree contains 2,024 hashed exports plus six named exports. That fact is not proof that every corresponding table must occur in the Qwen output; the inventory must report actual presence/absence and the discrepancy must be investigated, not hidden by a single table count.
+
+Do not conflate:
+
+1. matching row counts;
+2. matching schemas;
+3. exact record equality;
+4. full-table multiset equality;
+5. full-database semantic equality;
+6. byte-for-byte SQLite file equality.
+
+A successful quick_check, page count, or matching file size is not evidence of equality against a published SQL tree. Synthetic tests do not prove real-game database provenance.
+
+---
+
+## 8. Dependency and licensing boundary
+
+Planned Phase C direct runtime dependencies:
+
+- cryptography for AES-GCM and RSA public-key verification;
+- lz4 for a declared, explicit raw-block decoder dependency only if its API supports the required bounded-size contract. Otherwise use a separately reviewed bounded block decoder.
+
+Do not rely on UnityPy's transitive dependencies to provide CDB functionality. CDB imports must be lazy and confined to the CDB module so optional dependencies cannot break Unity startup or GUI imports.
+
+Any lawful reuse from pinned LukeFZ/LibConeshell must retain its full MIT notice and identify the exact source commit. Account for the licenses/notices of any added packages.
+
+Do not copy PCRCalculator/MZQ code, game-derived tally data, private keys, proprietary DLLs, or decrypted game databases into Kyouka. The esterTion wrapper's MIT license does not grant rights to its separately loaded proprietary Cygames DLL. Qwen script license/provenance must be confirmed before any code reuse.
+
+---
+
+## 9. Synthetic regression-test plan
+
+All fixtures are generated at test runtime from synthetic data. Do not commit game CDB bytes, real tally/certificate material, proprietary assets, or decrypted game databases. Synthetic results validate parser/crypto plumbing only; they do not count as real-sample acceptance.
+
+1. **Valid V3 compressed and uncompressed payloads:** generated RSA key/certificate, synthetic SQLite database, correct embedded signature and GCM tag; test inspect-only and atomic output; assert exact statuses, output hash, SQLite quick_check=ok, and unchanged input bytes.
+2. **AES independence from tally:** run V3 preprocessing/AES-GCM with signature verification explicitly disabled and no certificate/tally; assert authenticated decryption succeeds. Change synthetic tally bytes [472:524]; assert AES key/nonce/AAD/GCM outcome is unchanged.
+3. **Certificate boundary:** accept exactly 472 certificate bytes or exactly 524 tally bytes; use only [0:472] for RSA; reject lengths 471, 473, 523, 525, and simultaneous cert+tally options.
+4. **Raw header parsing:** test every defined field/endianness and all truncation boundaries from 0 through 315 bytes; reject ciphertext shorter than the required four-byte plaintext-prefix minimum.
+5. **Unsupported dispatch:** V2 magic, synthetic 0004-like magic, unknown magic, and detached .sig are unsupported; none is parsed as V3.
+6. **V3 preprocessing mutations:** independently flip bits in each of c1..c4; unchanged tag/ciphertext must fail GCM. Confirm nonce remains 16 bytes and AAD remains 8 bytes.
+7. **RSA prehash semantics:** positive fixture signs/verifies the exact 20-byte prehash using PKCS#1 v1.5 Prehashed(SHA1); a test that hashes those 20 bytes again must not verify as source-equivalent.
+8. **Signature-only mutation:** flip one embedded signature byte; expect RSA invalid while GCM still authenticates; assert outcome=failed, nonzero exit, and no promoted output.
+9. **Missing/malformed certificate:** with verification enabled, assert missing_certificate or invalid_certificate, failed outcome, and no promoted output. AES status may independently show authenticated if that branch is evaluated.
+10. **Explicit RSA skip:** omit tally/certificate and explicitly disable verification; assert skipped_by_config, GCM authenticated, downstream payload/SQLite checks pass, outcome=partial, exit 2, and never verified/complete.
+11. **GCM tampering:** flip ciphertext, tag, AAD word, nonce source bytes, and key-derivation constants independently; assert GCM failure and no LZ4/SQLite/output acceptance.
+12. **LZ4 malformed and bounds:** test plaintext shorter than four bytes, negative signed prefix, zero-prefix passthrough, invalid token/extension, truncated literals/offset, offset zero/out-of-range, match overrun, declared output over cap, ratio bomb, and final length mismatch.
+13. **SQLite failure:** authenticated payload with non-SQLite bytes and authenticated payload with corrupt SQLite pages; assert SQLite failure and temp cleanup.
+14. **Input and output hash gates:** mismatched expected size, MD5, input SHA-256, and output SHA-256 each fail closed; assert output SHA mismatch prevents promotion.
+15. **Atomic output safety:** input/output/report/cert/tally collisions, symlink/hard-link aliases, existing target without overwrite, explicit overwrite, destination race, mocked link/replace/fsync failures, and zero leftover temp files.
+16. **Repeatability:** same synthetic input/dependency set yields identical intermediate fingerprints, output bytes, and hashes.
+17. **Unity isolation/backward compatibility:** run the existing Unity tests unchanged; assert CDB dispatch does not import UnityPy or call Unity extraction helpers and does not alter existing Unity report fields.
+
+---
+
+## 10. Explicit Phase B gate — no implementation before approval
+
+Phase C source work, implementation branches, or dependency changes must not begin until **all** of the following are satisfied:
+
+1. **Revised Qwen package available and audited.** Supply the exact revised Qwen source, dependency lock/version report, synthetic tests, full intermediate values, and CLI/report behavior. The package must enforce expected input/output hashes, bounded LZ4, signed-prefix validation, exact certificate/tally lengths, and atomic output gating. It must not report a successful result after invalid RSA or GCM.
+2. **Second-pass independent red-team review passed.** Review the revised package against the pinned LibConeshell commit, especially exact V3 offsets/endianness, AES key independence from tally material, the certificate-to-public-key transform and output ordering (result.Reverse() versus forward word accumulation), prehashed 20-byte RSA input, GCM boundaries, signed LZ4 prefix, limits, and file-safety behavior.
+3. **Independent real-sample replay passed.** An independent reviewer must obtain the exact Windows TruthVersion 10071800 a/masterdata_master_0003.cdb bytes and verify:
+   - size 30,506,739 bytes;
+   - MD5 94cbee8de322e37c14764107de642741;
+   - input SHA-256 6d93bf48b4c8ef28bff14045c92fc056f99f786df27d6ae3d39c80f938b2a473;
+   - output SHA-256 e953afdb6397498226d1aacc4b8f8e22e09fca8f5661ca3be0250e901c2a2c8d;
+   - RSA and AES-GCM reported separately and valid/authenticated;
+   - mutation tests demonstrate signature/GCM independence;
+   - SQLite quick_check, complete schema inventory, and the six named-table discrepancy are reported accurately.
+
+   Until this independent replay occurs, Qwen's real-file run and hashes remain **RESEARCHER-REPORTED**, even if synthetic tests pass.
+4. **Explicit GPT-6 approval.** GPT-6 must review the revised Qwen package and the second-pass red-team report, then authorize Phase C in writing against the then-current Kyouka-Asset-Explorer-Beta main SHA and recalculated next patch version.
+
+### Locked scope after Phase B
+
+Even after the V3 gate is cleared, 0004.cdb and detached .sig stay unsupported until their actual bytes, formats, semantics, and retail loader path are established. Do not infer V4 support from the filename or the existence of a 256-byte companion signature.
+
+**No implementation authorization is granted by this Phase A document.** Until GPT-6 approval, do not edit Kyouka source, create implementation branches, add CDB dependencies, implement a CDB reader/writer, or alter any Unity behavior.

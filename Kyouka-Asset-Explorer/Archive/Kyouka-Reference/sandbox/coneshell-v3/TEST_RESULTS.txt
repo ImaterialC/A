@@ -1,0 +1,22 @@
+Local Linux candidate validation
+Python 3.13.5
+cryptography 46.0.4
+SQLite 3.46.1
+
+$ python -m compileall -q coneshell_v3.py test_coneshell_v3.py
+Passed
+
+$ python -m pytest -q
+...................................                                      [100%]
+35 passed in 1.19s
+
+Exact-head GitHub Actions validation
+Commit: 528bbf3107b657e8790e36c8f819bb2ce73e371c
+Run: https://github.com/ImaterialC/Kyouka-Reference/actions/runs/47189624857
+
+- Ubuntu latest: 7/7 SHA-256 entries passed; compileall passed; 35 passed.
+- Windows latest: 7/7 SHA-256 entries passed; compileall passed; 34 passed, 1 skipped.
+- The Windows skip is the FIFO-only test because os.mkfifo is unavailable on that platform.
+- The Unicode output-path test uses Unicode + # on Windows; POSIX additionally tests ? because ? cannot appear in a Windows filename.
+
+These results validate synthetic tests only. No retail CDB/tally/certificate was used, and no writer, repacker, or Phase C approval is implied.

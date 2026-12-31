@@ -1,0 +1,203 @@
+Adversarial Review — Kyouka F1 Quick Guide Hotfix
+GO WITH CONDITIONS
+No critical or major defects found
+
+Target yang diperiksa secara independen:
+Item	Hasil
+Repository	ImaterialC/Kyouka-Asset-Explorer-Beta
+PR	#83
+Exact head	d2e3d78ac046e5fb3f6b2cdcdcc9dac9bfe6115c
+Base	b6fe5f4340bb5557fd1a1c745e31fe543807be31
+PR state	Open, Draft
+Changed files	6
+Commits ahead of base	3
+
+Saya memeriksa exact head yang diberikan, bukan mengandalkan kesimpulan review intermediate commit. Tidak ada source yang diedit, commit dibuat, atau perubahan dikirim ke repository.
+1. Validitas implementasi
+Lulus pemeriksaan teknis
+Perbaikan berada pada lokasi yang benar:
+
+src/gui.py:966–979
+body_label = tk.Label(    inner,    text=description,    ...    padx=0,    pady=0,)body_label.pack(fill="x", anchor="w", pady=(0, 8))
+
+
+
+Perubahan ini benar secara teknis.
+- tk.Label menggunakan opsi widget pady, yang meminta nilai screen distance.
+- pack() menerima pady sebagai screen distance atau pasangan dua nilai untuk padding eksternal sisi atas dan bawah.
+- Karena itu, memindahkan (0, 8) ke pack() merupakan penggunaan API Tkinter yang benar. 
+  
+  Tk Built-In Commands+2
+Apakah jarak visual dipertahankan?
+
+Secara praktis, ya. Hasil akhirnya adalah nol internal vertical padding pada label dan delapan unit jarak eksternal di bawah label. Karena label dan parent menggunakan warna latar yang sama (COLORS["surface"]), area padding eksternal tidak menghasilkan garis warna yang berbeda. Jarak antarbagian yang dimaksud tetap tersedia.
+
+Ada perbedaan semantik antara internal padding dan external geometry padding, tetapi untuk susunan widget ini perubahan tersebut masuk akal dan tidak menunjukkan regresi layout yang nyata.
+
+Tidak ada alasan teknis untuk menolak koreksi dua baris tersebut.
+2. Pemeriksaan tes dan potensi false confidence
+Headless test
+tests/test_quick_guide_dialog.py
+
+Fake scrollbar sekarang mempunyai:
+# line 39def set(self, _first: str, _last: str) -> None:    pass
+
+
+
+Ini memperbaiki kegagalan sebelumnya. canvas.configure(yscrollcommand=scrollbar.set) sekarang dapat memperoleh callable dengan dua argumen yang sesuai untuk callback scrollbar.
+
+Tetapi fidelity-nya terbatas. Implementasi set() hanya no-op. Fake canvas juga tidak menjalankan callback tersebut. Jadi headless test membuktikan bahwa metode tersedia saat konstruksi, bukan bahwa thumb scrollbar bergerak mengikuti posisi canvas.
+
+Ini bukan blocker karena tes kedua memakai widget Tkinter sungguhan pada Windows. Namun, jangan menganggap fake scrollbar sebagai simulasi scrolling yang lengkap.
+Close callback assertion
+Perbaikan assertion benar
+Bagian tests/test_quick_guide_dialog.py:201–205 sekarang:
+close_callback = close_buttons[0].init_kwargs.get("command")self.assertTrue(callable(close_callback))close_callback()self.assertTrue(win.destroyed)
+
+
+
+Assertion ini jauh lebih baik daripada membandingkan identitas bound method. Ia benar-benar menjalankan callback yang dipasang pada tombol dan memeriksa efeknya terhadap fake window.
+
+Dengan demikian, Close callback memang diuji menghasilkan destruction pada fake window.
+
+Batasannya: ini bukan klik tombol pada Tkinter sungguhan. Real-Tk test hanya menemukan tombol Close, kemudian memanggil win.destroy() secara langsung. Jadi wiring Close sudah cukup diuji pada fake, tetapi belum diuji melalui interaksi tombol GUI sungguhan.
+Real-Tk integration test
+tests/test_quick_guide_dialog.py:207–247
+
+Tes ini melakukan hal yang penting:
+1. Membuat tk.Tk() sungguhan.
+2. Menyembunyikan root.
+3. Menjalankan _setup_style() dan _show_help() dengan widget Tkinter asli.
+4. Menelusuri widget descendants dari Toplevel yang terbentuk.
+5. Memastikan terdapat 14 tk.Label, semua heading yang diharapkan, dan satu tombol Close.
+Ada satu keterbatasan yang perlu dicatat: tes real-Tk belum memverifikasi isi aktual ketujuh body label secara langsung. Ia memeriksa jumlah label dan keberadaan heading. Jika isi body berubah menjadi teks yang salah tetapi tetap menghasilkan widget, tes real-Tk masih dapat lulus.
+
+Headless test mengurangi risiko itu dengan memeriksa bahwa setiap body memiliki teks nonkosong (:185–189), tetapi tes tersebut tetap memakai fake widget. Ia tidak memverifikasi isi yang benar-benar diterima dan ditampilkan oleh Tcl/Tk.
+
+Tes real-Tk juga tidak menggerakkan scrollbar untuk membuktikan scrolling aktual. Jadi cakupannya adalah validasi konstruksi widget, bukan validasi interaksi dan layout visual lengkap.
+
+Penilaian: memadai untuk membuktikan bahwa opsi widget yang sebelumnya gagal sekarang dapat dikonstruksi dengan Tk sungguhan. Belum merupakan tes penerimaan GUI menyeluruh.
+3. Temuan minor
+Tidak ada temuan Critical atau Major. Berikut hal-hal yang saya temukan dan batas dampaknya.
+MIN-01 — Real-Tk test belum memeriksa isi semua body label
+Lokasi: tests/test_quick_guide_dialog.py:235–238
+
+Tes real-Tk menghitung label dan memeriksa heading, tetapi tidak memeriksa bahwa tujuh body label benar-benar berisi deskripsi yang diharapkan.
+
+Headless test memeriksa teks nonkosong, tetapi tidak membuktikan isi visual melalui Tk sungguhan.
+
+Rekomendasi: tambahkan pemeriksaan tujuh body label nonkosong pada real-Tk test. Tidak wajib untuk merge hotfix ini karena deskripsi bukan bagian yang diubah oleh PR.
+MIN-02 — Scrollbar fake belum menguji perilaku scrolling
+Lokasi: tests/test_quick_guide_dialog.py:39; src/gui.py:891–892
+
+Metode set() pada fake scrollbar hanya memenuhi kebutuhan akses atribut dan signature callback. Tidak ada simulasi perubahan posisi scrollbar.
+
+Real-Tk test juga belum menjalankan operasi scrolling.
+
+Rekomendasi: lakukan pengujian scroll melalui Windows smoke test. Tidak perlu memperumit fake scrollbar hanya untuk hotfix ini.
+MIN-03 — F1 dan Help menu tidak dipanggil langsung oleh regression test
+Lokasi:
+- src/gui.py:797 — Help → Quick Guide
+- src/gui.py:809 — binding F1
+- src/gui.py:855 — _show_help()
+Saya memeriksa kedua entry point. Keduanya memang mengarah ke _show_help():
+- Menu memanggil command=self._show_help.
+- F1 memanggil self._show_help() melalui binding root.
+Tes baru memanggil _show_help() secara langsung, bukan mensimulasikan F1 atau menu.
+
+Apakah ini cukup untuk scope hotfix? Ya.
+
+Bug yang diperbaiki berada di dalam fungsi konstruksi dialog yang sama. Kedua rute hanya menjadi pemanggil fungsi tersebut, dan kode rutenya tidak berubah dalam PR ini. Pemanggilan langsung mengisolasi bagian yang gagal dan merupakan cara yang tepat untuk regression test pada scope ini.
+
+Tes terpisah untuk event F1 dan pemilihan menu akan menambah coverage entry point, tetapi saya tidak menganggapnya sebagai syarat teknis untuk memperbaiki masalah tk.Label.
+
+Manual smoke test tetap diperlukan untuk penerimaan UX.
+MIN-04 — Cleanup saat konstruksi dialog gagal belum kuat
+Lokasi: src/gui.py:857 dan konstruksi dialog berikutnya sampai :1007.
+
+_show_help() membuat Toplevel terlebih dahulu, lalu membangun isi dialog. Tidak ada rollback try/except yang menghancurkan Toplevel apabila konstruksi widget berikutnya melempar exception.
+
+Artinya, jika suatu konstruksi gagal di masa depan, sebagian dialog dapat tertinggal. Ini merupakan kelemahan lifecycle yang sudah ada pada metode tersebut, bukan regresi yang diperkenalkan oleh dua baris hotfix.
+
+Perbaikan saat ini menghilangkan exception yang sudah diketahui. Saya tidak menemukan alasan untuk memperluas hotfix ini menjadi refactor lifecycle, tetapi cleanup tersebut layak dipertimbangkan sebagai hardening terpisah.
+MIN-05 — Ada celah kecil cleanup pada jalur skip real-Tk test
+Lokasi: tests/test_quick_guide_dialog.py:209–212, :247
+
+tk.Tk() dan root.withdraw() berada dalam satu blok try. Bila tk.Tk() berhasil tetapi root.withdraw() melempar TclError, tes akan di-skip sebelum memasuki try/finally yang menghancurkan root.
+
+Pada lingkungan Ubuntu saat ini, tk.Tk() gagal karena tidak ada display, jadi kasus spesifik ini tidak terjadi. Ini adalah potensi kebocoran resource pada kondisi lingkungan lain, bukan kegagalan yang terlihat di CI.
+
+Rekomendasi: pindahkan cleanup root ke struktur yang juga mencakup jalur skip setelah root berhasil dibuat. Non-blocking.
+4. Apakah Windows CI memberikan bukti Tcl/Tk sungguhan?
+Ya — real-Tk test benar-benar berjalan
+Saya memeriksa log job, bukan hanya status hijau workflow.
+
+Pull request run 47107746236:
+Job	Regression headless	Real-Tk test	Full suite
+Windows — job 144257950174	Passed	Passed	396 tests, 1 skipped
+Ubuntu — job 144257949299	Passed	Skipped	396 tests, 1 skipped
+
+Log Windows secara eksplisit menunjukkan:
+test_show_help_constructs_all_sections_and_close_button_with_scalar_label_padding ... ok
+test_show_help_constructs_real_tk_dialog_when_display_available ... ok
+Ran 396 tests
+OK (skipped=1)
+
+
+Sementara Ubuntu menunjukkan alasan skip yang eksplisit:
+test_show_help_constructs_real_tk_dialog_when_display_available ...
+skipped 'Real Tk display unavailable in this environment:
+no display name and no $DISPLAY environment variable'
+
+
+Push run 47107740685 memberikan hasil platform yang sama.
+
+Interpretasi yang tepat:
+- Windows CI memberikan bukti nyata bahwa interpreter Tcl/Tk berhasil dibuat dan widget dialog sungguhan berhasil dikonstruksi.
+- Ini bukan sekadar tes mock atau import test.
+- Namun, root test disembunyikan dan tidak ada pemeriksaan visual manual. Tes tersebut membuktikan konstruksi widget, bukan bahwa dialog terlihat sempurna saat digunakan.
+- Ubuntu tidak memberikan bukti real-Tk karena tes itu diskip.
+- macOS tidak termasuk dalam matrix CI yang diperiksa.
+Jadi, klaim bahwa Windows real-Tk test lulus adalah benar. Klaim bahwa seluruh platform telah menjalankan real-Tk test tidak benar.
+5. Versioning, history, dan diff
+Konsisten dengan aturan repository
+Saya memeriksa AGENTS.md, AI_INDEX.md, dokumen GUI yang relevan, dan quality gate.
+
+AGENTS.md mengharuskan setiap PR yang nantinya di-merge menaikkan patch version tepat satu dan menyinkronkan tiga lokasi berikut.
+Lokasi	Nilai
+Live main — src/__init__.py	1.0.46
+PR head — src/__init__.py	1.0.47
+PR head — README	1.0.47
+PR head — LEDGER revision	1.0.47
+
+Saya juga memeriksa main secara langsung: SHA live masih b6fe5f4340bb5557fd1a1c745e31fe543807be31, sama dengan base PR. Jadi alokasi kandidat 1.0.47 benar pada saat review.
+
+docs/history/ENGINEERING_HISTORY.md sudah memperoleh bagian P1 Quick Guide. Catatan tersebut merujuk code head df397d8… dan run 47107304448, yaitu validasi pada source head sebelum commit dokumentasi terakhir. Itu bukan klaim palsu, tetapi untuk pencatatan final yang lebih lengkap, Project Lead dapat menambahkan referensi exact final head d2e3d78… dan dua run terbaru.
+
+Diff final berisi enam file yang semuanya relevan:
+- src/gui.py
+- tests/test_quick_guide_dialog.py
+- src/__init__.py
+- README.md
+- LEDGER.md
+- docs/history/ENGINEERING_HISTORY.md
+Tidak ditemukan perubahan source tidak terkait, perubahan versi yang tidak konsisten, atau perluasan ke fitur external Markdown Help.
+6. Syarat sebelum merge
+Tidak ada koreksi kode wajib yang saya temukan untuk memperbaiki bug utama. Saya merekomendasikan satu acceptance gate yang masih perlu dilakukan oleh Project Lead pada aplikasi Windows sebenarnya:
+1. Buka Quick Guide menggunakan F1.
+2. Periksa isi ketujuh bagian dan jarak antarbagian.
+3. Scroll hingga bagian paling bawah dan kembali ke atas.
+4. Tutup melalui tombol Close.
+5. Buka kembali melalui Help → Quick Guide.
+6. Tutup menggunakan Escape.
+Tes ini penting karena CI Windows menguji konstruksi widget nyata, tetapi belum menguji interaksi manual dan tampilan akhir.
+
+Pada saat merge, periksa lagi live main. Jika sudah bergerak dari b6fe5f4…, hitung ulang alokasi patch version berdasarkan aturan repository.
+7. Keputusan akhir
+Tidak ada alasan teknis yang cukup kuat untuk menolak hotfix ini.
+
+Koreksi tk.Label valid, pemindahan spacing ke pack() benar, fake scrollbar telah diperbaiki, dan assertion Close sekarang menguji efek callback yang benar. Windows CI memberikan bukti Tcl/Tk nyata bahwa dialog berhasil dikonstruksi. Keterbatasan tes yang tersisa bersifat coverage dan lifecycle hardening, bukan blocker untuk perubahan sempit ini.
+
+Status: GO WITH CONDITIONS.
+
+PR #83 aman untuk masuk ke tahap final Project Lead adjudication. Saya tidak merekomendasikan merge otomatis hanya berdasarkan CI; selesaikan Windows GUI smoke test di atas sebelum keputusan merge final.
