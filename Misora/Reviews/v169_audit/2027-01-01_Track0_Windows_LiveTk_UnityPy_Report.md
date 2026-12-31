@@ -2,45 +2,46 @@
 
 Date: 2027-01-01 (UTC)
 Requested source: `main@6ec7f0ab5e1ea1d9d7e9cc518c96e659440fe4e6`, `v1.6.9`
-Observed source: `fix/v169-ui-highlight-shortcuts-focus@630444bd9ebb10a0c8d114fefbc77846b16e949f`, `v1.6.9`
-Environment: Windows, Python 3.12, Tk 8.6 (`win32`), UnityPy installed.
+Observed source: `main@6ec7f0ab5e1ea1d9d7e9cc518c96e659440fe4e6`, `v1.6.9`
+Environment: Windows, Python 3.12, Tk 8.6.15 (`win32`), UnityPy installed.
 
-This is read-only verification evidence. No production file in `D:\Misora-Editor` was intentionally changed. Results below belong to the observed commit, not the requested `main` commit. The checkout identity mismatch prevents sign-off for the requested pinned target.
+Scope: read-only verification of production inputs. In `D:\Misora-Editor`, only the three requested hygiene paths were changed: `.gitignore`, the tracked removal of `misora_artificial_boxes.json` (local file retained), and regenerated `docs/architecture/MISORA_SYMBOL_INDEX.md`. `AGENTS.md` remained modified and unstaged exactly as supplied by the user. No production `.py` source was changed. The source commit was not published because the entire required Live Tk and UnityPy matrix did not pass; this is a verification coverage stop, not a confirmed production bug.
 
 ## (1) BUG
 
-- **P1 — Wrong source identity for requested audit.** `git rev-parse HEAD` returned `630444bd9ebb10a0c8d114fefbc77846b16e949f`, branch `fix/v169-ui-highlight-shortcuts-focus`; requested HEAD is `6ec7f0ab5e1ea1d9d7e9cc518c96e659440fe4e6` on `main`. Both report `v1.6.9`; version agreement does not establish source identity.
-- **P2 — `.pyc` hygiene failed.** Read-only Python walk of `D:\Misora-Editor`, excluding `.git` and virtualenv/node directories, counted **172 `.pyc` files**. `git ls-files '*.pyc'` counted 0 tracked files. Existing bytecode was left in place.
-- **P2 — Symbol index check failed.** `py -3.12 -B tools/generate_symbol_index.py --check` exited 1: `CHECK FAIL: generated index differs: docs/architecture/MISORA_SYMBOL_INDEX.md`. No regeneration was performed.
-- **P2 — Committed runtime data candidate.** `misora_artificial_boxes.json` is tracked at HEAD and contains schema-versioned artificial-box data, including a `source_path` under `C:\[Gacha]\PriconneRe-TL\src\RedirectedResources\storydata_1424001.unity3d`. This is committed state and may be intentional; flagging for classification, not asserting defect.
-- **Headless Tier 1 — PASS on observed commit:** `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 1`; 173 tests, 0 failures/errors/skips; exit 0.
-- **Headless Tier 2 — PASS on observed commit:** same environment, `-m tests.run_tier --tier 2`; 623 tests, 6 skipped, 0 failures/errors; exit 0. Test output included normal fixture diagnostics and temporary story-job logs under `%TEMP%`.
-- **Architecture guard — PASS:** `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning -m tests.test_architecture_guard`; 4 tests, 0 failures/errors; exit 0.
-- **Release tests — PASS:** `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_release`; 3 tests, 0 failures/errors; exit 0.
-- An initial direct-file invocation (`... tests/run_tier.py` and direct `tests/test_*.py`) failed imports (`ModuleNotFoundError: tests` / `tools`). It was an invocation error and was replaced by the module invocations above; no suite result is inferred from it.
-- **Live Tk interaction matrix — UNVERIFIED.** Tk initialized as 8.6/Win32, but the requested shortcuts, selection/highlight behavior, focus recovery, panel/modal behavior, and edit/undo assertions were not executed.
-- **UnityPy requested bundle classes — PARTIAL / UNVERIFIED.** Found only `D:\A\Misora\sample\7023000.unity3d` in checked sample locations (`D:\A\Misora\sample`, `D:\Misora-Editor\sample`, `tests\fixtures`, `sample_data`, `assets`). It is 8,105 bytes and has a UnityFS header. Using `core.bundle_io.get_unitypy()` (configured fallback `6000.0.58f2`), load succeeded with 4 objects; in-memory `e.file.save()` produced 23,931 bytes and reloading those bytes produced 4 objects. UnityPy emitted fallback-version warnings for the source bundle and serialized file. The sample was not classified as ADV/Movie Subtitle/LipSync, and `core.bundle_integrity.check_integrity` / `revert_autowrap` were not run. No original bundle was written.
+- **Confirmed production bugs: 0.** No failure from the executed headless tests or 34 Tk assertions established a production-logic defect.
+- No source push was made. The requested publish condition requires all checks in steps 2–5 to pass. The broad Tk matrix, UnityPy integrity check and `revert_autowrap` check were not completed, so that condition is false.
+- **Headless Tier 1 — PASS:** `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 1`; 173 passed, 0 skipped, 0 failed, 0 errors; exit 0.
+- **Headless Tier 2 — PASS:** same environment, `-m tests.run_tier --tier 2`; 617 passed, 6 skipped, 0 failed, 0 errors (623 total); exit 0.
+- **Architecture guard — PASS:** `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning -m tests.test_architecture_guard`; 4 passed, 0 skipped, 0 failed, 0 errors; exit 0.
+- **Release tests — PASS:** `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_release`; 3 passed, 0 skipped, 0 failed, 0 errors; exit 0.
+- **Symbol index — PASS:** generator ran with `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B tools/generate_symbol_index.py`, then `--check`; output `WROTE: docs/architecture/MISORA_SYMBOL_INDEX.md` and `CHECK PASS`.
+- **Bytecode hygiene — PASS at final postcheck:** 0 filesystem `.pyc` files and 0 `__pycache__` directories under the repository, excluding `.git` and virtualenv directories. A post-test cleanup removed bytecode created by exploratory Python commands.
+- **Live Tk — PARTIAL, 34/34 executed assertions passed; broader matrix UNVERIFIED.** Real `MisoraApp(show_splash=False, restore_session=False, allow_first_run_wizard=False)` started on Win32 Tk 8.6.15 with temp config/log paths. Assertions covered runtime platform, Ctrl+F and Ctrl+Shift+F under NumLock (`0x8`), ScrollLock (`0x20`), CapsLock (`0x2`), combined lock bits, Ctrl+H/O, Ctrl+Alt+C/X/V/A with Windows Alt (`0x20000`), native Ctrl+C/X/A/V, Ctrl+B/I/U routing, Entry Ctrl+A isolation, auxiliary Text Ctrl+B isolation and Ctrl+F global routing, and `exportselection=False` on seven instantiated widgets (`txt_dialogue`, `txt_raw`, `txt_quick_edit`, `txt_results`, `txt_opened_files`, `txt_mtl_all_list`, `txt_glossary`). Failures: 0. Unverified requested cases include live auxiliary MTL/debug/source views, RubyCanvas, modal grabs, selection edge/scroll behavior, tag stacking, click-list drag, All Script/Dual View, replacement highlighting, focus recovery, toolbar targeting, Preview Split/Legacy, and AST/dirty/Undo commit behavior. Temporary probe script and temp app files were removed.
+- **UnityPy — PARTIAL.** Original bundles were not written. Exact files loaded from temp copies:
+  - ADV: `D:\CDN\shortcut\Storydata\storydata_0000012.unity3d`. Real `core.bundle_io` load, no-op save to the temp copy, and reload succeeded; reloaded document had 3 boxes, output size 2,831 bytes, SHA-256 `abdf53a1823a51606e9e996e50fe14f28e5060b4163cbe28e9e8400f10c798ab`.
+  - Movie Subtitle: `D:\CDN\a\storydata\assetbundle\storydata_movie_180100301.unity3d`. `core.subtitle_io` load, no-op save to temp copy, and reload completed, but the probe's final count assertion raised `AttributeError: 'SubtitleDocument' object has no attribute 'boxes'`. This was a probe assumption error; it does not establish a production bug. Re-run with the document's actual model fields is needed for a complete assertion.
+  - LipSync: scan of `D:\CDN\a\lipsyncothers\assetbundle\lipsyncothers_*.unity3d` returned 2,526 candidates, classified as `dummy_category`; first tested file was `D:\CDN\a\lipsyncothers\assetbundle\lipsyncothers_lipsync_album_1058.unity3d`. Loader correctly raised `DummyLipSyncBundleError` for dummy data. No non-dummy LipSync fixture was verified.
+  - `D:\A\Misora\sample\7023000.unity3d` was present but not used in the final class-specific probe. Configured roots checked included `D:\CDN\shortcut\Storydata`, `D:\CDN\a\storydata\assetbundle`, and `D:\CDN\a\lipsyncothers\assetbundle`.
+  - `core.bundle_integrity.check_integrity` and `revert_autowrap` did not run to completion. The temp Audit setup failed its path-separation precondition; no source bundle was affected. UnityPy emitted fallback-version warnings (`6000.0.58f2`) during bundle reads.
 
 ## (2) OVERENGINEERED / UNPRACTICAL (OVERENG)
 
-- No confirmed overengineering finding from this verification. The 172 existing `.pyc` files are a hygiene failure; their ownership and cleanup were not investigated or changed.
+- No confirmed overengineering finding from the executed checks.
 
 ## (3) OPINI / KRITIK / SARAN (OPINION)
 
-- Rerun the requested manual matrix and three bundle-class probes only after checking out the exact requested commit. Keep results separated by commit identity.
-- Identify whether `misora_artificial_boxes.json` is intended versioned user/runtime state. Its present contents point to a local game repository path, so a repository policy decision is needed before changing tracking.
+- Coverage is insufficient for a clean-baseline sign-off. Complete the unverified Tk cases, use an actual non-dummy LipSync bundle, and rerun the integrity and autowrap probes with an Audit configuration whose backup/state directories are separate from the temp installation root.
+- The Movie Subtitle loader and no-op save/reload completed; the probe's `.boxes` assumption prevented a post-load model comparison. Use fields exposed by `SubtitleDocument` on the next pass.
 
-## Raw command and result tally
+## Raw commands and state
 
-- `git status --short --branch`: initially clean on `fix/v169-ui-highlight-shortcuts-focus...origin/fix/v169-ui-highlight-shortcuts-focus`; after the user supplied replacement `AGENTS.md` instructions, status showed ` M AGENTS.md`. Preserved; no checkout cleanup or discard performed.
-- `git rev-parse HEAD`: `630444bd9ebb10a0c8d114fefbc77846b16e949f`.
-- `rg --files` discovery found `misora_artificial_boxes.json`; `git ls-files --stage` confirmed tracked. Tracked `.pyc`: 0. Filesystem `.pyc`: 172.
-- `py -3.12 -B tools/generate_symbol_index.py --check`: FAIL (index differs).
-- Tier 1: 173 passed, 0 skipped, 0 failed, 0 errors.
-- Tier 2: 617 passed, 6 skipped, 0 failed, 0 errors (623 total).
-- Architecture guard: 4 passed, 0 skipped, 0 failed, 0 errors.
-- Release: 3 passed, 0 skipped, 0 failed, 0 errors.
-- Totals are non-additive because Tier 2 includes Tier 1 suites. Raw command counts: Tier 1 173 passed; Tier 2 617 passed + 6 skipped; architecture 4 passed; release 3 passed. All commands had 0 failed and 0 errors.
-- Live Tk cases: 0 executed from requested matrix; all unverified.
-- UnityPy: one local sample loaded and round-tripped in memory; 0 integrity-check runs, 0 autowrap-revert runs, 0 original-file writes.
-- Misora repo changes made by this audit: 0. User-provided `AGENTS.md` status change preserved.
+- `git fetch origin && git checkout main && git pull --ff-only origin main`: succeeded; observed HEAD `6ec7f0ab5e1ea1d9d7e9cc518c96e659440fe4e6`.
+- `git status --short --branch` final source state: `## main...origin/main`, `.gitignore` modified, `AGENTS.md` modified, symbol index modified, `misora_artificial_boxes.json` staged for deletion. Local runtime JSON exists. Source branch has **no new commit and no push**.
+- `git diff -- AGENTS.md` matched the user-supplied diff; it was never staged.
+- `git ls-files '*.pyc'`: 0 tracked. Final filesystem count: 0 `.pyc`, 0 `__pycache__` dirs.
+- `.gitignore` contains `misora_artificial_boxes.json`; symbol generator and check passed.
+- Test totals (non-additive because Tier 2 includes Tier 1): Tier 1 173 passed; Tier 2 617 passed + 6 skipped; architecture 4 passed; release 3 passed. Every suite had 0 failures and 0 errors.
+- Live Tk: 34 executed, 34 passed, 0 failed; requested broader matrix not run.
+- UnityPy: ADV round-trip 1 passed; Movie Subtitle load/save/reload completed but assertion errored in probe; LipSync selected file was dummy; integrity 0 completed; autowrap 0 completed; original bundle writes 0.
+- Production source edits: 0. User `AGENTS.md` diff preserved and unstaged.
