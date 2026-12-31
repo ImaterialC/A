@@ -1,0 +1,196 @@
+{
+  "name": "Misora-Reference-Starter-Kit",
+  "created": "2026-11-23",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "size_bytes": 3192,
+      "sha256": "5d3af9db6297141019a490ce7945df93042e40325b0ae6e8e65e75181bf64112"
+    },
+    {
+      "path": "INSTALL_TO_GITHUB_PROMPT.md",
+      "size_bytes": 2629,
+      "sha256": "131d639931bed8ab5db817a42cb01a782d683e1730ad74b97149c832cf1c946e"
+    },
+    {
+      "path": "MODEL_PROMPT_ROUTING.md",
+      "size_bytes": 1763,
+      "sha256": "3502dace236485ff63642b66f891bfcee72b1e975764b4beebb0f2045d302ad8"
+    },
+    {
+      "path": "PROJECT_MANDATE.md",
+      "size_bytes": 3647,
+      "sha256": "8edd0f8bbccd759d36a62cea902e1b483c7badaa5a9f8736674f4b907d76fc66"
+    },
+    {
+      "path": "QUICK_START_ID.md",
+      "size_bytes": 1740,
+      "sha256": "1f5b0d5fa097409f102835c8a38e750c060a7c0097bda0f39ecf96897a6b690d"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 4177,
+      "sha256": "d6d3dc7c7bdd454c2ab0412b85498ae1d0c42b302fc3ee5711f366deaaac4dff"
+    },
+    {
+      "path": "REFERENCE_INVENTORY.md",
+      "size_bytes": 2425,
+      "sha256": "3435d0ceed432ac210589e3667e55239f332b41fca557870ac6fcc0e76dff84d"
+    },
+    {
+      "path": "SECRETARY_PLAYBOOK.md",
+      "size_bytes": 2520,
+      "sha256": "f23d60cccc9855756ebdc5f2aa369ab7250a4a59fc1d2559befcea16965fb04b"
+    },
+    {
+      "path": "WORKFLOW_PHASES.md",
+      "size_bytes": 8726,
+      "sha256": "7fd29271f06b49785e5c71ee521e8f523ce62406bf8edb6e1ba5c3bcf0dcaf4b"
+    },
+    {
+      "path": "active_sessions/datamine_text_mv/00_SESSION_BRIEF.md",
+      "size_bytes": 3332,
+      "sha256": "5679bb4b2562e297f884cd2a81cf24ac55c90ebf635258bbe95fae6b773df8a9"
+    },
+    {
+      "path": "active_sessions/datamine_text_mv/01_SOURCE_MAP.md",
+      "size_bytes": 1576,
+      "sha256": "1734a0f172c234398e637f87c3651a1123d10c25d07b1a9e22df3bf7129dc86a"
+    },
+    {
+      "path": "active_sessions/datamine_text_mv/02_OWNER_FINDINGS_INBOX.md",
+      "size_bytes": 762,
+      "sha256": "15d5048d0594eeb4a2d82c41ed527acec090be96a1021c4f6295f99354195db2"
+    },
+    {
+      "path": "active_sessions/datamine_text_mv/03_COUNCIL_LEDGER.md",
+      "size_bytes": 1094,
+      "sha256": "bd1288dce37aab3cddb6f1aff7f3ebe274172d433f7b0c740c83e3fec02d31eb"
+    },
+    {
+      "path": "active_sessions/datamine_text_mv/README.md",
+      "size_bytes": 607,
+      "sha256": "2c270f1774d3af89f6a26ae398bd95f86db23cb4a462343115123cb5e6fae7c8"
+    },
+    {
+      "path": "active_sessions/datamine_text_mv/outputs/README.md",
+      "size_bytes": 440,
+      "sha256": "2ca482fdfa1405840f57a2475de88c83e86e67909dfb28cd3ea2c38ae2af0ea0"
+    },
+    {
+      "path": "archives/README.md",
+      "size_bytes": 938,
+      "sha256": "62b30825559bfa041c39e1ec8c528fcf8e080283ca0686dfad52e55b59841347"
+    },
+    {
+      "path": "prompts/phase0/ANTIGRAVITY_REFERENCE_SETUP.md",
+      "size_bytes": 3013,
+      "sha256": "42003902dffe8b601c217de106d00cc3ba8aac052da75cafda636c31d7fcc28e"
+    },
+    {
+      "path": "prompts/phase0/CHATGPT.md",
+      "size_bytes": 947,
+      "sha256": "dea554a1e5eafab04324b39594944390677b4f50a5843e4af8b60c6c1bbcc8a4"
+    },
+    {
+      "path": "prompts/phase0/CLAUDE.md",
+      "size_bytes": 872,
+      "sha256": "a3242b269d821243bec147c5658d2ed37bd36fb52697707c4225bf940f0cd417"
+    },
+    {
+      "path": "prompts/phase0/DEEPSEEK.md",
+      "size_bytes": 869,
+      "sha256": "9cd82dd89a58ef95bf97cd88148e44267cd3798bf0aef45392e1a0247621b7da"
+    },
+    {
+      "path": "prompts/phase0/GEMINI.md",
+      "size_bytes": 894,
+      "sha256": "28e7aa83ad21364eac9eb10b40871a08d48f5290a5afc0018fc2e359547262d1"
+    },
+    {
+      "path": "prompts/phase0/GROK.md",
+      "size_bytes": 741,
+      "sha256": "69c7292ce67bc3244013617d5f413339a373bbed11783e322b2f8d751cc68510"
+    },
+    {
+      "path": "prompts/phase0/KIMI.md",
+      "size_bytes": 831,
+      "sha256": "6a87016acabd3160fda81f8bde40839f7a44d2d6b11c83daee7967db3a91e436"
+    },
+    {
+      "path": "prompts/phase0/META_AI.md",
+      "size_bytes": 754,
+      "sha256": "59fd921fa80577c8eaf4b94c6a61f1b7414c788f7b792f3f945cec0929b7a699"
+    },
+    {
+      "path": "prompts/phase0/PHASE0_COMMON_RULES.md",
+      "size_bytes": 2317,
+      "sha256": "28009a7079fc63a5e91dbfc8f620b8630f1f6224786810b354bfe341f7b53c71"
+    },
+    {
+      "path": "prompts/phase0/QWEN.md",
+      "size_bytes": 793,
+      "sha256": "aa998482e87c50c955d768c784bf8fc474904368d222c6bd369131c974698950"
+    },
+    {
+      "path": "prompts/shared/PHASE1_INDEPENDENT_RESEARCH.md",
+      "size_bytes": 3352,
+      "sha256": "ac5a279648f5b14b1e586036a270e0b3dac3226e32a57da759ba63336ccfcd5e"
+    },
+    {
+      "path": "prompts/shared/PHASE2_5_EXHAUSTIVE_RECONCILIATION.md",
+      "size_bytes": 2459,
+      "sha256": "b8f2874e9ac2263f635a9af8301a6a2d84a54f68d1ba95828e6b438daa07e604"
+    },
+    {
+      "path": "prompts/shared/PHASE2_CROSS_REVIEW.md",
+      "size_bytes": 2532,
+      "sha256": "4b43011aae004cc1e1c46aaf9846da158f8ee5b7126efd8c0a6926dd01baef54"
+    },
+    {
+      "path": "prompts/shared/PHASE3_IMPLEMENTATION_PLAN.md",
+      "size_bytes": 2850,
+      "sha256": "cadcbdf76cd990798b1edf5b17ff90b17932d289223297bf682cf0ae214db564"
+    },
+    {
+      "path": "prompts/shared/PHASE4_ANTIGRAVITY_FEEDBACK.md",
+      "size_bytes": 1809,
+      "sha256": "6e6b0b1eaee53e45615e6054b8c03314ccc49e3f2a77bc361b25bb9552782a40"
+    },
+    {
+      "path": "references/README.md",
+      "size_bytes": 1076,
+      "sha256": "dd443a33d7b6d02dbe5ff01365203e79f86a3ce941563a288ed3f2bcc298fc9c"
+    },
+    {
+      "path": "templates/PHASE0_ACCESS_REPORT.md",
+      "size_bytes": 930,
+      "sha256": "9d22ec67b3a89c7663a01e4656d0f7932e476221a0b940b84ffa7a03b9ec1e33"
+    },
+    {
+      "path": "templates/PHASE1_INDEPENDENT_RESEARCH.md",
+      "size_bytes": 870,
+      "sha256": "9735a210bb237cc28f2acb9b42376f25a324369608fc090238bf03c1f15fad7f"
+    },
+    {
+      "path": "templates/PHASE2_5_RECONCILIATION.md",
+      "size_bytes": 655,
+      "sha256": "a41f0ff8f42c71cefa2a5d0bd9c3bd021f8791e0fb996127ca184174e63f1f97"
+    },
+    {
+      "path": "templates/PHASE2_FINDING_LEDGER.md",
+      "size_bytes": 609,
+      "sha256": "02d1f6229f917c6857c5724203546342ae9d993a25f4bef35a0bd8cc493326b0"
+    },
+    {
+      "path": "templates/PHASE3_EXECUTION_PLAN.md",
+      "size_bytes": 552,
+      "sha256": "96047d0feb6453b1ae5c58b0a5484176457545e41a7d41d5f1b9b45b2ab53b1e"
+    },
+    {
+      "path": "templates/PHASE4_EXECUTION_FEEDBACK.md",
+      "size_bytes": 733,
+      "sha256": "6f79c9d84ff159ef40cca555a417a049e3ac4900431a1ccf7864a9a33501c782"
+    }
+  ]
+}

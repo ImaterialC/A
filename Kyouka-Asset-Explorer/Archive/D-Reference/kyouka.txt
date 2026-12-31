@@ -1,0 +1,66 @@
+PR #156 is public, and I've confirmed that HEAD matches `d253c58…`. Next, I'll fetch the actual diff hunks and the CI check status for that exact SHA, and then perform targeted inspection.
+CI and diff secured. Both `Validate` checks are green on the exact HEAD. Now reading the targeted diff hunks.
+# INDEPENDENT TEMPERING AUDIT — WAVE 3A DRAFT PR #156 (READ-ONLY)
+
+**Auditor:** Qwen (independent cross-AI tempering pass, second opinion — read-only, no repository content modified)
+**Audit date:** 2026-12-07
+**Repository:** `ImaterialC/Kyouka-Asset-Explorer-Beta`
+**PR:** #156 — `[DRAFT] feat(ui,delta,presets): Wave 3A Delta alignment, codec auto-detect, explicit tooltips, Quick Guide & 5 presets (1.0.105)`
+**Audited HEAD (exact, verified via GitHub API):** `d253c58bc81f4045a67eec4b79dc6d7752dda2a6`
+**Base:** `main` @ `0ca904c31232aab936f798af8aef48acab2d0250` · Branch: `feat/wave3a-delta-settings-guide-presets-1.0.105` · Draft: `true` · `mergeable_state: clean` · 15 files, +1801/−352
+**Related issue:** #152 (`152-F1..F9`)
+
+**CI status (visible, tied to this exact SHA): PASS.**
+- `Validate (ubuntu-latest)` — completed / **success** (2026-12-06T19:57:06Z)
+- `Validate (windows-latest)` — completed / **success** (2026-12-06T19:58:28Z)
+- Legacy combined-status API reports `pending` with **zero** status contexts (no legacy statuses configured; not a failure). Green CI does **not** exercise the P1 exception branch below.
+
+**Method & scope:** Review performed on PR diff hunks only (no full-file load of `src/gui.py`; pinned-SHA line-range lookups used solely to confirm method boundaries, tooltip-flag behavior, the resolution gate, and `ManifestTarget.identity`). All five named test files inspected via diff hunks. Version/docs hunks (`src/__init__.py`, `README.md`, `LEDGER.md`, `IMPLEMENTATION_STATUS.md`, `docs/ledger/DELTA_AND_GUI.md`) confirm a consistent `1.0.104 → 1.0.105` bump matching the new behavior. Strictly read-only: no commits, comments, or file edits were made by this audit.
+
+---
+
+## P0 / BLOCKER
+
+**None found.** No data-loss, queue-corruption, security, or architectural blocker in the audited hunks.
+
+## P1 / EDGE-CASE (merge-gating — fix before merge)
+
+**P1-1 — Confirmed stray `NameError` landmine in `src/dataminer.py:2715` (`_index_asset_inventory_only`).**
+The `except Exception` handler around `inventory.has_current_text_scan()` now contains:
+```python
+scan_failed_keys.add(_item_key("asset_bundle", item))
+```
+Verified at the audited SHA:
+- `_index_asset_inventory_only` spans lines **2629–2840**; its loop variable is **`bundle`** (line 2664) — `item` does not exist in this scope.
+- `scan_failed_keys` is defined **only** at line 2943 and `_item_key` **only** at line 2946, both local to `_run_pipeline` (starts line 2841). No module-level definitions exist (full-file name scan performed).
+- If `has_current_text_scan()` raises (e.g., sqlite/IO corruption), the handler itself raises `NameError`, **masks the original exception**, and aborts the inventory-only indexing loop mid-iteration.
+- Reachability: the method is exercised by `tests/test_inventory_scan_integrity.py:81`, but **no test forces `has_current_text_scan()` to raise** — hence green CI is not evidence of safety here.
+
+**Required fix:** remove the misplaced line (failure bookkeeping already exists in the correct scope inside `_run_pipeline`), or implement it properly in this method's scope; add a regression test that forces `has_current_text_scan()` to raise and asserts graceful `asset_inventory_failures` accounting. This independently corroborates Lead pre-tempering note 1 and the prior archived review's P1.
+
+## P2 / REFINEMENT (non-gating; suitable for final polish)
+
+1. **Tautological heading contract** — `tests/test_quick_guide_dialog.py:13`: `EXPECTED_SECTION_HEADINGS = tuple(heading for heading, _body in QUICK_GUIDE_SECTIONS)` is self-referential. Mitigations exist (pinned label count 16, preset-label set equality, localization non-empty checks), but heading *content* can silently drift. Pin explicit literal headings. (Corroborates Lead note 2.)
+2. **Set-based 1:1 preset test does not catch duplicates** — `tests/test_quick_guide_dialog.py:244–249` compares `set(referenced)` to expected labels. Measured at HEAD: **20 backtick references, 19 unique**; `Movie Subtitles (storydata_movie_)` is referenced **twice** (intentional cross-reference in the Videos section). Set equality holds and no unknown/missing refs exist, but for a strict contract pin a `Counter` equality or an explicit cross-reference allowlist.
+3. **Auto-Detect provenance flip in status hint** — `src/gui.py:2891–2918` (`_resolve_codec_display`) classifies *any* non-empty entry as `Custom override:`; the StringVar write trace fires `_refresh_codec_status_hints()` immediately after `_auto_detect_codecs()` (line 2952+) populates a blank field, so the hint contradicts the "Auto-detected at …" dialog/log for an unsaved auto-detected path. Preserve provenance or use a pending-auto-detected label. Wording-only; settings are not mutated. (Corroborates Lead note 4.)
+4. **PR-body count inaccuracy** — `PRESETS` contains **18** entries at HEAD (AST-verified); 19 unique guide labels = 18 `PRESETS` + `DELTA_PRESET["label"]`. PR body says "all 19 `PRESETS` labels + `DELTA_PRESET["label"]`". Correct the description before archiving/merge notes.
+5. **Identity-normalization asymmetry (theoretical)** — `ManifestTarget.identity` (`src/delta_update.py:152–157`) uses `cdn_path.replace("\\", "/").casefold()`; dataminer keys use `Path(raw_path).as_posix().casefold()` (also collapses redundant separators). Equivalent for canonical manifest paths; consider identical normalization on both sides as cheap hardening.
+6. **Minor UX notes** — (a) `_delta_scope_code()` silently maps unknown/corrupt legacy `delta_scope` values to `"all"` (scope widening without a log line; consider logging the fallback). (b) `build_download_right_panel` changed `parent.rowconfigure(0, weight=1→0)`; purely cosmetic vertical-slack behavior — worth one visual check on a tall window. No functional defect found.
+
+## Verified contracts — no finding (152-F1..F9)
+
+- **Delta panel alignment & end-to-end flow (F1–F3):** `Delta Update Scope` combobox removed; `content_box`/`run_box` reparented to the shared parent and shown for Delta + Standard, hidden for CDB; flatten/prefix widgets hidden for Delta and force-cleared by `sanitize_settings_for_capability` (DELTA branch) and again in `_download_delta_selection`. `_PROFILE_BY_KIND[DELTA]` now exposes bundle-content filter + all conversion fields while preview/metadata buttons stay hidden. User profile/conversions/mode reach `download_cdn_assets` (test-asserted per-kwarg). `reason == "changed"` forces `REDOWNLOAD`; `added`/candidate targets honor the user's Existing File Mode. `include_media` is captured at review time and threaded through `_show_delta_review → confirm_selected`, gating `convert_audio/convert_video`.
+- **Pending-queue integrity:** `DatamineSummary.{satisfied_target_keys, excluded_target_keys}` merged in both `_merge_download_summaries` (staticmethod, gui) and `merge_summary` (dataminer). Resolution gate requires `failed_downloads == failed_converts == content_scan_failures == asset_inventory_failures == 0` and no cancellation; when filtering/unknown-skips occurred, only `identity ∈ satisfied ∧ ∉ excluded` resolves; otherwise all-minus-excluded resolves. Strict cache-only prefilter (`honor_skip_unindexed`) excludes unknown/non-matching bundles **before** download with keys recorded, including the all-excluded early return. Integration test proves filtered bundles stay queued in `.kyouka_delta_state.json` across re-plans.
+- **Lead note 3 — identity case-sensitivity: VERIFIED, no mismatch.** `ManifestTarget.identity` = `(kind.casefold(), manifest_name.casefold(), cdn_path.replace("\\","/").casefold())`; `identity_by_item_id` uses `match.kind/manifest_name` (sourced from the target via `to_metadata_match()`) + the manifest item's `raw_path` with the same casefold/separator normalization; `_target_identity_key` fallback matches (incl. `soundmanifest`/`movie2manifest` fallbacks). Items are real manifest objects (CDN `raw_path`), not `local_path` — confirmed in the matching loop.
+- **Legacy `delta_scope` (F4):** codes `all/event/unit` round-trip non-destructively (byte-identical `user_presets.json` load test); muted badge shows/hides correctly; `_start_delta_update` executes `plan.select("event", include_media=True)` for a legacy recipe (test-asserted); save path writes codes via `_delta_scope_code`.
+- **Codec Auto-Detect (F5):** hints computed from a `replace(self.settings, …)` copy — opening Settings never mutates saved settings; Auto-Detect fills blanks only, preserves valid *and* invalid custom entries (reports fallback), non-fatal when tools absent; full matrix test (none/bundled/PATH/custom) passes.
+- **Explicit tooltips (F6):** registry keyed by widget instance; `HoverTooltip.__init__` sets `_kyouka_tooltip_attached` (gui.py:364), so `_register_widget_tooltip` and `_install_control_tooltips` cannot double-bind; explicit labels bypass the hand2-cursor heuristic; tooltips survive dynamic codec label renames (test-asserted).
+- **Quick Guide scroll (F7):** dialog-scoped bindtag `kyouka_quick_guide_<id>` prepended to the dialog and all descendants; class-level `<MouseWheel>`/`<Button-4>`/`<Button-5>` handlers return `"break"`; cleanup on dialog `<Destroy>` with widget guard; **no `bind_all`** (real-Tk test asserts empty `bind_all` and empty class bindings after destroy, plus actual `yview` movement from child-label events in both directions); `scrollregion` updated on `<Configure>` + `after_idle`; sub-120 macOS deltas handled.
+- **Guide ↔ presets (F8):** set equality holds exactly (19 unique labels; no missing/unknown refs) — see P2-2 for the duplicate-count nuance.
+- **Five new presets (F9):** `consttext`, `atlasngui`, `storydata_movie_`, `icon`, `unit` present with anchored manifest regexes, `cdn: "a/"`, ASSET_BUNDLE capability, and sample-bundle fixture resolution; `card2_assetmanifest` absent from all `PRESETS`. Note: advertised target/byte counts are Probe-3 claims; no live CDN probe was performed in this read-only audit.
+
+## Disposition & final verdict
+
+Keep PR #156 in **draft**. The single merge-gating item is **P1-1** (`src/dataminer.py:2715`); remove it, add the forced-exception regression test, and re-run Windows/Ubuntu CI on the new HEAD. P2 items are polish and may be batched into the final polish commit at Lead's discretion. This independent pass agrees with the prior archived cross-AI review at the same SHA and adds exact line-level evidence plus the reachability/test-coverage analysis.
+
+**VERDICT: `WAVE3A_BLOCKED_NEEDS_FIX`** — no P0; one confirmed P1 exception-path defect that must be corrected and regression-tested before merge adjudication. Re-audit the fix commit; flip to `WAVE3A_PASS_NO_BLOCKERS` once P1-1 is resolved and CI is green on the new exact HEAD.

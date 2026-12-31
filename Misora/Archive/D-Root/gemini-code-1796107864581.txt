@@ -1,0 +1,58 @@
+PROCEED AUTHORIZED — STAB-W1-03 EXECUTION CHARTER (v1.4.15.6, FINAL — WAVE 1 SLICE 3)
+
+Project Lead explicitly authorizes this one-time `STAB-W1-03` Execution Charter grounded in `STAB_W1_03_Implementation_Plan.md` (v3 FINAL) and `Misora_Stabilization_Blueprints_v2_2/03_BLUEPRINT_WAVE1_DATA_SAFETY_PART1_REPLACE_AST_SPEAKER.md` (`MAP-016`, `MAP-065`), with ALL 4 mandatory Gatekeeper overrides below folded directly into execution.
+
+VERSION & SCOPE LOCK:
+- Target internal stabilization version: `1.4.15.6` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- Always run Python with `py -3.12 -B`. NEVER run `py_compile`, `compileall`, `pip install`, `git push`, `git reset --hard`, or `git clean`. Validate Python syntax ONLY via BOM-safe in-memory `compile()` using `encoding="utf-8-sig"`.
+- Strictly OUT OF SCOPE: `on_save()` fallback flattening, `_on_dialogue_edited()` / `on_replace_next()` / MTL apply raw-`s.text` sites, `MAP-064`/`CQ-01` (`STAB-W1-04`), `MAP-036` (`STAB-W1-05`), `core/**`, `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+- Local `git add` / `git commit` is authorized ONLY for the exact two-commit sequence in Steps 4 and 5 below (ZERO `git push`). Preserve the 3 pre-existing local untracked files (`.github/FUNDING.yml`, `Storydata.lnk`, `roomthumb.lnk`) untouched — NEVER stage, commit, or delete them.
+
+1. MANDATORY PREFLIGHT (report ALL verbatim BEFORE any write; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): branch `main`, exact HEAD `7137846c4b71b3146328dfe66522bc2de5867cc1`, clean tracked working tree (ZERO staged/modified tracked files; only the 3 pre-existing untracked local files if present).
+   - `CREATE ONLY` gate: `Test-Path D:\Misora-Editor\tests\test_stab_w1_03_speaker_paste_undo.py -PathType Leaf` MUST return `False` (HARD STOP if `True`).
+   - Record `pre_pyc_count` (`125`), `py -3.12 -B tools/generate_symbol_index.py --check` (`CHECK PASS`), `countTestCases()` (`552`), and confirm pre-patch SHA-256 + byte sizes + EOL profiles of all 6 existing Commit-1 files match §1.1 of the Plan.
+
+2. APPLY AUTHORIZED EDITS (EXACTLY 7 Commit-1 Allowlisted Files ONLY — Folding ALL 4 Overrides):
+   - **`__init__.py` (CRLF):** `__version__ = "1.4.15.6"`.
+   - **`misora.py` (CRLF, `bare_CR == 0`; ALWAYS `box.segs`, NEVER `box.segments`):**
+     * Apply the planned diffs for top imports (`PLAYER_PLACEHOLDER_RE` in both `try:` and `except ImportError:` blocks), `_commit_speaker_edit()`, `_show_paste_preview_and_apply()`, and `ScriptPastePreviewDialog.__init__()` with ALL overrides below applied:
+     * **OVERRIDE 1 (CRITICAL — Speaker No-Op Check):** In `_commit_speaker_edit()`, check **`if norm_new_sp == old_sp:`** (NOT `and norm_cur_tx == old_text`) BEFORE `if self.is_box_locked(idx):`. Inside that branch, sync `if new_sp != old_sp: self.speaker_var.set(old_sp)` and `return False`. This guarantees unchanged-speaker `<FocusOut>` NEVER mutates text, NEVER releases Speaker Pin, and NEVER fires a false locked-box toast even when `txt_dialogue` holds uncommitted/unsynced text.
+     * **OVERRIDE 2 (No Duplicate `MetadataDelta` on Merge):** In `_show_paste_preview_and_apply()`, make `DocumentRecordsDelta` and `MetadataDelta` mutually exclusive: if `merged` is `True`, append ONLY `DocumentRecordsDelta` (which already captures Box 0 metadata records losslessly in `saved_records` / `new_records`); place `if meta_applied:` inside the `else:` (non-merged) branch so Undo never re-inserts phantom empty Box 0 records.
+     * **OVERRIDE 3 (Post-Merge Index Clamp & Resync):**
+       - In `_commit_speaker_edit()`, when `merged` is `True` (after journal commit succeeds and `self.current_box_idx = target_idx`), call `if hasattr(self, "_resync_box_indices_from_uids"): self._resync_box_indices_from_uids()` before updating views.
+       - In `_show_paste_preview_and_apply()`, when `merged` is `True` (after journal commit succeeds), set `self.current_box_idx = new_box_idx` and call `if hasattr(self, "_resync_box_indices_from_uids"): self._resync_box_indices_from_uids()` BEFORE calling `self._update_views()`.
+   - **CREATE `tests/test_stab_w1_03_speaker_paste_undo.py` (consistent CRLF EOL, `bare_CR == 0`, 1 `TestCase` class, 1 shared `MisoraApp(restore_session=False, show_splash=False)` root, 6 test methods = `countTestCases() == 558`):**
+     * Apply the planned 6 regression tests with OVERRIDE 3 test refinements:
+       - In `test_02`: also assert that when `speaker_var` is unchanged (`norm_new_sp == old_sp`) while `txt_dialogue` differs from `box.clean_text`, `_commit_speaker_edit()` returns `False` without mutating the doc, without releasing Speaker Pin, and without firing a locked-box toast (covering OVERRIDE 1).
+       - In `test_04`: assert `dlg_csif.var_apply_speakers.get()` is `True` and `dlg_plain.var_apply_speakers.get()` is `False`, and release modal grab via `misora.safe_grab_release(dlg)` (or `dlg.on_cancel()`) before `dlg.destroy()` inside `try...finally`.
+     * **OVERRIDE 4 (Session Ownership Hash):** Immediately after creation (and after any authorized edit to this file prior to Commit 1), compute and record exact **SHA-256** (`$EXPECTED_NEW_TEST_SHA256`) and set `$CREATED_BY_STAB_W1_03 = $true`.
+   - **4 Governance/Doc Files (exact native EOL preserved):**
+     * `AGENTS.md` (`LF`, §8 ONLY, MUST stay `<= 6,144` bytes): `1.4.15.6`.
+     * `PROJECT_STATE.md` (`CRLF`, MUST stay `<= 15,360` bytes): preserve trailing `<br>` tags on lines 3–5; use explicit `(base HEAD 7137846c4b71b3146328dfe66522bc2de5867cc1; post-STAB-W1-03)`; set Next planned work to `STAB-W1-04` (`MAP-064`/`CQ-01`); populate ALL `<TBD_*>` placeholders with actual observed post-patch counts/timings before Commit 1.
+     * `docs/project/OPEN_ISSUES.md` (`CRLF`): resolve `MAP-016` and `MAP-065` with symbol-based targets and actual `6/6 PASS` count (ZERO residual `<TBD_*>` placeholders).
+     * `CHANGELOG.md` (`LF`): add `[1.4.15.6]` (`STAB-W1-03 — Internal Stabilization Patch, NOT a Public Release`) with actual observed date, test counts, and verbatim monolithic summary (ZERO residual `<TBD_*>` placeholders).
+
+3. POST-PATCH VERIFICATION (report ALL verbatim; HARD STOP on any unexpected failure):
+   - Run **BOM-safe** in-memory `compile()` (`encoding="utf-8-sig"`) on `__init__.py`, `misora.py`, and `tests/test_stab_w1_03_speaker_paste_undo.py`.
+   - Run ALL **12 targeted suites** via `py -3.12 -B -m unittest`:
+     `tests.test_stab_w1_03_speaker_paste_undo`, `tests.test_s7_undo_speaker_safety`, `tests.test_v15_s03_all_script_preview_paste`, `tests.test_p3_s07_undo_locks_raw`, `tests.test_p3_s05_treeview_csif`, `tests.test_v15_s05_speaker_console_about`, `tests.test_v15_s06_tools_word_wrap`, `tests.test_v15_s09_core_fixes_54d`, `tests.test_v15_s10_all_script_quick_edit`, `tests.test_v15_s11c_quick_edit_unified`, `tests.test_phase5_mtl_security_preview`, `tests.test_stab_w1_02_singlefile_replace_undo`.
+   - Run **1x** monolithic `py -3.12 -B -m unittest discover -s tests` (isolated subprocess): confirm `countTestCases() == 558` (`552 + 6`), `0` `Tcl_AsyncDelete` / `0x80000003` aborts, `0` new regressions, and record verbatim observed outcome (if Windows' 10,000 GDI ceiling still hits trailing `test_v15_s11e_polish_splash_menu_tooltips`, also run `tests.test_v15_s11e_polish_splash_menu_tooltips` standalone to confirm `9/9 OK` and do NOT edit out-of-scope test files).
+   - Reconcile ALL `<TBD_*>` placeholders in `PROJECT_STATE.md`, `docs/project/OPEN_ISSUES.md`, and `CHANGELOG.md` with exact observed values (verify ZERO `<TBD_` strings and ZERO `file:///D:/` strings across all staged changes).
+   - Verify `AGENTS.md <= 6,144` bytes (`LF_only`), `PROJECT_STATE.md <= 15,360` bytes (`CRLF`), native EOLs preserved (`bare_CR == 0`), `git -C D:\Misora-Editor diff HEAD --check` exit `0`, and `post_pyc_count == 125`.
+
+4. AUTHORIZED LOCAL COMMIT 1 (Exact 7 Allowlisted Files ONLY — ZERO `git push`):
+   - Stage ONLY the 7 allowlisted files (do NOT use `git add -A` or `git add .`!), run `git -C D:\Misora-Editor diff --cached --check` (MUST exit `0`), print `git -C D:\Misora-Editor diff --cached --name-only` and `--numstat` verbatim, then commit:
+     `git -C D:\Misora-Editor commit -m "STAB-W1-03 (v1.4.15.6): Preserve multi-segment boundaries & transactional undo in speaker rename & script paste (MAP-016/065)"`
+   - Report Commit 1 SHA and confirm clean tracked tree.
+
+5. AUTHORIZED POST-COMMIT STEP 2 — N-4 Symbol Index Follow-Up Commit (NO version bump, ZERO `tools/**` edits, ZERO `git push`):
+   - Run `py -3.12 -B D:\Misora-Editor\tools\generate_symbol_index.py`
+   - Run `py -3.12 -B D:\Misora-Editor\tools\generate_symbol_index.py --check` (MUST print `CHECK PASS`, exit `0`).
+   - Verify `git -C D:\Misora-Editor diff --name-only` shows ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`, stage ONLY that file, and commit:
+     `git -C D:\Misora-Editor commit -m "STAB-W1-03 (N-4): Regenerate MISORA_SYMBOL_INDEX.md after v1.4.15.6 misora.py & __init__.py update"`
+   - Final report: Commit 1 SHA, Commit 2 SHA, `git log -n 3 --oneline`, clean tracked `git status`, `countTestCases() == 558`, `post_pyc_count == 125`, and STOP (do NOT `git push`).
+
+ROLLBACK RULE (OVERRIDE 4 — if aborted prior to Commit 1):
+- Tracked files (6 files): `git -C D:\Misora-Editor checkout 7137846c4b71b3146328dfe66522bc2de5867cc1 -- __init__.py misora.py AGENTS.md PROJECT_STATE.md docs/project/OPEN_ISSUES.md CHANGELOG.md` (NO `HEAD`, NO `git reset --hard`).
+- Created file: Delete `D:\Misora-Editor\tests\test_stab_w1_03_speaker_paste_undo.py` ONLY if BOTH `$CREATED_BY_STAB_W1_03 -eq $true` AND `(Get-FileHash "D:\Misora-Editor\tests\test_stab_w1_03_speaker_paste_undo.py" -Algorithm SHA256).Hash -eq $EXPECTED_NEW_TEST_SHA256` (updated after any authorized pre-Commit-1 edit); otherwise HARD STOP without deleting.

@@ -1,0 +1,105 @@
+MISORA STABILIZATION — /plan STAB-W1-11 (TARGET v1.4.15.14 — FINAL SLICE OF WAVE 1 — STRICT READ-ONLY ON D:\Misora-Editor)
+
+You are preparing the Implementation Plan ONLY for **STAB-W1-11** per the authoritative locked blueprint (`Misora_Stabilization_Blueprints_v2_2/04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md`) and `DEC-18` / `DEC-21`: **Load-Time External Bundle Fingerprint & Authoritative Save Verification (`MAP-020`, `DEC-18` Option B1)** PLUS tracked test-fixture reconciliation for `tests/test_s2_dirty_contract.py::test_07` (`OPEN_ISSUES.md` item `E.3`).
+
+HARD EXECUTION BOUNDARY & TOKEN DISCIPLINE:
+- `D:\Misora-Editor` MUST remain **100% READ-ONLY** during `/plan` (ZERO edits, ZERO new files, ZERO `git commit`, ZERO `git push`, ZERO `py_compile`, ZERO `compileall`, ZERO `.pyc` creation).
+- Write ONLY ONE file in Repo B: `D:\Reference\Misora-Reference\STAB_W1_11_Implementation_Plan.md`. Do NOT leave any scratch folders/files inside `D:\Reference\Misora-Reference` (use system `%TEMP%` for `git apply --check` / sandbox verification and clean up afterward).
+- **Strict `misora.py` Token Discipline:** `misora.py` is 1.21 MB (~26,020 lines). NEVER dump or read `misora.py` broadly! Look up exact line numbers in `docs/architecture/MISORA_SYMBOL_INDEX.md` FIRST, then read ONLY the narrow slices for the exact 6 bundle write/reload paths and exit/save guards:
+  * Imports of `core.bundle_io` near top of `misora.py`.
+  * `_on_app_exit` (multi-document dirty close / exit abort contract).
+  * `open_file` (initial load + `reload_from_disk=True` / F5 reload).
+  * `_reload_diverged_entry_from_disk`, `_handle_stale_disk_diverged_before_save`, `on_save`, `_save_document_entry` (`DEC-21` precedence, `.bak` creation sites, `save_bundle_story` call sites).
+  * `on_replace_all` (multi-file `.unity3d` write & post-write reload).
+  * `_sync_open_bundle_after_disk_restore` / `_apply_delta(BulkFileDelta)` (Undo/Redo & rollback bundle reload).
+  * Plus full reads of `core/bundle_io.py`, `core/__init__.py`, and `tests/test_s2_dirty_contract.py` (`test_07`). Do NOT load `docs/archive/`.
+- Always use `py -3.12 -B` for any read-only Python inspection commands.
+- Ground all technical design in `D:\Reference\Misora-Reference\Misora_Stabilization_Blueprints_v2_2\04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md` (`STAB-W1-11`), `AGENTS.md` (§1–§8 only), `PROJECT_STATE.md`, `docs/project/DECISIONS.md` (`DEC-16`, `DEC-18`, `DEC-20`, `DEC-21`), `docs/project/OPEN_ISSUES.md`, and live source at HEAD `70c6f7dd59464d7d2b7cf9f4b3545342d222fa6c`.
+
+VERSION & SCOPE LOCK:
+- Target internal stabilization version: `1.4.15.14` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- **Commit 1 Allowlist (EXACTLY 10 files):**
+  1. `__init__.py` (`__version__ = "1.4.15.14"`, pure `CRLF`)
+  2. `core/bundle_io.py` (`MAP-020` `DEC-18`: `FileFingerprint`, `ExternalBundleModifiedError`, `compute_file_fingerprint`, `load_bundle_story_with_fingerprint`, thin 4-tuple wrapper `load_bundle_story`, `save_bundle_story(..., expected_source_sha256: Optional[str] = None)`, pure `CRLF`)
+  3. `core/__init__.py` (re-export `FileFingerprint`, `ExternalBundleModifiedError`, `load_bundle_story_with_fingerprint`, `compute_file_fingerprint` — preserve native EOL)
+  4. `misora.py` (`MAP-020` `DEC-18` UI preflight BEFORE `.bak` & repack, Layer 2 `ExternalBundleModifiedError` catch, `DEC-21` precedence, refresh `entry["source_fingerprint"]` on all 6 bundle write/reload paths, multi-doc `_on_app_exit` conflict safety — pure `CRLF`, `bare_CR == 0`)
+  5. `tests/test_s2_dirty_contract.py` (`E.3`: reconcile `test_07_on_save_xuat_failure_keeps_true_retains_modified_boxes` synthetic `_original_jp_by_uid` setup ONLY — preserve native `LF_only`)
+  6. `tests/test_stab_w1_11_bundle_fingerprint_conflict.py` (`CREATE ONLY`, pure `CRLF`, **0 Tk roots / 0 GDI handles**, 7–8 focused isolated test methods)
+  7. `AGENTS.md` (§8 ONLY, `<= 6,144` bytes, pure `LF_only`)
+  8. `PROJECT_STATE.md` (`<= 15,360` bytes, pure `CRLF`, preserving trailing `<br>` tags; explicit `base HEAD 70c6f7dd59464d7d2b7cf9f4b3545342d222fa6c; post-STAB-W1-11`; Wave 1 COMPLETE; next planned work -> `Wave 2 / STAB-W2-01` pending Project Lead charter)
+  9. `docs/project/OPEN_ISSUES.md` (close `MAP-020` and close `E.3` `test_s2_dirty_contract::test_07` with symbol-based targets and actual observed pass count before Commit 1, pure `CRLF`)
+  10. `CHANGELOG.md` (`[1.4.15.14]` — `STAB-W1-11 — Internal Stabilization Patch, NOT a Public Release`, pure `LF_only`)
+- **Step 2 (Post-Commit N-4, NO version bump):** `py -3.12 -B tools/generate_symbol_index.py` + `--check` (`CHECK PASS`), committing ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- **STRICTLY OUT OF SCOPE:** `Wave 2` (`MAP-040..046`, `T-03`, `T-08`), `Wave 3` (`MAP-050..056`, `DEC-20`), `.txt` external-modification prompts (scope is `.unity3d` bundle `MAP-020` / `DEC-18` only), adding any `_mock_name` / test-mock attribute checks in production code (`MAP-027` permanently forbids them), `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+
+1. MANDATORY READ-ONLY PREFLIGHT (record ALL verbatim in §1 of the Plan; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): verify branch `main`, exact HEAD `70c6f7dd59464d7d2b7cf9f4b3545342d222fa6c`, clean working tree (`git status --short --untracked-files=all` empty).
+   - `CREATE ONLY` check: `Test-Path D:\Misora-Editor\tests\test_stab_w1_11_bundle_fingerprint_conflict.py -PathType Leaf` MUST be `False`.
+   - Record `pre_pyc_count` (`125`), `py -3.12 -B tools/generate_symbol_index.py --check` (`CHECK PASS`), `countTestCases()` (`608`), and baseline byte sizes + native EOL profiles (`CRLF`/`LF_only`/`bare_CR`) + SHA-256 of EVERY existing Commit-1 file.
+   - **Critical Preflight Greps & UnityPy Inspection:**
+     * Grep across `tests/` for ALL `load_bundle_story` and `save_bundle_story` patches/mocks (specifically `test_s1_open_file_safety.py`, `test_s2_dirty_contract.py`, `test_p3_s03_binary_v2.py`, `test_p3_s09_replace_all_backups.py`, `test_s8b2_memory_guards.py`, `test_s9b_replace_all_bundle_safety.py`, `test_v15_s01_stability_remediation.py`, `test_stab_w1_01_multifile_replace_safety.py`, `test_stab_w1_02_singlefile_replace_undo.py`, `test_stab_w1_08_state_undo_lifecycle_safety.py`) — verify exact call signatures and mock expectations so ZERO existing tests break!
+     * Run a read-only `py -3.12 -B -c "import inspect, UnityPy; ..."` check on `UnityPy.load` to confirm how `UnityPy 1.25.0` handles loading raw `bytes` (zero-TOCTOU single read of file handle `os.fstat(f.fileno())` + `f.read()`) vs `str(path)` AND verify compatibility with `test_v15_s01_stability_remediation.py::test_probe_4_load_bundle_error_disposes_env_and_success_keeps_live_env` (check what argument `test_probe_4` expects `UnityPy.load` to receive!).
+
+2. REQUIRED TECHNICAL DESIGN IN THE PLAN (Locked to `DEC-18` Option B1 & `DEC-21` Precedence):
+   - **Logger Discipline:** Use `self.logger.info(...)` / `self.logger.warning(...)` / `self.logger.error(...)` — ZERO raw `print()`, ZERO bare `except Exception: pass`, and ZERO `_mock_name` or mock-attribute checks in production code.
+
+   - **Part A — `core/bundle_io.py` & `core/__init__.py` (`MAP-020`, `DEC-18` Option B1):**
+     1. Define `class FileFingerprint(NamedTuple): size: int; mtime_ns: int; sha256: str`.
+     2. Define `class ExternalBundleModifiedError(BundleIOError):` storing `path: Optional[Path]`, `expected_sha256: Optional[str]`, and `actual_sha256: Optional[str]` for clean diagnostics.
+     3. Define `compute_file_fingerprint(path: Union[str, Path]) -> FileFingerprint` using a single open file descriptor (`with open(p, "rb") as fh: st = os.fstat(fh.fileno()); data = fh.read(); ...`) so `(size, mtime_ns, sha256)` are captured atomically from the exact same bytes (wrapping I/O errors in `BundleIOError`).
+     4. Define zero-TOCTOU `load_bundle_story_with_fingerprint(path: Union[str, Path]) -> Tuple[StoryDocument, Any, Any, str, FileFingerprint]`:
+        - Open the file once to capture `st = os.fstat(fh.fileno())`, `raw_bytes = fh.read()`, `fp = FileFingerprint(size=st.st_size, mtime_ns=st.st_mtime_ns, sha256=hashlib.sha256(raw_bytes).hexdigest())`, and load UnityPy directly from `raw_bytes` (or if preflight shows `test_v15_s01::test_probe_4` asserts `UnityPy.load(str(path))`, verify and reconcile cleanly without introducing TOCTOU!).
+        - Preserve `BUG-04` env disposal (`dispose_unity_env(env)` on every post-load failure path while keeping live `env` intact on success).
+        - Keep `load_bundle_story(path) -> Tuple[StoryDocument, Any, Any, str]` as a thin wrapper returning `(doc, env, obj, name)` (100% backward compatible).
+     5. Update `save_bundle_story(env, text_asset_obj, doc, out_path, backup_dir=None, expected_source_sha256: Optional[str] = None) -> int`:
+        - **Layer 2 Authoritative Boundary:** Inside `try:` (under `_save_lock` / `_is_saving = True`, guaranteeing `finally:` always resets `_is_saving = False`), BEFORE `d.save()`, backup creation, repack, or `.tmp` write: if `expected_source_sha256 is not None`:
+          * If `not out_path.is_file()`: raise `ExternalBundleModifiedError(...)` (source bundle was removed externally).
+          * Compute live `actual_sha256` of `out_path` and compare against `expected_source_sha256`; if mismatched, raise `ExternalBundleModifiedError(...)` immediately BEFORE mutating `text_asset_obj` or touching disk!
+        - Preserve ALL 7 existing atomic-write gates and the intra-save `(mtime_ns, size)` check right before `os.replace()` (`AGENTS.md §4`).
+     6. Re-export `FileFingerprint`, `ExternalBundleModifiedError`, `compute_file_fingerprint`, and `load_bundle_story_with_fingerprint` in `core/__init__.py`.
+
+   - **Part B — `misora.py` UI Preflight, `DEC-21` Precedence, 6 Refresh Paths & Exit Safety (`MAP-020`, `DEC-18`):**
+     1. **Existing Test Mock Compatibility (ZERO `_mock_name` hacks):**
+        - Bind `load_bundle_story as _core_load_bundle_story` (alongside `load_bundle_story` in `misora.py` module globals) and add helper `_load_bundle_with_fp(self, fp: Path)`: if `load_bundle_story is _core_load_bundle_story`, call `load_bundle_story_with_fingerprint(fp)`; otherwise (when a test swaps/patches `misora.load_bundle_story` returning a 4-tuple), call `load_bundle_story(fp)` and derive `source_fp = compute_file_fingerprint(fp) if fp.is_file() else None`.
+        - Similarly, when invoking `save_bundle_story(...)`, pass `expected_source_sha256=...` only when non-None (or verify all patched `save_bundle_story` tests accept the keyword arg cleanly).
+     2. **`DEC-21` Precedence (`stale_disk_diverged` BEFORE `DEC-18`):**
+        - In both `on_save()` and `_save_document_entry()`, `_handle_stale_disk_diverged_before_save()` runs FIRST. If the user confirmed *Overwrite Disk with Stale Memory* (`bypass_dec18=True`), skip the redundant `DEC-18` preflight prompt for that Save attempt, pass `expected_source_sha256=None` to `save_bundle_story()`, and refresh `entry["source_fingerprint"]` from the newly saved file afterward.
+     3. **Layer 1 UI Preflight Fast-Path (BEFORE `.bak` Creation & BEFORE UnityPy Repack):**
+        - Add helper `_check_external_bundle_conflict_before_save(self, file_path: Path, entry: Optional[Dict[str, Any]], is_active: bool) -> Tuple[bool, Optional[str]]` (placed before callers per `AGENTS.md §3`), returning `(proceed, expected_sha256_for_layer2)`:
+          * If no stored `FileFingerprint` on `entry`: return `(True, None)`.
+          * `stat()` live `file_path`: if `(st.st_size, st.st_mtime_ns) == (stored.size, stored.mtime_ns)` -> fast-path return `(True, stored.sha256)` (zero disk hashing!).
+          * If metadata differs: compute live `FileFingerprint`; if `live.sha256 == stored.sha256` (mtime-only touch by AV/cloud sync), silently update `entry["source_fingerprint"] = live` (and `self._current_source_fingerprint` if active) and return `(True, live.sha256)` (ZERO false conflict!).
+          * If content `live.sha256 != stored.sha256` (or `file_path` missing on disk): prompt via `messagebox.askyesnocancel` (*Yes = Reload from Disk / No = Overwrite Anyway / Cancel = Cancel*, `default=messagebox.CANCEL`):
+            - `Yes` (*Reload*): reload from disk cleanly (via `_reload_diverged_entry_from_disk()` or `open_file(file_path, reload_from_disk=True)`, refreshing `entry["source_fingerprint"]`) and return `(False, None)` so `on_save()` / `_save_document_entry()` returns `False` (preventing unsafe close/exit per `AGENTS.md §6`).
+            - `No` (*Overwrite Anyway*): return `(True, None)` so save proceeds with `expected_source_sha256=None` (still protected by intra-save check) and refreshes `entry["source_fingerprint"]` on success.
+            - `None` (*Cancel*): abort cleanly with **ZERO `.bak` created** and return `(False, None)`.
+        - Run this preflight in BOTH `on_save()` and `_save_document_entry()` strictly BEFORE `.bak` backup creation and BEFORE `save_bundle_story()`.
+        - Also catch `ExternalBundleModifiedError` raised from Layer 2 (`save_bundle_story()`, covering TOCTOU change between preflight and save) and handle via the same conflict prompt (retry once with `expected_source_sha256=None` if user picks *Overwrite Anyway*, or reload/cancel returning `False`).
+     4. **Refresh `entry["source_fingerprint"]` on ALL 6 Actual `.unity3d` Write/Reload Paths (Binding Note E-4):**
+        1. `open_file()` (initial load)
+        2. `on_save()` (after `save_bundle_story()` succeeds -> `compute_file_fingerprint(file_path)`)
+        3. `_save_document_entry()` (after `save_bundle_story()` succeeds -> `compute_file_fingerprint(file_path)`)
+        4. F5 / explicit reload (`open_file(..., reload_from_disk=True)` and `_reload_diverged_entry_from_disk()`)
+        5. Multi-File Replace All (`on_replace_all()` after bundle write & reload)
+        6. `BulkFileDelta` Undo/Redo & rollback (`_sync_open_bundle_after_disk_restore()`)
+     5. **Multi-Document `_on_app_exit()` Conflict Safety (`AGENTS.md §6` / `DEC-18`):**
+        - Verify `_on_app_exit()` calls `_save_document_entry(dp)` per dirty path and aborts exit immediately if any save returns `False` (leaving all other dirty documents intact and uncorrupted).
+
+   - **Part C — Reconcile `tests/test_s2_dirty_contract.py::test_07` (`OPEN_ISSUES.md` item `E.3`):**
+     * In `test_07_on_save_xuat_failure_keeps_true_retains_modified_boxes`, populate `self.app._original_jp_by_uid = {misora._get_box_uid(b): b.clean_text for b in doc.boxes if misora._get_box_uid(b) is not None}` (and register with `sync_manager` if needed) right after assigning `self.app.current_doc = doc`, so `test_07` genuinely exercises the S2 XUAT-failure retention contract under `STAB-W1-09` anti-poisoning rules without weakening any assertion.
+
+3. PLAN DELIVERABLE, ZERO-GDI TEST SUITE & VERIFICATION (`D:\Reference\Misora-Reference\STAB_W1_11_Implementation_Plan.md`):
+   - **Test Suite (`tests/test_stab_w1_11_bundle_fingerprint_conflict.py`, `CREATE ONLY`, pure `CRLF`, 0 Tk roots / 0 GDI handles, 7–8 focused isolated test methods):**
+     1. `FileFingerprint` & zero-TOCTOU `load_bundle_story_with_fingerprint()` + thin 4-tuple `load_bundle_story()` parity (including `BUG-04` disposal on failure).
+     2. Layer 2 authoritative `save_bundle_story(..., expected_source_sha256=...)`: matching hash succeeds; mismatched hash or deleted source raises `ExternalBundleModifiedError(BundleIOError)` BEFORE mutating `text_asset_obj` / `.bak` / disk and resets `_is_saving = False`; `expected_source_sha256=None` overwrites while preserving intra-save check.
+     3. Layer 1 UI preflight fast-path & mtime-only non-conflict: unchanged `(size, mtime_ns)` skips re-hashing; mtime-only touch with identical SHA-256 refreshes `(size, mtime_ns)` with ZERO prompt and succeeds.
+     4. UI conflict resolution matrix on `on_save()` & `_save_document_entry()` (*Cancel* -> returns `False`, zero `.bak`, zero `save_bundle_story` call; *Reload* -> reloads from disk, refreshes `source_fingerprint`, returns `False`; *Overwrite Anyway* -> retries with `expected_source_sha256=None`, writes cleanly, refreshes `source_fingerprint`, returns `True`).
+     5. Layer 2 TOCTOU catch: preflight passes, external edit happens before `save_bundle_story()` raises `ExternalBundleModifiedError` -> UI handles cleanly without crash (Cancel returns `False`; Overwrite retries once and succeeds).
+     6. `DEC-21` precedence over `DEC-18`: when `entry["stale_disk_diverged"] = True` AND disk fingerprint differs, ONLY the `DEC-21` prompt fires; confirming Overwrite clears `stale_disk_diverged`, skips redundant `DEC-18` prompt, passes `expected_source_sha256=None`, and refreshes `source_fingerprint`.
+     7. All 6 refresh paths (`open_file`, `on_save`, `_save_document_entry`, `reload_from_disk`, `on_replace_all`, `_sync_open_bundle_after_disk_restore`) update `entry["source_fingerprint"]` cleanly.
+     8. Multi-document `_on_app_exit()` conflict safety (`AGENTS.md §6`): Document A conflicts and user picks *Cancel* (or *Reload*) -> `_on_app_exit()` aborts cleanly (`destroy()` NOT called) while dirty Document B remains completely intact and untouched.
+   - Complete explicit unified diffs for ALL 10 Commit-1 files, pre-validated in an isolated `%TEMP%` sandbox via `git -C D:\Misora-Editor apply --check` (exit `0`), BOM-safe `utf-8-sig` `compile()` (`-W error::SyntaxWarning`), and sandbox execution of the new + existing regression suites (`0` failures — including `test_s2_dirty_contract` 100% PASS!).
+   - Projected post-patch byte sizes, per-file native EOL profiles (`CRLF`/`LF_only`, `bare_CR == 0`), `--numstat`, and placeholder resolution checklist (`<PENDING_*>`).
+   - Targeted regression gate (new suite + `test_s1_open_file_safety`, `test_s2_dirty_contract`, `test_s3_document_close`, `test_p3_s03_binary_v2`, `test_p3_s06_doc_state_save`, `test_p3_s09_replace_all_backups`, `test_s9b_replace_all_bundle_safety`, `test_v15_s01_stability_remediation`, `test_stab_w1_01_multifile_replace_safety`, `test_stab_w1_02_singlefile_replace_undo`, `test_stab_w1_08_state_undo_lifecycle_safety`, `test_stab_w1_10_batch_rawbytes_mock_deepcopy`) + `1x` verbose `%TEMP%`-redirected monolithic `py -3.12 -B -m unittest discover -s tests -v` (printing verbatim `FAIL`/`ERROR` list confirming ZERO non-fixture failures!) + standalone `test_v15_s11e` if Windows GDI ceiling hits.
+   - Hash-verified file-scoped rollback pinned to exact SHA `70c6f7dd59464d7d2b7cf9f4b3545342d222fa6c` (NO `HEAD`, NO `git reset --hard`) with `$CREATED_BY_STAB_W1_11` + `$EXPECTED_NEW_TEST_SHA256` gate.
+   - Confirm `git -C D:\Misora-Editor status --short --untracked-files=all` is empty and `post_pyc_count == 125`, then end with `STOP — WAITING FOR GATEKEEPER AUDIT & EXPLICIT PROCEED`.

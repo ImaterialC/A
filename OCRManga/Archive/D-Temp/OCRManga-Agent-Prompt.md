@@ -1,0 +1,15 @@
+# Prompt untuk agen pelaksana OCRManga
+
+Kerjakan implementasi OCRManga ON/OFF satu klik untuk Windows dan Chrome MV3 sesuai **OCRManga-Implementation-Plan.md** yang saya lampirkan. Saya ingin produk yang bisa langsung dipakai untuk membaca bab RawKuma. Kerjakan kode, pengujian, paket pemasangan dan pemulihan. Jangan berhenti pada audit atau rencana kedua.
+
+**Sumber kerja.** Pakai unggahan terbaru atau working tree terbaru saya. Bandingkan dengan OCRManga(1).rar dan patch 0.2.1 jika tersedia. Periksa kedua pohon, yaitu root dengan ocrmanga-extension dan repo terpisah manga-image-translator, termasuk perubahan lokal dan berkas untracked. Cadangkan sebelum mengedit. Jangan menimpa versi baru dengan patch lama. Jika sumber baru belum tersedia, kerjakan persiapan atau prototipe terisolasi pada 0.2.1 dan tandai integrasi tertunda. Jangan mengarang isi berkas yang tidak ada.
+
+**Kontrak wajib setelah instalasi awal**
+
+1. Klik ikon ekstensi sekali untuk ON. Tanpa popup perantara, terminal, salin token, input domain, Grant, Refresh, Test atau pemilihan gambar. Siapkan otomatis backend lokal, worker, autentikasi dan deteksi YOJET. Tampilkan status ringkas pada ikon. Klik lagi harus bisa membatalkan startup.
+2. Saya menjalankan Sugoi sendiri melalui YOJET. Gunakan layanan yang sudah berjalan setelah identitasnya terverifikasi. Jangan start, stop, restart atau mengubah YOJET, Toolkit, firewall maupun model. Port 14366 yang listening tidak membuktikan YOJET. Periksa konfigurasi aktual dan identitas layanan. Bila YOJET belum siap, tunggu secara hemat dan lanjut otomatis ketika tersedia.
+3. Terjemahkan panel terlihat di rawkuma.net langsung di tempat, termasuk tab yang sudah terbuka, lazy load dan pergantian bab. CDN yang diketahui adalah cdn.rawkuma.com. Buang formulir dan permintaan izin buatan ekstensi. Gunakan akses minimum dalam manifest. Hormati pembatasan dan dialog bawaan Chrome. Jangan membuka semua situs atau mematikan autentikasi.
+4. Klik ikon lagi untuk OFF. Pulihkan gambar asli, batalkan antrean dan pekerjaan sesi, hentikan observer, polling dan proses backend/worker yang dimulai dan dimiliki sesi jika tidak dipakai klien lain. Abaikan hasil terlambat. Jangan mematikan backend manual atau proses lain. Jangan tampilkan OFF palsu jika penghentian gagal.
+5. Prioritaskan uji siklus ON → hasil nyata → OFF → ON. Uji juga klik cepat, dua tab, restart service worker, kegagalan host dan pemulihan pemasangan. Terapkan perbaikan untuk hambatan lain yang terbukti mengganggu alur ini.
+
+**Keluaran.** Serahkan sumber kedua repo, dist siap pakai, paket patch dengan pemasang dan pemulih, checksum, serta laporan Bahasa Indonesia untuk U01–U09. Pisahkan pengujian simulasi dari hasil nyata Windows/Chrome/YOJET/RawKuma. Sertakan bukti proses sebelum dan setelah OFF tanpa data rahasia. Jika lingkungan tidak mendukung pengujian langsung, selesaikan semua yang dapat diuji dan tandai sisanya BELUM DIUJI. Jangan meminta token saya. Jangan membersihkan aset atau junction. Laporkan hambatan konkret dan cara pemulihan bila ada.

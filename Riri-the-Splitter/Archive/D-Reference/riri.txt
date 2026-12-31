@@ -1,0 +1,72 @@
+VERDICT: CHANGES REQUIRED
+
+BLOCKERS:
+
+1. **Repository Mode cannot currently execute through the existing GUI pipeline.**
+   - `gui.py::_read_settings()` unconditionally requires an external Output directory and resolves the Use subfolder setting.
+   - `gui.py::_engine_args()` unconditionally supplies `--output`, and conditionally supplies `--force` and `--create-gitignore`.
+   - `gui.py::_split()` unconditionally adds `--confirm-existing`.
+   - `engine.py::_repo_mode_preflight()` explicitly rejects `--output`, `--force`, `--create-gitignore`, and `--confirm-existing` when Repository Mode is enabled.
+   - The draft also omits locking **Force refresh**, despite its incompatibility.
+
+   Merely disabling the existing widgets will not solve these command-contract conflicts. A separate Repository Mode configuration and argument-building path is mandatory. Require a directory source, omit incompatible options, and bypass the legacy existing-output confirmation flow.
+
+2. **Exit code 3 currently conflicts with the existing modal dispatcher.**
+   - `gui.py::_run_engine()` communicates process completion using only `(label, exit_code)`.
+   - `gui.py::_drain_messages()` treats every `split` exit code 3 as the legacy Purge / Cancel / Check Integrity decision.
+   - Repository Mode uses that same exit code for four different decisions. It cannot safely enter the legacy dialog.
+
+   Require a versioned machine-readable JSON result event from `engine.py`, containing a stable decision enum, relevant counts/reasons, and an optional retry flag. Parse the exact protocol marker in the subprocess worker and forward a typed result through `messages`. Do not classify outcomes using English text or regex.
+
+   Lock the decision sequence: `requires_untracked_opt_in` → `requires_confirmation` → `orphans_pending_recovery` → `modified_or_extra`. Each accepted retry must rerun preflight. `modified_or_extra` must never offer automatic replacement.
+
+3. **Profile persistence and locked-widget state can corrupt existing configurations.**
+   - `profiles.py` already defines `repo_mode` and `repo_handoff_dir`.
+   - However, `gui.py::_load_profile()` and `_capture_profile()` currently omit both.
+   - `_capture_profile()` reads the Tk variables directly. Forcing `create_gitignore`, Extended AI context, or other settings to False while Repository Mode is active would overwrite their original saved values when Save or profile switching occurs.
+   - `gui.py::_output_changed()` also changes `output_is_auto` when programmatic output changes occur outside its suppression guards.
+
+   Require a strict distinction between **stored profile preferences** and **effective Repository Mode overrides**. Prefer retaining original Tk variable values while disabling controls and constructing effective engine arguments separately. Never clear or replace the original Output variable merely to display the handoff destination.
+
+   Persist `repo_mode` and `repo_handoff_dir`; preserve non-Repository settings through Save, Project 1–5 switching, and `6 · Default`. Repository detection and `use_repo_root` must remain transient runtime state. The latter must not silently replace the user's selected source path.
+
+4. **Estimate and output-action contracts are incomplete.**
+   - `gui.py::_estimate()` currently runs `estimator.estimate_source()` directly in a worker thread. It does not use `repo_inventory.build_repository_plan()`.
+   - `gui.py::_verify()` currently opens a directory picker.
+   - `gui.py::_join()` expects an individual standard `*_part` directory, not the repository handoff root.
+   - `gui.py::_clean()` derives its target from the external Output/subfolder settings.
+
+   Require repository Estimate to use the actual repository planner, preferably through `split --repo-mode --dry-run` in a worker, and provide an adapter for the existing estimate display.
+
+   Lock the action contracts:
+   - Verify operates on `handoff_root`, optionally offering stale-source verification.
+   - Join selects one individual `handoff_root/packs/*_part` directory. Never pass the entire handoff root to `cmd_join()`.
+   - Clean targets the handoff root. Its confirmation must clearly explain that it deletes the entire verified handoff, not merely part folders. `clean_repository_handoff()` refuses modified or extra content with exit code 3; the existing GUI promise that modified folders will simply be preserved is inaccurate.
+   - Open Folder targets the published handoff root after successful generation.
+
+5. **Headless testing and background detection need explicit acceptance criteria.**
+   - `tests/test_riri_gui.py` currently contains only three dialog-placement tests.
+   - `_source_probe_token` already provides a useful stale-result protection pattern.
+   - Repository detection must use the same asynchronous worker/queue approach, not filesystem checks or Tk widget operations on worker threads.
+
+   Require tests for command construction, typed exit decisions, profile round-tripping, toggle restoration, Default preset behavior, scope promotion, stale detection results, and picker/drop lexical-path preservation.
+
+RISKS:
+
+- PR #32's lexical-path behavior is currently respected by `dnd.single_drop_path()` and the GUI pickers: they use absolute/normalized paths without prematurely resolving symlinks. Preserve this; engine-level reparse validation must remain authoritative.
+- `source_kind()` follows links when classifying paths. Repository detection must subsequently reject unsafe reparse-point selections.
+- `profiles.normalize_profile()` only strips `repo_handoff_dir`; actual relative-path validation must occur before execution and saving.
+- `engine.main()` still contains a direct-launch `candidate.resolve()` path. Avoid routing Repository Mode GUI selection through that fallback.
+- Real Windows junction and native Explorer behavior still require desktop verification.
+
+CONCRETE FIXES:
+
+1. Amend the allowed-file list: permit narrowly scoped `engine.py` changes for structured Repository Mode decision events. Preserve the existing GUI-first `bootstrap.py` startup.
+2. Add a dedicated Repository Mode configuration builder, effective-settings adapter, and CLI argument builder.
+3. Keep all existing legacy execution/modal behavior unchanged when Repository Mode is disabled.
+4. Integrate repository detection into the tokenized background source-probe workflow. Refresh after profile loads, switches, source changes, and `6 · Default`. Never persist detected roots.
+5. Make untracked inclusion, broad-run confirmation, orphan recovery, and repository-root promotion explicit user actions, scoped to the relevant operation.
+6. Keep new tests display-independent: no `tk.Tk()`, native dialogs, or modal windows. Use pure helpers, fake variables, and mocked subprocess/queue boundaries.
+7. Preserve the existing CI matrix: Ubuntu + Windows × Python 3.10, 3.12, 3.13, and 3.15 (8 jobs). No X server or Xvfb dependency should be introduced. Retain separate manual Windows visual verification.
+
+**FINAL ASSESSMENT:** The proposed UX and architectural direction are sound, but the current brief understates the amount of GUI-to-engine integration required. Lock the execution protocol, profile-state model, Force override, and Join/Clean semantics before authorizing Gate 6 implementation.

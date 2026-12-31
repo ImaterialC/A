@@ -1,0 +1,597 @@
+# **Konsep pengembangan Misora: Text-First Datamine**
+
+Setelah memeriksa kedua repositori, saya punya satu rekomendasi utama:
+
+**Misora sebaiknya memiliki sistem Datamine yang mampu membaca sumber data game secara luas, tetapi hanya mengekstrak dan mengelola konten yang relevan dengan story, script, dan proses lokalisasi.**
+
+Saya tidak menyarankan Misora diubah menjadi program asset extractor umum. Saya justru ingin Datamine menjadi jembatan antara data mentah Princess Connect! Re:Dive JP dengan workflow penerjemahan dan penyuntingan teks Misora.
+
+## **1. Memastikan fungsi Misora saat ini**
+
+**Ya, pemahaman dasarnya benar, dengan sedikit koreksi.**
+
+Misora memang berhubungan dengan pengolahan data story Princess Connect! Re:Dive, khususnya aset Unity3D dan script cutscene. Namun, Misora Editor bukan sekadar program untuk mengekstrak semua aset dari server.
+
+**Misora-Editor**
+
+README mendefinisikannya sebagai Unity3D Revision Tool & Story Editor. Fitur yang sudah dijelaskan meliputi:
+
+- Membuka bundle `.unity3d` secara langsung.
+
+- Mengedit dialog melalui Game Display View dan Raw AST Script View.
+
+- Melakukan repacking bundle.
+
+- Sinkronisasi dengan kamus XUnity Auto Translator (XUAT).
+
+- Pencarian teks lintas file, termasuk pencarian regex.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+  ImaterialC/Misora-Editor · GitHub+1
+
+  **Misora-Reference**
+
+Repository ini berfungsi sebagai catatan engineering, diskusi teknis, dan keputusan pengembangan. Di sana sudah ada Cycle 2: **JP Datamine Pipeline**, yang berstatus *Active Debate — Phase 0 Research & Proposal Stage*.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+Hal menariknya, rencana Datamine sebenarnya sudah tertulis di Reference. Jadi ide Anda bukan sesuatu yang bertentangan dengan arah pengembangan Misora. Justru ini perlu menjadi kelanjutan yang terstruktur.
+
+### **Apa yang sebenarnya akan diambil?**
+
+Dokumen kickoff menjelaskan tiga komponen utama:
+
+| Komponen        | Tujuan                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------- |
+| DMM local cache | Sumber bundle game yang sudah ada di komputer pengguna                                  |
+| `master.db`     | Database SQLite untuk metadata story, karakter, event, dan hubungan antar-data          |
+| CSIF converter  | Mengubah script story mentah menjadi format teks terstruktur yang bisa digunakan Misora |
+
+Dokumen tersebut menyebut lokasi cache DMM:
+
+```
+%USERPROFILE%\AppData\LocalLow\Cygames\
+PrincessConnectReDive\a\
+```
+
+Juga menyebut penggunaan `master.db` dari Robo Ninon, termasuk tabel seperti `story_data`, `unit_data`, `unit_profile`, dan `event_story_data`. Aset story berupa `storydata_XXXXXXX.unity3d` direncanakan diproses menjadi CSIF.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub+1
+
+
+
+**Catatan penting:** pengambilan melalui DMM local cache adalah opsi yang direkomendasikan dalam dokumen untuk V1, bukan implementasi yang sudah terbukti selesai. Remote CDN downloader masih menjadi bahan perdebatan.
+
+## **2. Filosofi fitur: Datamine membaca semuanya, Misora memahami teks**
+
+Menurut saya, ada satu prinsip desain yang harus menjadi fondasi:
+
+> **Do not build another asset extractor. Build a text intelligence pipeline.**
+
+Misalnya, sumber datamine yang Anda miliki berisi berbagai macam data:
+
+**Contoh isi sumber datamine**
+
+Story scripts
+
+Prioritas utama
+
+Character & story metadata
+
+Dibutuhkan
+
+Voice & audio
+
+Opsional
+
+Texture & illustration
+
+Diabaikan saat ekstraksi teks
+
+Movie & animation
+
+Diabaikan saat ekstraksi teks
+
+3D & other game assets
+
+Diabaikan saat ekstraksi teks
+
+Misora tetap boleh membaca manifest atau indeks sumber yang luas. Namun hasil akhirnya harus difokuskan pada kebutuhan editor:
+
+- Story title, synopsis, chapter, dan episode.
+- Dialog bahasa Jepang.
+- Nama dan ID speaker.
+- Pilihan dialog dan narasi.
+- Placeholder seperti `{0}`.
+- Perintah script yang memengaruhi susunan dialog.
+- Hubungan antara teks, speaker, dan voice cue.
+- Informasi yang diperlukan untuk mencocokkan script Jepang dengan terjemahan.
+
+Ada satu hal yang tidak boleh sampai salah: **text-first bukan berarti membuang semua command nonteks.**
+
+Misora saat ini mengenal command seperti `lip_sync`, `chara_anim`, `voice`, dan command kamera. Walaupun bukan kalimat dialog, semuanya bisa menjadi bagian penting dari struktur story dan perlu dipertahankan agar script tetap valid ketika diedit atau dikonversi kembali.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+ImaterialC/Misora-Editor · GitHub+1
+
+
+
+Jadi, filter harus memisahkan *konten yang perlu diekstrak* dari *struktur yang wajib dipertahankan*.
+
+# **3. Visual UI yang saya bayangkan**
+
+Saya akan mempertahankan identitas Misora yang sudah ada: dark theme `#1e1e24`, aksen pink `#ff7da7`, dan gaya desktop Tkinter. Tidak perlu membuat aplikasi kedua atau mengganti seluruh tampilan editor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+ImaterialC/Misora-Editor · GitHub+1
+
+
+
+Konsepnya adalah satu workspace baru bernama **Datamine Center**.
+
+## **A. Tombol utama**
+
+Di toolbar Misora:
+
+Open
+
+Search
+
+Save
+
+**DATAMINE**
+
+**Datamine menu**
+
+Scan JP Source
+
+Extract New / Updated Text
+
+Open Datamine Library
+
+Manage Sources
+
+Konsep toolbar, bukan screenshot aplikasi yang sudah berjalan.
+
+Saya sengaja tidak menjadikan tombol tersebut sebagai perintah langsung untuk mengunduh dan mengekstrak semua aset.
+
+Tombol ini membuka workflow yang bisa dikontrol pengguna: scan, lihat hasil, pilih story, lalu ekstrak.
+
+## **B. Tampilan utama: Datamine Center**
+
+Inilah gambaran layout desktop yang ada di kepala saya.
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│ MISORA / DATAMINE CENTER                              ⚙ Settings   │
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
+│  JAPAN SERVER DATA                              SOURCE: CONNECTED  │
+│  Text Extraction & Story Discovery                ● DMM Local      │
+│                                                                    │
+│  ┌───────────────┐ ┌──────────────┐ ┌─────────────┐ ┌────────────┐ │
+│  │ NEW STORIES   │ │ UPDATED      │ │ UNCHANGED   │ │ EXTRACTED  │ │
+│  │      24       │ │      08      │ │     152     │ │    1,284   │ │
+│  └───────────────┘ └──────────────┘ └─────────────┘ └────────────┘ │
+│                                                                    │
+├────────────────────────────────────────────────────────────────────┤
+│  [Overview] [Discover] [Extraction Queue] [Library] [History]      │
+├──────────────────┬─────────────────────────────┬───────────────────┤
+│ STORY CATEGORIES │ STORY DISCOVERY              │ STORY DETAILS     │
+│                  │                             │                   │
+│ ▾ Main Story     │ [Search story / character]  │ Story Information │
+│   ├ Chapter 1    │                             │                   │
+│   ├ Chapter 2    │ Name        ID     Status   │ Title: ...        │
+│   └ Chapter 3    │ ──────────────────────────  │ Chapter: ...      │
+│                  │ Story A    10001   NEW      │ Speaker: ...      │
+│ ▾ Event Story    │ Story B    10002   UPDATED  │ Episodes: ...     │
+│   ├ Event A      │ Story C    10003   READY    │                   │
+│   └ Event B      │ Story D    10004   NEW      │ [Preview Text]    │
+│                  │                             │                   │
+│ ▾ Character      │                             │ [Extract Selected]│
+│   ├ Bond Story   │                             │ [Open in Editor]  │
+│   └ Character EP │                             │                   │
+├──────────────────┴─────────────────────────────┴───────────────────┤
+│ READY │ 4 selected │ Text only │ Skip unchanged │ Preserve edits   │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+Angka di dalam contoh ini hanya ilustrasi, bukan statistik dari server.
+
+### **Bagaimana setiap bagian bekerja?**
+
+**Panel kiri — Story Categories**
+
+Navigasi berdasarkan jenis konten, bukan berdasarkan folder binary.
+
+Contohnya:
+
+- Main Story
+- Event Story
+- Character Story
+- Guild Story
+- Special Story
+- Other Story
+
+Daftarnya harus berasal dari metadata yang berhasil dibaca. Jangan mengasumsikan semua kategori akan tersedia pada setiap versi database.
+
+**Panel tengah — Story Discovery**
+
+Ini bagian yang paling sering dipakai. Pengguna bisa mencari nama karakter, judul story, ID, atau chapter.
+
+Saya ingin setiap entri memiliki status:
+
+NEW
+
+UPDATED
+
+READY
+
+UNCHANGED
+
+FAILED
+
+Status ini lebih berguna daripada sekadar menunjukkan file berhasil atau gagal diekstrak. Pengguna langsung tahu mana yang harus dikerjakan.
+
+**Panel kanan — Story Details**
+
+Ketika story dipilih, tampilkan metadata, ringkasan, daftar episode, karakter, dan preview teks Jepang.
+
+Saya juga ingin tombol `Open in Editor` agar pengguna tidak perlu mencari hasil ekstraksi secara manual.
+
+**Bagian bawah — Extraction Control**
+
+Pengguna bisa memilih:
+
+- Text Only (default).
+- Skip Unchanged.
+- Preserve Existing Translations.
+- Include Story Metadata.
+- Include Voice References (opsional).
+
+Dengan begitu, datamine yang luas tidak otomatis membuat workspace Misora penuh dengan file yang tidak relevan.
+
+## **C. Fitur yang menurut saya justru akan membuat Misora istimewa: Dual-Language Story View**
+
+Datamine tidak boleh berhenti setelah file Jepang berhasil diekstrak. Tujuan akhirnya adalah membantu penerjemah mengolah konten baru.
+
+Ketika pengguna membuka sebuah story, saya membayangkan tampilan seperti ini:
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│ STORY: Character Episode 01                       JP → EN       │
+├────────────────────────────────┬───────────────────────────────┤
+│ JAPANESE SOURCE                 │ TRANSLATION                   │
+│                                │                               │
+│ 01  コッコロ                    │ 01  Kokkoro                    │
+│     おかえりなさいませ！        │     Welcome back!              │
+│                                │                               │
+│ 02  主さま、今日は……            │ 02  Master, today...            │
+│     少しお疲れのようですね。     │     You seem a little tired.   │
+│                                │                               │
+│ 03  どうぞお休みください。       │ 03  [NOT TRANSLATED]           │
+│                                │                               │
+├────────────────────────────────┴───────────────────────────────┤
+│  Translation Coverage: 2 / 3                                   │
+│  [Previous Line] [Next Line] [Find Difference] [Export]         │
+└────────────────────────────────────────────────────────────────┘
+```
+
+Ini bukan sekadar dua text editor yang ditampilkan berdampingan. Saya ingin Misora mengetahui hubungan antara setiap baris teks Jepang dengan terjemahannya.
+
+Status yang saya inginkan:
+
+- **Translated:** Sudah memiliki terjemahan.
+- **Untranslated:** Belum diterjemahkan.
+- **Upstream Modified:** Teks Jepang berubah sejak terakhir diekstrak.
+- **Potentially Moved:** Baris kemungkinan berpindah posisi.
+- **Orphaned:** Terjemahan tidak lagi mempunyai pasangan sumber yang valid.
+- **Needs Review:** Ada perubahan yang perlu diperiksa manusia.
+
+Hal teknis yang penting: jangan hanya mencocokkan teks berdasarkan nomor baris. Kalau satu dialog baru ditambahkan di tengah story, semua nomor baris setelahnya bisa bergeser. Pencocokan perlu menggunakan identitas story, identitas record atau box, struktur command, dan fingerprint konten sebagai fallback. Kasus yang ambigu harus ditandai untuk pemeriksaan manual.
+
+# **4. Arsitektur yang saya rekomendasikan**
+
+Saya ingin memisahkan fungsi Datamine dari editor utama. Ini salah satu keputusan arsitektur paling penting.
+
+Reference secara eksplisit meminta subsistem Datamine modular, misalnya di `core/datamine/`, dan `misora.py` hanya berkomunikasi melalui interface tingkat tinggi. Dokumen itu juga meminta tidak ada hardcoded decryption key dan tidak boleh mengganggu kontrak integritas editor.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub
+
+
+
+## **Alur pengolahan data**
+
+**DATA SOURCE**
+
+DMM Local Cache / Existing Datamine Dump / master.db
+
+**SOURCE SCANNER**
+
+Inventarisasi file, manifest, ID, checksum, dan format
+
+**METADATA RESOLVER**
+
+Story ID, chapter, episode, speaker, character mapping
+
+**TEXT EXTRACTION ENGINE**
+
+Mengambil script dan mempertahankan struktur AST serta command
+
+**TEXT NORMALIZATION & VALIDATION**
+
+Placeholder, speaker, NGUI tags, struktur CSIF, validasi
+
+**CSIF Library**
+
+Script siap diedit
+
+**Story Index**
+
+Metadata dan riwayat perubahan
+
+**MISORA STORY EDITOR**
+
+Edit · Compare · Search · Translate · Export
+
+## **Struktur folder yang saya bayangkan**
+
+```
+Misora-Editor/
+│
+├── core/
+│   ├── bundle_io.py
+│   ├── story_ast.py
+│   ├── search_engine.py
+│   ├── xunity_sync.py
+│   │
+│   └── datamine/
+│       ├── __init__.py
+│       ├── models.py
+│       ├── provider.py
+│       ├── source_scanner.py
+│       ├── master_db.py
+│       ├── manifest_reader.py
+│       ├── bundle_reader.py
+│       ├── text_extractor.py
+│       ├── csif_exporter.py
+│       ├── diff_engine.py
+│       ├── job_manager.py
+│       └── validators.py
+│
+├── tests/
+│   ├── test_datamine_source.py
+│   ├── test_master_db.py
+│   ├── test_text_extractor.py
+│   ├── test_csif_exporter.py
+│   └── test_datamine_diff.py
+│
+└── misora.py
+```
+
+Ini usulan struktur, bukan gambaran struktur aktual yang sudah ada.
+
+### **Kenapa demikian?**
+
+| Modul                | Tanggung jawab                                     |
+| -------------------- | -------------------------------------------------- |
+| `provider.py`        | Interface untuk berbagai sumber datamine           |
+| `source_scanner.py`  | Menginventarisasi data yang tersedia               |
+| `master_db.py`       | Membaca database SQLite secara read-only           |
+| `manifest_reader.py` | Mengidentifikasi aset dan relasinya                |
+| `bundle_reader.py`   | Memakai kemampuan pembacaan Unity bundle           |
+| `text_extractor.py`  | Mengekstrak story script                           |
+| `csif_exporter.py`   | Menghasilkan dokumen yang bisa diedit Misora       |
+| `diff_engine.py`     | Mendeteksi perubahan JP dan terjemahan             |
+| `job_manager.py`     | Mengelola proses ekstraksi, pembatalan, dan resume |
+| `validators.py`      | Memeriksa integritas teks dan struktur             |
+
+Saya tidak akan menggandakan decoder Unity yang sudah dimiliki Misora. `bundle_io.py`, AST, dan codec yang sudah ada harus dievaluasi dan digunakan kembali bila memang cocok.
+
+**Pilihan penting lainnya:** `master.db` sebaiknya dibuka secara read-only, dengan query yang terarah dan pemuatan data secara lazy. Tidak perlu memasukkan seluruh database ke RAM ketika aplikasi baru dibuka. Dokumen kickoff sendiri mengidentifikasi ukuran database sekitar 51 MB dan mempermasalahkan risiko startup lag.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub
+
+
+
+Satu catatan implementasi: proses scan dan ekstraksi tidak boleh membekukan UI. Pekerjaan berat dilakukan di worker, sedangkan pembaruan widget dikirim kembali melalui mekanisme event Tkinter pada main thread. Ini juga perlu diselaraskan dengan pekerjaan threading Misora yang sudah ada.
+
+# **5. Inovasi dan QoL yang saya rekomendasikan**
+
+Saya punya beberapa ide yang menurut saya dapat meningkatkan nilai Misora jauh melampaui sekadar menambahkan tombol Datamine.
+
+## **Prioritas pertama — Fitur yang wajib ada**
+
+**1. Smart Update Detection**
+
+Misora mengingat hash konten yang pernah diekstrak. Saat scan berikutnya, hanya data baru atau berubah yang perlu diproses.
+
+Prioritas sangat tinggi
+
+**2. Translation Coverage Tracker**
+
+Tampilkan jumlah dialog yang sudah diterjemahkan, belum diterjemahkan, dan perlu direvisi. Bisa dihitung per story, episode, atau event.
+
+Prioritas sangat tinggi
+
+**3. Automatic Speaker Resolver**
+
+Membaca hubungan speaker ID dengan data karakter dari `master.db`. Misora bisa mengisi nama karakter secara otomatis, bukan membiarkan penerjemah menebak siapa yang sedang berbicara.
+
+**4. Safe Extraction & Import**
+
+Hasil extraction tidak boleh langsung menimpa hasil terjemahan. Ada backup, preview perubahan, dan konfirmasi sebelum melakukan import.
+
+**5. Text Integrity Checker**
+
+Memeriksa placeholder yang hilang, NGUI tag yang tidak seimbang, command yang rusak, speaker kosong, dan potensi kerusakan struktur script.
+
+## **Prioritas kedua — Inovasi yang menarik**
+
+| Fitur                   | Kegunaan                                                         |
+| ----------------------- | ---------------------------------------------------------------- |
+| Story Timeline          | Melihat urutan chapter, event, dan episode berdasarkan metadata  |
+| Story Relationship Map  | Melihat hubungan antara karakter, event, dan story               |
+| JP Text Search          | Mencari kata Jepang di seluruh hasil datamine                    |
+| Translation Memory      | Menemukan terjemahan lama untuk kalimat atau frasa yang sama     |
+| Context-Aware Diff      | Membedakan perubahan teks dengan perubahan struktur script       |
+| Character Alias Mapping | Menyamakan variasi nama karakter dan speaker                     |
+| Voice Cue Association   | Menampilkan referensi voice yang berhubungan dengan dialog       |
+| Bulk Export             | Mengekspor banyak story ke CSIF atau format pendukung terjemahan |
+| Story Change Report     | Menghasilkan laporan konten baru, perubahan, dan penghapusan     |
+
+## **Prioritas ketiga — QoL yang membuat workflow nyaman**
+
+Saya juga ingin hal-hal kecil berikut masuk dalam desain:
+
+- **Dry Run:** sebelum ekstraksi, pengguna melihat apa saja yang akan dibuat, diperbarui, dilewati, dan berapa banyak file terlibat.
+- **Pause / Resume / Cancel:** pekerjaan besar bisa dihentikan dan dilanjutkan.
+- **Retry Failed Items:** tidak perlu mengulang keseluruhan datamine hanya karena satu bundle gagal.
+- **Remember Last Source:** Misora mengingat lokasi sumber dan database yang terakhir digunakan.
+- **Duplicate Detection:** mendeteksi file story yang sama meskipun nama atau lokasi filenya berbeda.
+- **Open Result:** klik hasil ekstraksi langsung membuka story tersebut di editor.
+- **Extraction History:** pengguna bisa melihat kapan suatu story diambil, dari sumber mana, dan versi parser apa yang digunakan.
+- **Storage Overview:** memperlihatkan ukuran library dan penggunaan ruang penyimpanan.
+- **Job Notifications:** notifikasi non-modal ketika ekstraksi selesai atau gagal.
+
+Satu fitur yang saya anggap sangat berharga: **Preserve Translation Changes**. Misalnya, datamine terbaru menemukan versi Jepang yang sudah diperbarui. Misora tidak boleh menghapus terjemahan lama. Sebaliknya, ia harus membandingkan versi lama dan baru, mempertahankan pasangan yang masih valid, kemudian menandai bagian yang perlu diperiksa.
+
+# **6. Tahapan pengembangan yang saya pilih**
+
+Saya tidak akan mengimplementasikan semuanya sekaligus. Saya akan membaginya menjadi beberapa milestone supaya setiap bagian bisa diuji dan tidak merusak editor yang sudah stabil.
+
+| Tahap | Nama                     | Fokus                                                        | Prioritas     |
+| ----- | ------------------------ | ------------------------------------------------------------ | ------------- |
+| D0    | Research & Data Contract | Memeriksa format sumber, manifest, schema, dan sample bundle | Wajib         |
+| D1    | Master DB Reader         | Membaca metadata story dan karakter                          | Tinggi        |
+| D2    | Source Scanner           | Memindai DMM cache atau datamine lokal                       | Tinggi        |
+| D3    | Text Extraction Engine   | Ekstraksi story menjadi CSIF                                 | Sangat tinggi |
+| D4    | Incremental Datamine     | Deteksi perubahan, hash, riwayat dan backup                  | Sangat tinggi |
+| D5    | Story Discovery UI       | Katalog story dan extraction queue                           | Tinggi        |
+| D6    | Dual-Language View       | Perbandingan Jepang dan terjemahan                           | Sangat tinggi |
+| D7    | Advanced QoL             | Translation memory, voice references, validation report      | Menengah      |
+
+### **Bentuk MVP yang ingin saya lihat**
+
+Versi pertama tidak perlu mempunyai seluruh inovasi di atas.
+
+Cukup pastikan alur ini bekerja dengan baik:
+
+1. **Klik Datamine**
+
+   Pengguna masuk ke Datamine Center.
+2. **Pilih sumber**
+
+   DMM local cache atau folder datamine yang sudah dimiliki pengguna.
+3. **Scan Source**
+
+   Misora menginventarisasi sumber dan membaca metadata yang tersedia.
+4. **Discover Stories**
+
+   Misora menampilkan daftar story yang berhasil ditemukan.
+5. **Extract Selected Text**
+
+   Hanya story yang dipilih yang diproses menjadi CSIF.
+6. **Open in Misora**
+
+   Story langsung dibuka untuk penyuntingan.
+
+Siklus ini sudah memberikan peningkatan besar dibandingkan workflow manual yang dijelaskan dalam dokumen kickoff.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub
+
+
+
+## **7. Keputusan teknis yang ingin saya bawa ke rapat**
+
+Ada beberapa keputusan yang menurut saya sebaiknya dipertahankan.
+
+| Pertanyaan                                 | Rekomendasi saya                                              |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| Menggunakan CDN langsung?                  | Tidak untuk V1. Prioritaskan sumber lokal.                    |
+| Membaca semua aset?                        | Scan indeks secara luas, ekstrak konten text-first.           |
+| Menulis ulang seluruh Misora?              | Tidak. Buat subsystem Datamine terpisah.                      |
+| Format output?                             | CSIF sebagai dokumen kerja utama, dengan metadata pendamping. |
+| Mengubah file hasil terjemahan otomatis?   | Jangan. Selalu preview, backup, dan konfirmasi.               |
+| Database dimuat seluruhnya?                | Tidak. SQLite read-only dan lazy queries.                     |
+| Audio harus ikut diekstrak?                | Tidak untuk MVP. Cukup pertahankan referensi voice cue.       |
+| Mengubah `misora.py` secara besar-besaran? | Hindari. Gunakan service/interface tingkat tinggi.            |
+
+Untuk keamanan dan pemeliharaan, local cache atau dump yang diberikan pengguna harus menjadi sumber utama V1. Remote fetcher dapat dipertimbangkan kemudian setelah risiko teknis, ketentuan penggunaan, dan kestabilannya dievaluasi. Tidak boleh ada hardcoded proprietary decryption key atau game binary yang dimasukkan ke repository.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://raw.githubusercontent.com\&sz=32)
+
+GitHub
+
+
+
+Satu batasan yang perlu dicatat: saya belum menerima contoh file datamine milik Anda. Jadi format aktualnya belum bisa dipastikan. Tahap D0 harus mengidentifikasi apakah sumber tersebut berupa manifest, database, bundle, hasil ekstraksi, atau kombinasi semuanya. Jangan membuat extractor dengan asumsi format yang belum diverifikasi.
+
+# **8. Gambaran akhir produk yang saya inginkan**
+
+# **MISORA**
+
+Concept
+
+# **Understand Every Story.**
+
+Discover · Extract · Compare · Translate · Preserve
+
+[「プリンセスコネクト！Re:Dive」2期 3話感想 聖テレサ女学院なかよし部、ユニちゃんズ登場！その知性は世界の核心に迫る！？「プリコネ Season 2」 : ポンポコにゅーす - 三日月狸璃のアニメ感想サイト](https://images.openai.com/static-rsc-4/HVzWvhYmFiqG8IvKqyICYaLW28pha6ng7YvVxq7bGhSFPtS3Mg3JWEZ1u4_HGB5tznsthdzzjsMPZOLllZE10k4TGZdAjZNix-koS1y8BAcFhsL-d-WD2gMPJ7oTFfZ-jNO0oT5LUeWS0Rs-7LFA-gCIzFLo1oyNmNCI_usU9Mk?purpose=inline)
+
+[ponpokonwes.com](https://ponpokonwes.com/archives/87657686.html?utm_source=chatgpt.com)
+
+**Datamine**
+
+Discover new story content from the JP source.
+
+**Story Library**
+
+Organize the extracted text in a searchable library.
+
+**Localization**
+
+Compare Japanese source against translated scripts.
+
+**Preservation**
+
+Protect script structure and existing translation work.
+
+## **The goal**
+
+Misora bukan sekadar alat untuk mengambil file dari game. Misora harus menjadi pusat pengelolaan, pembacaan, perbandingan, penyuntingan, dan preservasi teks Princess Connect! Re:Dive.
+
+## **Kesimpulan saya sebagai senior developer**
+
+Ada satu keputusan yang paling ingin saya perjuangkan di rapat:
+
+**Jangan menjadikan Datamine sebagai fitur tambahan yang sekadar mengunduh aset. Jadikan Datamine sebagai fondasi baru untuk seluruh workflow teks Misora.**
+
+Saya juga tidak ingin kita membuang editor yang sudah memiliki AST, binary serialization, XUAT synchronization, dan pencarian teks. Kita bangun kemampuan ingestion yang baru, kemudian sambungkan dengan kemampuan tersebut.
+
+Dari seluruh ide di atas, ada tiga fitur yang menurut saya paling menentukan keberhasilan:
+
+1. **Smart Text Extraction:** mengambil story dari sumber yang luas tanpa memenuhi Misora dengan aset yang tidak diperlukan.
+2. **Incremental Datamine:** mengetahui cerita mana yang baru dan mana yang berubah tanpa mengulang pekerjaan.
+3. **JP–Translation Intelligence:** menghubungkan sumber Jepang dengan terjemahan dan mempertahankan hasil kerja penerjemah.
+
+Bila saya harus memilih satu kalimat untuk menjadi arah pengembangan Cycle 2:
+
+> **Misora should not merely extract game data. It should understand the story data, preserve its structure, and make every piece of text ready for localization.**
+
+Langkah berikutnya yang paling bermanfaat adalah menyusun *Phase 0 Engineering Proposal* dalam bahasa Inggris untuk `Misora-Reference`, lengkap dengan arsitektur, rancangan UI, pembagian milestone D0–D7, risiko, dan kriteria pengujian agar bisa dibahas bersama GPT, Gemini, dan Qwen sebelum ada instruksi implementasi.

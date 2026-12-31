@@ -1,0 +1,48 @@
+MISORA STABILIZATION — /plan STAB-W1-08 (TARGET v1.4.15.11 — STRICT READ-ONLY ON D:\Misora-Editor)
+
+You are preparing the Implementation Plan ONLY for **STAB-W1-08** (`MAP-012`, `MAP-013`, `MAP-014`, `MAP-015`, `MAP-018`, `MAP-019`, `MAP-032`, `MAP-039`, `MAP-061`, `STAB-EXTRA-02` — Document state, undo/rollback error handling, checkpointing, exit/close lifecycle, and save/sync state safety).
+
+HARD EXECUTION BOUNDARY & TOKEN DISCIPLINE:
+- `D:\Misora-Editor` MUST remain **100% READ-ONLY** during `/plan` (ZERO edits, ZERO new files, ZERO `git commit`, ZERO `git push`, ZERO `py_compile`, ZERO `compileall`, ZERO `.pyc` creation).
+- Write ONLY ONE file in Repo B: `D:\Reference\Misora-Reference\STAB_W1_08_Implementation_Plan.md`. Do NOT leave any scratch folders/files inside `D:\Reference\Misora-Reference` (use system `%TEMP%` for `git apply --check` / sandbox verification and clean up afterward).
+- **Strict `misora.py` Token Discipline:** `misora.py` is 1.16 MB (25,095 lines). NEVER dump or read `misora.py` broadly! Look up exact symbol line numbers in `docs/architecture/MISORA_SYMBOL_INDEX.md` FIRST, then read ONLY the narrow 30–120 line slices for the exact target symbols (`_on_app_exit`, `_save_preferences`, `_record_saved_checkpoint`, `_snapshot_and_remap_doc_metadata`, `_restore_doc_metadata_snapshot`, `_apply_delta`, `close_file`, `close_all_files`, `_on_apply_import`, plus any exact symbols cited for `STAB-EXTRA-02`). Do NOT load `docs/archive/`.
+- Always use `py -3.12 -B` for any read-only Python inspection commands.
+- Ground all technical design in `D:\Reference\Misora-Reference\Misora_Stabilization_Blueprints_v2_2\04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md` (`STAB-W1-08`), `AGENTS.md` (§1–§8 only), `PROJECT_STATE.md`, `docs/project/DECISIONS.md` (`DEC-18`, `DEC-19`, `DEC-21`), `docs/project/OPEN_ISSUES.md`, and live source at HEAD `d6aab3435bedd0c38c86d923b88a41e50e65e8eb`.
+
+VERSION & SCOPE LOCK:
+- Target internal stabilization version: `1.4.15.11` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- **Commit 1 Allowlist (EXACT minimal set — confirm during preflight whether any `core/*.py` file is needed for `STAB-EXTRA-02`, otherwise keep strictly to `misora.py` + version/test/docs):**
+  1. `__init__.py` (`__version__ = "1.4.15.11"`)
+  2. `misora.py` (`MAP-012..015`, `MAP-018..019`, `MAP-032`, `MAP-039`, `MAP-061`, `STAB-EXTRA-02` — pure `CRLF`, `bare_CR == 0`)
+  3. `tests/test_stab_w1_08_state_undo_lifecycle_safety.py` (`CREATE ONLY`, pure `CRLF`, **0 GDI handles** via `MisoraApp.__new__(MisoraApp)` lightweight stubs — or at most 1 shared `MisoraApp` root ONLY if strictly required)
+  4. `AGENTS.md` (§8 ONLY, `<= 6,144` bytes, pure `LF_only`)
+  5. `PROJECT_STATE.md` (`<= 15,360` bytes, pure `CRLF`, preserving trailing `<br>` tags; explicit `base HEAD d6aab3435bedd0c38c86d923b88a41e50e65e8eb; post-STAB-W1-08`; next planned work -> `STAB-W1-09`)
+  6. `docs/project/OPEN_ISSUES.md` (close all `STAB-W1-08` items with symbol-based targets and actual observed test count before Commit 1)
+  7. `CHANGELOG.md` (`[1.4.15.11]` — `STAB-W1-08 — Internal Stabilization Patch, NOT a Public Release`)
+- **Step 2 (Post-Commit N-4, NO version bump):** `py -3.12 -B tools/generate_symbol_index.py` + `--check` (`CHECK PASS`), committing ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- **STRICTLY OUT OF SCOPE:** `MAP-020`, `MAP-021` (`STAB-W1-09` `core/bundle_io.py`), `MAP-025..031`, `MAP-060` (`STAB-W1-10..11`), `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+
+1. MANDATORY READ-ONLY PREFLIGHT (record ALL verbatim in §1 of the Plan; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): verify branch `main`, exact HEAD `d6aab3435bedd0c38c86d923b88a41e50e65e8eb`, clean working tree (`git status --short --untracked-files=all` empty).
+   - `CREATE ONLY` check: `Test-Path D:\Misora-Editor\tests\test_stab_w1_08_state_undo_lifecycle_safety.py -PathType Leaf` MUST be `False`.
+   - Record `pre_pyc_count` (`125`), `py -3.12 -B tools/generate_symbol_index.py --check` (`CHECK PASS`), `countTestCases()` (`585`), and baseline byte sizes + native EOL profiles (`CRLF`/`LF_only`/`bare_CR`) + SHA-256 of EVERY existing Commit-1 file.
+   - Read `STAB-W1-08` and `STAB-EXTRA-02` definitions from `04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md` and `docs/project/OPEN_ISSUES.md`, look up exact line ranges in `docs/architecture/MISORA_SYMBOL_INDEX.md`, and inspect ONLY those targeted slices in `misora.py` plus existing regression tests (`tests/test_p3_s06_doc_state_save.py`, `tests/test_p3_s07_undo_locks_raw.py`, `tests/test_p3_s16_misora_workspace.py`, `tests/test_s2_dirty_contract.py`, `tests/test_s3_lifecycle_exit.py`, `tests/test_s7_undo_speaker_safety.py`, `tests/test_stab_w1_01_multifile_replace_safety.py`, `tests/test_stab_w1_02_singlefile_replace_undo.py`).
+
+2. REQUIRED TECHNICAL DESIGN IN THE PLAN:
+   - Address every single item in `STAB-W1-08` explicitly (`MAP-012`, `MAP-013`, `MAP-014`, `MAP-015`, `MAP-018`, `MAP-019`, `MAP-032`, `MAP-039`, `MAP-061`, `STAB-EXTRA-02`), distinguishing items requiring code fixes vs items already hardened in earlier slices (which should be verified and closed with targeted regression tests without redundant churn):
+     * **`MAP-013` (`DEC-21`):** `_apply_delta` rollback — if bundle/file reload fails during rollback, do NOT report `"safely rolled back"`; log error, surface error status, and report rollback failure accurately.
+     * **`MAP-014` & `MAP-032`:** `_apply_delta` / `close_file` fallback — verify `open_file(target)` succeeds (and `current_file_path` / `current_doc` matches target) before mutating or applying delta, preventing delta application to the wrong active document or dangling active state on failed switch/reopen.
+     * **`MAP-015`:** `_record_saved_checkpoint` — do NOT silently swallow `to_v2_text()` failures (`except pass`); log warning/exception and avoid storing a stale/corrupt checkpoint baseline.
+     * **`MAP-018` & `MAP-061`:** `_on_app_exit` / `_save_preferences(..., silent=True)` — preserve `AGENTS.md §6` flush-failure abort (`MAP-061`), and ensure failed preferences save on exit logs an explicit warning/error (and surfaces status if window still exists) rather than failing invisibly (`MAP-018`).
+     * **`MAP-019`:** `_on_apply_import` / XUAT cleanup dialog close — only clear `self._xuat_cleanup_dialog = None` when dialog teardown succeeds (or inside safe `try/except` that logs failure without losing valid dialog reference if window still exists).
+     * **`MAP-039`:** `close_file` / `close_all_files` when active or open file was removed from disk before close/switch — handle missing disk paths cleanly without unhandled `FileNotFoundError` / `OSError` or stuck active tab state.
+     * **`MAP-012` & `STAB-EXTRA-02`:** Verify live `_snapshot_and_remap_doc_metadata` / `_restore_doc_metadata_snapshot` (`MAP-012`, partially hardened in W1-01/W1-02) and exact `STAB-EXTRA-02` criteria from the blueprint; apply any remaining surgical hardening and cover with regression tests.
+
+3. PLAN DELIVERABLE, ZERO-GDI TEST SUITE & VERIFICATION (`D:\Reference\Misora-Reference\STAB_W1_08_Implementation_Plan.md`):
+   - **Test Suite (`tests/test_stab_w1_08_state_undo_lifecycle_safety.py`, `CREATE ONLY`, pure `CRLF`, prefer 0 Tk roots / 0 GDI handles via `MisoraApp.__new__(MisoraApp)` lightweight stubs):**
+     * Cover every resolved `MAP-*` / `STAB-EXTRA-02` item (`MAP-012`, `MAP-013`, `MAP-014`, `MAP-015`, `MAP-018`, `MAP-019`, `MAP-032`, `MAP-039`, `MAP-061`, `STAB-EXTRA-02`).
+   - Complete explicit unified diffs for ALL Commit-1 files, pre-validated in an isolated `%TEMP%` sandbox via `git -C D:\Misora-Editor apply --check` (exit `0`), BOM-safe `utf-8-sig` `compile()` (`-W error::SyntaxWarning`), and sandbox execution of the new + existing regression suites (`0` failures).
+   - Projected post-patch byte sizes, per-file native EOL profiles (`CRLF`/`LF_only`, `bare_CR == 0`), `--numstat`, and placeholder resolution checklist.
+   - Targeted regression gate (new suite + relevant `p3_s06`, `p3_s07`, `p3_s16`, `s2`, `s3`, `s7`, `stab_w1_01`, `stab_w1_02`) + `1x` monolithic `unittest discover -s tests` redirected to `%TEMP%` (plus standalone `test_v15_s11e` if Windows GDI ceiling hits).
+   - Hash-verified file-scoped rollback pinned to exact SHA `d6aab3435bedd0c38c86d923b88a41e50e65e8eb` (NO `HEAD`, NO `git reset --hard`) with `$CREATED_BY_STAB_W1_08` + `$EXPECTED_NEW_TEST_SHA256` gate.
+   - Confirm `git -C D:\Misora-Editor status --short --untracked-files=all` is empty and `post_pyc_count == 125`, then end with `STOP — WAITING FOR GATEKEEPER AUDIT & EXPLICIT PROCEED`.

@@ -1,0 +1,373 @@
+================================================================================
+MOD-06 (v1.4.15.25) ARCHITECTURE REVIEW — Misora: Story Editor
+Target: main @ 39d7b128c8680fbae54bff5c9969e93deb7f0a64 (misora.py 20,634L, 673 tests)
+Scope reviewed: ui/legacy_seam.py, ui/mixins/chrome.py (_ReplaceRowProxy + 16 methods),
+                tests/test_mod_06_ui_mixins_chrome_extract.py, MOD-07/T-08 coupling
+================================================================================
+
+VERDICT
+-------
+The canary slice is well-chosen (chrome is leaf-UI, kernel untouched), and the
+sys.modules seam has a working precedent in MOD-04/05. But the design as stated
+has three load-bearing gaps that will bite silently rather than loudly:
+  (1) host-module identity is ambiguous in this codebase (script vs __main__ vs
+      package-shadow), and the existing seam pattern masks it with fallbacks;
+  (2) the callable-only resolver precedent is wrong for module/constant symbols
+      (messagebox, ttk, THEME_PRESETS) that chrome methods actually use;
+  (3) "16 methods moved" is not a regression guard — without an ownership map,
+      a pure-move proof, and a patch-target interception matrix, the canary can
+      pass while runtime behavior diverges.
+Fix the seam contract and the test net BEFORE opening the PR. Details below.
+
+================================================================================
+0. EVIDENCE BASELINE (verified at 39d7b12; plan doc not yet attached)
+================================================================================
+Verified from the repo:
+- ui/dialogs/mtl.py L31-36 and ui/dialogs/xuat.py L53-65 already implement the
+  seam pattern:
+      misora_mod = sys.modules.get("misora")
+      candidate = getattr(misora_mod, name, None) if misora_mod is not None else None
+      return candidate if callable(candidate) else fallback
+  plus _fallback_* mirrors and _resolve_legacy_symbol (no callable check).
+- tests/test_mod_05_ui_dialogs_xuat_extract.py establishes the 5-test extraction
+  pattern: standalone-import subprocess, re-export identity, seam patch
+  interception, static-helper parity, symbol-indexer inclusion.
+- _ReplaceRowProxy is a pure app-attribute proxy (pack/grid/pack_forget/
+  grid_remove/winfo_viewable/winfo_manager -> app._show_replace_row /
+  _hide_replace_row / _replace_row_visible). Zero module globals. Safest move.
+- misora.py import facade is DUAL: `try: from misora.assets... except ImportError:
+  from assets...`. tkinter submodules (messagebox, filedialog, colorchooser, ttk)
+  are STATIC imports. Module globals include THEME (mutated via THEME.update in
+  __init__), THEME_PRESETS, DEFAULT_PREFS, NGUI_GLOSSARY_ITEMS, SCRIPT_DIR,
+  SHOW_PAYPAL_BUTTON, __version__, _ORIG_TRANSLATE_ASYNC.
+- Class-body alias pattern exists: `_prompt_insert_ruby = on_insert_ruby`.
+- Chrome methods are SCATTERED, not contiguous: proxy ~L500s; toast cluster
+  ~L2330-2450; _build_menu ~L3441; _build_search_bar ~L3861; replace-row
+  ~L4035-4060; _build_status_bar/set_status ~L7900s; _sync_debug_menu_states
+  ~L5655; _sync_edit_menu_states ~L16573 (inside the dock/panel region, called
+  from _apply_delta in the kernel).
+- AGENTS.md: verbatim-move/one-canonical-home/no-invented-test-results rules.
+- PROJECT_STATE.md: full `unittest discover` hits a Windows GDI bitmap ceiling
+  (exit 2147483651) in trailing test_v15_s11e; methodology is targeted gates +
+  standalone reruns. 673 is a DISCOVERED count, not a pass count.
+
+STALE-REFERENCE WARNING (blocker for the plan's "exact line spans"):
+- The linked 00_INDEX_misora.md describes the 24,390-line PRE-Phase-1 snapshot
+  (SHA 0c6620df), NOT main@39d7b12 (20,634L). A newer 28-part set exists under
+  part/misora.py.parts matching the current file. If MOD_06_Implementation_Plan.md
+  cites spans from the old index, every span is off by the Phase-1 delta.
+  Re-derive spans from docs/architecture/MISORA_SYMBOL_INDEX.md @ 39d7b12 (or the
+  new parts) before cutting. Do not hand-cut contiguous regions.
+
+================================================================================
+1. EXTRACTION BOUNDARY
+================================================================================
+1.1 Adopt a mechanical admission rule (reusable for MOD-07..N):
+    A method is movable iff:
+      - free variables ⊆ {self.*} ∪ {allowlisted static imports} ∪ {seam-mapped
+        globals};
+      - no zero-arg super() in the body;
+      - no class-body alias / bare-name reference left behind in MisoraApp;
+      - no import-time evaluation of seam-resolved names (defaults, decorators,
+        class attributes).
+    Produce a per-symbol free-variable audit (AST: names loaded that are not
+    local/self/builtin) and attach it to the plan. This is the #1 missed-global
+    bug source and doubles as the seam-mapping table. The plan's "seam mappings"
+    must be exhaustive and grep-verified, not hand-waved.
+
+1.2 Cut per-symbol via AST, not per-region. The 16 methods span >= 6 disjoint
+    regions (see baseline). Use tools/generate_symbol_index.py spans; verify each
+    moved body is byte-identical modulo class indentation (pure-move proof, §5.4).
+
+1.3 _sync_edit_menu_states / _sync_debug_menu_states: moving these is fine (self
+    dispatch), but it means the "untouched" kernel (_apply_delta etc.) now resolves
+    chrome behavior through the MRO. Clarify in the plan: MOD-06 relocates
+    definitions, it does NOT sever kernel->chrome calls. Add a guard that
+    MisoraApp always includes ChromeMixin (or fails fast without it), so a future
+    edit can't silently drop menu-state sync from the kernel path.
+
+1.4 _ReplaceRowProxy: keep a re-export in misora.py
+        from ui.mixins.chrome import _ReplaceRowProxy
+    so misora._ReplaceRowProxy identity holds for any isinstance/patch. NOTE: its
+    hasattr guards mean a missing _show_replace_row silently no-ops. After the
+    move, if a method failed to land on the class, the proxy would do nothing
+    instead of raising. Add a behavior test (§5.8), not just an identity test.
+
+1.5 _show_file_context_menu retention: verify it shares no module-level helper
+    with _build_menu that is also moving. _tag_role / get_icon / create_tooltip
+    must stay reachable (they're MOD-01..05 residue / ui imports). Do not let
+    chrome "claim" _tag_role.
+
+1.6 T-08/MOD-07 coupling: chrome owns menu + search-bar + status-bar; the ribbon
+    redesign will replace _build_menu/_build_search_bar call sites. Extracting now
+    is fine as a PURE MOVE (canary value), but do NOT refactor internals or add
+    abstractions "to prepare for the ribbon" — that churn is thrown away and
+    pollutes the canary signal. Keep chrome thin. Before MOD-07, record the
+    chrome<->panels shared-container contract (who packs what, in which order);
+    T-08b M-1/M-2 are still NOT PASS and tied to the ribbon.
+
+================================================================================
+2. ui/legacy_seam.py — CONTRACT & TRAPS
+================================================================================
+2.1 Centralize, don't invent a third variant. The mtl/xuat helpers are the
+    precedent. legacy_seam should expose at most TWO resolvers + a sentinel:
+        resolve_callable(name, fallback)   # functions/classes
+        resolve_symbol(name, default=RAISE) # modules, constants, non-callables
+    No generic __getattr__ proxy module, no registry, no DI container. Budget the
+    seam call-site count (grep) and record it in the ledger; the seam is
+    transitional and must SHRINK as Phase 2 proceeds.
+
+2.2 TRAP — host-module identity (highest severity, evidence-backed):
+    misora.py's dual import (`from misora.assets...` / `from assets...`) means
+    sys.modules["misora"] can be THREE different things:
+      (a) the script module imported as "misora" (test path) — correct;
+      (b) ABSENT, because `py misora.py` registers "__main__" (production path);
+      (c) the PACKAGE __init__ (version-only, 54B) if the repo folder is named
+          "misora" and something imported misora.assets — WRONG host, silently.
+    The existing seam getattr(..., None) + fallback MASKS (b) and (c). legacy_seam
+    must resolve the module that actually defines MisoraApp, with deterministic
+    precedence, e.g.:
+        candidate = sys.modules.get("misora")
+        if candidate is None or not hasattr(candidate, "MisoraApp"):
+            main = sys.modules.get("__main__")
+            if main is not None and getattr(main, "__file__", "").endswith("misora.py"):
+                candidate = main
+        # still None -> raise loudly (see 2.4)
+    Add regression tests for all three identities (§5.5). Verify whether main()/
+    __main__ registers sys.modules["misora"]; if it does, document that as the
+    canonical production path and test it.
+
+2.3 TRAP — callable-only resolver rejects modules/constants:
+    messagebox/filedialog/ttk are MODULES (not callable); THEME_PRESETS/DEFAULT_PREFS
+    are dicts. Routing them through resolve_callable silently falls back. Use
+    resolve_symbol for these. Decide per-symbol which flavor; never mix.
+
+2.4 TRAP — silent fallback drift:
+    For chrome, prefer NO behavioral fallbacks. Chrome methods only run inside a
+    live MisoraApp, so the host module must exist; a missing symbol should raise a
+    loud RuntimeError naming the symbol + an import-order hint, not degrade to a
+    mirror that can diverge. Keep fallback ONLY where standalone-import parity is
+    already contractual (the mtl/xuat pattern). Do NOT retrofit mtl/xuat in MOD-06.
+
+2.5 TRAP — caching/reload: no lru_cache on module OR attribute lookup.
+    importlib.reload(misora) and mock.patch must be observed immediately. Resolve
+    per call; hoist once per method invocation if hot (toast/status per keystroke
+    is still cheap; don't seam inside per-character tag loops).
+
+2.6 TRAP — import-time evaluation: misora.py imports chrome at class-definition
+    time while sys.modules["misora"] is HALF-initialized. Any seam call at module
+    level / class body / default-arg / decorator in chrome.py sees a partial
+    module. Enforce via AST test: zero module-level seam calls in chrome.py (§5.3).
+
+2.7 Consolidation decision (pick one, log it):
+    (a) RECOMMENDED: MOD-06 adds legacy_seam; chrome uses it; mtl/xuat local
+        helpers untouched. Accept temporary duplication; file a DEFERRAL to
+        migrate them in MOD-07+. Do NOT silently leave three seam variants
+        undocumented.
+    (b) Migrate mtl/xuat to legacy_seam in the same PR — scope creep, touches
+        MOD-04/05 tests; reject for a canary.
+
+================================================================================
+3. ui/mixins/chrome.py — FLAT-MRO & TKINTER TRAPS
+================================================================================
+3.1 Flat-MRO rules: class MisoraApp(ChromeMixin, tk.Tk). Mixins subclass object
+    only; tk.Tk LAST; pairwise-disjoint non-dunder method names across mixins
+    (test, future-proof for MOD-07). ChromeMixin must define NO __init__/__new__/
+    __init_subclass__ in MOD-06. __init__ call order defines Tk widget pathnames;
+    introducing a chrome init helper or reordering calls breaks any test asserting
+    widget names like ".!frame.!entry". Keep __init__ verbatim.
+
+3.2 TRAP — residual shadowing: if a moved method is accidentally LEFT in
+    MisoraApp.__dict__, it silently wins over the mixin; the extraction is a
+    runtime no-op while ChromeMixin-level tests pass. Guard per name:
+        assert name not in MisoraApp.__dict__
+        assert getattr(MisoraApp, name).__module__ == "ui.mixins.chrome"
+        assert MisoraApp.__mro__.index(ChromeMixin) < MisoraApp.__mro__.index(tk.Tk)
+
+3.3 TRAP — zero-arg super() cell: __class__ is bound at the DEFINITION site.
+    Moving a method that calls super() from MisoraApp to ChromeMixin changes
+    resolution (now starts after ChromeMixin). With MOD-07 panels added later, a
+    super() in chrome could hit panels. Audit all 16 bodies for `super(` — must be
+    zero or explicitly rewritten. (The codebase DOES use super(), e.g.
+    super().withdraw() in __init__ — that stays, but it's a reminder.)
+
+3.4 TRAP — class-body aliases: `_prompt_insert_ruby = on_insert_ruby` exists. If
+    any of the 16 has such an alias or is referenced as a bare name in the class
+    body, moving the def without the alias breaks class creation (NameError) or
+    leaves a stale alias. Grep the class body for bare-name refs to the 16; move
+    aliases together or re-point them at ChromeMixin.<name>.
+
+3.5 TRAP — bound-callback patch timing: menu commands / bindings registered in
+    __init__ capture bound methods at construction. mock.patch.object(MisoraApp,
+    "_x") AFTER construction will NOT intercept already-registered Tk callbacks.
+    New chrome tests must patch BEFORE construction or invoke methods directly.
+    Document the convention; extraction doesn't change it but the canary must not
+    introduce tests that assume late patching of bound callbacks.
+
+3.6 Widget/image lifetime: _build_status_bar stores self.ico_save = get_icon(...).
+    Image refs must remain on self. Pure-move discipline forbids edits, but verify
+    no local-only PhotoImage/ImageTk refs are introduced (blank-icon trap).
+
+3.7 after-id lifecycle: toast uses after()/after_cancel (confirm exact attr names
+    in the plan). State stays on self; ensure _teardown_app_resources /
+    _on_root_destroy (which stay in misora.py) still cancel the SAME attribute
+    names. Regression: show_toast -> destroy with pending toast -> no TclError /
+    no leaked callback. Reuse test_stab_w0_03_timer_dialog_hygiene patterns.
+
+3.8 StringVar master: search-bar vars use master=self. Keep verbatim; do not
+    "clean up" to default master during the move.
+
+3.9 THEME global: __init__ does THEME.update(self.theme), mutating the shared
+    assets.icon dict. A static `from assets.icon import THEME` in chrome shares the
+    same object (fine for .update), but a test that REBINDS misora.THEME = {...}
+    diverges from chrome's binding. Inventory whether any chrome method reads
+    module-level THEME vs self.theme (self.theme is the established pattern);
+    seam-route the global only if the patch inventory (§4) shows such a test.
+
+================================================================================
+4. MOCK / PATCH COMPATIBILITY — THE REAL CANARY CONTRACT
+================================================================================
+4.1 The 673 tests are the customer. HARD RULE: MOD-06 must not edit any existing
+    test. If an existing test needs its patch target changed, the seam design
+    failed — fix the seam, not the test. Enforce as a PR gate:
+        git diff --name-only -- tests/  => only NEW mod-06 file(s), zero edits.
+
+4.2 Build a patch-target interception matrix BEFORE the PR. grep tests/ for every
+    target touching the 16 methods or their globals:
+        patch("misora.messagebox"), patch("misora.MisoraApp.show_toast"),
+        patch.object(misora.MisoraApp, ...), patch("misora.THEME_PRESETS"), ...
+    Check in the matrix (old target -> resolution path -> intercept test). This is
+    the single most valuable artifact the canary produces for MOD-07..N.
+
+4.3 KNOWN DIVERGENCE PRECEDENT (evidence-backed): MOD-05 test_03 asserts
+    `xuat.messagebox is misora.messagebox` (identity AT REST) while xuat.py
+    STATICALLY imports messagebox. Under patch("misora.messagebox"), xuat's
+    reference does NOT change. If any existing chrome-exercising test patches
+    misora.messagebox expecting interception, a static import in chrome.py will
+    silently stop intercepting — and on Windows CI a REAL modal messagebox can
+    HANG the suite. Decide per-symbol from the inventory: seam-route messagebox/
+    filedialog in chrome if such patches exist; otherwise static import + identity
+    test (MOD-05 pattern). Do not guess.
+
+4.4 mock.patch.object(MisoraApp, name) on an inherited mixin attr: mock records
+    local=False and deletes the temp attr on exit — safe.
+    patch("ui.mixins.chrome.ChromeMixin.name") affects ALL mixin users — fine with
+    one app class, but note it in the matrix so MOD-07 doesn't assume per-class
+    isolation.
+
+4.5 importlib.reload(misora): re-executes the class body; ChromeMixin is module-
+    cached, so the reloaded MisoraApp re-bases on the SAME mixin class object.
+    Assert re-export identity survives reload (headless, no mainloop). Add a smoke
+    test; document if reload is unsupported due to Tk state.
+
+================================================================================
+5. tests/test_mod_06_ui_mixins_chrome_extract.py — MISSING GUARDS
+================================================================================
+Extend the MOD-05 5-test pattern with these (names indicative):
+ 5.1 test_standalone_import: subprocess `import ui.mixins.chrome` and
+     `import ui.legacy_seam`; assert "misora" not in sys.modules (MOD-05 test_01).
+ 5.2 test_ownership_map: parametrized over the 16 names + _ReplaceRowProxy:
+     name in ChromeMixin.__dict__ (proxy: in chrome module), name NOT in
+     MisoraApp.__dict__, function.__module__ == "ui.mixins.chrome", MRO order
+     ChromeMixin < tk.Tk. Assert count == 16 EXACTLY (scope-creep canary).
+ 5.3 test_mixin_hygiene (AST): no __init__/__new__/__init_subclass__ in ChromeMixin;
+     no zero-arg super() in moved bodies; no module-level seam calls; no
+     `import misora` at module level; pairwise-disjoint non-dunder attrs across
+     all ui.mixins modules.
+ 5.4 test_pure_move: for each symbol, compare ast.dump (or dedented source) of the
+     parent-commit body vs the new body modulo indentation; assert the moved lines
+     appear verbatim in chrome.py and are ABSENT from misora.py. Catches accidental
+     edits during the move. (Verify the move commit with git diff --color-moved.)
+ 5.5 test_seam_identities: subprocess scenarios — (a) import misora normally;
+     (b) runpy.run_path("misora.py", run_name="__main__") with mainloop guarded;
+     (c) inject a fake "misora" package module lacking MisoraApp; assert the seam
+     finds the real host via __main__ fallback or raises loudly. Deterministic
+     precedence (§2.2).
+ 5.6 test_seam_patch_interception: for each seam-mapped symbol,
+     mock.patch.object(misora, name, sentinel) -> invoke the REAL chrome method ->
+     assert sentinel observed; unpatch -> assert restored. (MOD-05 test_03 pattern
+     but exercising method bodies, not just the resolver.)
+ 5.7 test_seam_failure_mode: with no valid host in sys.modules, seam raises
+     RuntimeError naming the symbol — not AttributeError on None, not silent None.
+ 5.8 test_proxy_behavior: _ReplaceRowProxy(app).pack()/grid() flips
+     app._replace_row_visible via the real mixin methods; winfo_manager() returns
+     "grid"/"" exactly; pack_forget/grid_remove hide. Assert
+     misora._ReplaceRowProxy is chrome._ReplaceRowProxy (re-export identity).
+ 5.9 test_characterization_menu/status: build the app headless (or with the
+     suite's existing Tk stub), dump menu entry sequence (type/label/accelerator/
+     state) and status-bar widget grid; compare to a golden snapshot captured at
+     the PARENT commit. This is the real "zero behavior change" net — far stronger
+     than ownership assertions alone. If the suite uses a FakeTk stub, add at least
+     one real-Tk smoke test (xvfb/Windows) constructing the app and invoking each
+     chrome method; stubs don't catch real Tk behavior.
+ 5.10 test_toast_timer_hygiene: show_toast -> advance fake after clock -> dismiss;
+     re-toast cancels prior after-id; destroy with pending toast -> no TclError /
+     no leaked callback (reuse test_stab_w0_03 pattern).
+ 5.11 test_indexer_includes_chrome: runpy the symbol-index generator; assert
+     ui/mixins/chrome.py and ui/legacy_seam.py in indexed_paths (MOD-05 test_05);
+     regenerate MISORA_SYMBOL_INDEX.md and run --check (N-4).
+ 5.12 test_no_existing_test_edits: PR gate, not a unit test (§4.1).
+
+================================================================================
+6. PROCESS / DOCS / VERIFICATION / ROLLBACK
+================================================================================
+6.1 Commit split (bisectable, reviewable):
+     (1) legacy_seam + contract tests (5.5/5.6/5.7);
+     (2) VERBATIM move of proxy + 16 methods + re-export + ownership/pure-move
+         tests (5.2/5.3/5.4/5.8);
+     (3) characterization + patch-matrix tests + docs/index regen (5.9/5.10/5.11).
+    The pure-move commit should show moved lines unchanged (git diff --color-moved).
+
+6.2 Docs per AGENTS canonical-home rule: put the symbol->module ownership map and
+    the patch-target matrix in ONE home (docs/architecture or the MOD ledger);
+    link by ID elsewhere; do NOT duplicate the plan's span tables across markdowns.
+    Update PROJECT_STATE.md (v1.4.15.25, line count, test count) and CHANGELOG.
+    Regenerate the symbol index: at 39d7b12 it lists 31 files / misora.py 456
+    declarations; after MOD-06, misora.py drops by 17 and chrome.py gains them;
+    the indexer test must reflect the new file count.
+
+6.3 Reference-index hygiene: fix the plan's span source (§0 stale-reference
+    warning) before cutting. Cite the current symbol index / new 28-part set, not
+    the 24,390L old index.
+
+6.4 Windows verification gate: MOD-06 adds UI-construction tests (menu/status/
+    toast) that allocate icons/bitmaps. Run them in the TARGETED gate and rerun
+    test_v15_s11e standalone; do NOT claim a clean full-discover pass if the GDI
+    ceiling (exit 2147483651) recurs. Record exact commands/counts/environment per
+    AGENTS ("do not claim tests passed unless executed"). 673 is discovered, not
+    passed — report the MOD-06 targeted gate count explicitly.
+
+6.5 Rollback: single revert of the move commit restores misora.py; legacy_seam is
+    additive/inert if unused. Keep the re-export line so revert doesn't break
+    identity tests.
+
+================================================================================
+7. OPEN QUESTIONS FOR MOD_06_Implementation_Plan.md (attach before sign-off)
+================================================================================
+ Q1. Exact 16 names + per-symbol free-variable audit (which globals each reads;
+     which are patch targets in the 673).
+ Q2. Does any moved method use super(), class-body aliases, default args capturing
+     globals, or decorators? (§3.3/3.4/2.6)
+ Q3. Where is self.row_replace assigned? Any isinstance check against
+     misora._ReplaceRowProxy? (§1.4)
+ Q4. Does main()/__main__ register sys.modules["misora"]? Determines seam fallback
+     design. (§2.2)
+ Q5. Which seam symbols are callable vs module/constant? Determines resolver
+     flavor. (§2.3)
+ Q6. Are _sync_edit_menu_states / _sync_debug_menu_states in the 16, and are their
+     kernel call sites (_apply_delta etc.) confirmed to dispatch via self only?
+     (§1.3)
+ Q7. Which existing tests patch misora.messagebox / misora.MisoraApp.<chrome> /
+     misora.THEME*? Drives the seam-vs-static decision per symbol. (§4.2/4.3)
+
+================================================================================
+BOTTOM LINE
+================================================================================
+Approve the SLICE; do not approve the SEAM CONTRACT or the TEST NET as described.
+The canary's job is to prove the pattern for MOD-07..N, so its deliverables are
+not "16 methods moved" but: (a) a deterministic host-identity seam with loud
+failure, (b) a checked-in patch-target interception matrix, (c) an ownership map +
+pure-move proof, and (d) menu/status/toast characterization snapshots. Land those
+and MOD-07 becomes mechanical. Skip them and the first silent divergence will
+surface in the T-08 ribbon work, where it is most expensive to debug.
+================================================================================

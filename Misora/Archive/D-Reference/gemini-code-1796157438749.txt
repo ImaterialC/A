@@ -1,0 +1,64 @@
+MISORA STABILIZATION — /plan STAB-W1-10 (TARGET v1.4.15.13 — STRICT READ-ONLY ON D:\Misora-Editor)
+
+You are preparing the Implementation Plan ONLY for **STAB-W1-10** per the authoritative locked blueprint (`Misora_Stabilization_Blueprints_v2_2/04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md`): **BatchTranslateDialog Document-Identity Guard, Bundle Non-Target Raw-Byte Verification, Production Test-Mock Removal & `Box.__deepcopy__` Isolation Guard** (`MAP-017`, `MAP-021`, `MAP-027`, `MAP-035`).
+
+HARD EXECUTION BOUNDARY & TOKEN DISCIPLINE:
+- `D:\Misora-Editor` MUST remain **100% READ-ONLY** during `/plan` (ZERO edits, ZERO new files, ZERO `git commit`, ZERO `git push`, ZERO `py_compile`, ZERO `compileall`, ZERO `.pyc` creation).
+- Write ONLY ONE file in Repo B: `D:\Reference\Misora-Reference\STAB_W1_10_Implementation_Plan.md`. Do NOT leave any scratch folders/files inside `D:\Reference\Misora-Reference` (use system `%TEMP%` for `git apply --check` / sandbox verification and clean up afterward).
+- **Strict `misora.py` Token Discipline:** `misora.py` is 1.20 MB (25,844 lines). NEVER dump or read `misora.py` broadly! Look up exact line numbers for `BatchTranslateDialog` (around L25150–25844) in `docs/architecture/MISORA_SYMBOL_INDEX.md` FIRST, then read ONLY `BatchTranslateDialog` (`__init__`, `_start_batch`, `_worker`, `_poll_worker_queue`, `_end_undo_batch`, `_on_close`, `destroy`) plus narrow reads of `core/bundle_io.py`, `core/text_encoding.py`, `core/story_ast.py` (`Box.__deepcopy__` only — read-only!), and `tests/test_s2_dirty_contract.py`. Do NOT load `docs/archive/`.
+- Always use `py -3.12 -B` for any read-only Python inspection commands.
+- Ground all technical design in `D:\Reference\Misora-Reference\Misora_Stabilization_Blueprints_v2_2\04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md` (`STAB-W1-10`), `AGENTS.md` (§1–§8 only), `PROJECT_STATE.md`, `docs/project/DECISIONS.md` (`DEC-18`, `DEC-20`), `docs/project/OPEN_ISSUES.md`, and live source at HEAD `77674caf3e8d2d9cdd9e4c8a719dbeae6caf4182`.
+
+VERSION & SCOPE LOCK:
+- Target internal stabilization version: `1.4.15.13` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- **Commit 1 Allowlist (EXACT minimal set — confirm during preflight if any other test besides `tests/test_s2_dirty_contract.py` patches `Path.write_text` for `write_atomic_encoded`; keep `core/story_ast.py` strictly UNTOUCHED!):**
+  1. `__init__.py` (`__version__ = "1.4.15.13"`, pure `CRLF`)
+  2. `core/bundle_io.py` (`MAP-021`: `_get_raw_bytes` & `save_bundle_story` non-target raw-bytes verification — preserve native EOL)
+  3. `core/text_encoding.py` (`MAP-027`: remove `hasattr(Path.write_text, "_mock_name")` production branch — preserve native `LF_only`)
+  4. `misora.py` (`MAP-017`: `BatchTranslateDialog` document-identity & UID/freshness guard in `_poll_worker_queue` — pure `CRLF`, `bare_CR == 0`)
+  5. `tests/test_s2_dirty_contract.py` (`MAP-027`: migrate `patch.object(Path, "write_text", ...)` in `test_04` to patch `Path.write_bytes` or `write_atomic_encoded` cleanly — preserve native EOL)
+  6. `tests/test_stab_w1_10_batch_bundle_hygiene.py` (`CREATE ONLY`, pure `CRLF`, **0 Tk roots / 0 GDI handles**, 5–6 focused isolated test methods)
+  7. `AGENTS.md` (§8 ONLY, `<= 6,144` bytes, pure `LF_only`)
+  8. `PROJECT_STATE.md` (`<= 15,360` bytes, pure `CRLF`, preserving trailing `<br>` tags; explicit `base HEAD 77674caf3e8d2d9cdd9e4c8a719dbeae6caf4182; post-STAB-W1-10`; next planned work -> `STAB-W1-11` `MAP-020`)
+  9. `docs/project/OPEN_ISSUES.md` (close `MAP-017`, `MAP-021`, `MAP-027`, `MAP-035` with symbol-based targets and actual observed pass count before Commit 1)
+  10. `CHANGELOG.md` (`[1.4.15.13]` — `STAB-W1-10 — Internal Stabilization Patch, NOT a Public Release`)
+- **Step 2 (Post-Commit N-4, NO version bump):** `py -3.12 -B tools/generate_symbol_index.py` + `--check` (`CHECK PASS`), committing ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- **STRICTLY OUT OF SCOPE:** `MAP-020` (`STAB-W1-11`: source bundle fingerprint at file-open vs save-start in `core/bundle_io.py` / `misora.py`), editing `core/story_ast.py` (`Box.__deepcopy__` is preserved by design per `AGENTS.md §3` and closed via isolation test only), `Wave 2/3` items, `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+
+1. MANDATORY READ-ONLY PREFLIGHT (record ALL verbatim in §1 of the Plan; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): verify branch `main`, exact HEAD `77674caf3e8d2d9cdd9e4c8a719dbeae6caf4182`, clean working tree (`git status --short --untracked-files=all` empty).
+   - `CREATE ONLY` check: `Test-Path D:\Misora-Editor\tests\test_stab_w1_10_batch_bundle_hygiene.py -PathType Leaf` MUST be `False`.
+   - Record `pre_pyc_count` (`125`), `py -3.12 -B tools/generate_symbol_index.py --check` (`CHECK PASS`), `countTestCases()` (`603`), and baseline byte sizes + native EOL profiles (`CRLF`/`LF_only`/`bare_CR`) + SHA-256 of EVERY existing Commit-1 file.
+   - Grep across `tests/` for EVERY `patch.*write_text` / `_mock_name` / `_get_raw_bytes` / `BatchTranslateDialog` / `__deepcopy__` reference so zero existing tests break unexpectedly.
+   - Inspect existing regression suites: `tests/test_s2_dirty_contract.py`, `tests/test_s6_threading_decoupling.py`, `tests/test_s8a_dialog_grab_safety.py`, `tests/test_p3_s08_bundle_integrity.py` (or any bundle integrity tests in `tests/`), `tests/test_p3_s11_mtl_threading.py`, `tests/test_s8b3_encoding_detection.py`, `tests/test_s9b_replace_all_bundle_safety.py`, `tests/test_v15_s01_stability_remediation.py`.
+
+2. REQUIRED TECHNICAL DESIGN IN THE PLAN:
+   - **Logger Discipline (`DEC-18`):** Use established logger (`self.parent.logger` / module logger) — ZERO raw `print()` or bare `except Exception: pass`.
+   - **`MAP-017` (`misora.py:BatchTranslateDialog`):**
+     * Capture immutable target-document identity at batch start (`target_doc = self.parent.current_doc`, `target_file_path = self.parent.current_file_path`, normalized path key via `_norm_meta_path_key`), plus per-task `(box_idx, box_uid, expected_source_text)` — check whether `_worker` already carries `box_uid` or only `box_idx`.
+     * In `_poll_worker_queue()`, BEFORE mutating `self.parent.current_doc` or recording `BoxEditDelta`:
+       1. Verify `self.parent.current_doc is target_doc` AND canonical `self.parent.current_file_path` still matches `target_file_path` (if document switched or closed mid-run, discard stale result, set `_cancelled = True`, log a structured warning, and end the undo batch cleanly once via `_end_undo_batch()`).
+       2. Re-resolve the target box by `box_uid` (not blind positional index alone), verify `box_uid` is not locked and `box.clean_text == expected_source_text` (or matches existing `test_p3_s11_mtl_threading` contract), and discard stale/shifted items safely without mutating the wrong box or corrupting another open document.
+     * Preserve full compatibility with `test_s6_threading_decoupling.py`, `test_s8a_dialog_grab_safety.py`, `test_p3_s11_mtl_threading.py` (`BUG-14` `_batch_open` single `end_batch` contract), and `test_stab_w0_02_teardown_lifecycle.py` (`BatchTranslateDialog.destroy()`).
+   - **`MAP-021` (`core/bundle_io.py:_get_raw_bytes`, `save_bundle_story`):**
+     * Inspect live `_get_raw_bytes(o)` (`L161-172`) and its callers in `save_bundle_story()` (non-target asset SHA-256 verification before and after write).
+     * Eliminate vacuous `b""` fallback when extraction actually fails (e.g., `get_raw_data()` raises an exception, or object exposes neither `get_raw_data()` nor readable raw-bytes attribute): raise an explicit `BundleSaveError` / `RuntimeError` (matching `core/bundle_io.py`'s existing error type!) instead of silently returning `b""` so both pre-write and post-write non-target SHA-256 comparisons can NEVER pass vacuously as `sha256(b"") == sha256(b"")`.
+     * Distinguish genuinely empty valid assets (`get_raw_data()` returns `b""` without error) from unreadable/corrupt objects (raises -> fail closed!). Verify full compatibility with all existing bundle mock objects in `tests/`.
+   - **`MAP-027` (`core/text_encoding.py:write_atomic_encoded` + `tests/test_s2_dirty_contract.py`):**
+     * Remove the production `if hasattr(Path.write_text, "_mock_name"): tmp_file.write_text("")` test-mock branch from `core/text_encoding.py`.
+     * Migrate `tests/test_s2_dirty_contract.py` (`test_04`, and any other test found by preflight grep) from patching `Path.write_text` to patching `Path.write_bytes` (or `os.replace` / `write_atomic_encoded`) so `test_s2_dirty_contract` tests the real atomic byte-write failure path cleanly without production test-mock branches.
+   - **`MAP-035` (`core/story_ast.py:Box.__deepcopy__` — ZERO edits to `core/story_ast.py`):**
+     * Close `MAP-035` strictly via a dedicated isolation guard test asserting `copy.deepcopy(box)` raises `TypeError` mentioning `BoxSnapshot` while `BoxSnapshot.from_box(box)` / `box.snapshot()` works cleanly across multi-segment boxes (`AGENTS.md §3`).
+
+3. PLAN DELIVERABLE, ZERO-GDI TEST SUITE & VERIFICATION (`D:\Reference\Misora-Reference\STAB_W1_10_Implementation_Plan.md`):
+   - **Test Suite (`tests/test_stab_w1_10_batch_bundle_hygiene.py`, `CREATE ONLY`, pure `CRLF`, 0 Tk roots / 0 GDI handles, 5–6 focused isolated test methods):**
+     1. `MAP-017` document-switch / document-close guard: `_poll_worker_queue` discards results and does NOT mutate a newly active `current_doc` when `current_doc` or `current_file_path` changed mid-batch, closing `_batch_open` cleanly once.
+     2. `MAP-017` UID re-resolution & shifted-index / source-text staleness guard: inserting/deleting a box or editing source text mid-flight does not apply translation to the wrong positional index.
+     3. `MAP-021` `_get_raw_bytes()` & `save_bundle_story()` fail-closed verification: raising `get_raw_data()` or unreadable non-target object raises explicitly (never vacuous `b""`), while genuinely empty `b""` asset and valid non-target assets still verify and save cleanly.
+     4. `MAP-027` AST/source guard on `core/text_encoding.py` confirming zero `_mock_name` / test-mock branching in `write_atomic_encoded()` plus real `Path.write_bytes` failure cleanup (no orphaned `.tmp` file).
+     5. `MAP-035` `Box.__deepcopy__` raises `TypeError` while `Box.snapshot()` / `BoxSnapshot.from_box()` preserves multi-segment content cleanly.
+   - Complete explicit unified diffs for ALL Commit-1 files, pre-validated in an isolated `%TEMP%` sandbox via `git -C D:\Misora-Editor apply --check` (exit `0`), BOM-safe `utf-8-sig` `compile()` (`-W error::SyntaxWarning`), and sandbox execution of the new + existing regression suites (`0` failures).
+   - Projected post-patch byte sizes, per-file native EOL profiles (`CRLF`/`LF_only`, `bare_CR == 0`), `--numstat`, and placeholder resolution checklist (`<PENDING_*>`).
+   - Targeted regression gate (new suite + `test_s2_dirty_contract`, `test_s6_threading_decoupling`, `test_s8a_dialog_grab_safety`, `test_p3_s11_mtl_threading`, `test_s8b3_encoding_detection`, `test_p3_s06_doc_state_save`, `test_s9b_replace_all_bundle_safety`, `test_v15_s01_stability_remediation`, `test_stab_w0_02_teardown_lifecycle`, plus any bundle-io test suite found in preflight) + `1x` monolithic `unittest discover -s tests` redirected to `%TEMP%` (plus standalone `test_v15_s11e` if Windows GDI ceiling hits).
+   - Hash-verified file-scoped rollback pinned to exact SHA `77674caf3e8d2d9cdd9e4c8a719dbeae6caf4182` (NO `HEAD`, NO `git reset --hard`) with `$CREATED_BY_STAB_W1_10` + `$EXPECTED_NEW_TEST_SHA256` gate.
+   - Confirm `git -C D:\Misora-Editor status --short --untracked-files=all` is empty and `post_pyc_count == 125`, then end with `STOP — WAITING FOR GATEKEEPER AUDIT & EXPLICIT PROCEED`.

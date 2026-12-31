@@ -1,0 +1,97 @@
+REVIEW INPUT FOR STAB-W1-10 EXECUTOR (v1.4.15.13) — verified against HEAD 77674caf
+Source confirmed: misora_parts updated to current (19 parts / 25,845L / SHA:fa13ca30b83a
+= LF-normalized HEAD blob 15a85e98, 1,174,444B CRLF). BatchTranslateDialog._poll_worker_queue
+(part19 L25749) and MisoraApp.on_save (part11 L14835) read at HEAD. All items below are
+CONFIRMED present at HEAD. Treat these as acceptance checks on the planned §4 diffs.
+CHARTER IS FINAL: apply the EXACT §4 diffs + Override 1, create ONLY the allowlisted file,
+5 test methods (countTestCases()==608), do NOT touch test_07 or any other existing test,
+do NOT expand scope. If a planned diff fails any check below, HARD STOP and report to the
+Project Lead — do NOT improvise fixes beyond the allowlist.
+
+A. MAP-017 — BatchTranslateDialog (current HEAD defects the §4 diff MUST eliminate)
+   Current progress branch does: doc=self.app.current_doc; if 0<=b_idx<len(doc.boxes) and
+   not locked: inject_box(b_idx, spk, new_tx); BoxEditDelta(box_index=b_idx, old_speaker=spk,
+   new_speaker=spk, old_text=old_tx, new_text=new_tx, file_path=str(current_file_path),
+   box_uid=doc.boxes[b_idx].uid, source="mtl"); _modified_boxes.add(b_idx).
+   done_received: if current_file_path: _mark_document_dirty(current_file_path); then
+   _dirty_state_changed()+_update_views() UNCONDITIONALLY.
+   Required properties to verify in the diff:
+   A1. 4-factor guard (file_path, doc identity, box_uid, pre_src_hash) checked PER ITEM before
+       any mutation. Doc identity MUST be a strong reference comparison (app.current_doc is
+       captured_doc), NOT bare id() equality — id() can be reused after GC (ABA). If the plan
+       stores only id(), REPORT it. Compare paths via _find_open_doc_key (Windows normcase).
+   A2. DIRTY ROUTING (highest severity): if items applied to doc A and the user switched to B,
+       the diff must mark the CAPTURED ORIGINAL doc dirty (open_documents[orig_key]["dirty"]=True)
+       and route _modified_boxes/_modified_box_uids to the ORIGINAL doc's stored sets when
+       inactive. It must NOT (a) mark active B dirty, nor (b) skip dirty marking entirely
+       (that leaves A mutated-but-clean = silent data loss on close). Current code marks
+       current_file_path -> confirm the diff fixes BOTH failure modes.
+   A3. Override 1: live_spk=target_box.speaker from the RE-RESOLVED box; pass live_spk to
+       inject_box AND BoxEditDelta(old_speaker=live_spk,new_speaker=live_spk). Because live_spk
+       can trigger print<->tag kind conversion (set_box_kind inserts breakers -> ordinal shift),
+       the diff MUST re-resolve index by UID AFTER inject_box before reading new_seg_texts,
+       before BoxEditDelta.box_index, and before _modified_boxes.add().
+   A4. Per-item try/except around inject_box (ValueError seg-length/ownership, IndexError).
+       Current code has NONE -> one bad box kills the poll callback, leaks _batch_open undo
+       batch, wedges dialog. Confirm isolation + skip/fail counting.
+   A5. Multi-seg parity: record old_seg_texts/new_seg_texts on BoxEditDelta AND add the UID to
+       _modified_box_uids (current code adds only the ordinal to _modified_boxes). Verify
+       _apply_delta(BoxEditDelta) re-injects with seg_texts on undo (else undo flattens).
+   A6. Lock check at apply time must be UID-based (survives ordinal shift), re-checked per item.
+   A7. zero-applied done_received: gate ONLY document side effects; STILL run _end_undo_batch(),
+       btn_start re-enable, status text, and _close_requested destroy path.
+   A8. _flush_quick_edit_session must target the captured doc / run once, not per-item on the
+       arbitrary active doc.
+   Note: _hash_mtl_source strips whitespace + game_to_xuat normalizes breaks, so whitespace/break-
+   only mid-batch edits evade the stale-hash guard (acceptable; document, don't "fix" beyond plan).
+
+B. MAP-021 — _get_raw_bytes fail-closed (core/bundle_io.py)
+   B1. Accept bytes-LIKES (bytes, bytearray, memoryview) then normalize via bytes(); a strict
+       isinstance(raw, bytes) reject will break real UnityPy readers that return bytearray.
+   B2. Reject non-bytes-like (esp. int) BEFORE bytes(): bytes(5) silently fabricates b"\x00"*5
+       and re-introduces the vacuity you are removing. None/str must map to BundleIOError.
+   B3. Keep genuine b"" valid. (Residual: two empty objects still hash equal — note, don't expand.)
+   B4. The new BundleIOError must NOT be swallowed by any inner `except Exception: pass`. In the
+       post-save verification loop it is caught into last_err and the other str/bytes mode is
+       retried before surfacing — still fail-closed, but confirm the raise originates outside
+       the swallowed try blocks.
+   B5. Real-UnityPy path is NOT covered by the gate (missing storydata_1001005.unity3d fixture,
+       5 skips; no pip install). The 5-test suite must exercise fakes for: accessor raises,
+       returns int/str/None, missing both accessors, genuine b"" valid, bytearray valid.
+       Real-bundle validation is manual Windows QA only — record that honestly.
+
+C. MAP-027 — remove hasattr(Path.write_text,"_mock_name") branch (core/text_encoding.py)
+   C1. Production-safe removal (branch only fires under Mock). test_04 -> patch.object(Path,
+       "write_bytes", side_effect=OSError("Disk full")). For a .txt doc the primary write is
+       write_atomic_encoded->write_bytes; backup uses shutil.copy2 (unaffected).
+   C2. Preflight grep ALL tests/ for Path.write_text failure patches (s3/s06/s9b/s1/v15_s01…)
+       that relied on the branch; the 12 targeted suites + monolithic discover must show 0 NEW
+       failures. HARD STOP on any new failure.
+
+D. MAP-035 — Box.__deepcopy__ guard (new test; core/story_ast.py UNTOUCHED)
+   D1. Assert copy.deepcopy(box) raises TypeError; also deepcopy([box]) and deepcopy(doc) raise
+       (memo propagation). Assert deepcopy(BoxSnapshot) is independent (mutate copy.seg_texts/
+       extra_args -> original unchanged). Assert clone_boxes shares NO Record/args with source
+       (UIDs differ). Zero Tk/GDI (story_ast is pure Python).
+
+E. test_s2_dirty_contract::test_07 — OUT OF SCOPE, report honestly (do NOT touch)
+   Root cause CONFIRMED at HEAD on_save: test_07 opens doc.txt as plain text (_original_jp_by_uid
+   == {} not None), swaps in a story doc, sets _modified_boxes={0,1}. The W1-09 backfill gate
+   `... is None` is False -> no JP keys registered -> _build_xuat_batch_targets yields targets=[]
+   with ineligible_indices={0,1} -> batch_sync mock NEVER fires -> _clearable_xuat_sets clears
+   {0,1} from _modified_boxes -> assertGreater(len(_modified_boxes),0) FAILS. This is obsolete
+   test SETUP, not a product bug. Record it as pre-existing HEAD 77674caf drift in PROJECT_STATE.md
+   per AGENTS.md §8. Coverage gap (retention-on-XUAT-failure now unverified) is a W1-11 concern;
+   do NOT add a 6th test or edit test_07 in this slice.
+
+F. Charter compliance reminders
+   F1. New suite MUST be 0 Tk roots / 0 GDI: use MisoraApp.__new__ + BatchTranslateDialog.__new__
+       dummy pattern (fake winfo_exists/progress/lbl_status/btn_start/worker_queue/app stubs),
+       like test_stab_w1_09. A real Toplevel violates the gate and risks Tcl_AsyncDelete.
+   F2. Exactly 5 test methods -> countTestCases()==608. Sub-batch tallies: 5/5, 57/57, and
+       sub-batch 3 with ONLY test_07 failing + 5 fixture skips. post_pyc_count==125 (use -B).
+   F3. EOL: bundle_io/misora/PROJECT_STATE/OPEN_ISSUES/new-test = CRLF; text_encoding/test_s2/
+       AGENTS/CHANGELOG = LF; bare_CR==0 everywhere. AGENTS.md <=6,144B (range form
+       1.4.15.1..1.4.15.13); PROJECT_STATE.md <=15,360B, preserve trailing <br> lines 3-5.
+   F4. Resolve ALL <PENDING_*> before Commit 1; zero <PENDING_/<TBD_/<COMMIT_HASH/file:///D:/
+       in staged diffs. Two commits only, ZERO git push. Rollback rule applies pre-Commit-1 only.

@@ -1,0 +1,69 @@
+MISORA STABILIZATION — /plan STAB-W1-09 (TARGET v1.4.15.12 — STRICT READ-ONLY ON D:\Misora-Editor)
+
+You are preparing the Implementation Plan ONLY for **STAB-W1-09** per the authoritative locked blueprint (`Misora_Stabilization_Blueprints_v2_2/04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md`): **JP-Key Provenance (Structural Signature Guard), Unregister Hygiene & `MAP-060` XUAT Clear UX** (`MAP-025`, `MAP-026`, `MAP-028`, `MAP-029`, `MAP-030`, `MAP-031`, `MAP-060` / `DEC-19`).
+
+*(Scope Reconciliation Note: `PROJECT_STATE.md §5` from `STAB-W1-08` mistakenly listed `MAP-020, MAP-021` as `STAB-W1-09`. Follow the authoritative Blueprint v2.2 & `DEC-19` ordering strictly: `STAB-W1-09` = `MAP-025/026/028/029/030/031/060`, `STAB-W1-10` = `MAP-017/021/027/035`, `STAB-W1-11` = `MAP-020`.)*
+
+HARD EXECUTION BOUNDARY & TOKEN DISCIPLINE:
+- `D:\Misora-Editor` MUST remain **100% READ-ONLY** during `/plan` (ZERO edits, ZERO new files, ZERO `git commit`, ZERO `git push`, ZERO `py_compile`, ZERO `compileall`, ZERO `.pyc` creation).
+- Write ONLY ONE file in Repo B: `D:\Reference\Misora-Reference\STAB_W1_09_Implementation_Plan.md`. Do NOT leave any scratch folders/files inside `D:\Reference\Misora-Reference` (use system `%TEMP%` for `git apply --check` / sandbox verification and clean up afterward).
+- **Strict `misora.py` Token Discipline:** `misora.py` is 1.18 MB (25,468 lines). NEVER dump or read `misora.py` broadly! Look up exact symbol line numbers in `docs/architecture/MISORA_SYMBOL_INDEX.md` FIRST, then read ONLY the narrow slices for the exact target symbols:
+  * JP-key registration & reload/close cleanup (`MAP-025`, `MAP-028`, `MAP-029`): `open_file`, `close_file`, `_prune_document_caches`, `_snapshot_and_remap_doc_metadata`, `_remap_locks_and_jp_keys` (Raw v2 edit apply).
+  * Box clipboard, cut/delete/insert/replace & structural undo (`MAP-025`, `MAP-029`, `MAP-030`, `MAP-031`): `on_box_cut`, `on_box_copy`, `on_box_paste`, `on_box_delete`, `on_new_box`, `_apply_delta(BoxStructuralDelta / BoxSnapshotReplaceDelta)`.
+  * XUAT sync target build, ineligible clearing & save status (`MAP-030`, `MAP-060`, `DEC-19`): `_build_xuat_batch_targets`, `_clearable_xuat_sets`, `_sync_modified_boxes_to_xuat`, `on_save`, `_save_document_entry`.
+  * Plus narrow reads of `core/undo_journal.py` (`BoxStructuralDelta`) and `core/xunity_sync.py` (`register_jp_key`, `unregister_jp_keys`, `jp_source_cache`). Do NOT load `docs/archive/`.
+- Always use `py -3.12 -B` for any read-only Python inspection commands.
+- Ground all technical design in `D:\Reference\Misora-Reference\Misora_Stabilization_Blueprints_v2_2\04_BLUEPRINT_WAVE1_DATA_SAFETY_PART2_XUAT_STATE_BUNDLE.md` (`STAB-W1-09`), `AGENTS.md` (§1–§8 only), `PROJECT_STATE.md`, `docs/project/DECISIONS.md` (`DEC-18`, `DEC-19`, `DEC-20`), `docs/project/OPEN_ISSUES.md`, and live source at HEAD `fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3`.
+
+VERSION, TEST-CEILING & SCOPE LOCK:
+- Target internal stabilization version: `1.4.15.12` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- **Test-Count Ceiling (`<= 600` discovered tests):** Current `countTestCases()` is `596`. Consolidate `tests/test_stab_w1_09_jpkey_provenance_xuat_clear.py` into **EXACTLY 4 high-signal zero-GDI test methods** (using `self.subTest(...)` inside each method to cover every scenario thoroughly) so total `countTestCases()` stays **`600`** (`596 + 4`, zero added Windows GDI handles).
+- **Commit 1 Allowlist (EXACT minimal set — confirm during preflight whether `core/undo_journal.py` needs an optional backward-compatible field on `BoxStructuralDelta`, and omit any untouched `core/*.py` file):**
+  1. `__init__.py` (`__version__ = "1.4.15.12"`)
+  2. `core/undo_journal.py` *(ONLY if needed for optional backward-compatible `jp_keys: Optional[List[Optional[str]]] = None` on `BoxStructuralDelta`; otherwise omit!)*
+  3. `misora.py` (`MAP-025`, `MAP-026`, `MAP-028`, `MAP-029`, `MAP-030`, `MAP-031`, `MAP-060` — pure `CRLF`, `bare_CR == 0`)
+  4. `tests/test_stab_w1_09_jpkey_provenance_xuat_clear.py` (`CREATE ONLY`, pure `CRLF`, **4 zero-GDI test methods** via `MisoraApp.__new__(MisoraApp)` lightweight harness)
+  5. `AGENTS.md` (§8 ONLY, `<= 6,144` bytes, pure `LF_only`)
+  6. `PROJECT_STATE.md` (`<= 15,360` bytes, pure `CRLF`, preserving trailing `<br>` tags; explicit `base HEAD fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3; post-STAB-W1-09`; next planned work -> `STAB-W1-10` `MAP-017`, `MAP-021`, `MAP-027`, `MAP-035`)
+  7. `docs/project/OPEN_ISSUES.md` (close `MAP-025`, `MAP-026`, `MAP-028`, `MAP-029`, `MAP-030`, `MAP-031`, `MAP-060` with symbol-based targets and actual observed `4/4 PASS` count before Commit 1)
+  8. `CHANGELOG.md` (`[1.4.15.12]` — `STAB-W1-09 — Internal Stabilization Patch, NOT a Public Release`)
+- **Step 2 (Post-Commit N-4, NO version bump):** `py -3.12 -B tools/generate_symbol_index.py` + `--check` (`CHECK PASS`), committing ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- **STRICTLY OUT OF SCOPE:** `STAB-W1-10` (`MAP-017`, `MAP-021`, `MAP-027`, `MAP-035`), `STAB-W1-11` (`MAP-020`), deleting/altering `clone_boxes` (protected test-only API per `DEC-20`), `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+
+1. MANDATORY READ-ONLY PREFLIGHT (record ALL verbatim in §1 of the Plan; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): verify branch `main`, exact HEAD `fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3`, clean working tree (`git status --short --untracked-files=all` empty).
+   - `CREATE ONLY` check: `Test-Path D:\Misora-Editor\tests\test_stab_w1_09_jpkey_provenance_xuat_clear.py -PathType Leaf` MUST be `False`.
+   - Record `pre_pyc_count` (`125`), `py -3.12 -B tools/generate_symbol_index.py --check` (`CHECK PASS`), `countTestCases()` (`596`), and baseline byte sizes + native EOL profiles (`CRLF`/`LF_only`/`bare_CR`) + SHA-256 of EVERY existing Commit-1 file.
+   - Inspect existing regression suites for exact contracts: `tests/test_p3_s07_undo_locks_raw.py`, `tests/test_p3_s10_xuat_integrity.py`, `tests/test_p3_s19_raw_commands_edit.py`, `tests/test_v15_s03_all_script_preview_paste.py`, `tests/test_v15_s09_core_fixes_54d.py`, `tests/test_v15_s11b_scanner_save_preview.py`, `tests/test_v15_s11b2_xuat_batch_sync.py`.
+
+2. REQUIRED TECHNICAL DESIGN IN THE PLAN (Grounded in Blueprint v2.2 & `DEC-19`):
+   - **Logger Discipline (`DEC-18`):** Use `self.logger.info(...)` / `self.logger.warning(...)` — ZERO raw `print()` or bare `except Exception: pass`.
+   - **Part A — JP-Key Provenance Through Clipboard, Structural Undo & Paste-Replace (`MAP-025`, `MAP-029`, `MAP-030`, `MAP-031`):**
+     * Propagate immutable original JP-keys through internal `_box_clipboard` (Cut/Copy -> Paste-Insert & Paste-Replace) AND through `BoxStructuralDelta` (Cut/Delete Undo & Redo) onto newly allocated `Record.uid`s in `_original_jp_by_uid`, `open_documents[k]["original_jp_by_uid"]`, and `sync_manager.register_jp_key(...)`.
+     * **Anti-Poisoning Guard:** NEVER register raw external system-clipboard English text (or newly inserted blank/user-typed boxes with no provenance) as an immutable JP-key in `_original_jp_by_uid` or `sync_manager.jp_source_cache`.
+     * On `on_box_paste(mode="replace")`: call `sync_manager.unregister_jp_keys([old_uid])` for replaced boxes, transfer/preserve the target box's original JP-key (or internal clipboard provenance per blueprint contract) onto `new_uid` cleanly without leaving stale `old_uid` entries in `_original_jp_by_uid` or `sync_manager.jp_source_cache`.
+     * Verify `open_file` JP-key registration & stale cache eviction on reload (`reload_from_disk=True`) (`MAP-029`).
+   - **Part B — Structural-Signature Remap Guard & Unregister Hygiene (`MAP-026`, `MAP-028`):**
+     * **NEVER Ordinal-Only Remap (`MAP-026`):** In `_remap_locks_and_jp_keys()` (Raw v2 edits), equal box count (`len(new_boxes) == len(old_boxes)`) does NOT prove box `i` is the same logical box (Raw v2 edits can swap `[Box A, Box B] -> [Box B, Box A]` keeping `len == 2`).
+     * Verify per-box structural identity (reusing/aligning with `_snapshot_and_remap_doc_metadata()` structural signature: speaker + voice_cue + segment count/command layout + text match):
+       - Unique structural/content match -> `JP-key A` follows `Box A` even across position swaps (`[Box A, Box B] -> [Box B, Box A]`), and unique in-place text edits retain their JP-key.
+       - Ambiguous duplicate swap where identity cannot be uniquely proven -> **do NOT bind an unverified JP-key**; leave that box unregistered (ineligible for XUAT Sync) and log a structured `self.logger.warning(...)` so XUAT Sync never overwrites the wrong Japanese entry!
+       - NEVER use a naive Japanese-character regex that rejects valid numeric/symbol/`{playername}` boxes.
+     * **`MAP-028` (Unregister Hygiene):** UIDs are globally monotonic (no cross-doc collision); prevent `sync_manager.jp_source_cache` memory growth by ensuring `sync_manager.unregister_jp_keys(old_uids)` executes cleanly across ALL 4 paths: `close_file()`, `open_file(reload_from_disk=True)`, Raw v2 remap (`_remap_locks_and_jp_keys`), and `on_box_paste(mode="replace")`.
+   - **Part C — `MAP-060` (`DEC-19` Option C1) Deduped Ineligible/Orphan UX Visibility:**
+     * **Guardrail 1 (S11b2 Contract Lock):** Keep `_clearable_xuat_sets()` clearing logic 100% intact (`test_v15_s11b2_xuat_batch_sync.py::test_probe_3(e)` passes untouched). Never clear `conflict_skipped`, `freshness_failed`, or `io_failed` as succeeded.
+     * **Guardrail 2 (Deduplicated Count):** Track a single unique `meta["ineligible_box_count"]` in `_build_xuat_batch_targets()` (NEVER sum `len(ineligible_uids) + len(ineligible_indices)`!).
+     * **Guardrail 3 (Concise Non-Blocking Visibility):** Emit ONE structured `INFO` log and ONE concise status-bar suffix per Save ONLY when `ineligible_box_count > 0` AND XUAT Sync is enabled, clearly separating updated, unmatched, and skipped (`no JP source key / ineligible`).
+     * **Guardrail 4 (Empty Doc / Box 0 Guard):** Guard fallback `boxes_to_sync = [self.current_box_idx]` (in `on_save` / `_sync_modified_boxes_to_xuat`) with `if self.current_doc.boxes and not getattr(self, "is_box0_active", False)` so saving an empty doc or Box 0 NEVER emits a false `"1 skipped"` notice.
+
+3. PLAN DELIVERABLE, 4-METHOD ZERO-GDI TEST SUITE & VERIFICATION (`D:\Reference\Misora-Reference\STAB_W1_09_Implementation_Plan.md`):
+   - **Test Suite (`tests/test_stab_w1_09_jpkey_provenance_xuat_clear.py`, `CREATE ONLY`, pure `CRLF`, 0 Tk roots / 0 GDI handles, EXACTLY 4 consolidated test methods using `self.subTest(...)` -> `countTestCases() == 600`):**
+     1. `test_01_map025_029_030_031_paste_insert_cut_undo_external_and_replace`: internal Cut/Copy -> Paste-Insert & Cut/Delete-Undo/Redo propagate JP-key onto new UIDs; external clipboard English text does NOT poison `jp_source_cache`; Paste-Replace unregisters `old_uid` and maintains clean provenance.
+     2. `test_02_map026_raw_v2_remap_swap_ambiguous_and_non_jp_keys`: 2-box swap `[Box A, Box B] -> [Box B, Box A]` moves `JP-key A` with `Box A` (never onto `Box B`); ambiguous duplicate swap leaves ambiguous box unregistered + logs warning; valid numeric/symbol/`{playername}` keys preserved without naive JP regex.
+     3. `test_03_map028_unregister_jp_keys_across_close_reload_remap_and_replace`: `close_file()`, `open_file(reload_from_disk=True)`, Raw v2 remap, and Paste-Replace all remove dead UIDs from `sync_manager.jp_source_cache`.
+     4. `test_04_map060_dec19_clearable_sets_dedup_visibility_and_box0_empty_guard`: S11b2 `_clearable_xuat_sets` contract preserved; deduplicated `meta["ineligible_box_count"]` emits ONE `INFO` log + status suffix ONLY when `> 0` & Sync XUAT enabled; Box 0 / 0-box doc fallback emits zero false `"1 skipped"` notice.
+   - Complete explicit unified diffs for ALL Commit-1 files, pre-validated in an isolated `%TEMP%` sandbox via `git -C D:\Misora-Editor apply --check` (exit `0`), BOM-safe `utf-8-sig` `compile()` (`-W error::SyntaxWarning`), and sandbox execution of the new + existing regression suites (`0` failures).
+   - Projected post-patch byte sizes, per-file native EOL profiles (`CRLF`/`LF_only`, `bare_CR == 0`), `--numstat`, and placeholder resolution checklist (`<PENDING_*>`).
+   - Targeted regression gate (new suite + `test_p3_s07_undo_locks_raw`, `test_p3_s10_xuat_integrity`, `test_p3_s19_raw_commands_edit`, `test_v15_s03_all_script_preview_paste`, `test_v15_s09_core_fixes_54d`, `test_v15_s11b_scanner_save_preview`, `test_v15_s11b2_xuat_batch_sync`) + `1x` monolithic `unittest discover -s tests` redirected to `%TEMP%` (plus standalone `test_v15_s11e` if Windows GDI ceiling hits).
+   - Hash-verified file-scoped rollback pinned to exact SHA `fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3` (NO `HEAD`, NO `git reset --hard`) with `$CREATED_BY_STAB_W1_09` + `$EXPECTED_NEW_TEST_SHA256` gate.
+   - Confirm `git -C D:\Misora-Editor status --short --untracked-files=all` is empty and `post_pyc_count == 125`, then end with `STOP — WAITING FOR GATEKEEPER AUDIT & EXPLICIT PROCEED`.

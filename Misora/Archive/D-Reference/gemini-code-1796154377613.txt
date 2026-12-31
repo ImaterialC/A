@@ -1,0 +1,56 @@
+PROCEED AUTHORIZED — STAB-W1-09 EXECUTION CHARTER (v1.4.15.12, FINAL — WAVE 1 SLICE 9)
+
+Project Lead explicitly authorizes this one-time `STAB-W1-09` Execution Charter grounded in `STAB_W1_09_Implementation_Plan.md` (`MAP-025`, `MAP-026`, `MAP-028`, `MAP-029`, `MAP-030`, `MAP-031`, `MAP-060` / `DEC-19` Option C1), with Overrides 1–2 below folded directly into execution.
+
+VERSION, SCOPE & TOKEN-EFFICIENCY LOCK:
+- Target internal stabilization version: `1.4.15.12` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- Always run Python with `py -3.12 -B`. NEVER run `py_compile`, `compileall`, `pip install`, `git push`, `git reset --hard`, or `git clean`. Validate Python syntax ONLY via BOM-safe in-memory `compile()` using `encoding="utf-8-sig"` with `-W error::SyntaxWarning`.
+- Strictly OUT OF SCOPE: `core/story_ast.py` (NEVER modify `BoxSnapshot` or `clone_boxes`), `STAB-W1-10` (`MAP-017`, `MAP-021`, `MAP-027`, `MAP-035`), `STAB-W1-11` (`MAP-020`), altering existing test files, `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+- Local `git add` / `git commit` is authorized ONLY for the exact two-commit sequence in Steps 4 and 5 below (ZERO `git push`). Do NOT leave any temporary files in `D:\Misora-Editor` or `D:\Reference\Misora-Reference`.
+
+1. MANDATORY PREFLIGHT (verify & report concise parity BEFORE any write; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): branch `main`, exact HEAD `fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3`, clean working tree (`git status --short --untracked-files=all` empty).
+   - `CREATE ONLY` gate: `Test-Path D:\Misora-Editor\tests\test_stab_w1_09_jpkey_provenance_xuat_clear.py -PathType Leaf` MUST return `False` (HARD STOP if `True`).
+   - Confirm `pre_pyc_count == 125`, `countTestCases() == 596`, `tools/generate_symbol_index.py --check` == `CHECK PASS`, and SHA-256 of all 7 existing Commit-1 files match §1 of the Plan.
+
+2. APPLY AUTHORIZED EDITS (EXACTLY 8 Commit-1 Allowlisted Files ONLY — Folding Overrides 1–2):
+   - **`__init__.py` (pure `CRLF`):** `__version__ = "1.4.15.12"`.
+   - **`core/undo_journal.py` (pure `LF_only`, `bare_CR == 0`):** Add `jp_keys: Optional[List[Optional[str]]] = None` to `BoxStructuralDelta`.
+   - **`misora.py` (pure `CRLF`, `bare_CR == 0`):**
+     * Apply the exact planned diff from §4 (`open_file` cache-hit non-backfill & `_find_open_doc_key()` reload prune-before-register, `_remap_locks_and_jp_keys` & `on_apply_raw_commands` two-pass structural signature + outgoing unregister, `on_box_new`/`on_box_copy`/`on_box_cut`/`on_box_paste`/`_on_card_paste_caret` provenance & `_modified_box_uids` sync, `_build_xuat_batch_targets`/`_sync_modified_boxes_to_xuat`/`on_save` `MAP-060` + empty-map non-poisoning + Box-0 guard, `_apply_delta` `DocumentRecordsDelta` outgoing unregister & `BoxStructuralDelta` non-destructive multi-cycle restore + delete unregister).
+     * **OVERRIDE 1 (Atomic `_modified_box_uids` rollback in `on_box_paste(mode="replace")`):** Snapshot `backup_modified_uids = set(getattr(self, "_modified_box_uids", set()))` before the `replace_box()` `try:` loop and restore `self._modified_box_uids = backup_modified_uids` inside the rollback `except:` block (or defer `_modified_box_uids` mutations until after the `replace_box()` loop succeeds alongside `pending_jp_ops`) so mid-batch failure leaves `_modified_box_uids` 100% unchanged.
+   - **CREATE `tests/test_stab_w1_09_jpkey_provenance_xuat_clear.py` (pure `CRLF`, `bare_CR == 0`, 0 Tk roots / 0 GDI handles, 7 test methods = `countTestCases() == 603`):**
+     * Write the planned 7-test suite from §4 PLUS:
+       - In `test_04_paste_replace_provenance_unregister_and_rollback_safety`: assert `_modified_box_uids` is unchanged after mid-batch `replace_box()` failure (verifying Override 1).
+       - **OVERRIDE 2:** In `test_07_map060_deduped_ineligible_notice_and_box0_guard`: add an explicit assertion calling `_build_xuat_batch_targets(app.current_doc, [1, 99], app._original_jp_by_uid)` and `_clearable_xuat_sets(BatchSyncResult(), meta)` verifying `meta["ineligible_box_count"] == 2` (strictly deduplicated, NOT `len(ineligible_uids) + len(ineligible_indices) == 3`) while both ineligible targets remain in `clearable_uids` / `clearable_indices`.
+     * Record `$CREATED_BY_STAB_W1_09 = $true` and exact SHA-256 (`$EXPECTED_NEW_TEST_SHA256`) immediately after creation (and after any pre-Commit-1 edit).
+   - **4 Governance/Doc Files (exact native EOL preserved; resolve ALL `<PENDING_*>` placeholders with actual observed values BEFORE Commit 1):**
+     * `AGENTS.md` (pure `LF_only`, §8 ONLY, MUST stay `<= 6,144` bytes): `1.4.15.12` (`1.4.15.1..1.4.15.12`).
+     * `PROJECT_STATE.md` (pure `CRLF`, MUST stay `<= 15,360` bytes): preserve trailing `<br>` tags on lines 3–5; explicit `(base HEAD fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3; post-STAB-W1-09)`; Next planned work -> `STAB-W1-10` (`MAP-017`, `MAP-021`, `MAP-027`, `MAP-035`).
+     * `docs/project/OPEN_ISSUES.md` (pure `CRLF`): resolve `MAP-025`, `MAP-026`, `MAP-028`, `MAP-029`, `MAP-030`, `MAP-031`, `MAP-060` with symbol-based targets and actual `7/7 PASS` count.
+     * `CHANGELOG.md` (pure `LF_only`): add `[1.4.15.12]` (`STAB-W1-09 — Internal Stabilization Patch, NOT a Public Release`) with actual date, test counts, and verbatim monolithic summary.
+
+3. POST-PATCH VERIFICATION (Token-Efficient Output — HARD STOP on any unexpected failure):
+   - Run **BOM-safe** in-memory `compile()` (`encoding="utf-8-sig"`) with `py -3.12 -B -W error::SyntaxWarning` on `__init__.py`, `core/undo_journal.py`, `misora.py`, and `tests/test_stab_w1_09_jpkey_provenance_xuat_clear.py`.
+   - Run ALL **8 targeted suites** via `py -3.12 -B -W error::SyntaxWarning -m unittest`:
+     * New suite (`-v`): `tests.test_stab_w1_09_jpkey_provenance_xuat_clear` (`7/7 OK`).
+     * 7 existing regression suites (omit `-v` to save tokens): `tests.test_p3_s07_undo_locks_raw`, `tests.test_p3_s10_xuat_integrity`, `tests.test_p3_s19_raw_commands_edit`, `tests.test_v15_s03_all_script_preview_paste`, `tests.test_v15_s09_core_fixes_54d`, `tests.test_v15_s11b_scanner_save_preview`, `tests.test_v15_s11b2_xuat_batch_sync`.
+   - Run **1x** monolithic `py -3.12 -B -m unittest discover -s tests` redirecting stdout/stderr to a temp file in `%TEMP%` (omit `-v`), tally exact `PASS / SKIP / FAIL / ERROR` counts + tail lines via a short Python snippet, then delete the temp log. Confirm `countTestCases() == 603` (`596 + 7`), `0` `Tcl_AsyncDelete` aborts, `0` new regressions; if Windows' 10,000 GDI ceiling hits trailing `test_v15_s11e_polish_splash_menu_tooltips`, run `py -3.12 -B -m unittest tests.test_v15_s11e_polish_splash_menu_tooltips` standalone to confirm `9/9 OK`.
+   - Fill ALL `<PENDING_*>` placeholders in `PROJECT_STATE.md`, `docs/project/OPEN_ISSUES.md`, and `CHANGELOG.md` with exact observed values; confirm ZERO `<PENDING_`, `<TBD_`, `<COMMIT_HASH`, or `file:///D:/` strings across all staged diffs.
+   - Verify byte caps (`AGENTS.md <= 6,144`, `PROJECT_STATE.md <= 15,360`), per-file native EOL profiles (`bare_CR == 0`), `git -C D:\Misora-Editor diff HEAD --check` exit `0`, and `post_pyc_count == 125`.
+
+4. AUTHORIZED LOCAL COMMIT 1 (Exact 8 Allowlisted Files ONLY — ZERO `git push`):
+   - Stage ONLY the 8 allowlisted files (NO `git add -A` or `git add .`!), run `git -C D:\Misora-Editor diff --cached --check` (exit `0`), print `--name-only` and `--numstat` verbatim, then commit:
+     `git -C D:\Misora-Editor commit -m "STAB-W1-09 (v1.4.15.12): Enforce JP-key provenance, structural-signature Raw v2 remap, unregister hygiene & MAP-060 XUAT clear UX (MAP-025/026/028..031/060)"`
+   - Report Commit 1 SHA and confirm clean working tree.
+
+5. AUTHORIZED POST-COMMIT STEP 2 — N-4 Symbol Index Follow-Up Commit (NO version bump, ZERO `tools/**` edits, ZERO `git push`):
+   - Run `py -3.12 -B D:\Misora-Editor\tools\generate_symbol_index.py`
+   - Run `py -3.12 -B D:\Misora-Editor\tools\generate_symbol_index.py --check` (MUST print `CHECK PASS`, exit `0`).
+   - Verify `git -C D:\Misora-Editor diff --name-only` shows ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`, stage ONLY that file, and commit:
+     `git -C D:\Misora-Editor commit -m "STAB-W1-09 (N-4): Regenerate MISORA_SYMBOL_INDEX.md after v1.4.15.12 core/undo_journal.py, misora.py & __init__.py update"`
+   - Final report: Commit 1 SHA, Commit 2 SHA, `git log -n 3 --oneline`, clean `git status --short --untracked-files=all`, byte sizes + EOL profiles, `countTestCases() == 603`, `post_pyc_count == 125`, verbatim test summary, and STOP (do NOT `git push`).
+
+ROLLBACK RULE (if aborted prior to Commit 1):
+- Tracked files (7 files): `git -C D:\Misora-Editor restore --source=fd1d34d23f37bf05682d20574bf1c0a0dccbd0e3 -- __init__.py core/undo_journal.py misora.py AGENTS.md PROJECT_STATE.md docs/project/OPEN_ISSUES.md CHANGELOG.md` (NO `HEAD`, NO `git reset --hard`).
+- Created file: Delete `D:\Misora-Editor\tests\test_stab_w1_09_jpkey_provenance_xuat_clear.py` ONLY if BOTH `$CREATED_BY_STAB_W1_09 -eq $true` AND its SHA-256 matches `$EXPECTED_NEW_TEST_SHA256`; otherwise HARD STOP without deleting.

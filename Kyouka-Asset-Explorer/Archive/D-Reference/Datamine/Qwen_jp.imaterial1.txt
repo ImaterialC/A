@@ -1,0 +1,84 @@
+Baik, aba-aba diterima. Saya masuk rapat sebagai senior programmer, dan ini visi saya untuk fitur Datamine di Misora — beserta UI yang saya visualkan (mockup di atas saya render dengan palet `THEME` asli Misora Purple & White, bukan mockup HTML/web).
+
+---
+
+## 1. Visi Inti: "Datamine sebagai *Text Intake*, bukan Asset Explorer"
+
+Satu kalimat: **Misora tidak menjadi Kyouka yang di-embed; Misora menjadi muara terakhir dari pipeline teks Priconne.** Kyouka V3 tetap hidup sebagai *golden reference*, tapi yang masuk ke Misora hanya logika yang relevan untuk teks — ditulis ulang sebagai plugin headless yang ramping, bukan dipindahkan mentah-mentah.
+
+Yang saya **pertahankan** dari datamine Anda (Kyouka/prototype):
+- Pillar 1: scanner cache DMM lokal (zero bandwidth, zero ban risk).
+- Pillar 2: pengetahuan codec `_invert_every_third_byte` + struktur record binary.
+- Pillar 3: resolver `master.db` read-only (judul chapter, nama karakter).
+- `bepinex_guard` (deteksi "sudah ada di patch") dan `glossary` (decode ID/codename untuk katalog).
+
+Yang saya **buang** karena di luar dedikasi teks Misora:
+- Ekspor 998 tabel / kategori folder umum (`db_explorer` full dump), re-injector DB, CDN downloader massal, tekstur/spine/audio/movie, CLI interaktif, GUI Kyouka sendiri.
+
+Scope v1: **story bundles (`storydata_*.unity3d`) + metadata teks `master.db`**. Subtitle movie (`recordList`) saya usulkan slice lanjutan, bukan v1.
+
+## 2. Temuan Audit Singkat (mengapa "ditulis ulang" memang wajib, bukan sekadar rapi-rapi)
+
+Tiga alasan teknis keras yang saya temukan dari file yang Anda upload:
+
+1. **Dua tabel command yang saling bertentangan.** `extractor_prototype/story_codec.py` dan Kyouka memakai `COMMAND_NAMES` dengan `print=8, tag=9`, sedangkan `core/story_ast.py` (satu-satunya yang terverifikasi fixture byte-exact, 39 box) memakai `_CMD_MAP` dengan `print=6, tag=35`. Kalau bridge lewat `StoryScene` prototype, perintah akan salah label. **Maka bridge D1 wajib: raw bytes → `StoryDocument.from_binary()`**, bukan `decode_scene_from_bytes()`.
+2. **Encoder prototype melanggar invariant arity.** `build_raw_bytecode()` menulis argumen kosong sebagai length-0 (yang justru terminator record) — ini bug `EMPTY-ARG-ARITY` yang sudah diselesaikan Misora di `to_binary()` (empty → single space). Serializer prototype tidak boleh dipakai untuk save.
+3. **`enrich_scene()` memutasi speaker in-place.** Itu berbahaya bagi Rule 10 (kunci JP immutable untuk XUAT sync). Di Misora, enrichment = **info katalog/preview**, dan resolusi nama speaker hanya boleh diterapkan atas pilihan eksplisit user, tidak pernah diam-diam menulis record.
+
+Konsekuensi desain: plugin memakai Misora core sebagai *source of truth* (AST, save terverifikasi, undo per-file, XUAT sync, dirty contract) — semua itu gratis dipakai kembali, tidak ditulis ulang.
+
+## 3. Arsitektur & Lifecycle yang Saya Usulkan
+
+```
+Misora-Editor/
+├── misora.py                  # +1 menu item, +1 tombol dock, +1 handler tipis (~20 baris)
+└── plugins/datamine_extractor/
+    ├── __init__.py            # registrasi plugin
+    ├── service.py             # API headless: scan_catalog / open_story / deploy
+    ├── dialog.py              # DatamineImportDialog (tk.Toplevel, hardened S8a)
+    └── engines/
+        ├── local_scanner.py   # port Pillar 1 (story-only filter)
+        ├── db_metadata.py     # port Pillar 3 (mode=ro, static fallback, tanpa path hardcode)
+        └── bepinex_guard.py   # port guard (status NEW / IN PATCH)
+```
+
+Lifecycle tiga tahap, supaya cache game **tidak pernah** disentuh tulis:
+
+**Import → Edit → Deploy.**
+1. **Import**: worker membaca bytes bundle dari cache → `bundle_io.load_bundle_story` (UnityPy lazy di bawah lock) → `StoryDocument` in-memory → staging ala S1 (gagal load tidak menabrak dokumen aktif) → salinan kerja di `<project>/DatamineWorking/` dibuka sebagai tab normal. Satu-satunya artefak disk adalah *salinan bundle sumber*, bukan file decode antara — pipeline decode tetap zero intermediate files.
+2. **Edit**: seluruh mesin Misora berlaku apa adanya (undo per-file, dirty checkpoint, CSIF, MTL, XUAT sync, save atomik terverifikasi).
+3. **Deploy** (D4): aksi terpisah "Deploy to RedirectedResources" — cek `bepinex_guard`, salin atomik dengan fingerprint check, toast hasil. Tidak ada auto-overwrite patch yang sudah ada.
+
+Threading: pola S6 yang sudah terbukti — worker hanya I/O, hasil lewat `queue.Queue`, pump `after(50ms)` di main thread, flag cancel, progres di status bar + progress bar dialog. Nol panggilan Tk dari worker.
+
+## 4. UI yang Saya Visualkan
+
+**Titik masuk (tombol Datamine yang Anda minta):**
+- Menu `Datamine → "Import from Game Cache (Datamine)…"` (accelerator `Ctrl+D`), di atas item lama "Launch Datamine Tool (F9)" yang tetap ada untuk tool eksternal.
+- Tombol `⛏ Datamine` di header dock **Opened Files**, di sebelah "Open…" — terlihat tanpa membuka menu.
+
+**Dialog utama** (mockup di atas): `tk.Toplevel` 980×660, transient + `grab_set`, semua var `master=self`, tutup via `safe_grab_release`, tema + `best_contrast_fg`.
+- **Header**: path cache (entry + Browse + Rescan) dan chip status `master.db ✓ connected` / `offline — static fallback`.
+- **Filter row**: search judul/ID/speaker, combobox kategori (Main/Event/Side/Bond/Guild/Special via glossary), checkbox "Hide already in patch".
+- **Treeview kiri**: Story ID | Title | Subtitle | Size | Status (NEW hijau / IN PATCH kuning), baris terpilih di-highlight `highlight_bg` dengan aksen ungu.
+- **Panel preview kanan**: metadata DB, chip speaker, dan 3 baris dialog pertama hasil decode **async + debounce** (bukan decode seluruh katalog di depan).
+- **Bottom bar**: progress scan, catatan read-only, tombol `Cancel | Export CSIF | Import & Open` (aksen).
+- State kosong/error ditangani jujur: cache tidak ada → pesan + Browse; DB tidak ada → fallback statis, bukan crash; scan gagal sebagian → daftar path skipped dilaporkan (Rule 15).
+
+## 5. Pemetaan Slice (selaras kickoff D1–D4)
+
+- **D1** — plugin headless + bridge `from_binary`, failing-first tests roundtrip in-memory tanpa Tkinter. Gate: byte-exact vs fixture.
+- **D2** — `db_metadata` read-only + enrichment katalog (bukan mutasi record), cache mapping di memori, config path lewat Paths dialog.
+- **D3** — dialog + tombol + threading S6 + staging S1 + workspace copy. Gate manual Windows: scan besar tidak membekukan UI, cancel bersih.
+- **D4** — guard BepInEx + Deploy atomik + Export CSIF dari seleksi. Gate: tidak pernah overwrite patch existing tanpa konfirmasi.
+
+## 6. Titik Keputusan yang Saya Minta Lock dari Anda & board
+
+1. **Kebijakan simpan**: workspace copy (rekomendasi saya, risiko lifecycle nol) vs open in-memory murni + Save-As (lebih ketat terhadap guardrail, tapi butuh ekstensi lifecycle baru).
+2. **Subtitle movie**: v1 atau slice D5?
+3. **CDN fallback**: saya usulkan **ditunda** (local-first dulu; network menambah permukaan risiko TLS/manifest).
+4. Penempatan dialog di `plugins/.../dialog.py` (menjaga "zero code sprawl" di `misora.py`) vs mengikuti preseden dialog existing di dalam `misora.py`.
+
+---
+
+**Kesiapan saya:** visi, kontrak API, boundary threading, dan UI di atas siap saya jadikan dossier review Phase 0 untuk Gemini/Qwen. Sesuai disiplin board, saya **tidak** akan mengeluarkan prompt eksekusi apa pun sebelum ada unanimous LOCK dan persetujuan Anda. Silakan koreksi visi ini atau ajukan keberatan — terutama pada empat titik keputusan di bagian 6.

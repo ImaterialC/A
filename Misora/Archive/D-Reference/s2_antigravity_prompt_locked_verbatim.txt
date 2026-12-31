@@ -1,0 +1,201 @@
+/plan Implement S2: Minimum Per-Document Dirty Contract and Explicit `on_save() -> bool` Return Value in Misora Editor.
+
+CONTEXT POINTERS (READ DIRECTLY FROM DISK BEFORE PLANNING):
+@AGENTS.md @PROJECT_STATE.md @misora.py @tests/test_s1_open_file_safety.py @tests/test_phase2_required.py @tests/
+
+==================================================
+PART 0 — EXECUTION MODE, GATE & NON-NEGOTIABLE GUARDRAILS
+==================================================
+1. Planning-First Gate (STRICT):
+   - Do NOT modify any source or test files during this `/plan` phase.
+   - Inspect the live local workspace (`D:\Misora-Editor`), produce a clear **Implementation Plan artifact**, and WAIT for the user to approve (`Proceed`) before editing any file.
+   - After approval (`Proceed`), execute in strict failing-first TDD order and produce a **Walkthrough artifact** with real verification outputs.
+2. Workspace & Commit Hygiene Check:
+   - Report actual local Git branch, `HEAD` commit hash, and `git status --short`.
+   - S0 + S1 should be committed locally before S2 edits begin so `git diff` stays clean and reversible. If uncommitted S0/S1 edits or any unexpected local modifications exist, STOP and report them clearly in the Implementation Plan before proposing edits.
+   - NEVER run `git reset`, `git clean`, `git stash`, destructive checkout, `git commit`, or `git push`.
+3. Allowed File Ownership (after approval):
+   - `misora.py` (scoped strictly to per-document dirty tracking, no-op `<KeyRelease>` guards, plain-text cache content synchronization, flag-only `_mark_document_dirty()`, pure-UI `_dirty_state_changed()`, per-document saved-state checkpoint for Undo/Redo, cache-hit title/dock parity, and `on_save() -> bool`)
+   - Focused new test file `tests/test_s2_dirty_contract.py`
+   - `PROJECT_STATE.md` (measured S2 verification update + S8b-1..4 roadmap split ledger + confirmed-latent S7/F20 note for `_commit_widget_edit()` speaker `inject_box(..., None)`)
+   - DO NOT modify `core/undo_journal.py`, `core/story_ast.py`, `core/bundle_io.py`, or any other `core/` module.
+4. No new external dependencies. Follow all `AGENTS.md` architectural invariants (especially Rule 13 anti-UNDO-STORM and Rule 15 — never add Tk calls from worker threads, and record any pre-existing worker-thread violations honestly). Do NOT use `/swarm`, `/teamwork`, or `/boost`.
+5. Never remove, skip, weaken, or silently mock existing tests (including `test_34_undo_to_saved_revision_clears_dirty` and `test_39_revision_dirty_tracking`). Note: `test_phase3_performance_config.py::test_05_clean_committed_config_has_no_machine_paths` is a known pre-existing failure on this machine due to untracked local `misora_config.json`; re-measure honestly and do NOT modify or weaken it.
+6. Stop strictly after S2. Do NOT implement S3 (`_save_document_entry`, `close_file()` abort, `_on_app_exit()` Save-All loop, raw plain-text save `F-GPT-04`, shared `write_atomic_utf8`), S5 (`BulkFileDelta` direct-to-disk checkpointing / multi-file Replace-All), S6 (Batch/MTL threading redesign), or S7 (full per-file `MasterUndoJournal` revision rewrite `F16` or speaker central-commit `F20`).
+
+==================================================
+PART 1 — PREFLIGHT REPORT (INCLUDE IN IMPLEMENTATION PLAN)
+==================================================
+Inspect live `misora.py`, `core/story_ast.py` (read-only), and `tests/` directly from disk and report:
+- Current Git branch, `HEAD` commit hash, `git status --short`, and active Python 3.12 interpreter path/version (`py -3.12` preferred).
+- Exact current implementations (by function name and live lines) of:
+  1. `_dirty_state_changed()` and `_refresh_opened_files_list()`.
+  2. `txt_dialogue` `<KeyRelease>` -> `_commit_widget_edit()` -> `_on_dialogue_edited()` (specifically noting the unconditional `_dirty_state_changed()` call after `_on_dialogue_edited()`), and `entry_speaker` `<KeyRelease>` -> `_on_speaker_edited()`.
+  3. All mutation paths that currently rely on `_dirty_state_changed()` or set `self.is_dirty` directly, specifically auditing: `on_box_new()`, `on_box_cut()`, `on_box_paste()`, `on_paste_cross_box()` / script import apply, continuous speaker commit, continuous plain-text commit, `on_clear_dialogue_skeleton()`, `on_replace_next()`, current-file branch of `on_replace_all()`, BOTH MTL apply paths (`on_translate_current_box()`'s inner `update_ui()` AND `TranslatorAssistantDialog._on_apply()`), `BatchTranslateDialog.worker()` + `finish()` (explicitly recording the pre-existing `AGENTS.md` Rule 15 violation where `worker()` already mutates document/UndoJournal state from a worker thread — owned by S6, NOT redesigned in S2), and Undo/Redo (`on_undo()`, `on_redo()`, `_apply_delta()`).
+  4. `open_file()` cache-hit sequence (specifically where window title is updated relative to restoring `entry["dirty"]`), the exact key in `open_documents[path]` storing plain-text content (`"plain_text"`), and all plain-text commit / pre-switch flush sites where `self._plain_text_content` is updated without synchronizing `open_documents[path]["plain_text"]`.
+  5. `on_save()` end-to-end (every pre-`try` operation such as `_get_backup_dir()`, `_on_box0_metadata_edited()`, `_sync_continuous_box_from_widget()`, `inject_box()`, every primary bundle/v2/plain-text branch, optional XUAT sync block and where `_modified_boxes` is cleared, error branches, and current callers including shortcut wrappers, `close_file()`, and `_on_app_exit()`).
+  6. Quote BOTH the setup lines AND the exact assertions of `tests/test_phase2_required.py::test_34_undo_to_saved_revision_clears_dirty` and `test_39_revision_dirty_tracking`. Explicitly CLASSIFY `test_34`'s saved-baseline mechanism: does it reach `on_save()` / `open_file()`, another `misora.py` `undo_journal.mark_saved()` call site, or does it manipulate `undo_journal` directly without calling `misora.py`? Surface any incompatibility BEFORE editing.
+  7. Verify the exact live serializer method name and signature on `StoryDocument` (expected `to_v2_text()`), confirming that it is: (a) deterministic across repeated calls, (b) free of runtime `uid`, (c) inclusive of non-projected records (unknown commands, categories, extra args, Box 0 metadata) and reflective of `removed_records`, and (d) side-effect free. If the live name differs, report it in the plan and use the verified name — NEVER improvise a boxes-only digest.
+
+==================================================
+PART 2 — ROOT PROBLEMS & REQUIRED S2 IMPLEMENTATION
+==================================================
+
+### A. Single Source of Truth Per-Document Dirty Contract, Flag-Only Helper & Plain-Text Cache Sync
+- Make `open_documents[path]["dirty"]` the **single authoritative unsaved flag per document** (and mirror `self.is_dirty` strictly from the active document's authoritative flag when present, or `False` when no document is open).
+- Introduce a dedicated **FLAG-ONLY** helper `_mark_document_dirty(file_path)`:
+  * Mutates flags ONLY: sets `self.open_documents[file_path]["dirty"] = True` if `file_path in self.open_documents`, and sets `self.is_dirty = True` if `file_path == self.current_file_path`.
+  * Performs **ZERO Tk calls** and **ZERO dock/title rebuilds** (strictly prevents Rule 13 UNDO-STORM during batch/undo loops and never adds Tk calls from worker threads).
+- Call `_mark_document_dirty(target_path)` explicitly after EVERY actual mutation across all audited mutation sites, and invoke `_dirty_state_changed()` **exactly ONCE** per user operation (for batch/undo/redo paths, invoke `_dirty_state_changed()` ONCE AFTER the entire batch/delta loop completes):
+  * Dialogue & Box 0 edits, speaker edits, `on_box_new()`, `on_box_cut()`, `on_box_paste()`, `on_paste_cross_box()` / script import apply, continuous speaker & plain-text commits, `on_clear_dialogue_skeleton()`, `on_replace_next()`, current-file branch of `on_replace_all()` (multi-file Replace-All remains S5), BOTH MTL apply paths (`on_translate_current_box()`'s inner `update_ui()` AND `TranslatorAssistantDialog._on_apply()`), and Undo/Redo delta application.
+  * **`BatchTranslateDialog` Pre-Existing Rule 15 Caveat:** Current `BatchTranslateDialog.worker()` ALREADY mutates document and `UndoJournal` state from a worker thread (pre-existing Rule 15 violation owned by **S6**). Do NOT redesign S6 threading in S2, and do NOT claim Rule 15 is fully satisfied while that pre-existing worker behavior remains. Any S2 dirty-flag update inside `worker()` MUST be strictly flag-only via `_mark_document_dirty(target_path)` with **ZERO Tk calls**, and ALL UI synchronization MUST remain in the existing main-thread `finish()` `after_idle` callback.
+- **Plain-Text Cache Synchronization (Required for Reliable Plain-Text Dirty & Checkpoints):**
+  * Every actual plain-text commit (Page View plain-text commit, Continuous plain-text commit, and plain-text undo/redo) MUST update the matching `self.open_documents[path]["plain_text"]` entry whenever `path in self.open_documents`.
+  * The explicit pre-switch flush performed in `open_file()` before switching documents MUST leave the previous plain-text document's cached `entry["plain_text"]` synchronized so switching away and returning via cache never restores stale content.
+  * Do NOT expand this into S3's raw plain-text save redesign (`F-GPT-04`).
+- Set a document's dirty flag to `False` ONLY when:
+  1. That specific document is freshly loaded from disk (`open_file()` fresh load or successful `reload_from_disk=True`), OR
+  2. That specific document's own primary persistence in `on_save()` genuinely succeeds, OR
+  3. An Undo/Redo operation restores THAT specific document's actual in-memory state back to its own saved-state checkpoint (see Section C below).
+- **NEVER** derive or overwrite `open_documents[path]["dirty"]` or `self.is_dirty` from global `self.undo_journal.is_clean(...)`.
+- Refactor `_dirty_state_changed()` to perform **pure UI synchronization only** (window title `*`, Opened Files dock list, undo/redo button state):
+  * When `self.current_file_path in self.open_documents`, mirror `self.is_dirty = bool(self.open_documents[self.current_file_path]["dirty"])`.
+  * When `self.current_file_path` is NOT `None` and has NO entry in `self.open_documents` (e.g., `test_34`'s synthetic `tmp_txt` path), **PRESERVE** the current `self.is_dirty` value (do NOT reset it to `False`) and refresh title/dock/controls from it.
+- Update `_refresh_opened_files_list()` to read the single authoritative `info["dirty"]` entry flag (remove the dual `info.get("dirty") or (is_active and self.is_dirty)` expression), and fix `open_file()` cache-hit switching so the window title is refreshed **AFTER** restoring `entry["dirty"]`, guaranteeing title `*` and dock `*` never disagree.
+
+### B. Guard Non-Mutating `<KeyRelease>` Handlers (True No-Op — Zero Mutation & Zero UI Sync)
+- Update `_on_dialogue_edited()` so it compares actual old vs. new text BEFORE mutating state and **reports whether an actual mutation occurred (return `bool`)**:
+  * If nothing changed: return `False` cleanly without setting `self.is_dirty`, `open_documents[path]["dirty"]`, or `_modified_boxes`, and without calling `_dirty_state_changed()`.
+  * If content actually changed: update model (and `open_documents[path]["plain_text"]` for plain-text), mark dirty via `_mark_document_dirty(path)`, and return `True`.
+- Update `_commit_widget_edit()`'s Page View `txt_dialogue` branch so it calls `_dirty_state_changed()` **ONLY when `_on_dialogue_edited()` returns `True`** (fixing the current unconditional `_dirty_state_changed()` call that triggers dock rebuilds on arrow keys / navigation).
+- Update `_on_speaker_edited()` so it compares actual old vs. new speaker (and any associated committed state) BEFORE marking dirty; a no-op `<KeyRelease>` (e.g., arrow key, Shift, Ctrl) MUST leave a clean document completely clean, leave `_modified_boxes` untouched, and perform ZERO dirty-state UI refresh (`_dirty_state_changed()` / `_refresh_opened_files_list()`).
+- **Confirmed-Latent Boundary (`Q5(b)`):** Do NOT modify `_commit_widget_edit()`'s currently unreachable speaker branch (`inject_box(..., None)`) in S2; record it explicitly in `PROJECT_STATE.md` as a confirmed-latent P0 defect owned by **S7/F20** (when speaker edits are routed through central commit), and do NOT exercise that latent branch in S2 tests.
+
+### C. Deterministic Per-Document Saved-State Checkpoint for Undo/Redo (No `core/undo_journal.py` Edits)
+- Preserve `test_34_undo_to_saved_revision_clears_dirty` and `test_39_revision_dirty_tracking` without weakening either test and without modifying `core/undo_journal.py`.
+- Implement a deterministic per-document saved-state checkpoint map inside `MisoraApp` (e.g., `self._saved_state_checkpoints: dict[str, str]`):
+  * **Exact Fingerprint Definition (NOT boxes-only, so structural/Box-0/extra-arg edits never false-clean):**
+    - Story documents (`doc is not None`): digest (e.g., SHA-256) of the preflight-verified full `StoryDocument` serializer (expected `doc.to_v2_text()`, verified deterministic, `uid`-free, side-effect free, and inclusive of non-projected records and `removed_records`). NEVER improvise a boxes-only digest.
+    - Plain-text documents (`doc is None`): digest (or string) computed from current `self._plain_text_content` for the **active** document, and from the synchronized `self.open_documents[path]["plain_text"]` entry for **inactive cached** documents.
+  * **When Recorded & Authorized `test_34` Baseline Branching:**
+    - Standard triggers (NEVER per keystroke): fresh disk load (`open_file()`), successful `reload_from_disk=True`, and successful primary save in `on_save()`, recording keyed by `path` even if `path` is an uncached active path.
+    - Authorized branches based on Preflight classification of `test_34`:
+      1. If `test_34` establishes its saved baseline via `on_save()` or `open_file()`, recording at those call sites for the uncached active path is sufficient.
+      2. If `test_34` establishes its baseline WITHOUT `on_save()`/`open_file()` via another `misora.py` baseline call site (where `misora.py` calls `undo_journal.mark_saved()`), record the active-path checkpoint at that corresponding `misora.py` call site (still ZERO edits to `core/undo_journal.py`).
+      3. If `test_34` manipulates `undo_journal` directly without calling `misora.py`, or if neither branch preserves `test_34` without weakening its assertions, **STOP in `/plan`**, report the exact setup discrepancy, and wait for user direction before editing. Never improvise, never weaken `test_34`/`test_39`.
+  * **When Evaluated (Exact Ordering in `on_undo()` / `on_redo()`):**
+    1. Run the delta loop (`_apply_delta()` calls flag-only `_mark_document_dirty()` and keeps cached `"plain_text"` synchronized for plain-text deltas).
+    2. Collect the **SET of distinct `file_path` values** touched across `op.deltas` (plus `self.current_file_path` if affected).
+    3. **AFTER the delta loop and BEFORE the single `_dirty_state_changed()` call**, for each affected path that is either in `self.open_documents` OR equals `self.current_file_path`:
+       - If the path has a recorded checkpoint: recompute its live fingerprint and set that document's dirty flag to `False` if it matches its saved checkpoint, else `True` (updating `open_documents[p]["dirty"]` when cached and `self.is_dirty` when `p == self.current_file_path`).
+       - **General Rule (No Lazy Baseline):** An affected path with **NO recorded checkpoint** MUST keep the dirty flag set by `_mark_document_dirty()` (`True`). NEVER use a lazy "first observation becomes the baseline" shortcut — that would silently false-clean real documents.
+    4. Call `_dirty_state_changed()` **ONCE** at the end.
+  * **Explicit Boundary:** `BulkFileDelta` direct-to-disk paths (`fp.write_text` inside `_apply_delta()`) are explicitly OUT of S2 checkpoint scope (owned by S5); note this caveat in the Implementation Plan.
+
+### D. Complete Explicit `on_save() -> bool` Contract
+- Ensure EVERY exit path of `on_save()` returns an explicit Python `bool` (`True` or `False`, NEVER `None`).
+- Wrap the ENTIRE `on_save()` workflow — including pre-save widget/model synchronization (`_on_box0_metadata_edited()`, `_sync_continuous_box_from_widget()`, `inject_box()`), `_get_backup_dir()`, backup creation, serialization, and primary disk persistence — inside an outer error boundary so ANY unexpected failure returns `False`.
+- Do NOT invent a Save-As flow (current `on_save()` has none).
+- Return `False` on:
+  * No active document (`self.current_file_path is None`),
+  * Any pre-save flush/validation/backup/serialization/write/repack failure or exception (preserve the in-memory document and keep both `open_documents[path]["dirty"]` [when cached] and `self.is_dirty` as `True`).
+- Return `True` ONLY after the active document itself has been persisted to disk without error:
+  * Immediately upon primary persistence success: if `path in self.open_documents`, set `self.open_documents[path]["dirty"] = False` (and keep `entry["plain_text"]` synced if plain-text); ALWAYS set `self.is_dirty = False`; update `self._saved_state_checkpoints[path]`; call `self.undo_journal.mark_saved(...)`; and call `_dirty_state_changed()` once.
+  * **Deterministic Secondary XUAT Sync Failure Contract:** If primary document persistence already succeeded and optional XUAT synchronization fails afterward:
+    - Primary file stays persisted; `open_documents[path]["dirty"]` (if cached) and `self.is_dirty` stay `False`; checkpoint remains updated;
+    - **`self._modified_boxes` is RETAINED (NOT cleared)** so the next save can retry XUAT sync;
+    - Report the secondary XUAT error clearly via `logger` and `lbl_status`;
+    - Return **`True`** (primary save succeeded).
+    - Clear `self._modified_boxes` only when XUAT sync succeeds (or is not applicable/skipped cleanly).
+- Preserve Tkinter shortcut/event wrapper compatibility (direct `app.on_save()` returns strict `bool`, while Tk event wrappers continue returning `"break"` where required).
+- Do NOT wire `close_file()` or `_on_app_exit()` to abort on `False` in S2 (those remain S3; document this boundary clearly).
+
+==================================================
+PART 3 — FAILING-FIRST REGRESSION TESTS (AFTER APPROVAL)
+==================================================
+Create `tests/test_s2_dirty_contract.py` using existing `unittest` conventions (preserving/restoring `misora.CONFIG_PATH` in `setUp`/`tearDown` per `tests/test_s1_open_file_safety.py`, suppressing modal `messagebox` calls during automated failure tests, and keeping `var_preview_compiled` **OFF** in every save test so S3's `F-GPT-04` plain-text preview save defect is never pulled into S2).
+
+Follow clean TDD order (no git commands needed): write tests first, run against unpatched code and record outputs, implement S2, re-run and confirm PASS.
+
+Per-test expectation (do NOT weaken tests that already pass):
+- **Defect / New-Behavior Probes (MUST FAIL before S2, PASS after S2):** Tests 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12.
+- **Regression Guards (MUST PASS both before AND after S2):** Test 11 (plus existing `test_34_undo_to_saved_revision_clears_dirty` and `test_39_revision_dirty_tracking` verified at suite level).
+- **Guard Authoring Constraint:** Guard Test 11 MUST assert ONLY against pre-S2 contracts/attributes and MUST NEVER dereference any new S2 attribute (such as `_saved_state_checkpoints` or `_mark_document_dirty`). If a Guard fails pre-S2 due to an unmasked bug, re-label it as a Probe rather than weakening it.
+
+Required test cases:
+1. [Probe — P0 Cross-File False-Clean Clobber]:
+   - Open valid Document A, edit via real `txt_dialogue` commit -> A is dirty (`open_documents[A]["dirty"] is True`).
+   - Open/switch to valid Document B, edit B, save B (`on_save()` -> `True`; global journal `mark_saved()` sets `is_clean == True`).
+   - Switch back to Document A (cache hit). Assert A is dirty and window title has `*`.
+   - Trigger BOTH a real no-op `<KeyRelease>` in `txt_dialogue` AND a direct `_dirty_state_changed()` call on A.
+   - Assert `open_documents[A]["dirty"] is True`, `self.is_dirty is True`, and title/dock retain `*`.
+2. [Probe — True No-Op `<KeyRelease>` Prevention (Zero Mutation & Zero UI Sync — Dialogue & Speaker)]:
+   - Open Document A and edit A (dirty).
+   - Open clean Document B (no edits on B).
+   - Spy on `_dirty_state_changed` (or `_refresh_opened_files_list`) and exercise:
+     (a) the REAL Page View `<KeyRelease>` -> `_commit_widget_edit()` -> `_on_dialogue_edited()` path on clean B without changing text, AND
+     (b) a REAL no-op speaker `<KeyRelease>` -> `_on_speaker_edited()` on clean B without changing speaker.
+   - Assert `open_documents[B]["dirty"] is False`, `self.is_dirty is False`, `_modified_boxes` is unchanged, ZERO calls to `_dirty_state_changed()` / `_refresh_opened_files_list()` on both no-ops, dock/title show no `*` for B, and `open_documents[A]["dirty"] is True`.
+3. [Probe — `on_save()` Strict `True` Return & Scoped Clean]:
+   - With dirty inactive Document A open, edit active Document B and call `res = app.on_save()` (cover story/text path and bundle path if fixture/UnityPy available; `var_preview_compiled` OFF).
+   - Assert `res is True` (strict `bool`), `open_documents[B]["dirty"] is False`, `self.is_dirty is False`, and `open_documents[A]["dirty"] is True`.
+4. [Probe — `on_save()` Strict `False` on Primary Non-Bundle Write Failure]:
+   - Edit active non-bundle document (`dirty == True`), force the disk write target to raise `OSError`.
+   - Call `res = app.on_save()`; assert `res is False`, `self.is_dirty is True`, and `open_documents[path]["dirty"] is True`.
+5. [Probe — `on_save()` Strict `False` on Bundle Save Failure]:
+   - With an active dirty bundle document, patch `misora.save_bundle_story` (module namespace — NOT `core.bundle_io.save_bundle_story`) to raise (suppressing `messagebox`).
+   - Call `res = app.on_save()`; assert `res is False`, `self.is_dirty is True`, and `open_documents[path]["dirty"] is True`.
+6. [Probe — `on_save()` Strict `False` on Pre-Save Flush Failure & No Active Document]:
+   - (a) With an active dirty document, force a pre-save sync/preparation helper (e.g., `_on_box0_metadata_edited` / `_sync_continuous_box_from_widget` / `_get_backup_dir` / `inject_box`) to raise; assert `app.on_save() is False` and dirty remains `True`.
+   - (b) With `current_file_path is None`, assert `app.on_save() is False` with no uncaught exception.
+7. [Probe — `on_save()` Secondary XUAT Sync Failure Keeps Primary Save `True` & Retains `_modified_boxes`]:
+   - With an active dirty document (with non-empty `_modified_boxes`) where primary disk persistence succeeds, force the optional XUAT synchronization step to fail/raise.
+   - Assert primary file was persisted, `open_documents[path]["dirty"] is False`, `self.is_dirty is False`, `len(app._modified_boxes) > 0` (retained for retry), secondary error is reported via logger/`lbl_status`, and `app.on_save() is True`.
+8. [Probe — Cache-Hit Title/Dock Parity]:
+   - Edit Document A (dirty), switch to clean Document B, switch back to Document A via cache-hit `open_file(A)`.
+   - Assert window title immediately includes `*` AND `_refresh_opened_files_list()` agrees with `open_documents[A]["dirty"] is True` (and inverse when switching to clean B).
+9. [Probe — Representative Mutation Paths & Both MTL Apply Paths Mark Per-Doc Entry + Single UI Sync]:
+   - Verify representative mutation paths mark `open_documents[path]["dirty"] is True` and update title/dock cleanly: structural (`on_box_new()`, `on_box_cut()`/`on_box_paste()`, `on_clear_dialogue_skeleton()`), current-file replace (`on_replace_next()`), script import/apply, AND **both** MTL apply paths (`on_translate_current_box()`'s inner `update_ui()` and `TranslatorAssistantDialog._on_apply()`, driven with stubbed engine/`translate_async` — ZERO live network calls). Do NOT exercise the deferred latent `_commit_widget_edit(entry_speaker)` branch.
+10. [Probe — Per-Document Undo-to-Saved-State Checkpoint Isolation & Anti-UNDO-STORM]:
+    - Open Document A and edit A (A is dirty).
+    - Open Document B, perform a multi-delta edit on B (B is dirty), then Undo B back to B's saved state.
+    - Assert Document B returns to clean (`open_documents[B]["dirty"] is False`, `self.is_dirty is False`), Document A remains dirty (`open_documents[A]["dirty"] is True`), and `_refresh_opened_files_list()` is NOT called per-delta inside the undo loop (called at most once for the undo operation).
+11. [Guard — Single-Document Lifecycle & Fresh/Reload Isolation (Pre-S2 Attributes Only)]:
+    - Single document: fresh load starts clean -> edit becomes dirty (`*` in title & dock) -> `on_save()` clears dirty -> second edit becomes dirty again.
+    - With dirty Document A open, fresh load / `reload_from_disk=True` of B leaves B clean and `open_documents[A]["dirty"] is True`.
+    - (Note: `test_34_undo_to_saved_revision_clears_dirty` and `test_39_revision_dirty_tracking` are verified untouched at suite level via `tests.test_phase2_required` in Part 4 — do NOT nest unittest runs inside Test 11.)
+12. [Probe — Plain-Text Cache Content & Fingerprint Synchronization Across Document Switch]:
+    - Open plain-text Document A, edit A (verify `open_documents[A]["plain_text"]` stays synchronized with edited text), switch to Document B, then reopen A from cache (`open_file(A)`).
+    - Assert A's edit survives cache restoration, A's live fingerprint reflects the edited content (differs from A's saved checkpoint), and A's dirty flag remains `True` until A's own `on_save()` succeeds (or valid undo restores A to its saved checkpoint).
+
+==================================================
+OUT OF SCOPE (DO NOT IMPLEMENT IN S2)
+==================================================
+- `_save_document_entry(path, entry)` inactive-doc save helper (S3)
+- `close_file()` abort on failed save or `_on_app_exit()` Save-All-dirty loop (S3)
+- Plain-text save from raw model `F-GPT-04` or shared `write_atomic_utf8` `N-E` (S3)
+- Structural snapshot/cut/clear-skeleton integrity fixes beyond dirty marking (S4)
+- Multi-file Replace-All & `BulkFileDelta` direct-to-disk checkpointing (S5)
+- Search/MTL/Batch threading redesign (S6)
+- Full per-file `MasterUndoJournal` revision architecture in `core/undo_journal.py` (`F16` full), per-doc lock/selection switch state (`F17`), or `_commit_widget_edit()` speaker `inject_box(..., None)` hardening (`F20`) (S7)
+- S8 / S8b-1..4 / S9–S11 features
+
+==================================================
+PART 4 — DELIVERABLES
+==================================================
+1. **Now (during `/plan` — ZERO file edits):**
+   Produce an **Implementation Plan artifact** containing:
+   - Preflight verification results (branch, `HEAD`, `git status --short`, Python 3.12 path/version, exact verified `misora.py` dirty/mutation/save/`open_file`/plain-text-cache call sites, explicit pre-existing Rule 15 disclosure on `BatchTranslateDialog.worker()`, verified `StoryDocument` serializer properties, and exact quoted setup + assertions & baseline classification of `test_34` & `test_39`).
+   - Flag-only `_mark_document_dirty(path)` + pure-UI `_dirty_state_changed()` + true no-op `<KeyRelease>` guards (`_on_dialogue_edited() -> bool` + `_commit_widget_edit()` gate) + plain-text cache sync + deterministic full-serializer / plain-text per-document checkpoint design (confirming zero edits to `core/undo_journal.py`, multi-file undo set evaluation, no-lazy-baseline rule, and `test_34` authorized branch).
+   - Exact `on_save() -> bool` outer error boundary, secondary XUAT failure `_modified_boxes` retention, and shortcut wrapper `"break"` compatibility check.
+   - Planned `tests/test_s2_dirty_contract.py` cases (Probes 1–10, 12 vs. Guard 11).
+   STOP and wait for user approval (`Proceed`).
+
+2. **After user clicks `Proceed`:**
+   - Write `tests/test_s2_dirty_contract.py` -> run pre-fix (record Probes 1–10, 12 failing, Guard 11 passing) -> implement S2 -> run:
+     * `py -3.12 -m compileall -q misora.py core assets tests`
+     * `py -3.12 -m unittest tests.test_s2_dirty_contract -v`
+     * `py -3.12 -m unittest tests.test_s1_open_file_safety -v`
+     * `py -3.12 -m unittest tests.test_phase2_required -v`
+     * `py -3.12 -m unittest discover -s tests -v`
+   - Deliver a **Walkthrough artifact** with exact commands, real outputs (honestly reporting `test_05` status without weakening it, and honestly reporting the pre-existing S6 `BatchTranslateDialog.worker()` Rule 15 caveat), `git status --short`, concise diff summary, `PROJECT_STATE.md` update (including S8b-1..4 split and confirmed-latent S7/F20 note), and explicit handoff note that S3 is now unblocked (`close_file`/`_on_app_exit` consumption of `on_save() -> bool` remains S3).

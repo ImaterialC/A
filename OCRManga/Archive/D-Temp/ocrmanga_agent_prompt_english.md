@@ -1,0 +1,15 @@
+# Prompt for the OCRManga implementing agent
+
+Implement one-click ON/OFF OCRManga for Windows and Chrome MV3 according to the attached **OCRManga-Implementation-Plan.md**. I want a product that can be used immediately to read RawKuma chapters. Deliver the code, tests, installer package, and recovery. Do not stop at an audit or a second plan.
+
+**Working source.** Use my latest upload or latest working tree. Compare with `OCRManga(1).rar` and patch 0.2.1 if available. Inspect both trees: root with `ocrmanga-extension` and the separate repo `manga-image-translator`, including local changes and untracked files. Back up before editing. Do not overwrite a newer version with an old patch. If the latest source is not yet available, do preparation or an isolated prototype on 0.2.1 and mark integration as pending. Do not invent contents of files that do not exist.
+
+**Mandatory contract after initial installation**
+
+1. Click the extension icon once for ON. No intermediate popup, terminal, token copying, domain input, Grant, Refresh, Test, or image selection. Automatically prepare the local backend, worker, authentication, and YOJET detection. Display concise status on the icon. Clicking again must be able to cancel startup.
+2. I run Sugoi myself through YOJET. Use the already-running service after verifying its identity. Do not start, stop, restart, or modify YOJET, Toolkit, firewall, or models. A listening port `14366` does not prove YOJET. Check actual configuration and service identity. If YOJET is not ready yet, wait economically and resume automatically when available.
+3. Translate visible panels on `rawkuma.net` directly in place, including already-open tabs, lazy loading, and chapter changes. Known CDN is `cdn.rawkuma.com`. Remove extension-made permission forms and prompts. Use minimal access in the manifest. Respect Chrome's built-in restrictions and dialogs. Do not open all sites or disable authentication.
+4. Click the icon again for OFF. Restore original images, cancel queues and session jobs, stop observers, polling, and backend/worker processes started and owned by the session if not used by other clients. Ignore late results. Do not kill manual backends or other processes. Do not show a fake OFF if stopping fails.
+5. Prioritize testing the ON → real result → OFF → ON cycle. Also test rapid clicks, two tabs, service worker restart, host failures, and install recovery. Apply fixes for any other blockers proven to disrupt this flow.
+
+**Deliverables.** Hand over source for both repos, ready-to-use `dist`, patch package with installer and restorer, checksums, and an Indonesian report for U01–U09. Separate simulated tests from real Windows/Chrome/YOJET/RawKuma results. Include process evidence before and after OFF without secret data. If the environment does not support live testing, complete everything testable and mark the rest `NOT TESTED`. Do not ask for my token. Do not clean up assets or junctions. Report concrete blockers and recovery steps if any.

@@ -1,0 +1,64 @@
+MISORA STABILIZATION — /plan STAB-W2-01 (TARGET v1.4.15.15 — WAVE 2 START — STRICT READ-ONLY ON D:\Misora-Editor)
+
+You are preparing the Implementation Plan ONLY for **STAB-W2-01** per the authoritative locked blueprint (`Misora_Stabilization_Blueprints_v2_2/05_BLUEPRINT_WAVE2_UI_AND_WAVE3_VERIFICATION.md`): **`T-03` (`u-05`) All Script Stale Active-Card Highlight & Pool-Card Recycle Visual Reset (`MAP-040`, `MAP-041`)**.
+
+*(Preflight Blueprint Check: Read `D:\Reference\Misora-Reference\Misora_Stabilization_Blueprints_v2_2\05_BLUEPRINT_WAVE2_UI_AND_WAVE3_VERIFICATION.md` verbatim first. Confirm the exact canonical IDs assigned to `STAB-W2-01` vs `STAB-W2-02` (`T-08a`/`T-08b`/`MAP-042..044`); if `05_BLUEPRINT_WAVE2_UI_AND_WAVE3_VERIFICATION.md` assigns any different slice grouping or filename, note it explicitly in §1 and follow the authoritative blueprint!)*
+
+HARD EXECUTION BOUNDARY & TOKEN DISCIPLINE:
+- `D:\Misora-Editor` MUST remain **100% READ-ONLY** during `/plan` (ZERO edits, ZERO new files, ZERO `git commit`, ZERO `git push`, ZERO `py_compile`, ZERO `compileall`, ZERO `.pyc` creation).
+- Write ONLY ONE file in Repo B: `D:\Reference\Misora-Reference\STAB_W2_01_Implementation_Plan.md`. Do NOT leave any scratch folders/files inside `D:\Reference\Misora-Reference` (use system `%TEMP%` for `git apply --check` / sandbox verification and clean up afterward).
+- **Strict `misora.py` Token Discipline:** `misora.py` is 1.22 MB (~26,270 lines). NEVER dump or read `misora.py` broadly, and NEVER rely on stale `misora_parts` line numbers! Look up exact live line numbers in `docs/architecture/MISORA_SYMBOL_INDEX.md` at HEAD `607d1e41` FIRST, then read ONLY the narrow slices for:
+  * All Script virtualized card pool & visual highlight state (`MAP-040`, `MAP-041`): `_apply_as_card_visual_state`, `_set_as_active_card`, `_bind_as_pool_card`, `_layout_as_visible_cards`, `_patch_as_card_header`, `_populate_as_card_body`, `_refresh_as_visible_selection_slots`, `_on_as_card_click`, `_on_as_card_sel_click`, `_render_continuous_view`, `_focus_continuous_box`.
+  * All navigation callers into `_focus_continuous_box` / active card switching: `on_next_box`, `on_prev_box`, `_navigate_pinned_speaker`, `_jump_to_speaker`, plus EVERY other caller of `_focus_continuous_box(` or `_set_as_active_card(` found via targeted grep.
+  * Do NOT load `docs/archive/`.
+- Always use `py -3.12 -B` for any read-only Python inspection commands.
+- Ground all technical design in `D:\Reference\Misora-Reference\Misora_Stabilization_Blueprints_v2_2\05_BLUEPRINT_WAVE2_UI_AND_WAVE3_VERIFICATION.md` (`STAB-W2-01`), `AGENTS.md` (§1–§8 only), `PROJECT_STATE.md`, `docs/project/DECISIONS.md` (`DEC-16`, `DEC-20`), `docs/project/OPEN_ISSUES.md` (§A `T-03`, §K `MAP-040`/`MAP-041`), and live source at HEAD `607d1e41265441755b441e2171a80b5e9ac936ea`.
+
+VERSION & SCOPE LOCK:
+- Target internal stabilization version: `1.4.15.15` (project-specific four-part stabilization versioning — NOT SemVer 2.0.0; latest public release remains `1.4.15`; `v1.5.0` remains `CANCELLED / NOT RELEASED / VERSION PROMOTION NOT AUTHORIZED`).
+- **Commit 1 Allowlist (EXACTLY 7 files — zero `core/*.py` edits):**
+  1. `__init__.py` (`__version__ = "1.4.15.15"`, pure `CRLF`)
+  2. `misora.py` (`MAP-040`, `MAP-041` / `T-03` ONLY — pure `CRLF`, `bare_CR == 0`)
+  3. `tests/test_stab_w2_01_t03_all_script_highlight.py` *(or exact filename mandated by `05_BLUEPRINT_WAVE2_UI_AND_WAVE3_VERIFICATION.md`)* (`CREATE ONLY`, pure `CRLF`, **0 Tk roots / 0 GDI handles** via lightweight harness if feasible, OR **at most 1 shared `tk.Tk()` root** in `setUpClass`/`tearDownClass` with explicit `destroy()` + `tkinter._default_root = None`, 6–8 focused isolated test methods)
+  4. `AGENTS.md` (§8 ONLY, `<= 6,144` bytes, pure `LF_only`)
+  5. `PROJECT_STATE.md` (`<= 15,360` bytes, pure `CRLF`, preserving trailing `<br>` tags; explicit `base HEAD 607d1e41265441755b441e2171a80b5e9ac936ea; post-STAB-W2-01`; next planned work -> `STAB-W2-02`)
+  6. `docs/project/OPEN_ISSUES.md` (update `MAP-040`, `MAP-041`, and `T-03` noting automated TDD closure + `MANUAL-PENDING` Windows QA sign-off per `OPEN_ISSUES.md` convention, pure `CRLF`)
+  7. `CHANGELOG.md` (`[1.4.15.15]` — `STAB-W2-01 — Internal Stabilization Patch, NOT a Public Release`, pure `LF_only`)
+- **Step 2 (Post-Commit N-4, NO version bump):** `py -3.12 -B tools/generate_symbol_index.py` + `--check` (`CHECK PASS`), committing ONLY `docs/architecture/MISORA_SYMBOL_INDEX.md`.
+- **STRICTLY OUT OF SCOPE:** `STAB-W2-02` (`T-08a`/`T-08b`/`MAP-042`/`MAP-043`/`MAP-044` window geometry, snap-half minsize, Win32 ctypes), `MAP-045`/`MAP-046` (unless explicitly assigned to `STAB-W2-01` in `05_BLUEPRINT_WAVE2_UI_AND_WAVE3_VERIFICATION.md`), `Wave 3` (`MAP-050..056`, `DEC-20`), `core/**`, `assets/**`, `tools/**`, missing `storydata_1001005.unity3d` fixture debt, and any feature work.
+
+1. MANDATORY READ-ONLY PREFLIGHT (record ALL verbatim in §1 of the Plan; HARD STOP on any mismatch):
+   - Repo A (`D:\Misora-Editor`): verify branch `main`, exact HEAD `607d1e41265441755b441e2171a80b5e9ac936ea`, clean working tree (`git status --short --untracked-files=all` empty).
+   - `CREATE ONLY` check on the new test file (`Test-Path ... -PathType Leaf` MUST be `False`).
+   - Record dynamic `pre_pyc_count` (must equal `post_pyc_count`), `py -3.12 -B tools/generate_symbol_index.py --check` (`CHECK PASS`), `countTestCases()` (`616`), and baseline byte sizes + native EOL profiles (`CRLF`/`LF_only`/`bare_CR`) + SHA-256 of EVERY existing Commit-1 file.
+   - Grep `misora.py` for EVERY caller of `_focus_continuous_box(`, `_set_as_active_card(`, `_apply_as_card_visual_state(`, and `_bind_as_pool_card(` so zero secondary navigation or focus paths (e.g., Find/Replace jump, Go to Box `Ctrl+G`, Box 0 navigation, Undo/Redo focus, Paste-Insert focus) are missed.
+   - Inspect existing All Script / selection / layout test suites: `tests/test_p3_s15_selection_drawer_open.py`, `tests/test_v15_s03_all_script_preview_paste.py`, `tests/test_v15_s04_layout_drawer_controls.py`, `tests/test_v15_s11b_scanner_save_preview.py`, `tests/test_v15_s11c_quick_edit_unification.py` (or any existing All Script pool-card tests found in `tests/`).
+
+2. REQUIRED TECHNICAL DESIGN IN THE PLAN (Root-Cause Fix for `MAP-040` & `MAP-041` / `T-03`):
+   - **`MAP-040` — Enforce the Single-Active-Card Invariant (`_set_as_active_card` + All Navigation Callers):**
+     1. Diagnose the exact live mechanism in `_set_as_active_card(old_idx, new_idx)` and `_focus_continuous_box(box_idx, ...)` across ALL callers (`on_next_box`, `on_prev_box`, `_navigate_pinned_speaker`, `_jump_to_speaker`, `Ctrl+G` jump, Find jump, Undo/Redo, `_on_as_card_click`, etc.):
+        - Because callers mutate `self.current_box_idx` / `self.is_box0_active` before `_focus_continuous_box()`, relying on caller-supplied `old_idx` causes `old_idx == new_idx` so the previously highlighted card is never unhighlighted.
+     2. **Structural Invariant Fix (Defense in Depth):**
+        - Track the last visually-highlighted active card index (e.g., `self._as_active_card_idx: Optional[int]`, initialized in `__init__` and reset in `_render_continuous_view` / `_reset_editor_to_empty_state`) AND reconcile across `self._as_visible_cards`: whenever `_set_as_active_card()` runs, unhighlight any visible card whose `box_idx != new_idx` (or whose visual state is active), and highlight ONLY the card for `new_idx` (or none when `is_box0_active` is True / `new_idx < 0`).
+        - Keep `_set_as_active_card(old_idx, new_idx, ...)` signature backward-compatible with all callers and tests, while also ensuring navigation callers (`on_next_box`, `on_prev_box`, `_navigate_pinned_speaker`, `_jump_to_speaker`) stay clean and consistent.
+        - **Box 0 Transition:** Confirm that navigating into Box 0 (`is_box0_active = True`) clears the active purple highlight from the previously active dialogue card cleanly.
+   - **`MAP-041` — Reset Recycled Pool-Card Visual State (`_bind_as_pool_card` / `_layout_as_visible_cards`):**
+     * Whenever `_bind_as_pool_card(card, box_idx)` binds or rebinds a recycled pool card (or when `_layout_as_visible_cards()` recycles an off-screen card), explicitly synchronize its visual state via `_apply_as_card_visual_state(card, is_active=(not self.is_box0_active and box_idx == self.current_box_idx))` (and ensure selection checkbox/badge state from `_selected_boxes` is accurate) so a previously active purple card recycled for an inactive box NEVER retains stale purple background/border!
+   - **Preserve All S15 Select Box, Lock Slot & Performance Contracts:**
+     * Intentional multi-select via `_on_as_card_sel_click` (`_selected_boxes`) MUST remain 100% preserved when navigating with Pin ON or OFF (checkboxes `[x]` stay checked while ONLY 1 card holds the active focus highlight).
+     * Keep navigation $O(1)$ / visible-window-only (NEVER trigger full `_render_continuous_view()` on Next/Prev/Pin jumps!).
+
+3. PLAN DELIVERABLE, TEST SUITE, MANUAL QA CHECKLIST & VERIFICATION (`D:\Reference\Misora-Reference\STAB_W2_01_Implementation_Plan.md`):
+   - **Test Suite (`CREATE ONLY`, pure `CRLF`, 0 Tk roots if lightweight card mocks suffice OR <= 1 shared `tk.Tk()` root cleanly destroyed in `tearDownClass`, 6–8 focused isolated test methods):**
+     1. Repro 1 & 2 (Pin ON + `on_next_box()` / `on_prev_box()` in All Script, both with `Select Box` ON and OFF): assert strictly **1** visible card has active highlight (`highlight_bg` / active border) after each step, and `_selected_boxes` stays empty.
+     2. Repro 8 (Pin OFF + `Select Box` OFF + repeated `on_next_box()` / `on_prev_box()` + `_jump_to_speaker()`): assert strictly **1** visible card has active highlight at every step.
+     3. Repro 6/7 (direct card click `_on_as_card_click` interleaved with keyboard/Pin jumps): zero orphaned purple cards accumulate.
+     4. Box 0 navigation (`is_box0_active = True` -> back to dialogue box): active highlight clears on Box 0 and restores cleanly on dialogue box.
+     5. `MAP-041` pool-card recycling (`_bind_as_pool_card` / `_layout_as_visible_cards`): an active/highlighted pool card recycled to an inactive `box_idx` resets to inactive visual styling immediately; a pool card bound to the active `box_idx` renders active styling.
+     6. S15 intentional multi-select & performance guard: manually selecting boxes via `_on_as_card_sel_click` then navigating with Pin ON preserves `_selected_boxes` and checkboxes while keeping strictly 1 active focus card, with `0` calls to `_render_continuous_view()` during navigation.
+   - Include a concise Windows Manual QA Checklist (`M-1..M-6`) matching the 8 Windows reproductions in `OPEN_ISSUES.md` §A `T-03` (marked `MANUAL-PENDING`).
+   - Complete explicit unified diffs for ALL 7 Commit-1 files, pre-validated in an isolated `%TEMP%` sandbox via `git -C D:\Misora-Editor apply --check` (exit `0`), BOM-safe `utf-8-sig` `compile()` (`-W error::SyntaxWarning`), and sandbox execution of the new + existing regression suites (`0` failures).
+   - Projected post-patch byte sizes, per-file native EOL profiles (`CRLF`/`LF_only`, `bare_CR == 0`), `--numstat`, and placeholder resolution checklist (`<PENDING_*>`).
+   - Targeted regression gate (new suite + `test_p3_s15_selection_drawer_open`, `test_v15_s03_all_script_preview_paste`, `test_v15_s04_layout_drawer_controls`, `test_v15_s11b_scanner_save_preview`, plus any other All Script suites found in preflight) + `1x` verbose `%TEMP%`-redirected monolithic `py -3.12 -B -m unittest discover -s tests -v` (printing verbatim `FAIL`/`ERROR` list confirming ZERO non-fixture failures!) + standalone `test_v15_s11e` if Windows GDI ceiling hits.
+   - Hash-verified file-scoped rollback pinned to exact SHA `607d1e41265441755b441e2171a80b5e9ac936ea` (NO `HEAD`, NO `git reset --hard`) with `$CREATED_BY_STAB_W2_01` + `$EXPECTED_NEW_TEST_SHA256` gate.
+   - Confirm `git -C D:\Misora-Editor status --short --untracked-files=all` is empty and `post_pyc_count == pre_pyc_count`, then end with `STOP — WAITING FOR GATEKEEPER AUDIT & EXPLICIT PROCEED`.
