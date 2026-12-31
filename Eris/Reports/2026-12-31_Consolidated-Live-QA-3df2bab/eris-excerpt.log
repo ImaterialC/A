@@ -1,0 +1,56 @@
+# [Font] lines
+[2026-12-31 20:07:05] [INFO] [Font] Default font set to 'font_base.unity3d'.
+[2026-12-31 20:07:10] [INFO] [Font] /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/translations/fonts/glyph-v1/font_base.unity3d bytes=95259 sha256=a7553dda44eedee6c808f0aacefd69a5427e7d6bc3f4511f4e722148ffbb4748 Unity=6000.0.62f1 runtime=6000.0.75f1
+[2026-12-31 20:07:10] [INFO] [Font] Loaded Unity Font 'Nunito-Bold' from 'font_base.unity3d' (Unity 6000.0.62f1).
+[2026-12-31 20:07:10] [INFO] [Font] /storage/emulated/0/Android/media/jp.co.cygames.princessconnectredive/Eris/translations/fonts/glyph-v1/font_nunitoextrabold.unity3d bytes=95093 sha256=22fd17ac48a9a5de541cabe4fb3b9e4fa486644b060c85245dd22b0a6bb3426a Unity=6000.0.62f1 runtime=6000.0.75f1
+[2026-12-31 20:07:10] [INFO] [Font] Loaded Unity Font 'Nunito-ExtraBold' from 'font_nunitoextrabold.unity3d' (Unity 6000.0.62f1).
+[2026-12-31 20:07:10] [INFO] [Font] Default replacement font active: 'font_base.unity3d' (2 available).
+
+# [Store] and [Modules] lines
+[2026-12-31 20:07:02] [INFO] [Store] Loaded 372 master table hash overlays.
+[2026-12-31 20:07:05] [INFO] [Store] Indexed 2603 stories from stories/index.json (lazy).
+[2026-12-31 20:07:05] [INFO] [Store] Pack ready: master=188741, const_text=5539, ui_paths=139586, story_dict=130212, stories_indexed=2603, bundles=3817
+[2026-12-31 20:07:05] [INFO] [Modules] ui_regex loaded=1 alias data=1 search bound=0
+[2026-12-31 20:07:05] [INFO] [Modules] mod_monster_detail enabled=1 ready=1
+[2026-12-31 20:07:05] [INFO] [Modules] mod_story_instant_auto enabled=1 reveal=1 timer=1 base=450 per_char=40 min=1000 max=12000 pad=300 timeout=64163
+
+# [Layout] lines (up to 10 per target)
+## ViewUnitTop (10)
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_All/Label key=global source=path id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=0 spacingX=0 width=50
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_All/Label key=global source=SetText id=1162645163 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=0 spacingX=0 width=50
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_1/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_1/Label source=SetText id=0 original=22 requested=16 entry=16 pre=16 post=16 final=16 mFinalFontSize=16 font=FOT-HummingStd-E custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_1/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_1/Label source=SetText id=0 original=22 requested=16 entry=16 pre=16 post=16 final=16 mFinalFontSize=16 font=Nunito-Bold custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_2/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_2/Label source=SetText id=0 original=22 requested=14 entry=14 pre=14 post=14 final=14 mFinalFontSize=14 font=FOT-HummingStd-E custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_2/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_2/Label source=SetText id=0 original=22 requested=14 entry=14 pre=14 post=14 final=14 mFinalFontSize=14 font=Nunito-Bold custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_3/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_3/Label source=SetText id=0 original=22 requested=16 entry=16 pre=16 post=16 final=16 mFinalFontSize=16 font=FOT-HummingStd-E custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_3/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_3/Label source=SetText id=0 original=22 requested=16 entry=16 pre=16 post=16 final=16 mFinalFontSize=16 font=Nunito-Bold custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_4/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_4/Label source=SetText id=0 original=22 requested=16 entry=16 pre=16 post=16 final=16 mFinalFontSize=16 font=FOT-HummingStd-E custom=1 overflow=0 spacingX=-1 width=28
+[2026-12-31 20:09:16] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_4/Label key=_Game/UI Root/ViewsArea/View/ViewUnitTop/WidgetOff/contents/FilterTab/TabButton_Talent_4/Label source=SetText id=0 original=22 requested=16 entry=16 pre=16 post=16 final=16 mFinalFontSize=16 font=Nunito-Bold custom=1 overflow=0 spacingX=-1 width=28
+## ViewShop (10)
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/left_0/Active/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=FOT-HummingStd-E custom=1 overflow=2 spacingX=0 width=8
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/left_0/Active/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=2 spacingX=0 width=160
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/left_0/Normal/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=FOT-HummingStd-E custom=1 overflow=2 spacingX=0 width=8
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/left_0/Normal/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=2 spacingX=0 width=160
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/right_max/Active/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=FOT-HummingStd-E custom=1 overflow=2 spacingX=0 width=8
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/right_max/Active/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=2 spacingX=0 width=28
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/right_max/Normal/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=FOT-HummingStd-E custom=1 overflow=2 spacingX=0 width=8
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/right_max/Normal/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=2 spacingX=0 width=28
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/middle_1/Active/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=FOT-HummingStd-E custom=1 overflow=2 spacingX=0 width=8
+[2026-12-31 20:09:41] [DEBUG] [Layout] path=_Game/UI Root/ViewsArea/View/ViewShop/Main/WidgetOff/SlideRight/AnchorRight/Contents/SubTabRoot/CounterStopTab/PartsCommonTab/middle_1/Active/Text key=global source=SetText id=0 original=22 requested=-1 entry=22 pre=22 post=22 final=22 mFinalFontSize=22 font=Nunito-Bold custom=1 overflow=2 spacingX=0 width=56
+## PartsStoryPlate (0)
+
+# [Texture] reason counts
+bundle_scope=0
+scope_miss=0
+scope_missing=0
+scope_blocked=0
+slot_mismatch=0
+dup/readback=0
+texture_log_lines=137
+
+# [Texture] marker presence
+GachaPrize=absent
+gacha_banner_=FOUND
+chara_name_=absent
+chara_serif_=absent
+tx_uTex_=absent
