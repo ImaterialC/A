@@ -1,32 +1,30 @@
-# Hardening PR 2 implementation handoff
+# Hardening PR 2 verification report
 
-Target `1.0.146` · [Plan 219eb2e1](../Plans/2026-12-26-hardening-pr2-unity-parser-cysp-cdb-safety-plan.md)
+Target `1.0.146` · [Plan 219eb2e1](../Plans/2026-12-26-hardening-pr2-unity-parser-cysp-cdb-safety.md) · Source PR [#201](https://github.com/ImaterialC/Kyouka-Asset-Explorer-Beta/pull/201)
 
-Continue in `D:\Kyouka-pr2` on `fix/hardening-pr2-unity-parser-cysp-cdb-safety`. The changes are uncommitted on `cf4348af7ad53574865873db82ceeb6b62458919` (origin/main, 1.0.145). The original checkout is untouched. Hosted checks on the base do not cover these edits.
+## Implementation
 
-## Changes and refinements
+Implemented the A-01, A-02, A-06, A-07, A-08, A-11, A-12, A-13 and co-located A-23 fixes on `fix/hardening-pr2-unity-parser-cysp-cdb-safety`. Source head `ed9ac0722c02158e6e2e8cbf096e3d28ffa75dd2` was merged as `3100820932960811a950fcf30c9d30c01f6bf813` on 2026-12-26. The merge commit is the current `origin/main` head.
 
-All source paths below are relative to `src/`.
+Changed source files: `src/asset_bundle.py`, `src/manifests/manifest.py`, `src/unity_text.py`, `src/unity_text_export.py`, `src/db_updater.py`, `src/cdb_master_adapter.py`, `src/coneshell_v3.py`, `src/cdb_anchor_map.py`, `src/typetree_provider.py`, `src/story_deserializer.py`, `src/cysp2skel.py`, `src/asset_inventory.py`, and `src/monobehaviour_extractors.py`. Regression coverage was added in the nine owning test modules: `test_asset_inventory.py`, `test_cdb_master_adapter.py`, `test_coneshell_v3.py`, `test_cysp2skel.py`, `test_db_updater.py`, `test_monobehaviour_extractors.py`, `test_story_deserializer.py`, `test_typetree_provider.py`, and `test_unity_text_export.py`. Version and subsystem ledger sync covered `src/__init__.py`, `README.md`, `LEDGER.md`, `docs/ledger/UNITY_PIPELINE.md`, and `docs/ledger/MASTER_DB.md`.
 
-- A-01 and A-02 — `asset_bundle.py`, `manifests/manifest.py`, `unity_text.py`, `unity_text_export.py`. Share the extension and header guard at local construction and all three UnityPy loads. Route CDB and signature rows separately. A single bounded JSON parse provides fallback and partial status to inspection and export.
-- A-06 through A-08 and A-23 — `db_updater.py`, `cdb_master_adapter.py`, `coneshell_v3.py`, `cdb_anchor_map.py`. Keep the temporary backup descriptor through flush and sync, then replace the link itself. Compare the reader's input digest with the initial hash independently of manifest checks. Bind staged file identity across validation, hashing and promotion, and compare disk bytes against the decoded digest. Preserve typeless BLOB affinity and match the literal v1_ prefix.
-- A-11 and A-12 — `typetree_provider.py`, `story_deserializer.py`, `cysp2skel.py`. Recheck provider content before cache reuse. Cap Story arguments per command and in total, stopping streaming extraction on the first excess field. Resolve CYSP bases under the same root as parts and charge full file sizes including cached bases. Check animation counts before reading payloads.
-- A-13 and A-23 — `asset_inventory.py`, `monobehaviour_extractors.py`. Include object index in inventory identity and context, flag MD5 as non-security use, and scope UIAtlas pointers, name matching and sole-texture fallback to the serialized file.
+Refinements from the plan: SQLite validation compares ctime within each Windows stat view while checking identity, size and mtime across views; the UIAtlas name-collision fixture keeps both files in the bundle directory to retain the collision scenario under CAB isolation. Root cause of the adapter test failures was a disagreement between Windows path and descriptor ctime reporting, not a weakened input check. The final adapter module and all focused tests pass with the corrected identity checks.
 
-## Test Focus
+## Verification
 
-Exercise disguised and extensionless bundles, deep JSON with a valid sibling, linked backups on both update paths, replace-and-restore input and identical-byte staging swaps, typeless integer projection, same-stamp provider changes, exact and excess Story limits, CYSP containment and byte budgets, duplicate path IDs and cross-CAB atlas resolution.
+All commands ran on the merged source content with Python 3.12 unless noted.
 
-Modified modules under `tests/` are `test_asset_inventory.py`, `test_cdb_master_adapter.py`, `test_coneshell_v3.py`, `test_cysp2skel.py`, `test_db_updater.py`, `test_monobehaviour_extractors.py`, `test_story_deserializer.py`, `test_typetree_provider.py` and `test_unity_text_export.py`.
+- Focused 13-module unittest run, including all nine modified modules plus bundle filter, CDB anchor map, CDB acquisition and manifest integrity: **311 passed, 10 skipped**. Log: `D:\kyouka-pr2-thirteen-final.log`.
+- Full discovery via `py -3.12 -m unittest discover -s tests -v`: **1113 passed, 29 skipped**. `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__` was set to make optional sample-data skips deterministic. Log: `D:\kyouka-pr2-full-final.log`.
+- `py -3.12 -m compileall -q src tests`: passed. Touched-file `py_compile`, explicit imports of all 13 changed source modules, and zero raw Japanese-character checks passed.
+- `git diff --check origin/main...HEAD`: passed before merge.
+- Ruff reports 732 findings repository-wide. The 27 changed Python paths have 193 findings versus 196 on the pinned base worktree, so the change introduces no net Ruff increase and reduces findings by three. Ruff remains an existing repository-wide cleanup item. Logs: `D:\kyouka-pr2-ruff-changed-final.log` and `D:\kyouka-pr2-ruff-base-final.log`.
+- PR #201 exact-head checks and all four post-merge checks on `3100820932960811a950fcf30c9d30c01f6bf813` passed: publish, Ubuntu validation, Windows validation, and Google Drive sync.
 
-- `py -3.12 -m py_compile` passed for all 22 touched files. No raw Han, Hiragana or Katakana matches.
-- Adapter-only reproduction ran 29 tests with two failures and 22 errors. Full tracebacks are in `D:\kyouka-pr2-adapter.log`.
-- Windows path and descriptor stats can report different ctime values for the same file. SQLite validation now checks ctime within each stat view and verifies identity, size and mtime across both views. The UIAtlas naming fixture places both outputs in the bundle directory to preserve the collision test under CAB isolation.
-- Final `py -3.12 -m unittest -v` run across all nine modified modules passed with six skips across 216 tests, including a pass for real 0003 CDB parity. The skips were for FIFO or symlink availability. Full output is in `D:\kyouka-pr2-nine-final.log`.
+## Remaining Verification
 
-## Remaining Chores and Verification
-
-- [ ] Run the nine modules plus `test_bundle_content_filter`, `test_cdb_anchor_map`, `test_cdb_acquisition` and `test_manifest_integrity`. Confirm all 380 adapter contracts, single-file UIAtlas and exact-limit behavior.
-- [ ] Run Ruff, zero-JP, compileall, imports and full discovery with `KYOUKA_STORY_SAMPLE_DIR=__nonexistent__`. Record skips and separate real-file evidence.
-- [ ] Recheck main before allocating 1.0.146. Sync `src/__init__.py`, `README.md`, `LEDGER.md`, `docs/ledger/UNITY_PIPELINE.md` and `docs/ledger/MASTER_DB.md`.
-- [ ] Commit and push the source branch and publish the verification report to A. Lead owns PR review, exact-head Windows and Ubuntu CI and merge.
+- [x] Confirm every post-merge check on `3100820932960811a950fcf30c9d30c01f6bf813` completed successfully: Windows and Ubuntu validation, publish, and Google Drive sync.
+- [x] Run the 13 focused modules, including adapter contract, UIAtlas and exact-limit regressions.
+- [x] Run full unittest discovery, compileall, touched-file syntax and zero-Japanese checks.
+- [x] Sync version `1.0.146`, commit and push the source branch; PR #201 is merged.
+- [x] Publish this verification report to the A repository.
