@@ -2,26 +2,28 @@
 
 - **Target Repository:** `ImaterialC/Kyouka-Asset-Explorer`
 - **Pinned `main` SHA:** `81fcce33c4fa2f508e6f746d76a61c97ddfa2016` (`v1.1.6`, PR #216 merged & released)
-- **Pinned `ai-slices` SHA (for Qwen monoliths only):** `9340f301269420edd3a54616e153ae11a5e432a0`
-- **Auditors (Blind Parallel):** GPT Web (direct commit to `ImaterialC/A`) + Qwen (copy-paste text block -> Lead/Owner archive)
-- **Sandbox Constraint:** Neither auditor sandbox has `UnityPy` installed; all `UnityPy.load()` runtime paths must be labeled `STATIC-VERIFIED` or `UNVERIFIED-RUNTIME`.
-- **Audit Pillars:**
-  1. **Real Bugs** (verifiable defects with `SANDBOX-PROVEN` / `STATIC-VERIFIED` / `UNVERIFIED-RUNTIME` tags)
-  2. **Overengineered / Unpractical** (bloat, dead/excessive abstractions, redundant layers, impractical UX or maintenance burden)
-  3. **Opinions / Criticisms / Suggestions** (candid senior engineering & product critique)
+- **Pinned `ai-slices` SHA:** `9340f301269420edd3a54616e153ae11a5e432a0`
+- **Total Raw Audit Corpus:** 22 files (**627,138 bytes** — 11 GPT Web: 322,322 B; 11 Qwen: 304,816 B)
+- **Recapitulation Status:** **IN PROGRESS — Stage 1 of 4 complete (S01–S03)**; S04–S11 pending Stages 2–4.
 
-## Scope Tracker (11 Blind Parallel Pairs)
+## Scope & File Mapping (22 / 22 Files Mapped)
 
-| Scope | Domain | GPT Direct Commit Path (`ImaterialC/A`) | Qwen Report (Text Block) | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **S01** | Coneshell V3, CDB Anchors, Master DB Adapter & Updater | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s01-cdb-masterdb-gpt.md` | Pending | Dispatched |
-| **S02** | Master DB Browser (`M-01`) & Unit JSONL / Mimi Bridge (`M-02`) | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s02-db-browser-jsonl-gpt.md` | Pending | Dispatched |
-| **S03** | CDN Pipeline, Downloader, Delta Update, Workers, Retry & Local Reuse | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s03-pipeline-delta-gpt.md` | Pending | Dispatched |
-| **S04** | Unity Pipeline, Story/MonoBehaviour Extractors, TypeTree & Asset Inventory | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s04-unity-extractors-gpt.md` | Pending | Dispatched |
-| **S05** | Media Converters (USM/AWB), Spine (`cysp2skel`), Atlas Utility (`M-08`) & Renamer | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s05-media-atlas-renamer-gpt.md` | Pending | Dispatched |
-| **S06** | Search Intelligence, CDN Explorer Tree, Aliases, Glossary & Presets | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s06-search-explorer-presets-gpt.md` | Pending | Dispatched |
-| **S07** | CLI Contracts, JSON Reports & Entrypoints | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s07-cli-contracts-gpt.md` | Pending | Dispatched |
-| **S08** | GUI Core Orchestrator & App Lifecycle (`src/gui.py`, `assets/*.py`) | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s08-gui-core-gpt.md` | Pending | Dispatched |
-| **S09** | UI Workflows: Explorer, Download, Telemetry, Completion (`M-05`) & Tray | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s09-ui-workflows-gpt.md` | Pending | Dispatched |
-| **S10** | UI Tools, Metadata, Settings & Shared UI Infrastructure | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s10-ui-tools-infra-gpt.md` | Pending | Dispatched |
-| **S11** | Windows EXE Packaging, Release Automation, Discord, CI & Doc Drift | `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s11-release-ci-docs-gpt.md` | Pending | Dispatched |
+| Scope | Domain | GPT File (`Size`) | Qwen File (`Size`) | Qwen Depth | Recap Stage |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **S01** | Coneshell V3, CDB Anchors, Master DB Adapter & Updater | `2027-01-01-audit-s01-cdb-masterdb-gpt.md` (36.7 KB) | `Qwen_text_20270101_cpjvmm2xb.txt` (33.3 KB) | Partial static (quota hit before dynamic/data modules) | **Stage 1 DONE** |
+| **S02** | Master DB Browser (`M-01`) & Unit JSONL / Mimi Bridge (`M-02`) | `2027-01-01-audit-s02-db-browser-jsonl-gpt.md` (28.2 KB) | `Qwen_text_20270101_9x6wc72ru.txt` (31.6 KB) | Full sandbox + static | **Stage 1 DONE** |
+| **S03** | CDN Pipeline, Downloader, Delta Update, Workers, Retry & Local Reuse | `2027-01-01-audit-s03-pipeline-delta-gpt.md` (40.8 KB) | `Qwen_text_20270101_751m5rw73.txt` (43.5 KB) | Partial static (`dataminer.py`, `retry_planner.py`, `version_finder.py` unread) | **Stage 1 DONE** |
+| **S04** | Unity Pipeline, Story/MonoBehaviour Extractors, TypeTree & Asset Inventory | `2027-01-01-audit-s04-unity-extractors-gpt.md` (31.6 KB) | `Qwen_text_20270101_7e15qp973.txt` (32.1 KB) | Full sandbox + static | Pending Stage 2 |
+| **S05** | Media Converters (USM/AWB), Spine (`cysp2skel`), Atlas Utility (`M-08`) & Renamer | `2027-01-01-audit-s05-media-atlas-renamer-gpt.md` (18.5 KB) | `Qwen_markdown_20270101_eraez1sf3.md` (7.7 KB) | Brief report (needs live source adjudication) | Pending Stage 2 |
+| **S06** | Search Intelligence, CDN Explorer Tree, Aliases, Glossary & Presets | `2027-01-01-audit-s06-search-explorer-presets-gpt.md` (34.5 KB) | `Qwen_text_20270101_nclkvqh9f.txt` (23.7 KB) | Partial static (`metadata_*` unread) | Pending Stage 2 |
+| **S07** | CLI Contracts, JSON Reports & Entrypoints | `2027-01-01-audit-s07-cli-contracts-gpt.md` (26.6 KB) | `Qwen_text_20270101_aext0ayu7.txt` (26.4 KB) | Full static (sandbox reset before CLI battery) | Pending Stage 3 |
+| **S08** | GUI Core Orchestrator & App Lifecycle (`src/gui.py`, `assets/*.py`) | `2027-01-01-audit-s08-gui-core-gpt.md` (20.9 KB) | `Qwen_text_20270101_5fwyymgy5.txt` (33.0 KB) | Deep static + AST sandbox | Pending Stage 3 |
+| **S09** | UI Workflows: Explorer, Download, Telemetry, Completion (`M-05`) & Tray | `2027-01-01-audit-s09-ui-workflows-gpt.md` (26.9 KB) | `Qwen_text_20270101_sn8dewuqg.txt` (21.2 KB) | Partial + sandbox WebP/G-09 | Pending Stage 3 |
+| **S10** | UI Tools, Metadata, Settings & Shared UI Infrastructure | `2027-01-01-audit-s10-ui-tools-infra-gpt.md` (30.8 KB) | `Qwen_text_20270101_tsau3q6j1.txt` (21.0 KB) | Structural/AST only (~15% bodies read) | Pending Stage 4 |
+| **S11** | Windows EXE Packaging, Release Automation, Discord, CI & Doc Drift | `2027-01-01-audit-s11-release-ci-docs-gpt.md` (26.8 KB) | `Qwen_text_20270101_leplkayfn.txt` (31.3 KB) | Full sandbox + live API | Pending Stage 4 |
+
+## Stage Recap Artifacts
+- **Stage 1 (S01–S03):** `Kyouka-Asset-Explorer/Reviews/2027-01-01-recap-stage1-s01-s03.md`
+- **Stage 2 (S04–S06):** Pending
+- **Stage 3 (S07–S09):** Pending
+- **Stage 4 (S10–S11 + Master Synthesis):** Pending
