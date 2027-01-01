@@ -1,0 +1,44 @@
+[2027-01-01 15:50:06] [INFO] [Store] Loaded 372 master table hash overlays.
+[2027-01-01 15:50:07] [INFO] [Store] Indexed 2603 stories from stories/index.json (lazy).
+[2027-01-01 15:50:07] [INFO] [Store] Pack ready: master=188741, const_text=5539, ui_paths=139586, story_dict=130212, stories_indexed=2603, bundles=3817
+[2027-01-01 15:50:07] [DEBUG] [Skill] verified stride=16 enum=0 text=8
+[2027-01-01 15:50:07] [INFO] [Modules] ui_regex loaded=1 alias data=1 search bound=0
+[2027-01-01 15:50:07] [INFO] [Modules] mod_monster_detail enabled=1 ready=1
+[2027-01-01 15:50:07] [INFO] [Modules] mod_story_instant_auto enabled=1 reveal=1 timer=1 base=450 per_char=40 min=1000 max=12000 pad=300 timeout=64163
+[2027-01-01 15:52:08] [DEBUG] [Skill] native-layout count=43
+[2027-01-01 15:52:08] [DEBUG] [Skill] live-plate text=equal-value path=_Game/UI Root/FrontArea/IgnoreBlurLayer/DialogArea/DialogCommonBig/Main/PartsParent/PartsDialogUnitSkillDetail/ScrollContent/ScrollView/WrapContent/PartsUnitSkillDetailTextPlate/DetailLabel
+[2027-01-01 15:52:08] [DEBUG] [Skill] wrap-width count=538
+[2027-01-01 15:52:08] [DEBUG] [Skill] description-rows count=30
+[2027-01-01 15:52:08] [DEBUG] [Skill] wrapped count=14
+[2027-01-01 15:52:08] [DEBUG] [Skill] effect-miss count=381
+[2027-01-01 15:52:08] [DEBUG] [Skill] applied count=28
+[2027-01-01 15:52:28] [DEBUG] [Skill] native-layout count=43
+[2027-01-01 15:52:28] [DEBUG] [Skill] live-plate text=equal-value path=_Game/UI Root/FrontArea/IgnoreBlurLayer/DialogArea/DialogCommonBig/Main/PartsParent/PartsDialogUnitSkillDetail/ScrollContent/ScrollView/WrapContent/PartsUnitSkillDetailTextPlate/DetailLabel
+[2027-01-01 15:52:28] [DEBUG] [Skill] wrap-width count=538
+[2027-01-01 15:52:28] [DEBUG] [Skill] description-rows count=30
+[2027-01-01 15:52:28] [DEBUG] [Skill] wrapped count=14
+[2027-01-01 15:52:28] [DEBUG] [Skill] effect-miss count=381
+[2027-01-01 15:52:28] [DEBUG] [Skill] applied count=28
+[2027-01-01 15:53:04] [DEBUG] [Skill] native-layout count=43
+[2027-01-01 15:53:04] [DEBUG] [Skill] live-plate text=equal-value path=_Game/UI Root/FrontArea/IgnoreBlurLayer/DialogArea/DialogCommonBig/Main/PartsParent/PartsDialogUnitSkillDetail/ScrollContent/ScrollView/WrapContent/PartsUnitSkillDetailTextPlate/DetailLabel
+[2027-01-01 15:53:04] [DEBUG] [Skill] wrap-width count=538
+[2027-01-01 15:53:04] [DEBUG] [Skill] description-rows count=30
+[2027-01-01 15:53:04] [DEBUG] [Skill] wrapped count=14
+[2027-01-01 15:53:04] [DEBUG] [Skill] effect-miss count=381
+[2027-01-01 15:53:04] [DEBUG] [Skill] applied count=28
+[2027-01-01 15:53:37] [DEBUG] [Skill] native-layout count=34
+[2027-01-01 15:53:37] [DEBUG] [Skill] live-plate text=equal-value path=_Game/UI Root/FrontArea/IgnoreBlurLayer/DialogArea/DialogCommonBig/Main/PartsParent/PartsDialogUnitSkillDetail/ScrollContent/ScrollView/WrapContent/PartsUnitSkillDetailTextPlate/DetailLabel
+[2027-01-01 15:53:37] [DEBUG] [Skill] wrap-width count=538
+[2027-01-01 15:53:37] [DEBUG] [Skill] description-rows count=22
+[2027-01-01 15:53:37] [DEBUG] [Skill] wrapped count=11
+[2027-01-01 15:53:37] [DEBUG] [Skill] effect-hit count=354
+[2027-01-01 15:53:37] [DEBUG] [Skill] wrapped count=10
+[2027-01-01 15:53:37] [DEBUG] [Skill] applied count=25
+[2027-01-01 15:53:59] [DEBUG] [Skill] native-layout count=29
+[2027-01-01 15:54:00] [DEBUG] [Skill] live-plate text=equal-value path=_Game/UI Root/FrontArea/IgnoreBlurLayer/DialogArea/DialogCommonBig/Main/PartsParent/PartsDialogUnitSkillDetail/ScrollContent/ScrollView/WrapContent/PartsUnitSkillDetailTextPlate/DetailLabel
+[2027-01-01 15:54:00] [DEBUG] [Skill] wrap-width count=538
+[2027-01-01 15:54:00] [DEBUG] [Skill] description-rows count=22
+[2027-01-01 15:54:00] [DEBUG] [Skill] wrapped count=10
+[2027-01-01 15:54:00] [DEBUG] [Skill] effect-hit count=192
+[2027-01-01 15:54:00] [DEBUG] [Skill] wrapped count=4
+[2027-01-01 15:54:00] [DEBUG] [Skill] applied count=18
