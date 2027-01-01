@@ -1,0 +1,185 @@
+# Independent Adversarial Audit — Kyouka Asset Explorer v1.1.6
+## Scope S01: Coneshell V3 · CDB Anchors · Master DB Adapter & Updater
+**Target:** ImaterialC/Kyouka-Asset-Explorer, main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+**Slices:** ai-slices @ 9340f301 (verified HEAD 9340f301269420edd3a54616e153ae11a5e432a0)
+**Auditor stance:** independent, adversarial, source-first. Old docs/summaries were not trusted for any finding.
+
+---
+
+## 0. Methodology, Verification Ledger, and Honest Limits
+
+**What was executed [SANDBOX-PROVEN]:**
+- Confirmed repo and branch existence; GitHub API returned ai-slices HEAD = 9340f301269420edd3a54616e153ae11a5e432a0, matching the requested pin 9340f301.
+- Downloaded canonical scope files directly from raw.githubusercontent.com at the exact pinned main SHA (per 00_MAP.md guidance that canonical files are authoritative and slices mirror working-tree bytes at Source Base HEAD 81fcce33, Dirty=false).
+- Re-computed LF-normalized SHA-256 prefixes and matched them against 00_MAP.md for every split scope file:
+  coneshell_v3.py=c279384e (1237L) · cdb_master_adapter.py=b47f6355 (992L) · cdb_anchor_map.py=4b48d36d (2339L) · cdb_adapter_anchors.py=f2ee6d36 (993L) · cdb_full_extract.py=39b6d1e4 (1829L) · db_updater.py=9b016b3d (2122L) · cdb_wave1_data.py=dc194280 (309L). All MATCH. Unsplit files fetched at the same pinned SHA.
+- Environment: Python 3.10.9, SQLite 3.27.2, Linux; UnityPy absent as expected.
+
+**Limitation that must be disclosed:** the sandbox worker reset its filesystem repeatedly during the session and the tool quota was exhausted before the planned dynamic experiments (SQLite URI edge cases, SAVEPOINT replay, flock/msvcrt contention, immutable+WAL staleness, affinity parity, GLOB/regex parity) could be executed. **No finding below is tagged [SANDBOX-PROVEN] unless it appears in the ledger above.** Everything else is [STATIC-VERIFIED] (grounded in exact pinned lines I read) or [UNVERIFIED-RUNTIME] (reasoned behavior, not executed here). I did not fabricate runtime proofs.
+
+**Coverage actually achieved (full read):** coneshell_v3.py, cdb_master_adapter.py, mdb.py, path_safety.py; cdb_anchor_map.py lines 1–1259 (resolver + matcher core); cdb_full_extract.py lines 126–294, 426–453, 655–980, 1055–1240, 1303–1700; db_updater.py lines 296–470 (locking) plus a whole-file symbol grep; translation_export.py JP-detection section.
+**Not audited (no findings claimed there):** cdb_anchor_specs.py, cdb_base_anchors.py, cdb_export_anchors.py, cdb_skill_anchors.py, cdb_adapter_anchors.py, cdb_wave1_data.py, cdb_wave2_data.py, cdb_provenance.py bodies; cdb_anchor_map.py export half (1259–2339); db_updater.py bodies outside the lock region (incl. validate_database_file @680 and ensure_latest_detailed @1266 beyond grep-confirmed structure); tests/test_sqlite_uri.py. Where a conclusion depends on an unread file, I say so explicitly.
+
+**G-07:** no definition of "G-07" exists in the pinned documents I could read (ACTIVE_AUDIT_HANDOFF.md is a pre-1.0.121 archive; docs/audits/ACTIVE_FINDINGS.md @1.0.97 lists KDB-02/KSA-07 only). I therefore interpret G-07 as the **optional-table isolation contract** (`isolate_optional` + SAVEPOINT + `_apply_adapter_policy`) and audit concrete leak paths in both directions. If your G-07 register means something else, treat §1.4 as "isolation-contract leaks" regardless of numbering.
+
+---
+
+## 1. Real Bugs
+
+### 1.1 [HIGH] The 10072000 inventory pin is a version-pinned layout *classifier*, not a gate — and it silently flips twin expectations
+**Tag:** [STATIC-VERIFIED] (mechanism); require_twins取值 [UNVERIFIED-RUNTIME] (cdb_adapter_anchors.py not read)
+**Cites:** src/cdb_master_adapter.py:61–63 (`_SINGLE_COPY_INVENTORY_SHA256`), :843–845; src/cdb_anchor_map.py:988–993, :1105–1111, :1112–1121; docstring :6–8.
+
+Evidence: the pin hashes `"\n".join(sorted(index.by_name))` — the exact physical `v1_<hash>` table-name inventory (anchor_map:990–991). The module's own docstring (anchor_map:6–8) says these names rotate with per-version salts. Therefore the pinned hash can **only ever match the exact 10072000 snapshot**; on the next truth version it necessarily misses. When it misses, `single_copy_layout=False` and the resolver demands **two twin copies** per logical table (:1112). On any future single-copy snapshot every table matches once → `require_twins` specs hard-fail `missing_twin` (:1117–1120); non-require_twins specs proceed with a warning (:1121). Two failure shapes, one root cause: a content-addressed *name* inventory used as a structural-mode switch.
+Second, independent fragility: the pin is passed **only when `anchor_specs is None`** (adapter:843–845). Any custom-spec caller gets `single_copy_inventory_sha256=None` → twin mode even on the pinned 10072000 single-copy snapshot itself. The "recognized layout" fast path is unavailable precisely to the callers most likely to need it.
+**Impact:** first game patch (salt rotation or ±1 table) breaks the default adapter path or degrades it to warning-spam; custom specs are misclassified even today.
+**Fix:** classify layout by *count statistics* (e.g., matched-copy histogram across specs) or an explicit `layout="single"|"twin"` parameter; keep the inventory hash as provenance metadata, not as a mode switch. Apply the same layout decision to custom specs.
+
+### 1.2 [HIGH] Exact-shape + all-hits value anchors make every content patch a code-update event
+**Tag:** [STATIC-VERIFIED]
+**Cites:** src/cdb_anchor_map.py:338–341 (exact_shape bucket requires exact (cols,ints,texts,pk_arity)), :499/:658/:743 (text hits ≥ min_anchor_hits), :606 and :827 (`required_hits = max(spec.min_anchor_hits, len(anchor_map))` — value anchors require **every** anchored pair), :1178–1190 (`mapping_review_required` when unmapped-zero-column census drifts); src/cdb_master_adapter.py:456–487 (only optional+isolate specs survive local failures).
+
+Evidence: wave1 specs are "Exact-shape projections for the 0003 snapshot (cbdde085)" (00_MAP.md summary). One added column → shape bucket miss → `no_matching_table`; one edited anchored value → value-column match dies (all-hits rule); one typo-fix in an anchored text row can drop hits below threshold. Required tables failing any of these abort the whole build (adapter:478–486). This is deliberate fail-closed design, but the *practical* result is that the adapter is a snapshot decoder, not a version-resilient mapper — despite the docstring's resilience claim (which holds only for name salts, not content).
+**Fix:** ship a version-keyed mapping manifest (inventory-hash → column map) with structural+few-anchor fallback; allow value anchors a quorum (e.g., ≥2 of 3) with a loud warning instead of all-hits; record anchor-hit ratios in provenance so patches degrade gracefully.
+
+### 1.3 [HIGH] Adapter promotion takes no cross-process lock; DB + provenance sidecar promote non-atomically; raw OSError escapes the error contract; rollback message can lie
+**Tag:** [STATIC-VERIFIED] (lock absence, exception paths); Windows sharing-violation behavior [UNVERIFIED-RUNTIME]
+**Cites:** src/cdb_master_adapter.py:937–957 (backup → `os.replace(staged_db, target_db)` :942 → `os.replace(staged_prov, prov_path)` :945), :950–951 (backup_db set to None *before* restore replace), :781/:972 (try has finally only — no except wrapping OSError); contrast src/db_updater.py:368–466 (`_master_db_update_lock`) and :1960 (updater holds it, adapter never does).
+
+Evidence:
+- Two concurrent builders (GUI + CLI, or two CLIs) can interleave: A.db, B.db, B.prov, A.prov → final DB from B with provenance from A. The reuse gate's sha check (adapter:427–435) will later reject the mismatched pair, so it self-heals into a rebuild — but the "fail-closed promotion" invariant (docstring :17–18) is violated in the window, and any consumer reading provenance between :942 and :945 sees a torn pair.
+- On Windows, SQLite opens DBs without FILE_SHARE_DELETE; `os.replace` over a target held open by an MDB reader raises PermissionError. That OSError is **not** wrapped into CdbMasterAdapterError (no except at :781-level), leaking an unstaged exception to callers. [UNVERIFIED-RUNTIME for the sharing violation itself; the missing wrapper is static fact.]
+- If prov replacement fails and the restore `os.replace(restore_path, target_db)` at :951 *also* fails, the raw OSError propagates, the "derived DB rolled back" message (:954–957) is never emitted, and the new DB remains without its sidecar. Backup retention (backup_db=None at :950) is intentional and correct, but the caller gets no stage/code.
+**Fix:** take `_master_db_update_lock(target_db)` around the whole build-or-reuse decision; write sidecar to a temp name and promote DB+sidecar under that lock (or promote a directory pair); wrap promotion OSErrors into CdbMasterAdapterError(stage="atomic_output_write"); on Windows, retry-with-backoff or instruct-close-readers on sharing violation.
+
+### 1.4 [MEDIUM] G-07: optional-table isolation leaks in three concrete paths
+**Tag:** [STATIC-VERIFIED] (all three code paths); IntegrityError trigger [UNVERIFIED-RUNTIME]
+**Cites:** src/cdb_master_adapter.py:443–446 (`_LOCAL_MAPPING_FAILURES`), :628–634 (SAVEPOINT catches only `_ProjectionMismatch`); src/cdb_anchor_map.py:1105–1111 (`unexpected_copy_count`), :1178–1190 (`mapping_review_required`), :1210–1243 (collision guard pops **both** owners).
+
+1. **Reason-set gap.** `_LOCAL_MAPPING_FAILURES` = {ambiguous_mapping, secondary_anchor_miss, no_matching_table, missing_twin, divergent_twins, physical_table_collision}. The resolver can also emit `unexpected_copy_count` (anchor_map:1107) and `mapping_review_required` (:1182) for optional+isolate specs. Those reasons are **not** consumed by `_apply_adapter_policy` (adapter:467–470 `continue`s past them) → they remain in `unresolved` → whole build fails (:478–486). An optional table is supposed to be unable to do that.
+2. **Exception-type gap.** The SAVEPOINT envelope (adapter:628–634) rolls back only on `_ProjectionMismatch`. A `sqlite3.IntegrityError` (duplicate projected PKs — possible when a non-exact optional spec projects away the distinguishing column) or `sqlite3.OperationalError` (progress-tick interrupt, see 1.6) escapes the envelope, skips isolation, and aborts everything. The isolation contract is typed by exception class, not by "did this failure originate inside one optional projection".
+3. **Reverse-direction contamination.** The ownership guard (anchor_map:1223–1224) pops *every* owner of a colliding physical table — including a **required** spec that legitimately matched it — because an optional spec also matched it. Isolation then removes the optional failure but the required one stays failed. An optional table can thus kill a required table's resolution.
+**Fix:** (1) add the two missing reasons or invert the policy to "isolate any failure whose scope is a single optional spec"; (2) catch `sqlite3.Error` inside the savepoint envelope for isolate_optional specs and convert to `_ProjectionMismatch` with diagnostics; (3) on collision, prefer the required/exact-shape owner and fail only the optional claimant.
+
+### 1.5 [MEDIUM] SAVEPOINT/transaction mechanics: correct happy path, fragile assumptions
+**Tag:** [STATIC-VERIFIED] (code); Python-version/DDL semantics [UNVERIFIED-RUNTIME]
+**Cites:** src/cdb_master_adapter.py:611–636 (connect default isolation, `PRAGMA journal_mode=DELETE` :613, `synchronous=NORMAL` :614, explicit `BEGIN` :615, SAVEPOINT/ROLLBACK TO/RELEASE :628–634, commit :636), :637–649 (close-only finally).
+
+- The ROLLBACK TO → RELEASE sequence is the correct SQLite pattern; on non-_ProjectionMismatch exceptions the unreleased savepoint dies with the connection close (SQLite rolls back uncommitted work on close) → fail-closed, staged file discarded by caller (:975–976). Sound.
+- Latent trap: explicit `execute("BEGIN")` relies on legacy isolation_level not auto-beginning for DDL/SAVEPOINT. If anyone later sets `isolation_level=None`/`autocommit=False` (Python 3.12+), the explicit BEGIN raises "cannot start a transaction within a transaction". Document or use `with dest_conn:`.
+- `synchronous=NORMAL` with a rollback journal skips journal syncs; acceptable for a staged-then-validated artifact, but worth a comment since the derived DB is later treated as a cache of record.
+- **PK claim weaker than advertised:** DDL at :537–540 creates rowid tables with `PRIMARY KEY (...)` and no NOT NULL / WITHOUT ROWID. SQLite (established engine behavior, not executed here) permits NULLs — and duplicate NULLs — in such PK columns. The docstring's "declared PRIMARY KEY constraints" (:4–5) does not deliver uniqueness/non-null guarantees for TEXT/composite keys. Add NOT NULL on PK columns or WITHOUT ROWID. [STATIC-VERIFIED for the DDL; engine consequence UNVERIFIED-RUNTIME]
+
+### 1.6 [MEDIUM] One cumulative progress-tick budget per connection; interrupt escapes as a raw sqlite3 error
+**Tag:** [STATIC-VERIFIED] (structure); exhaustion threshold [UNVERIFIED-RUNTIME]
+**Cites:** src/cdb_anchor_map.py:267–271 + :977 (single `ticks` dict for the entire resolution), src/cdb_master_adapter.py:324–328 + :610 (single budget for the entire multi-table copy), src/coneshell_v3.py:94 (`max_sqlite_progress_ticks=2_000_000`, handler every 1000 VM instr → 2e9 instructions total); adapter:848–849 wraps only CdbError.
+
+The budget is per-connection and cumulative across all specs/queries, not per query. Resolution does full twin content hashes (anchor_map:878–930) and unmapped-column censuses (:864–875) for every matched table — multiple full scans of a large DB on one budget. On a big master DB the counter can trip mid-copy; `sqlite3.OperationalError("interrupted")` is not a CdbError, so it bypasses the adapter's staged-error contract (and the isolation envelope, per 1.4.2). Contrast coneshell's validation which gets a fresh connection/budget per call (coneshell:626–635).
+**Fix:** reset or scope budgets per phase; catch sqlite3.Error at resolver/adapter boundaries and re-raise as staged CdbError/CdbMasterAdapterError; consider a wall-clock budget instead of VM ticks for copy phases.
+
+### 1.7 [MEDIUM] `immutable=1` on caller-supplied decoded SQLite ignores WAL and locks
+**Tag:** [STATIC-VERIFIED] (usage); WAL-staleness consequence [UNVERIFIED-RUNTIME] (established SQLite semantics, not executed here)
+**Cites:** src/coneshell_v3.py:583–584 (`_sqlite_uri` → mode=ro&immutable=1), src/cdb_master_adapter.py:323 (`_open_readonly_source` on `active_sqlite_path`, which for source_kind="decoded_sqlite" is the **user's file**, :831–837), src/cdb_anchor_map.py:266.
+
+immutable=1 tells SQLite the file cannot change: it skips all locking and **ignores any -wal sidecar**. For app-staged decoded files (coneshell's own temp output) this is fine. For a user-supplied decoded .sqlite that another tool left in WAL mode with uncheckpointed pages, the adapter will silently read stale/pre-WAL content; quick_check can pass on the stale image; anchors/copy then operate on wrong data. Concurrent modification likewise produces torn reads with no lock protection (the post-run input-hash recheck at adapter:876–881 detects *that* it changed, but only after the work).
+**Fix:** use plain `mode=ro` (no immutable) for external inputs; reserve immutable=1 for files the app itself staged and still owns; reject inputs with a live -wal/-shm sidecar or checkpoint-check first.
+
+### 1.8 [MEDIUM] path_safety URI builder applies Windows semantics on POSIX; UNC authority gaps
+**Tag:** [STATIC-VERIFIED] (string logic fully read); SQLite authority parse details [UNVERIFIED-RUNTIME]
+**Cites:** src/path_safety.py:122 (`raw_path.replace("\\", "/")` unconditional), :145–147 (leading "//" treated as UNC on every platform), :186–189 (UNC host interpolated **unencoded**), :98–109 (host validation rejects only `?#%` + whitespace + dot names).
+
+- On Linux/macOS a legitimate filename containing a backslash (e.g. `/data/weird\name.db`) is rewritten to a different path → mode=ro open fails or hits the wrong file. A POSIX path with a double leading slash (`//tmp/x.db`, implementation-defined but legal) is misparsed as UNC host "tmp" → `file://tmp/...` → invalid authority on Unix. The helper is Windows-correct but not cross-platform, while mdb.py and the adapter use it everywhere.
+- UNC hosts containing `@`, `[`, `]`, `:` pass `_validate_unc_remainder` and are injected raw into the authority. SQLite's URI authority parsing is strict; best case fail-closed, worst case misparse. Percent-encode or reject the full authority-special set.
+- Positive: `quote(..., safe="/")` at :184/:191 correctly encodes `?`, `#`, `%`, spaces in the path component, and the drive form `file:///C:/...` is the documented-correct shape. The `//%3F/` bug the docstring advertises avoiding is genuinely avoided.
+**Fix:** branch on os.name before backslash/UNC normalization; on POSIX only NUL-check + quote; tighten host charset.
+
+### 1.9 [MEDIUM] mdb.py thread-safety facade leaks the raw shared cursor
+**Tag:** [STATIC-VERIFIED]
+**Cites:** src/mdb.py:20–24 (check_same_thread=False + one connection), :32–34 (`c` property returns `self._c` with no lock), :40–43 vs :54–66.
+
+The class documents `_lock` as serializing query execution, but `mdb.c` hands any caller the shared cursor on the shared connection. GUI workers mixing `mdb.c.execute(...)` with `fetchall()`/`iter_batches()` race on one connection/cursor — interleaved executes reset each other's pending statements and produce wrong/empty result sets or ProgrammingError. iter_batches itself is carefully locked per fetch (and rechecks `_closed`), which makes the unlocked `.c` escape hatch the odd one out.
+Minor: `__del__` → close() (:88–89, :74–86) touches `_closed`/`_mdb` that may not exist if `sqlite3.connect` raised in `__init__` → AttributeError noise during GC.
+**Fix:** remove the `c` property or return a lock-wrapping proxy; guard close() with getattr defaults.
+
+### 1.10 [MEDIUM] db_updater locking: global RLock cross-DB serialization, latent same-thread reentrant self-deadlock, symlink-following lock open, conditional lock selection
+**Tag:** [STATIC-VERIFIED] for items (a),(b),(c) structure; (d) structure grep-confirmed only; deadlock/Windows specifics [UNVERIFIED-RUNTIME]
+**Cites:** src/db_updater.py:298 (single module-global RLock), :394 (acquired for **every** db_path), :377–378 (lock path derived from resolved db path), :397 (`lock_path.open("a+b")` — follows symlinks), :400–420 (msvcrt byte-0 LK_NBLCK), :422–455 (flock LOCK_EX|LOCK_NB), :459–464 (unlock), :469–470 (backup helper explicitly avoids planted links — the lock open does not); grep-confirmed :1286–1298 (`lock_ctx = (... if lock_path.exists() else ...)` using unresolved `self.db_path`).
+
+(a) One global RLock serializes updates of *unrelated* databases in-process — unnecessary GUI stalls; per-path locks would do.
+(b) Because the thread lock is **reentrant** but flock/msvcrt locks are per-open-file-description/per-handle, a same-thread nested `_master_db_update_lock(same_path)` passes the RLock and then spins forever on its own file lock (timeout=None default). I found no internal nested path (all internal calls use `*_locked` variants per the symbol map), so this is latent — but it is a trap for any future caller that wraps a public method inside another lock.
+(c) `open("a+b")` on a planted symlink creates/opens the attacker-chosen target and locks byte 0 of it (local-attacker DoS / arbitrary empty-file creation). The backup writer's docstring shows the authors knew this class of bug; the lock open missed it. Use O_NOFOLLOW|O_CREAT (POSIX) and reparse rejection (Windows), or open the lock file with the same hardened helper used elsewhere.
+(d) `ensure_latest_detailed` chooses lock parameters based on `lock_path.exists()` at :1291 — a check-time/use-time race (the file can appear/disappear between check and acquire) and it uses **unresolved** self.db_path while the lock itself resolves (:377), so symlink/`..` aliases can check a different lock file than the one locked. **Caveat: only the grep-level structure of :1286–1298 was confirmed; branch bodies were not read before quota exhaustion — treat the timeout-selection semantics as needs-confirmation.**
+Positives worth keeping: the lock file is never unlinked (avoids the classic stale-lock race), OS locks die with the process (no stale-PID logic needed), and cancellation is polled in every wait loop.
+
+### 1.11 [LOW] Residual TOCTOU on Windows input validation; resolve_output_path check/use gap
+**Tag:** [STATIC-VERIFIED] (code facts); attack scenario [UNVERIFIED-RUNTIME]
+**Cites:** src/coneshell_v3.py:517 (`getattr(os, "O_NOFOLLOW", 0)` — absent on Windows), :548–549 and :752–753 (mtime+ctime equality), :617 (ctime comparison explicitly skipped on nt); src/path_safety.py:88–95 (containment checked on resolved path, **unresolved** candidate returned).
+
+The lstat→open→samestat→size/mtime/ctime chain is genuinely strong on POSIX. On Windows, st_ctime is creation time (unchanged by in-place writes) and mtime is settable via SetFileTime, so a same-size in-place tamper with restored mtime evades every check; O_NOFOLLOW doesn't exist there (samestat still catches file *replacement*, not content edits). resolve_output_path validates containment at time T and returns a spelling that is re-resolved at open time T+Δ — a junction swap in between escapes the root. Neither is fixable purely in Python on Windows without open-time reparse checks; document the residual or re-validate identity immediately before promotion (the adapter already re-hashes inputs at :876, which narrows but does not close this).
+
+### 1.12 [LOW] External sort: unbounded k-way fan-in; length-prefixed run reads trust the temp file
+**Tag:** [STATIC-VERIFIED] (structure); FD-limit threshold [UNVERIFIED-RUNTIME]
+**Cites:** src/cdb_full_extract.py:87–88 (20k rows / 16MB per run), :894 (`heapq.merge(*all runs)` — single pass, every run open simultaneously), :884–891 (`_read_run` trusts the 4-byte length; a short read yields a truncated row and misaligns the next header instead of raising), :861–882 (first finally closes cursor but does not unlink spilled runs on exception — cleanup relies on the caller's TemporaryDirectory at :909/:1374, which both call sites do have).
+
+Fan-in = ceil(rows/20k) per table, ×2 during comparison. Multi-million-row tables can approach/exceed the Windows CRT stdio ceiling (~512 by default) → OSError mid-dedup. Add a run-count cap with multi-pass merge, or raise the chunk row cap for narrow rows. Validate `len(blob)==size` in _read_run. Memory bounds themselves are honest and well-designed (see §3 positives).
+
+### 1.13 [LOW] No-clobber promotion via os.link fails on filesystems without hardlinks
+**Tag:** [STATIC-VERIFIED] (code path); FAT/exFAT behavior [UNVERIFIED-RUNTIME]
+**Cites:** src/coneshell_v3.py:792–803 (`os.link(staged, dest, follow_symlinks=False)` then unlink).
+
+The hardlink trick is a correct atomic no-clobber on NTFS/ext4/APFS. On exFAT/FAT32 (USB drives — plausible for an asset tool) and some network shares, os.link raises OSError *after* all decode/validation work succeeded. Fall back to an O_EXCL create+copy or rename-with-recheck on ERROR_NOT_SUPPORTED/EPERM/ENOTSUP.
+
+### 1.14 [LOW] Stringly-typed error classification and report-reuse asymmetry
+**Tag:** [STATIC-VERIFIED]
+**Cites:** src/coneshell_v3.py:990 (`"requires a certificate" in str(exc)`), :993/:1010 (`"cryptography" in str(exc)` → missing_dependency), :1164–1174 (report write uses overwrite flag; a reused identical output still cannot overwrite its old report without --overwrite).
+
+Message-substring dispatch breaks the moment someone edits an error string; use error codes (CdbError already has `.code`). Output reuse is byte-identical-aware but report reuse is not — asymmetric UX on re-runs.
+
+### 1.15 [MEDIUM, design-level security note] "Publisher verified" is self-authentication; AES layer is obfuscation
+**Tag:** [STATIC-VERIFIED]
+**Cites:** src/coneshell_v3.py:48 + :162–194 (AES key derived from header fields via public constants — anyone can craft a GCM-valid payload), :293–329 (RSA verifies against the key derived from the **supplied** certificate; fingerprint computed at :312–317 but never compared to any pinned constant anywhere in the file), :1015–1016 (gate checks status=="verified", not *who* verified); src/cdb_master_adapter.py:660 (`skip_signature: bool = True` default).
+
+An attacker who controls both the .cdb and the cert/tally can produce a container that passes every gate and reports outcome=complete (supply matching expected hashes too). The chain is only as trustworthy as certificate provenance, which is out-of-band and unpinned. This is acceptable for a datamining reader *if documented as such*; the report vocabulary ("verified", "complete") currently overstates the guarantee. **Fix:** pin the known publisher SPKI SHA-256 (the fingerprint is already computed) and fail closed on mismatch; state plainly that AES-GCM here is format obfuscation, not attacker-facing authentication.
+
+---
+
+## 2. Overengineered / Unpractical
+
+**O1. Anchor machinery scale vs. payoff.** [STATIC-VERIFIED] Five anchor families (int-key text, str-key text, composite, value, optional-value) with permutation search (cdb_anchor_map.py:416), per-column SQL probes (:630–845), claim arbitration (:847–853), twin full-content hashing (:878–930) and unmapped-zero censuses (:864–875). ~900 lines of matcher for what is fundamentally "find 38 known tables in one known snapshot". The elaboration buys salt-rotation resilience but not content-patch resilience (§1.2) — the harder and more frequent case. A version-keyed manifest + 2–3 sanity anchors per table would be a fraction of the code and *more* robust across patches.
+
+**O2. Redundant validation layers.** [STATIC-VERIFIED] mode=ro + immutable=1 + PRAGMA query_only triple-belt (coneshell:583–584/:637; adapter:323/:332; anchor_map:266/:275); `_reject_link_components` run three times over the same cert/tally paths (coneshell:873–875, :897–899, and again inside `_validate_input_file`:510); workspace estimate checked twice (coneshell:531 vs :939); per build, the source DB is opened/validated repeatedly — coneshell staged validation, `validate_obfuscated_sqlite(source)` (adapter:833), resolver reopen (anchor_map:977), copy reopen (adapter:610), then `_validate_derived_database` quick_check **plus** `DatabaseUpdater.validate_database_file` (adapter:350–372). On 500MB-class DBs that is minutes of duplicated I/O and several full quick_checks. Collapse to: validate once at ingest, trust the staged artifact, validate the derived output once.
+
+**O3. Over-ceremonial canonicalization.** [STATIC-VERIFIED] Contract hash includes `str_column_anchors` only when non-empty (adapter:202–211) while every other field is unconditional — a subtle asymmetry future editors will trip over; `isolate_optional` normalized as `spec.optional and spec.isolate_optional` (:184) duplicates semantics enforced elsewhere. Normalize uniformly or document the canonical form.
+
+**O4. ASCII-only warning filter destroys the product's own diagnostics.** [STATIC-VERIFIED] adapter:863 replaces any non-ASCII warning with "Non-ASCII diagnostic omitted." — in a tool whose entire subject is Japanese text — while the provenance JSON is written with ensure_ascii=True (:933) and would have escaped them safely. Pure information loss for zero safety gain. Delete the filter.
+
+**O5. mkstemp-then-reopen inconsistency.** [STATIC-VERIFIED] `_create_unique_temp` closes the fd and returns a path (adapter:300–312); SQLite connects and write_text reopens by name (:611, :931–935) — a check/use gap the coneshell module deliberately avoids with fd-anchored writes (coneshell:757–770, :1030–1037). Two different hardening standards in one subsystem.
+
+**O6. Blanket reparse-point rejection vs. real Windows layouts.** [STATIC-VERIFIED] coneshell:474–492 rejects *any* reparse component anywhere in input/output paths. OneDrive "Files On-Demand" folders and common junction-based drive layouts are reparse points; legitimate users will hit hard failures with a scary "Symlink/reparse path component is not allowed" message. Distinguish cloud-placeholder attributes from true symlinks/junctions, or scope rejection to the final component + document the limitation.
+
+**O7. Data-module review traps.** [STATIC-VERIFIED via 00_MAP.md metadata; bodies not audited] cdb_wave1_data.py is 309 lines / 115KB — giant single-line literals that no human can diff-review; cdb_wave2_data.py 42L/11.9KB similar. Generate these from a readable source-of-truth (JSON/CSV in repo) with a build step, or at least pretty-print. Every future anchor refresh will be an unreviewable wall of hex.
+
+**O8. Vestigial ceremony.** [STATIC-VERIFIED] `del row_count` kept as a dead parameter (full_extract:834); ReadLimits.__post_init__ hand-validates eight fields with identical rules (coneshell:96–109); per-byte LZ4 match loop (coneshell:400–406) is correct but pure-Python slow for large overlapping matches — slice-copy when offset ≥ match_length. None are bugs; all are tax.
+
+---
+
+## 3. Opinions / Criticisms / Suggestions
+
+**Architecture.** This subsystem is a forensic evidence pipeline bolted onto a datamining tool, and it shows: every stage re-proves what the previous stage proved, while the two things that actually need engineering — cross-process promotion atomicity (§1.3) and patch-resilient mapping (§1.1–1.2) — are the gaps. The fail-closed instinct is right; the *granularity* is wrong. Fail closed on identity (hashes, signatures, byte integrity); degrade gracefully on mapping (quorum anchors, versioned manifests, isolated optional tables). Today it is inverted: identity is unpinned (§1.15) while mapping is pinned to the byte.
+
+**What is genuinely good and should be preserved:** fd-anchored input hashing with samestat/mtime/ctime chains (coneshell:509–550, :720–754); hardlink no-clobber promotion with FileExistsError re-check fallback (coneshell:792–803, :1128–1142); honest capped statistics with explicit `*_capped` flags (full_extract:1556–1567, :1581–1582); typed canonical row encoding that distinguishes NULL/int/float-bits/str/bytes (full_extract:140–221) — the dedup equivalence reasoning (additive multiset sigs + exact stage-3 comparison + PK-ordered tie-breaking at :748–771) is sound, including clique transitivity, which I checked adversarially and could not break; lock files never unlinked and OS-owned crash recovery (db_updater:368–466); JP GLOB prefilter mirroring the regex ranges with a NUL escape clause (full_extract:438, translation_export:18–25/:100–102).
+
+**Prioritized hardening list (practical, small diffs):**
+1. Wrap adapter build+promote in `_master_db_update_lock`; promote sidecar before DB or under one lock; wrap promotion OSErrors (fixes §1.3).
+2. Add `unexpected_copy_count` + `mapping_review_required` to the isolation policy; catch sqlite3.Error inside optional savepoints; prefer required owners on collision (§1.4).
+3. Replace the inventory-hash mode switch with an explicit layout decision applied to custom specs too (§1.1).
+4. Drop immutable=1 for external decoded SQLite; reject live -wal sidecars (§1.7).
+5. Pin the publisher SPKI fingerprint; rename report statuses so "verified" cannot be read as publisher-trusted without the pin (§1.15).
+6. Remove mdb.c escape hatch; per-path thread locks; O_NOFOLLOW lock-file open; read and fix the ensure_latest_detailed conditional (§1.9–1.10).
+7. Platform-branch path_safety normalization; tighten UNC host charset (§1.8).
+8. Scope progress budgets per phase; translate sqlite3 interrupts into staged errors (§1.6).
+9. NOT NULL on derived PK columns; os.link fallback; run-count-capped merge (§1.5, §1.12–1.13).
+
+**Tests to add once a stable sandbox/CI is available (the experiments this audit could not execute):** SQLite URI round-trips for `? # % space backslash unicode` filenames on both platforms; `//`-prefixed POSIX paths; immutable=1 reader vs live WAL writer; SAVEPOINT envelope under IntegrityError/interrupt; two-process flock/msvcrt contention incl. same-thread reentry; SQLite GLOB vs Python regex parity over the full JP ranges incl. astral plane and embedded NUL; affinity-map parity vs real SQLite for exotic declared types; os.replace over an open MDB handle on Windows; os.link on exFAT.
+
+**Bottom line.** No remote-code-execution or write-what-where class defect was found in the read scope; the read-only posture is real and carefully enforced. The serious risks are (a) guaranteed breakage on the first game patch via snapshot-pinned mapping, (b) unlocked, non-atomic derived-DB promotion with torn provenance windows, and (c) an isolation contract that leaks in three specific, citable ways. Fix those three and this subsystem goes from "impressive but brittle ceremony" to genuinely durable infrastructure.

@@ -1,0 +1,442 @@
+================================================================================
+INDEPENDENT ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+Scope S11: Windows Portable EXE Packaging, Release Automation, Discord, CI & Doc Drift
+Repo: ImaterialC/Kyouka-Asset-Explorer · main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+Auditor role: independent senior adversarial reviewer (pre-lock stress test)
+================================================================================
+
+METHOD & EVIDENCE BASIS
+-----------------------
+- Pinned source pulled byte-exact via codeload tarball into the sandbox; git blob
+  SHA-1 cross-checked against the GitHub contents API (tests/run_tier.py ->
+  65112ade…, .github/release/voice.py -> eb86de0f… : both MATCH). All file:line
+  cites below refer to this pinned tree, not to rendered docs.
+- Sandbox has NO UnityPy and runs Python 3.10.9 (CI pins 3.12). I empirically ran:
+  run_tier.classify_path / detect_changed_files / resolve_tier / build_suite;
+  YAML parsing of all three workflows; release.py revision/history/compose/
+  verify_asset/publish/send/announce and voice.py highlights/clean/render with
+  mocked git/gh-api/HTTPSConnection/env; launcher dependency probes; bash -n.
+  hashlib.file_digest was polyfilled in-sandbox ONLY because the sandbox is 3.10
+  (CI 3.12 has it natively) — this does not alter release.py logic.
+- Live GitHub API observations (releases, workflow runs/jobs, commit history) are
+  tagged [SANDBOX-PROVEN] because they were fetched and parsed in-sandbox; they
+  reflect runtime behavior of the pinned workflows.
+- Tags: [SANDBOX-PROVEN] = executed/observed here; [STATIC-VERIFIED] = read from
+  pinned source, not executed; [UNVERIFIED-RUNTIME] = needs a Windows/real run.
+
+VERDICT (conditional GO / NO-GO)
+--------------------------------
+GO — on the shipped artifact itself. The v1.1.6 Kyouka.exe release is
+checksum-verified, single-asset, portable-isolated, and its Discord state machine
+is genuinely robust (all proven below). I would ship this EXE.
+
+CONDITIONAL NO-GO — on trusting the CI/test/release pipeline "as documented" and
+on merging further work through it until these exact blockers are cleared:
+  BLOCKER-1  B1  v1.1.4 over-pruning deleted core DB/parser/downloader suites, not
+                 just GUI mocks; regression safety net is gone (70 suites removed).
+  BLOCKER-2  B2  requirements.txt classifies as Tier 0 → dependency bumps run ZERO
+                 unit tests.
+  BLOCKER-3  B3  classify_path lstrip("./") kills the .github exact-match entries →
+                 quality.yml edits never reach Tier 2.
+  BLOCKER-4  B5  Version gate reddens main on any non-bumping push (4 live failures
+                 on 2027-01-01); CI green is coupled to version discipline, not code.
+  BLOCKER-5  D1/D2  IMPLEMENTATION_STATUS.md and QUALITY_AND_REUSE.md cite ~34 and
+                 ~10 pruned test files as live coverage; the dev docs describe a
+                 pre-v1.1.4 world and omit S11 entirely.
+Non-blocking but fix-before-trust: B4, B6, B7, B8, B9, D3–D6.
+
+================================================================================
+AREA 1 — REAL BUGS
+================================================================================
+
+[HIGH] B1 — v1.1.4 over-pruned far beyond "GUI/mock tests"  [SANDBOX-PROVEN]
+  Evidence: commit 5b7f7f50ae "chore(tests,ci): adopt risk-tiered runner and prune
+  GUI/mock tests (1.1.4)" = +226 / −50,750, 71 files removed, 1 added
+  (tests/run_tier.py). 70 test suites deleted; 16 kept. tests/run_tier.py:21-37
+  (TIER1_MODULES 9 + TIER2_MODULES 7 = 16; sandbox confirmed union == the 16 files
+  actually present in tests/).
+  The commit message says "GUI/mock", but the removed set includes core-safety,
+  binary-parser and downloader suites that AGENTS.md:27 explicitly says to KEEP:
+    test_db_updater, test_delta_update, test_download_reliability,
+    test_pipelined_dataminer, test_dataminer_workers, test_dataminer_planners,
+    test_process_control, test_media_download_limits, test_config_migration,
+    test_conversion_parallelism, test_inventory_scan_integrity,
+    test_local_bundle_reuse, test_bundle_content_index, test_bundle_content_filter,
+    test_cdb_acquisition, test_cdb_anchor_map, test_cdb_full_extract,
+    test_cdb_master_adapter, test_parser_lab, test_typetree_provider,
+    test_ui_text_extractors, test_unity_text, test_unity_text_export,
+    test_monobehaviour_extractors, test_wave1_skel_and_flatten,
+    test_story_sample_acceptance, test_metadata_asset_links,
+    test_metadata_unity_links, test_metadata_catalog, test_master_db_translation,
+    test_translation_export, test_translation_export_formats, test_alias_catalog,
+    test_preset_resolver, test_preset_store, test_intent_resolver,
+    test_unit_jsonl_export, test_atlas_utility, test_atlas_cli,
+    test_awb_literal_output_names …
+  Net effect: Tier-2 "parsers" shrank to coneshell_v3 + story_deserializer +
+  cysp2skel. The entire CDB-export / derived-adapter / TypeTree / Unity-text /
+  inventory-integrity / Master-DB-lifecycle regression corpus is gone. This is the
+  single largest risk in S11: the pruning traded away exactly the high-signal
+  coverage the repo's own rules mandate, while docs still claim it exists (D1/D2).
+  Fix: restore lean core-safety/parser suites (db_updater, delta_update,
+  cdb_full_extract, cdb_master_adapter, unity_text_export, asset_inventory,
+  download_reliability, process_control) into TIER1/TIER2; keep GUI/widget mocks out.
+
+[HIGH] B2 — requirements.txt is Tier 0: dependency bumps run no tests  [SANDBOX-PROVEN]
+  tests/run_tier.py:57-66 (_TIER0_SUFFIXES includes ".txt") + :110
+  (path.lower().endswith(...)). Sandbox: classify_path("requirements.txt") == 0.
+  requirements.txt pins UnityPy==1.25.4, cryptography>=42.0.0, Pillow>=10.0.0,
+  requests>=2.31.0. A PR that bumps UnityPy (the riskiest dependency, with C
+  extensions and parser behavior) triggers ONLY compile+import smoke
+  (quality.yml:60-63); every parser/downloader unit test is skipped. The ".txt"
+  rule was meant for notices/READMEs, not the dependency manifest.
+  Fix: special-case requirements.txt (and any *.txt under repo root that is a
+  manifest) to Tier 2, or drop the blanket ".txt" suffix and enumerate doc files.
+
+[MEDIUM] B3 — lstrip("./") dead-codes every dot-prefixed exact entry  [SANDBOX-PROVEN]
+  tests/run_tier.py:104: path = raw_path.strip().replace("\\","/").lstrip("./").
+  lstrip strips ALL leading '.' and '/' chars, so:
+    ".github/workflows/quality.yml" -> "github/workflows/quality.yml"
+    ".gitignore"                    -> "gitignore"
+    ".github/FUNDING.yml"           -> "github/FUNDING.yml"
+  Sandbox proved none of these hit _TIER0_EXACT / _TIER2_EXACT (run_tier.py:78-97).
+  Consequence: classify_path(".github/workflows/quality.yml") == 1, NOT the intended
+  2 (the entry at :95 is dead). Edits to the release workflow itself never trigger
+  the parser/CLI Tier-2 suites. .gitignore/.github/FUNDING.yml over-test at Tier 1
+  (harmless direction) but prove the exact-match sets are unreachable for dotfiles.
+  Fix: normalize with removesuffix/removesprefix or a targeted regex
+  (re.sub(r"^\./+", "", path)) instead of lstrip("./"); keep the leading dot.
+
+[MEDIUM] B4 — newly added test files are never auto-run  [SANDBOX-PROVEN]
+  TIER1_MODULES/TIER2_MODULES are static tuples (run_tier.py:21-37); build_suite
+  (:150-160) loads only those names; only "--tier all" uses discover(). Sandbox:
+  classify_path("tests/test_brand_new.py") == 1, but it is in neither tuple, so
+  auto/1/2 never execute it. A contributor adding a regression suite gets green CI
+  while the suite is silently ignored. Combined with B1, the test map can rot
+  invisibly. Fix: in build_suite, union the static tiers with discover() of tests/
+  (or fail CI if a test_*.py exists that no tier references).
+
+[HIGH] B5 — version gate reddens main on non-bumping pushes (LIVE failures)  [SANDBOX-PROVEN]
+  release.py:41-50 revision() requires old[:2]==(1,1) and new==(1,1,old[2]+1)
+  (or the one-time 1.0.x→1.1.0). build.py:13 calls revision() BEFORE PyInstaller,
+  inside quality.yml "Package the Windows application" (:91-95). Any push to main
+  without an exactly-+1 bump fails that step; validate stays green; publish skips
+  (quality.yml:114-120). Live API proof (quality.yml runs):
+    2027-01-01T00:16:29Z push main "docs(audit): add S01 …"  -> failure
+    2027-01-01T00:17:20Z push main "docs(audit): add S05 …"  -> failure
+    2027-01-01T00:20:30Z push main "docs(audit): add S11 …"  -> failure
+    2027-01-01T00:22:20Z push main "docs(audit): add S10 …"  -> failure
+  Jobs for the 00:20:30Z run: Validate(ubuntu)=success, Validate(windows)=success,
+  windows-exe=failure (FAILED STEP: "Package the Windows application"), publish=skipped.
+  Same signature for "Comnmit (#213)" main push (2026-12-31T03:59:23Z). Sandbox
+  reproduced the mechanism: revision() with old==new raises "Unexpected version
+  transition". AGENTS.md:56 mandates a bump for "every merged PR" but says nothing
+  about direct pushes; the four docs(audit) commits were pushed straight to main and
+  broke CI. Note the irony: the S11 audit doc commit itself is one of the red runs.
+  Fix: decouple CI green from the release gate — run revision()/build only when a
+  version bump is detected (or on a release label/dispatch), and let docs pushes pass
+  validate-only; or enforce bumps via a required check rather than a build failure.
+
+[MEDIUM] B6 — parallel-PR version allocation race  [SANDBOX-PROVEN mechanism + live]
+  revision() (release.py:48) accepts only old+1. Two open PRs both bumping 1.1.6→1.1.7
+  each pass their own PR build, but the second merge to main sees old==new and fails
+  the gate (B5 signature). The only mitigation is prose: AGENTS.md:56 "Never allocate
+  the same patch version to parallel PRs" / "recalculate from live main". The
+  #213/#214 ("Comnmit") main failures at 03:59–04:00 are consistent with this hazard
+  materializing. Nothing enforces serialization. Fix: compute the next patch from
+  live main at merge time (bot/merge queue) instead of trusting PR-author allocation.
+
+[MEDIUM] B7 — Discord 429 rate-limit treated as permanent rejection  [SANDBOX-PROVEN]
+  release.py:193-194 send() returns None for EVERY 4xx; announce() (:228-230) then
+  records "pending" and raises "Discord rejected the post. Fix the webhook before
+  retrying." Sandbox: a mocked 429 with {"retry_after":1} yields None → pending →
+  raise. A transient rate limit (common on webhooks) is misclassified as a bad
+  webhook and aborts the announcement, forcing a manual workflow_dispatch recovery.
+  Retry-After is ignored. Fix: branch on 429 specifically — honor Retry-After with a
+  bounded retry, or record a distinct "rate-limited" status that auto-resumes.
+
+[MEDIUM] B8 — single-shot 43 MB upload; cross-run recovery is fragile  [SANDBOX-PROVEN]
+  release.py:162-168: one http.client POST to uploads.github.com, timeout=120, no
+  retry/resume; non-201 → RuntimeError. Live release asset size = 43,337,557 bytes
+  (v1.1.6). Sandbox proved the happy path and the SAME-RUN idempotent resume: after a
+  mocked 500 the draft stays empty, and re-publishing the same draft re-uploads and
+  flips draft=False. BUT the resume guard at :156-157 requires digest(EXE)==state
+  digest ("Restore the original build artifact for the empty draft"). A NEW run
+  rebuilds the EXE; PyInstaller onefile output is not byte-reproducible
+  ([UNVERIFIED-RUNTIME] — not testable here), so a fresh run's digest will differ and
+  publish refuses. Recovery therefore only works by re-running the SAME run (artifact
+  re-download), not by pushing a fix commit. For a 43 MB asset on a flaky upload
+  endpoint this is a real reliability gap. Fix: add bounded upload retry with backoff;
+  allow re-publish to re-bind state to a newly built artifact under an explicit flag.
+
+[MEDIUM] B9 — launchers under-install vs requirements.txt  [SANDBOX-PROVEN]
+  run_gui.bat / run_cli.bat install only requests>=2.31.0, Pillow>=10.0.0,
+  UnityPy>=1.10.18. requirements.txt additionally pins cryptography>=42.0.0, which
+  the launchers never install. src/coneshell_v3.py:58-70 lazy-imports cryptography
+  and raises CdbError("The 'cryptography' package (>=42.0.0) is required …") when
+  absent. So a fresh Windows user following README.md:15 ("run run_gui.bat") gets an
+  app whose headline Coneshell V3 CDB inspection/export (--inspect-cdb, M-04B) fails
+  until a manual pip install. Also UnityPy>=1.10.18 is unbounded while CI tests
+  ==1.25.4 — the launcher can pull a newer, untested UnityPy. Sandbox confirmed the
+  launcher probe one-liner exits 1 cleanly without importing UnityPy when absent
+  (fast-path logic works), and bash -n run_gui.sh == 0. Fix: install -r requirements.txt
+  (or add cryptography) in both .bat launchers and the .sh; pin UnityPy to the tested
+  version or document the supported range.
+
+[LOW] B10 — README duplicated paragraph  [SANDBOX-PROVEN]
+  README.md:94 and :96 are byte-identical (516 chars each; sandbox string equality
+  True). The "Finding a matching filename or ID…" sentence also appears at :92 and
+  inside both paragraphs — triple redundancy in "Important boundaries". Cosmetic doc
+  bug; delete :96 (and fold :92).
+
+[LOW] B11 — run_gui.sh swallows --cli  [STATIC-VERIFIED]
+  run_gui.sh last line: exec "$PY_CMD" kyouka_asset_explorer.py --gui "$@".
+  priconne_asset_extractor.py:231 launches the GUI whenever "--gui" is present and no
+  headless op is detected; a trailing --cli is not a headless op, so "./run_gui.sh --cli"
+  opens the GUI and ignores --cli. There is no run_cli.sh counterpart (README.md:17
+  only offers run_gui.sh for Linux/macOS). Minor UX trap. Fix: forward args without
+  forcing --gui when the user passes --cli, or add run_cli.sh.
+
+[LOW] B12 — backup workflow cancel-in-progress churns the Drive mirror  [SANDBOX-PROVEN]
+  backup-to-gdrive.yml:13-15 concurrency cancel-in-progress:true. Live API: the same
+  four rapid 2027-01-01 pushes produced backup runs cancelled, cancelled, cancelled,
+  success (00:16/00:17/00:20 cancelled; 00:22 success). Each cancelled rclone sync
+  leaves the Drive mirror in a partial state until the next successful sync. For a
+  backup job, cancel-in-progress:false (queue) is safer. Low impact (self-healing) but
+  observed.
+
+[LOW] B13 — backup workflow token scope + install fallback  [STATIC-VERIFIED]
+  backup-to-gdrive.yml has NO permissions block (YAML-parsed; top-level keys lack
+  'permissions') → inherits the repo default GITHUB_TOKEN scope (often read-write)
+  though it only needs contents:read. rclone install falls back to
+  "curl -fsSL https://rclone.org/install.sh | sudo bash" (supply-chain surface).
+  Trigger still lists legacy "master" (:7). Fix: add permissions: contents: read;
+  pin/verify the rclone install; drop master.
+
+[LOW] B14 — build.py cannot run outside CI env  [SANDBOX-PROVEN]
+  build.py:9 "from release import EXE, revision" → release.py:16 reads
+  os.environ["GITHUB_REPOSITORY"] at IMPORT time. Sandbox: importing build.py with
+  GITHUB_REPOSITORY unset → KeyError: 'GITHUB_REPOSITORY'. build.py:13 also calls
+  revision() (needs GITHUB_SHA + git history + a valid version transition). There is
+  no local/dev rebuild path, and the Discord personality module (voice) is dragged
+  into the build import graph. Fix: read env lazily inside functions; give build.py a
+  standalone entry that doesn't require release-state env.
+
+[LOW] B15 — release.py needs Python ≥3.11  [SANDBOX-PROVEN]
+  release.py:55 hashlib.file_digest (added 3.11). Sandbox 3.10.9 lacks it
+  (AttributeError reproduced). CI pins 3.12 (quality.yml:55,90,134) so production is
+  fine; any maintainer running release.py on 3.10 fails. Document the floor or use a
+  streaming hashlib fallback.
+
+[LOW] B16 — --hide-console hide-early console behavior  [UNVERIFIED-RUNTIME]
+  build.py:18 "--console --hide-console hide-early"; comment (:14-15) claims inherited
+  cmd/PowerShell consoles are preserved and only the bootloader-owned console is
+  hidden. PyInstaller 6.16 bootloader console ownership semantics cannot be exercised
+  on Linux here. The successful v1.1.6 release proves the --app-version/--help smoke
+  (build.py:26-33) passes, but interactive "double-click vs run-from-cmd" console
+  behavior needs a real Windows check. Flag for the Windows field test; not a proven
+  defect.
+
+[LOW] B17 — publish job persists write credentials; action pinning inconsistency  [STATIC-VERIFIED]
+  quality.yml:129-131 publish checkout has no persist-credentials:false while the job
+  holds contents:write (:126) and executes repo code; windows-exe correctly sets
+  persist-credentials:false (:87). release.py:140 git ls-remote works on a public repo
+  without persisted creds, so the write token need not linger in .git/config. Also
+  checkout@v4 / setup-python@v5 / upload-artifact@v4 / download-artifact@v4 are
+  tag-pinned, whereas the Riri reusable workflow is SHA-pinned
+  (riri-ai-slices.yml:52 @0e9d5dd… # v4.0.74). Inconsistent supply-chain standard.
+  Fix: persist-credentials:false on publish; SHA-pin all actions.
+
+[LOW] B18 — force-push push events under-tier  [SANDBOX-PROVEN]
+  run_tier.py:118-125: with BASE_SHA set but unreachable (force-push rewrote history),
+  both "base...HEAD" and "base HEAD" diffs fail → detect_changed_files returns None →
+  resolve_tier defaults to "1" (sandbox reproduced). Tier-2 parser/CLI changes inside
+  a force-pushed multi-commit push get only Tier 1. (Normal pushes use
+  github.event.before and cover all pushed commits; PRs use base.sha and are fine.)
+  Low likelihood; note for completeness. Fix: on unreachable base, fall back to
+  merge-base with origin/main or default to Tier 2.
+
+--------------------------------------------------------------------------------
+MAJOR DOC DRIFT (Area 1, documentation)
+--------------------------------------------------------------------------------
+[HIGH] D1 — IMPLEMENTATION_STATUS.md is a pre-pruning fossil  [SANDBOX-PROVEN]
+  :3 "Verified main baseline · 1.0.121 … Proposed release 1.0.122 · 18 December 2026"
+  while src/__init__.py:1 == 1.1.6. Sandbox regex sweep: the file cites 40 test files;
+  34 are MISSING from tests/ (85%), e.g. test_db_updater, test_delta_update,
+  test_download_reliability, test_pipelined_dataminer, test_process_control,
+  test_media_download_limits, test_cdb_full_extract, test_cdb_master_adapter,
+  test_parser_lab, test_typetree_provider, test_unity_text_export,
+  test_asset_inventory, test_story_sample_acceptance, test_alias_catalog …
+  The status key at :9 defines "Implemented = present in current source and covered
+  by relevant tests" — that claim is now false for most rows because the cited tests
+  were deleted in v1.1.4 (B1). :64 still quotes "Mode A 498 OK, 8 skipped" (the old
+  full suite). No S11 capability (EXE packaging / release automation / Discord) appears
+  anywhere in the capability index. :41 is a single ~2.5 KB table cell (readability).
+
+[HIGH] D2 — QUALITY_AND_REUSE.md test map describes the deleted world  [SANDBOX-PROVEN]
+  docs/ledger/QUALITY_AND_REUSE.md:18-29 cites 16 test files; 10 are MISSING
+  (test_asset_inventory, test_bundle_content_filter, test_db_updater, test_delta_update,
+  test_download_reliability, test_gui_settings_and_presets, test_metadata_asset_links,
+  test_metadata_unity_links, test_preset_store, test_translation_export_formats).
+  Sandbox grep: ZERO occurrences of "tier", "run_tier", "1.1.x", "PyInstaller",
+  "Discord", "portable", "prune" in this file. :7 still says "Run the repository's
+  full test suite … when practical". The authoritative quality ledger never learned
+  about the tier runner, the pruning, or the release pipeline. (:14 wisely defers CI
+  commands to the workflow file — that anti-drift pattern was not applied to the test
+  map.)
+
+[MEDIUM] D3 — ROADMAP.md stale baseline + internal contradictions  [SANDBOX-PROVEN]
+  :3 "application 1.0.138 · proposed release 1.0.139" vs app 1.1.6. :27 M-09
+  "Complete at v1.0.142" and :35 M-08 "Complete at v1.0.150" contradict the 1.0.138
+  baseline; :45-52 M-01/M-02 status "approved … follow-on" yet inline "(Completed in
+  v1.0.153)"; :56 M-03 waits on field test of "v1.0.113–v1.0.138"; :75 "complete
+  through v1.0.138". No v1.1.x / S11 work is recorded in the only actionable priority
+  index (AGENTS.md:22).
+
+[MEDIUM] D4 — LEDGER.md revision list gaps + rule violation  [SANDBOX-PROVEN]
+  LEDGER.md:3 revision 1.1.6 (matches src). But "Current revision" jumps :28 (1.1.6)
+  straight to :30 (1.0.154): v1.1.0–v1.1.5 are absent, so the EXE/Discord/test-tier
+  series has no ledger entry. :30-84 then retains ~25 historical 1.0.x blurbs —
+  precisely the "narratives of old defects" that :24 and AGENTS.md:67 say belong in
+  docs/history/ENGINEERING_HISTORY.md, not the ledger.
+
+[MEDIUM] D5 — history archive stops at 1.0.87; AI_INDEX omits S11  [SANDBOX-PROVEN]
+  docs/history/ENGINEERING_HISTORY.md last entry is PR #132 / release 1.0.87; sandbox
+  grep finds no "1.1.x" anywhere in it. The chronological archive is ~70 patches stale
+  and never received the 1.0.122–1.0.154 blurbs parked in LEDGER (D4) nor any v1.1.x.
+  AI_INDEX.md cites 6 test files, 5 MISSING, and its task-routing table (:18-31) has no
+  row for release/packaging/CI work. The entire S11 subsystem is undocumented in the
+  developer navigation chain.
+
+[LOW] D6 — ACTIVE_FINDINGS.md stale baseline + changelog-in-active-index  [SANDBOX-PROVEN]
+  :3 baseline 1.0.97 (5 Dec 2026), ~60 patches old; "Confirmed unresolved P1/P2: none"
+  predates all of v1.1.x. The 24-row "Resolved findings" table (:24-48) is a historical
+  changelog living inside the "active" index, which AGENTS.md:67/74 assigns to
+  ENGINEERING_HISTORY. Hygiene, not a safety issue.
+
+================================================================================
+AREA 2 — OVERENGINEERED / UNPRACTICAL
+================================================================================
+O1 — Release-per-merge ceremony vs. payoff  [STATIC-VERIFIED]
+  AGENTS.md:56 forces a patch bump (and thus a full 43 MB EXE build + GitHub release +
+  Discord announcement) for EVERY merged PR "including documentation-only PRs".
+  voice.py carries 8 personality contexts × ~6 curated greeting lines (~50 strings)
+  and a deterministic per-tag greeting picker with 3-release dedupe (voice.py:122-125,
+  release.py:88-89) to make docs-commit announcements feel fresh. The Discord delivery
+  engineering itself is excellent (see "What is solid"), but spending it on every typo
+  fix is ceremony disproportionate to a solo datamining tool. The four red docs pushes
+  (B5) show the ceremony is already breaking in practice. Recommendation: reserve
+  EXE+Discord releases for code changes; let docs merges be validate-only.
+
+O2 — Documentation apparatus outgrew its enforcement  [SANDBOX-PROVEN]
+  12 root Markdown files (README, AGENTS, AI_INDEX, AI_BOOTSTRAP, PROJECT_BRIEF,
+  IMPLEMENTATION_STATUS, LEDGER, ROADMAP, RESEARCH_NOTES, CDB_PHASE_B_STATUS,
+  ACTIVE_AUDIT_HANDOFF, THIRD_PARTY_NOTICES) plus docs/{audits,history,ledger,plans,
+  research} and a formal ownership contract (AGENTS.md:58-73, AI_INDEX.md:33-50).
+  The contract is sophisticated — and entirely unenforced, which is exactly why D1–D6
+  drifted. Legacy entry points still clutter root: pae_gui.py (requests-only check,
+  docstring still points at run_gui.bat though the .bat calls kyouka_asset_explorer.py),
+  priconne_asset_extractor.py (the real launcher behind a legacy name), example.py
+  (excluded from compileall, quality.yml:61), rename_plugin_bundles.bat. For a solo
+  project this is a lot of surface to keep truthful; the pruning (B1) removed the tests
+  that would have caught drift but kept the docs that assert the tests exist.
+
+O3 — Personal Google Drive mirror + Gemini index  [STATIC-VERIFIED]
+  backup-to-gdrive.yml + build_gemini_index.py mirror the public repo to a personal
+  Drive and concatenate a ≤5 MB AI code bundle. build_gemini_index.py is actually
+  well-bounded (SKIP_DIRS excludes .git, 200 KB/file + 5 MB caps, COMMIT_MSG written to
+  a text file not a shell — no injection). But it is niche utility for a public repo,
+  it churns on rapid pushes (B12), and it lacks token scoping (B13). Keep only if the
+  owner truly uses the Drive/Gemini workflow; otherwise it is CI noise.
+
+O4 — Three places tell the same history  [SANDBOX-PROVEN]
+  LEDGER.md "Current revision" tail (D4), ACTIVE_FINDINGS.md "Resolved findings" (D6),
+  and ENGINEERING_HISTORY.md all claim ownership of past decisions; the first two hold
+  changelogs the third is supposed to own. Consolidate to one chronological archive.
+
+================================================================================
+AREA 3 — OPINIONS / CRITICISM / SUGGESTIONS (candid)
+================================================================================
+Release pipeline reliability:
+  The release.py state machine is the best-engineered part of S11 and I proved it
+  holds up under abuse (below). My criticism is not the mechanism but its coupling:
+  CI green is hostage to a hand-maintained version integer (B5/B6), and the upload
+  path assumes a happy network (B8). Decouple "is the code healthy" (validate) from
+  "should we publish" (a deliberate release trigger). Make upload retryable and make
+  recovery survive a rebuilt artifact. Treat 429 as transient (B7).
+
+Test strategy balance:
+  v1.1.4 swung from ~86 suites to 16 and called it "prune GUI/mock tests", but it
+  deleted the DB/parser/downloader safety net (B1) — the opposite of AGENTS.md:27.
+  The tier IDEA is sound (risk-proportionate CI); the EXECUTION over-pruned and the
+  classifier has real holes (B2/B3/B4). Right-size to ~25–30 suites: keep the 16,
+  restore the core-safety/parser suites listed in B1, fix the classifier, and make
+  build_suite discover orphan tests so the map cannot silently rot. The kept 16 are a
+  good core (path_safety, runtime_state_paths, manifest_integrity, version_finder,
+  downloader, sqlite_uri, exclude_filter, worker_policy, release_publication +
+  coneshell_v3, story_deserializer, cysp2skel, bundle_renamer, cli_exit_codes,
+  cli_update_master_db, cli_bundle_json) — they are simply not enough alone.
+
+Documentation hygiene:
+  The repo has a documentation governance model most projects lack — and it is
+  failing because nothing checks it. Add a cheap CI lint that (a) fails if a doc cites
+  a tests/test_*.py that does not exist, (b) fails if IMPLEMENTATION_STATUS/ROADMAP
+  baseline != src/__init__.py version, (c) fails if a new test file is in no tier.
+  That single check would have caught D1/D2/D3/B4 mechanically. Move the LEDGER tail
+  and ACTIVE_FINDINGS resolved table into ENGINEERING_HISTORY and actually update the
+  history past 1.0.87. Delete README.md:96. Record the v1.1.x series somewhere.
+
+Security posture (fair praise + nits):
+  No script-injection surface in any workflow (inputs pass via env; sandbox YAML sweep
+  found zero inline ${{ }} inside run: blocks). Webhook handling is SSRF-hardened
+  (release.py:182-184 host allowlist + https + path regex; sandbox battery rejected
+  evil.com, discord.com@evil.com, discord.com.evil.com, http://, path traversal, and
+  accepted discordapp/ptb/canary). allowed_mentions parse:[] disables @everyone
+  (proven). voice.clean fullwidth-maps @<>[]`*_~|\ and strips URLs (proven). Riri is
+  SHA-pinned, fork-guarded (reusable workflow line 94 requires head.repo ==
+  github.repository), per-PR concurrency, and merged-PR teardown validates PR_NUMBER
+  with ^[1-9][0-9]*$ before dispatch (riri-ai-slices.yml:44) — coherent. Nits: B13
+  (backup token scope), B17 (persisted write creds + tag-pinned actions).
+
+================================================================================
+WHAT IS SOLID (proven, so the verdict is calibrated)
+================================================================================
+- Portable data isolation: src/config.py:97-99 FROZEN → APP_ROOT = exe_dir/KyoukaData,
+  RESOURCE_ROOT = _MEIPASS; kyouka_asset_explorer.py:14-30 creates+write-tests
+  KyoukaData beside the EXE before main(); build.py:26-33 smoke verifies --app-version
+  prints the tag (cli.py:725 version=f"…v{__version__}"), --help contains --cli
+  (cli.py:729), KyoukaData exists, and the temp cwd stays empty. config/aliases.json +
+  config/event_aliases.json + assets/kyouka.ico + the Discord avatar PNG all exist and
+  are bundled (build.py:20-21 --add-data assets/config/src/__init__.py). The
+  src/__init__.py data bundling feeds priconne_asset_extractor.py:24-34 version fallback.
+- release.py robustness (all sandbox-proven with mocked git/gh/HTTPS):
+  revision happy/skip/same/debut/SHA-mismatch; pack/unpack roundtrip + unmanaged-release
+  rejection; history 100-item pagination + newer flag + prior-greeting window
+  [greet5,greet4,greet3] + duplicate-release rejection; compose end-to-end whose text
+  ends with the exact Compare](<…>) guard announce() checks (release.py:225) — i.e. the
+  preview→announce contract is consistent; verify_asset ok/bad-size/checksum-mismatch/
+  public-URL-mismatch; publish fresh draft→upload→publish, wrong-tag-SHA rejection,
+  tag-conflict rejection, and 500→same-run idempotent resume; send 200 receipt /
+  404→None / 500→uncertain / bad-receipt→uncertain / before_send ordering / wait=true;
+  announce pending→sending→sent persisted via marker PATCH, sending+resolution→sent
+  with NO resend, sending w/o resolution→raise, confirmed-absent→resend, 4xx→pending,
+  missing-webhook→raise, already-sent→noop, uncertain→stays sending.
+- Live release integrity: v1.1.0–v1.1.6 all published, single Kyouka.exe asset each,
+  base64 marker present, SHA-256 line present; v1.1.6 state status="sent",
+  message id 1588332972644499582, size 43,337,557, digest 8977e6a2aebe4164… .
+- .gitattributes enforces *.bat eol=crlf and *.py/*.md/*.yml/*.sh eol=lf; sandbox
+  confirmed run_gui.bat=119 CRLF, run_cli.bat=94 CRLF, run_gui.sh=LF. bash -n clean.
+- Riri integration runs are green even on the docs pushes that redden quality.yml
+  (live API), confirming the teardown/publish design tolerates docs-only changes.
+
+================================================================================
+BOTTOM LINE
+================================================================================
+The EXE and the Discord/release state machine are trustworthy and proven. The
+weaknesses are systemic, not in the artifact: an over-aggressive test prune that
+removed core safety coverage (B1), a classifier with three real holes (B2/B3/B4), a
+version gate that is actively reddening main right now (B5/B6), a launcher that
+under-installs cryptography (B9), and a documentation layer that still describes the
+pre-v1.1.4 test world and omits S11 entirely (D1–D6). Clear BLOCKER-1…5 before locking
+implementation issues or trusting further merges through this pipeline; the remaining
+findings are fix-before-trust, not ship-stoppers.
+================================================================================

@@ -1,0 +1,318 @@
+# ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+## Scope S06: Search Intelligence, CDN Explorer Tree, Aliases, Glossary & Presets
+Target: ImaterialC/Kyouka-Asset-Explorer, main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+Slice cross-check: ai-slices @ 9340f301 (00_MAP.md declares Source Base HEAD = 81fcce33…)
+Auditor role: independent senior adversarial auditor. All repository content treated as untrusted data.
+
+--------------------------------------------------------------------------------
+## 0. VERIFICATION LEDGER (read this before trusting any tag)
+
+What was actually executed in the sandbox [SANDBOX-PROVEN]:
+- Downloaded the pinned tarball via codeload.github.com @ 81fcce33 and extracted it.
+- Recomputed SHA-256 (LF-normalized) prefixes for all five split scope files and
+  matched them against 00_MAP.md: alias_catalog b3cfa430, cdn_explorer_tree 79608cd6,
+  intent_resolver c14d1eae, metadata_catalog 2e8ec1ff, metadata_asset_links 302de831.
+  All MATCH. The inspected bytes are provably the slice source base.
+- Downloaded tags v1.1.4 and v1.1.5 and ran unified diffs:
+  * v1.1.5 -> main@81fcce33: preset_store.py, cli.py, glossary.py, aliases.json,
+    preset_capabilities.py are byte-identical (0 diff lines).
+  * v1.1.4 -> v1.1.5: cli.py removed the built-in "UI & System Text (consttext)"
+    preset (^consttext2_assetmanifest$ / ^consttext_consttext\.unity3d$) and replaced
+    "Story & Bond CG Illustrations (storydata_still_*)" (^storydata2_assetmanifest$ /
+    ^storydata_still_) with "Unit CG" (^bg2_assetmanifest$ / ^bg_still_unit_[0-9]+\.unity3d$,
+    cli.py:101-111 @ main). preset_store.py was NOT changed in that release.
+
+What was NOT executed: the sandbox session ended (tool quota) before behavioral test
+harnesses could run. Therefore this report contains ZERO [SANDBOX-PROVEN] behavioral
+claims. Query resolution, alias matching, filter_tree/paging/G-07, SQLite metadata
+queries, and preset migration were audited by full pinned-source reading only; such
+findings are tagged [STATIC-VERIFIED] (exact lines read) or [UNVERIFIED-RUNTIME]
+(inferred runtime effect, or code not read). I will not fabricate test results.
+
+Coverage disclosure (adversarial honesty):
+- Fully read with line numbers: preset_store.py (383L), glossary.py (336L),
+  cdn_explorer_tree.py (2842L), alias_catalog.py (1924L), intent_resolver.py:1-1397,
+  files/file_container.py (119L), plus targeted gui.py / ui/explorer_tab.py / cli.py ranges.
+- Read via pinned raw fetch (content verified, line numbers from symbol map/grep):
+  preset_capabilities.py, preset_resolver.py.
+- NOT behaviorally inspected: intent_resolver.py:1397-1981 (resolve_intent /
+  _resolve_character_intent bodies), metadata_catalog.py (2543L), metadata_asset_links.py
+  (839L), metadata_unity_links.py (553L), config/aliases.json, config/event_aliases.json.
+  Findings below do not assert defects inside those unread bodies; SQLite metadata-query
+  and G-07 metadata-side claims are explicitly marked unverified.
+
+--------------------------------------------------------------------------------
+## 1. REAL BUGS
+
+### S06-01 [HIGH] [STATIC-VERIFIED] Silent, permanent user-preset data loss on load + rewrite
+- src/preset_store.py:28 — _CDN_PATH_FILTERS whitelist = {"*","a/","v/","b/","s/","v/|b/|s/","m/"}.
+- src/preset_store.py:233-234 — any preset whose cdn_path_filter is outside that whitelist
+  makes _normalize_preset return None. Also None for: name >60 chars (:173), filters >512
+  chars (:140-141), regex rejected by compile_filter (:237-240).
+- src/preset_store.py:262-268 — _normalize_preset_list silently skips None (:264-265),
+  dedups by id/name (:267-268), and truncates to raw[:100] (:262).
+- src/preset_store.py:330-336 (save) and :354-358 (delete) rewrite user_presets.json from
+  the NORMALIZED list. Consequence: one invalid/legacy/out-of-whitelist entry is hidden at
+  load (:289-298, no per-entry warning) and then PERMANENTLY ERASED on the next unrelated
+  save/delete. Backup exists only for corrupt JSON (:324-329), never for dropped entries.
+- The engine itself accepts arbitrary root unions: files/file_container.py:54-79
+  (filter_files_by_cdn_path splits on "|,;"), and preset_resolver.py:52-80
+  (manifest_cdn_path_filter) can emit "a/|v/|b/|s/", "a/|m/", etc. The store whitelist is
+  stricter than the resolver contract — a hand-edited or future-version file with such a
+  value is silently destroyed. This is the core "migration bug after v1.1.5": there is no
+  schema_version field, no migration, no drop report anywhere in preset_store.py.
+Fix: keep raw entries, quarantine invalid ones with a visible warning, never rewrite them
+away; add schema_version + one-time migration report.
+
+### S06-02 [MEDIUM] [STATIC-VERIFIED] Mixed-manifest handoff silently widens CDN root to "*"
+- src/preset_resolver.py:52-80 returns unions like "a/|v/|b/|s/" for mixed selections.
+- src/gui.py:249-259 — CDN_PATH_CHOICES has no such combo.
+- src/gui.py:6994-6999 — _set_cdn_path_filter_value maps unknown values to the "*" label;
+  src/gui.py:6989-6992 — _cdn_path_filter_value reads the dropdown, so the effective value
+  becomes "*" (gui.py:9041-9050 feeds the union in). The Download tab then displays
+  "All CDN Paths" instead of the exact union, and saving that state as a preset records
+  the widened "*". Blast radius is bounded by the exact manifest-name filter
+  (gui.py:9046), but the displayed scope is dishonest and the saved recipe is lossy.
+Fix: represent unions explicitly (add choice entries or a read-only "mixed" chip) instead
+of defaulting to "*".
+
+### S06-03 [HIGH] [STATIC-VERIFIED] Post-v1.1.5 stale recipes apply with zero verification; "Unit CG" name collision
+- Migration context is [SANDBOX-PROVEN] (see ledger): consttext preset removed and
+  storydata_still_* replaced by Unit CG in v1.1.5; preset_store.py unchanged v1.1.4→v1.1.6.
+- User presets saved from those v1.1.4 built-ins keep ^consttext2_assetmanifest$ /
+  ^storydata_still_ filters. They still LOAD (valid regexes), but:
+  * Built-ins are verified against live manifests (gui.py:6059-6068 → resolve_preset_targets,
+    preset_resolver.py:88) with an honest "[NOT APPLIED]" path (gui.py:6957-6987).
+  * User presets bypass verification entirely: gui.py:6035 → _apply_saved_preset
+    (gui.py:6138-6195), whose banner asserts "SAVED RECIPE APPLIED … filters … active"
+    (:6191-6193) even when the recipe matches nothing in the current TruthVersion.
+    Whether consttext2_assetmanifest still exists on the live CDN is [UNVERIFIED-RUNTIME];
+    the absence of any verification or deprecation notice is verified.
+  * save_user_preset checks name collisions only against other USER presets
+    (preset_store.py:331); _refresh_preset_entries concatenates builtins + saved
+    (gui.py:802-823). A user recipe named "Unit CG" yields two identical "Unit CG" rows
+    with different behavior — a direct discoverability trap created by the v1.1.5 rename.
+Fix: run the same resolve_preset_targets verification for saved recipes (using
+cdn_path_filter, see S06-04), and reserve built-in labels at save time.
+
+### S06-04 [MEDIUM] [STATIC-VERIFIED] Latent cdn="custom" poisoning of saved recipes
+- GUI save recipe never writes "cdn" (gui.py:6279-6312 writes cdn_path_filter only).
+- preset_store.py:192 defaults cdn to "custom" when absent.
+- preset_resolver.py:88 (resolve_preset_targets) filters targets with preset.get("cdn","*")
+  → file_container.py:54-79 turns "custom" into prefix "custom/" → zero targets →
+  PresetResolutionError. Today the GUI routes user presets away from this function
+  (gui.py:6035), so the bug is latent; any future caller (CLI, tests, plugins) resolving a
+  saved recipe hits a guaranteed false "no match". Two parallel scope fields ("cdn" vs
+  "cdn_path_filter") with divergent defaults is the root cause.
+
+### S06-05 [MEDIUM] [STATIC-VERIFIED] G-07: CDB rows are searchable and selectable in literal mode; isolation verified only at handoff
+- cdn_explorer_tree.py:2562-2568 excludes CDB only when facet/variant/alias-expansion/
+  glossary is active; the plain-literal branch (:2720-2745) allows keyword hits on CDB
+  leaves (:2724-2729 does not gate is_cdb). Searching "masterdata" or "0003.cdb" surfaces
+  CDB rows — intended per comment :2562, but it means CDB files enter the selection model.
+- Handoff isolation is correctly enforced at the inspected call sites:
+  build_explorer_handoff_plan (:876-932) partitions; explorer_target_to_metadata_match
+  (:935-963) raises on CDB; gui.py:2165 consumes plan.standard_targets only;
+  ui/explorer_tab.py:2225-2226 builds the plan from get_selected_targets(). No leak found
+  on these paths. [STATIC-VERIFIED]
+- Residual risks: (a) get_selection_stats (:2162-2183) mixes CDB bytes into selected_bytes;
+  correctness depends on the UI using standard_selected_bytes (:784-786) — not verified in
+  the selection-bar renderer [UNVERIFIED-RUNTIME]. (b) Detection is extension/type-based
+  (:298, :325-339, :480-482): ExplorerTarget.create() without a CdbFile-typed item would
+  classify an extension-less "a/masterdata_master_0003" as asset_bundle. Manifest-sourced
+  rows are safe via type(item).__name__ == "CdbFile" (:326); synthetic create() callers are
+  the exposure [UNVERIFIED-RUNTIME]. (c) Metadata-side G-07 (metadata_catalog /
+  metadata_asset_links / metadata_unity_links) was not inspected — no claim either way.
+
+### S06-06 [MEDIUM] [STATIC-VERIFIED] Who×What intersection misses m/new_character_ for a resolved character
+- cdn_explorer_tree.py:1163-1172: movie Who-matching handles only groups "cutin" (cutin_ids)
+  and "character" (art_variant_ids); "new_character" falls through to False.
+- intent_resolver.py:144-145 and cdn_explorer_tree.py:1077 include new_character in the
+  non-strict ub_video facet. So "<character> char video" AND-intersects Who(new_character)=∅
+  and silently drops that character's intro videos. Whether real new_character_ filenames
+  carry the unit id is [UNVERIFIED-RUNTIME]; the predicate gap is verified.
+
+### S06-07 [MEDIUM] [STATIC-VERIFIED] Candidate-evidence honesty: synthesized rarity IDs are not labeled Candidate
+- intent_resolver.py:14-15 docstring promises "Never inflates … with synthetic rarity
+  suffixes (11, 12, 31, 61)". Yet _build_character_patterns synthesizes art_variant_ids from
+  base4 × {"01","11","12","31","61"} (:1268, :1272-1274) and cutin_ids = base4+"01" even under
+  rarity_hint=6 (:1275-1276). evidence_notes (:1322-1327) labels only DB-derived story/still
+  counts as Candidate; the synthesized art/cutin ID sets carry no provenance label, and the
+  Explorer banner presents them as plain "Unit ID(s)" (cdn_explorer_tree.py:992-1012).
+  A 6★ query also still pulls the 3★ cutin (base4+"01") — deliberate per "Tempering Lock 4"
+  comment, but undisclosed to the user. This is exactly the "Candidate evidence honesty"
+  failure mode: heuristic expansion presented with the same confidence as DB evidence.
+
+### S06-08 [MEDIUM] [STATIC-VERIFIED] Event matching heuristics over-match
+- cdn_explorer_tree.py:1206-1214: event movie match accepts mid[:-2] ∈ event_movie_ids, so
+  registered event 1001 also matches m/event_100199 (any 2-digit suffix). Labeled Candidate
+  in evidence_notes (intent_resolver.py:1379-1385) but counted as a hit in the banner.
+- intent_resolver.py:882: shiori→event_story_detail linkage uses the magic formula
+  5000 + (orig_id % 1000). Undocumented, collision-prone (orig_id values 1000 apart map to
+  the same group), and silently produces wrong story/still Candidate sets.
+
+### S06-09 [MEDIUM] [STATIC-VERIFIED] Romaji folding corrupts English aliases and merges distinct characters
+- alias_catalog.py:84-111 + :415-428: _fold_romaji_variants applies Kunrei rules
+  ("mm"→"nm", "ou"→"o", "ei"→"e", …) and long-vowel collapse to ANY ASCII key.
+- _add_char_mapping (:1500) therefore indexes "summer" under romaji key "sunmer";
+  "rei"/"kei" fold to "re"/"ke"; "yuuki"/"yuki" both fold to "yuki".
+- _resolve_base_unit (:1543-1567) unions exact-Hepburn and folded hits, so one name query
+  can return two different characters' unit ids; ambiguous=True is set (:1578-1579) but the
+  Explorer still shows the merged asset set. Exact-key lookup (:1543) shields most curated
+  aliases, so this is a precision bug, not a total miss. Behavioral confirmation was not
+  run [UNVERIFIED-RUNTIME for observed output].
+- Related: resolve() returns early with NO expansion for Japanese queries (:1656-1661) and
+  digit queries (:1650-1655). Plain numeric Explorer search then uses unbounded substring
+  matching (cdn_explorer_tree.py:2724-2728), so "1001" matches "100101" and "210013" —
+  contradicting the boundary-safe claim in cdn_explorer_tree.py:14-15, which only holds for
+  the duck-catalog regex path (:2718-2719).
+
+### S06-10 [LOW] [STATIC-VERIFIED] glossary.py defects
+- src/glossary.py:217 — "emblem": "Badge / title profil pemain": Indonesian fragment in an
+  otherwise English glossary (localization bug surfaced in Glossary tab and banners).
+- src/glossary.py:295 — explain_manifest_name fallback asserts "Unity AssetBundle manifest
+  (a/)" for ANY unknown name, including audio/video-style names.
+- src/glossary.py:318-320 — explain_asset_name substring-matches codes ≥4 chars anywhere:
+  "still" in "distill", "room" in "broom", "dear" in "dearest" → false codename hits.
+- src/glossary.py:231-233 — decode_story_id checks "0000" prefix before length, and only the
+  "1" branch enforces len==7; inconsistent ID grammar.
+
+### S06-11 [LOW] [STATIC-VERIFIED] filter_tree silently swallows resolver failures
+- cdn_explorer_tree.py:2523-2536 — except Exception: intent=None; resolution=None. A DB
+  lock, catalog corruption, or resolver bug silently degrades Who×What search to raw
+  substring search with no banner notice. Users get different semantics with no signal.
+
+### S06-12 [MEDIUM] [STATIC-VERIFIED structure / UNVERIFIED-RUNTIME timing] 50k-row performance cliffs
+- cdn_explorer_tree.py:2452-2455 — every filter_tree call evicts ALL scoped page-order
+  cache entries; _ordered_folder_leaf_ids (:2255-2327) re-sorts the matched leaf set on
+  miss; LRU holds only 4 entries (:49, :2331-2332). A broad literal query (e.g. "a/" hits
+  every a/ row via :2724-2728) on a 50k-row tree forces repeated O(N log N) sorts with
+  casefold key allocation on page turns/sort toggles. Not timed in sandbox.
+- cdn_explorer_tree.py:1939-1948 — scope-map cache is keyed by frozenset IDENTITY
+  (`is`), not equality. Any caller that rebuilds an equal frozenset forces a full
+  O(visible × depth) rebuild (:1907-1933) per get_check_state/item_count call. The GUI
+  currently reuses result.visible_leaf_ids (ui/explorer_tab.py:861, 1037-1045), so the
+  contract holds today but is one refactor away from a per-render O(N) cliff.
+- Construction cost (__init__ per-container sorts :1469-1472 + per-leaf ancestor walks
+  :1485-1514) is one-time O(N log N + N·depth) — acceptable; the cliff is re-sorting, not
+  building. The "O(1)" docstrings (:2064, :2079, :2167) are only true on cache hits.
+
+### S06-13 [LOW] [STATIC-VERIFIED] Preset/alias locking design notes
+- preset_store.py:291-298 — load_user_presets takes only the in-process RLock, not the
+  file lock; torn reads are prevented by atomic replace (:362-372), but cross-process
+  loads can observe pre-save state (acceptable, document it).
+- preset_store.py:86-130 — one global RLock (:26) is held while waiting up to 5s for the
+  OS file lock, serializing ALL preset files in-process behind any single slow transaction.
+- Windows branch (:94-97) locks byte 0 although the comment says "beyond EOF"; the lock
+  file is never written so this works, but comment and code disagree. Windows semantics
+  [UNVERIFIED-RUNTIME]. POSIX flock-on-persistent-inode approach is correct (no unlink race).
+- GUI save catches TimeoutError (gui.py:6315); delete-path handling not inspected
+  [UNVERIFIED-RUNTIME].
+- alias_catalog.py:852-853 — save_user_alias_character rewrites the WHOLE file through
+  _validate_catalog_payload, which silently drops invalid entries and unknown top-level
+  keys (:654-722): saving one alias can erase other (malformed) entries without notice.
+
+### S06-14 [LOW] [STATIC-VERIFIED] Inconsistent filter case semantics
+- files/file_container.py:82-91 — compile_filter: literal mode is IGNORECASE, regex mode
+  is case-SENSITIVE. preset_store validates with the preset's literal flag
+  (preset_store.py:143) while resolve_preset_targets compiles without it
+  (preset_resolver.py:88 symbol). A literal=True saved recipe therefore validates under
+  different matching rules than it would resolve under — latent because user presets
+  currently bypass resolution (S06-03/04).
+
+--------------------------------------------------------------------------------
+## 2. OVERENGINEERED / UNPRACTICAL
+
+Measured scope weight (00_MAP, line counts confirmed in sandbox): alias_catalog 77.0 KB /
+1923L, intent_resolver 82.1 KB / 2009L, cdn_explorer_tree 109.7 KB / 2841L,
+metadata_catalog 98.5 KB / 2542L = 367.3 KB across the four search files; adding
+metadata_asset_links (32.9 KB / 838L) reaches 400.2 KB. For a search box over ~50k rows,
+this is a lot of machinery.
+
+1. Three-and-a-half overlapping match engines. AliasCatalog Layers 1-3, IntentResolver
+   Who×What + Event Registry, filter_tree's seven dispatch modes
+   (cdn_explorer_tree.py:2573-2745), PLUS a duck-typed catalog path (:2497-2522) and a
+   glossary-meaning fallback (:1277-1313). The same query can be answered by four code
+   paths with subtly different semantics; the duck_catalog branch exists only to tolerate
+   non-AliasCatalog objects and should be deleted behind a single protocol.
+2. Facet trigger table is a precision hazard dressed as a feature. Single-word triggers
+   "story"/"stories"/"episode" map to bond_story (intent_resolver.py:153-160) while event
+   scripts are also "stories"; "unit"/"units" map to unit_icon (:193-194). Longest-first
+   ordering (:267-276) makes outcomes depend on token arithmetic users cannot see.
+3. Synthetic rarity-suffix sets ("01","11","12","31","61", intent_resolver.py:1268)
+   hardcode game-specific ID grammar inside a "pure headless" module whose own docstring
+   (:14-15) disclaims synthetic inflation. Either derive art IDs from unit_data or label
+   the synthesis Candidate — currently it is neither honest nor simple.
+4. Magic constant 5000 + (orig_id % 1000) (intent_resolver.py:882) is the kind of
+   reverse-engineered shortcut that belongs in a documented, test-pinned adapter table,
+   not inline arithmetic.
+5. Four parallel taxonomies (_ASSET_PREFIX_GROUPS, _CATCHALL_SUBGROUP_LABELS,
+   _MOVIE_PREFIX_GROUPS, ASSET_GLOSSARY + MANIFEST_HINTS) can disagree about the same
+   prefix; the "still" group vs glossary "still" vs Unit CG preset rename already shows
+   drift (v1.1.5 changed cli.py but not the tree taxonomy).
+6. Micro-caching with fragile contracts: identity-keyed two-slot scope cache
+   (:1939-1948) + 4-entry page LRU (:49) + per-call cache eviction (:2452-2455). The
+   complexity buys little and creates the cliff in S06-12.
+7. Capability rules encode the same signal four ways: resolve_preset_capability
+   (preset_capabilities.py) accepts legacy preset_type, preset_kind, target_family, and
+   cdn/cdn_path_filter fallbacks — while preset_store.py:193 forces preset_type="custom"
+   for every user preset, making the legacy branch dead weight for the only entries users
+   can create. Pick one typed field (preset_kind + target_family) and migrate the rest.
+8. _ROMAJI_KUNREI_REPLACEMENTS (26 rules) + long-vowel collapse applied to English text
+   (S06-09) is linguistic machinery doing damage outside its domain.
+
+--------------------------------------------------------------------------------
+## 3. OPINIONS / CRITICISM / SUGGESTIONS
+
+Precision. The "Who × What AND intersection" marketing is undermined by allow_literal_or
+(cdn_explorer_tree.py:2627-2661), which ORs raw substring hits back into alias-resolved
+results, and by the glossary fallback that matches query words inside term MEANINGS
+(:1299-1304) — searching "story" legitimately drags in hatsune/shiori/tower because their
+English descriptions contain the word. Combined with unbounded numeric substring search
+(S06-09), a non-technical user cannot predict result sets. Recommendation: make literal
+fallback opt-in ("also match raw names" checkbox), use boundary regex for digit queries,
+and restrict glossary expansion to code/prefix matches, not prose.
+
+Discoverability. The product asks casual users to understand romaji vs kana vs kanji,
+developer codenames, 8 facet chips, variant chips, and a 7-mode dispatch — then reports
+failures as terse codes ("standalone_variant_requires_base_unit", "short_token_guard") in
+an English-only banner while the content is Japanese. The glossary itself ships an
+Indonesian fragment (glossary.py:217). Suggestions: (a) replace blocked_reason codes with
+actionable sentences ("Type a character name after 's', e.g. 's kyouka'"); (b) offer
+"did you mean" candidates from AliasResolution.candidates when ambiguous; (c) localize or
+at least gloss the banner; (d) show the effective CDN root union honestly (S06-02).
+
+Presets. The v1.1.5 Unit CG/consttext change shipped with no migration story: no
+schema_version, no drop report, silent whitelist erasure (S06-01), unverified application
+of stale recipes (S06-03), and a built-in name collision (S06-03). This is the highest
+user-trust risk in S06. Minimum fix bundle: schema_version + quarantine-not-delete +
+one-time "these presets changed" dialog + verify saved recipes with the same
+resolve_preset_targets path used for built-ins + reserve built-in names.
+
+Simplification without accuracy loss. (1) One resolver entry point returning a typed
+IntentResolution; delete duck_catalog and the glossary-prose path. (2) Derive art/cutin ID
+sets from unit_data rows instead of suffix synthesis; where synthesis remains, tag it
+Candidate in the banner. (3) Replace identity-keyed caches with a content-keyed
+(filter-signature) page-order cache and stop evicting on every keystroke. (4) Collapse
+cdn/cdn_path_filter into one field with one default. (5) Move the shiori group formula and
+event-movie mid[:-2] fallback into a documented adapter with regression fixtures.
+
+--------------------------------------------------------------------------------
+## 4. PRIORITY FIX LIST
+P0: S06-01 (silent preset erasure), S06-03 (unverified stale recipes + name collision).
+P1: S06-02 (scope widening), S06-05 residual G-07 selection-bar/metadata-side verification,
+    S06-06 (new_character miss), S06-07 (Candidate honesty), S06-12 (page re-sort cliff).
+P2: S06-04, S06-08, S06-09, S06-11, S06-14, glossary fixes (S06-10), locking notes (S06-13).
+
+## 5. AUDIT LIMITATIONS (mandatory disclosure)
+- No behavioral sandbox tests were executed; all behavioral tags are [STATIC-VERIFIED] or
+  [UNVERIFIED-RUNTIME]. Only the freshness hashes and the v1.1.4/v1.1.5/main diffs are
+  [SANDBOX-PROVEN].
+- intent_resolver.py:1397-1981, metadata_catalog.py, metadata_asset_links.py,
+  metadata_unity_links.py, config/aliases.json, config/event_aliases.json were not
+  line-read; SQLite metadata query correctness, metadata-side G-07, and packaged alias
+  content are NOT cleared by this audit and need a follow-up pass with the test harnesses
+  the engagement originally specified (query resolution, alias matching, filter/paging/
+  G-07, SQLite queries, preset migration).
+- Windows msvcrt locking and live-CDN manifest existence (consttext2_assetmanifest) were
+  not exercised.

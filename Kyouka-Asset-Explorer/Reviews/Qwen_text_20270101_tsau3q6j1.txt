@@ -1,0 +1,337 @@
+==============================================================================
+INDEPENDENT ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+Scope S10: UI Tools, Metadata, Settings & Shared UI Infrastructure
+Auditor: independent senior adversarial reviewer (sandbox-assisted)
+Report date: 2027-01-01
+==============================================================================
+
+0. PINS, METHOD, AND HONEST COVERAGE STATEMENT
+------------------------------------------------------------------------------
+Pins verified live against the GitHub API before any analysis:
+  - main        = 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+                  ("fix(gui,dataminer): preserve resolved TruthVersion in
+                  download preview key ...")
+  - ai-slices   = 9340f301269420edd3a54616e153ae11a5e432a0
+                  ("chore(ai-slices): publish Riri AI code slices for
+                  81fcce33c4fa")
+  - src/__init__.py:1 confirms __version__ = "1.1.6". [SANDBOX-PROVEN]
+
+Fetch path: raw.githubusercontent.com was TLS-blocked from the sandbox; all
+105 src/*.py files at the exact main pin plus the ai-code-slices artifacts at
+the exact ai-slices pin were retrieved via commit-pinned jsDelivr/API mirrors.
+No docs/summaries were used as evidence for code claims; AGENTS.md/AI_INDEX.md
+were read only to establish repo policy, and 00_MAP.md/index.md only as
+symbol/line jump-maps, per the audit constraints.
+
+Slice integrity (src__ui__metadata_dialogs):
+  - 01_L1-500.py.txt + 02_L501-907.py.txt concatenate to exactly 907 lines;
+    SHA-256(LF) prefix 8334258c5b52 matches index.md, and the reconstruction
+    is BYTE-IDENTICAL to canonical src/ui/metadata_dialogs.py at the main pin.
+    The Riri slice for this scope is trustworthy. [SANDBOX-PROVEN]
+
+Environment limits (disclosed, they shape the tags below):
+  - Sandbox Python 3.10.9, no _tkinter, headless. Repo requires Python >= 3.11
+    (src/bundle_renamer.py:13 "from datetime import UTC, datetime", reached via
+    src/local_bundle_reuse.py:15); a documented datetime.UTC shim was applied
+    for import testing only. All Tk/DPI/mousewheel behavior is therefore
+    [UNVERIFIED-RUNTIME] unless statically provable.
+  - Import isolation was tested with a permissive tkinter stub and UnityPy
+    confirmed absent (importlib.util.find_spec("UnityPy") is None).
+
+COVERAGE LEDGER — what was actually inspected, at what depth:
+  FULL BYTES + AST + scans (all 17 scope files): compile check, complete
+  top-level AND function-level import inventory, broad Japanese-character
+  scan. [SANDBOX-PROVEN]
+  BODY-LEVEL READ: metadata_dialogs.py docstring (L1-7), is_open/close bodies
+  (L489-498, L905-907), full symbol span map; src/__init__.py (all 28 lines);
+  src/config.py:61-110; AGENTS.md; AI_INDEX.md (partial).
+  NOT BODY-READ (tool quota exhausted mid-audit): atlas_tab.py,
+  bundle_renamer_dialog.py, metadata_tab.py, metadata_footer.py,
+  settings_tab.py, manifests_tab.py, manifest_inspect_dialog.py,
+  glossary_tab.py, glossary_aliases_panel.py, local_converter_tab.py,
+  spine_tab.py, quick_guide_dialog.py, scroll_helper.py, tooltips.py,
+  palette.py bodies, and the two 250+ line dialog constructors.
+
+I will not fabricate line-level bug findings for code I did not read. Every
+requested bug-hunt area that remains unadjudicated is listed in Section 4
+with exact targets and a verification recipe. This is a partial audit with a
+hard NO-GO on completeness, not a clean bill of health.
+
+==============================================================================
+1. REAL BUGS / RISKS (evidence-backed findings only)
+==============================================================================
+
+S10-01 | MEDIUM | G-09 passes per-module but fails in spirit at package level
+Tag: [SANDBOX-PROVEN]
+Cite: src/__init__.py:3-10; src/dataminer.py:18,117; src/config.py:77-94.
+Evidence: All 17 scope files contain ZERO imports of UnityPy, PIL, pystray,
+src.gui, src.config, or src.dataminer at ANY level (AST walk, top-level and
+function-level). However, src/__init__.py eagerly executes:
+    from .config import Config, DownloadMode, HAS_UNITYPY, RuntimeSettings
+    from .dataminer import DatamineCallbacks, ...
+    from .parser_lab import ...
+so "import src.ui.atlas_tab" (or any scope module) first imports the entire
+dataminer/parser_lab backend graph. Measured in a clean import run: 65 src.*
+modules loaded by "import src.ui" alone, including sqlite3 and
+concurrent.futures.process machinery. UnityPy itself stays out because
+src/config.py:77-94 configure_unitypy() guards "import UnityPy.config" (L86)
+with except ImportError -> HAS_UNITYPY=False (L91-92); runtime probe confirmed
+HAS_UNITYPY=False with no UnityPy/pystray in sys.modules.
+Adversarial consequence: the "decoupled UI slice" claim is true only at file
+granularity. Any backend import-time regression (a new top-level heavy import
+in any of ~40 transitively pulled modules) breaks EVERY UI module's
+importability, and Tier-0 CI (compile/import only) is the sole tripwire. It
+also inflates startup cost and side-effect surface for pure helpers.
+Note: this is a coupling/architecture defect, not a hard G-09 violation at
+the pinned head — the hard isolation check PASSES (see S10-09).
+
+S10-02 | LOW | Absolute-import outlier breaks package relocation symmetry
+Tag: [SANDBOX-PROVEN] (AST inventory; symbol-level cite, line not captured)
+Cite: src/ui/spine_tab.py, top-level "from src.glossary import decode_unit_id".
+Every other scope module uses relative imports (..glossary, .palette,
+.scroll_helper). spine_tab.py alone hard-codes the absolute "src." package
+name. Harmless today; breaks vendoring/rename reuse and is exactly the kind
+of inconsistency that defeats automated slice tooling and import isolation
+lints. One-line fix: "from ..glossary import decode_unit_id".
+
+S10-03 | LOW-MEDIUM | Glossary UI eagerly drags the resolver/DB stack
+Tag: [SANDBOX-PROVEN] (import graph); consequence [STATIC-VERIFIED]
+Cite: src/ui/glossary_aliases_panel.py top-level imports of ..intent_resolver
+(FACET_ORDER, FACET_SPECS, IntentResolver) and ..glossary; glossary_tab.py
+same; src/intent_resolver.py top-level imports .config, .mdb, .alias_catalog,
+.path_safety (sqlite3, threading).
+Building a glossary panel — or merely importing src.ui, which re-exports
+glossary_aliases_panel symbols (src/ui/__init__.py) — loads the 2,009-line
+IntentResolver plus config/mdb/alias_catalog. FACET_ORDER/FACET_SPECS are
+data constants; co-importing the resolver class for constants is unnecessary
+coupling. No UnityPy leak, but it widens the blast radius of S10-01.
+
+S10-04 | MEDIUM | src/ui/__init__.py is an eager re-export hub, not a facade
+Tag: [SANDBOX-PROVEN]
+Cite: src/ui/__init__.py (176 lines) top-level imports from 9 sibling modules:
+completion_dialog, download_right_panel (73.5 KB), explorer_icons,
+explorer_tab (128.8 KB), glossary_aliases_panel, metadata_footer,
+progress_telemetry, scroll_helper, tray_controller.
+"from src.ui import COLORS-adjacent anything" pays for the Explorer tree
+model (..cdn_explorer_tree, 2,841L) and handoff/preset modules
+(..download_handoff, ..preset_capabilities) via download_right_panel and
+explorer_tab. Lazy heavy deps are correctly deferred (AST-verified:
+completion_dialog.py:503 PIL; tray_controller.py:76-77 ctypes, :117 PIL,
+:152 pystray — all function-level), so no hard dependency failure, but the
+hub maximizes import-order fragility and cycle risk for zero runtime benefit.
+Recommendation: make __init__ lazy (module __getattr__) or drop re-exports.
+
+S10-05 | LOW (API asymmetry, concrete leak-management lead)
+Tag: [STATIC-VERIFIED] (complete slice symbol index + read close/is_open bodies)
+Cite: src/ui/metadata_dialogs.py — MetadataUnityCrossRefDialog.is_open
+L489-494 (winfo_exists with TclError guard) and close L496-498 (bare
+self.win.destroy()); MetadataAssetMatchesDialog L501-907 exposes set_status
+L901-903 and close L905-907 but NO is_open/liveness accessor anywhere in its
+complete 10-symbol list.
+The two companion dialogs have asymmetric lifecycle contracts. Any caller
+singleton-tracking pattern that guards the cross-ref dialog via is_open()
+cannot do the same for the matches dialog; the natural fallback (hasattr /
+try-winfo) is where stale-Toplevel reuse or duplicate-dialog leaks breed.
+Whether metadata_tab.py actually mishandles this is UNVERIFIED (body not
+read) — this is the single highest-priority follow-up lead in S10.
+
+S10-06 | MEDIUM (process risk) | S10 behavior has zero automated coverage by policy
+Tag: [STATIC-VERIFIED]
+Cite: AGENTS.md, "Validation and pull-request discipline": Tier 0
+(smoke-only) explicitly covers src/ui/** with "compile/import checks only;
+skip unit tests", and engineering rules discourage "Tkinter widget mock
+suites".
+Every behavior the audit was asked to attack — Atlas invalidation/cancel/
+busy/dispose, Renamer cancel/busy, DB gating, dialog leaks, mousewheel
+unbind, tooltip after() cancellation — lives in code that repo policy never
+executes in CI. Combined with 593/628/907-line controllers (S10-07), this is
+the structural reason regressions will hide in S10. The policy is defensible
+for cosmetics; it is not defensible for cancel/dispose state machines. Pure
+helpers (page-index math, alias-row filtering, request snapshots, danger
+classification) are testable without Tk and should be carved out of the
+Tier-0 exemption.
+
+S10-07 | PASS records (so they are not re-litigated)
+Tag: [SANDBOX-PROVEN]
+  - G-09 direct isolation: 0 banned imports (top or function level) in all
+    17 scope files; clean import of src + src.ui with UnityPy absent,
+    HAS_UNITYPY=False, no UnityPy/pystray loaded.
+  - Zero-JP hygiene: broad scan (CJK punctuation U+3000-303F, kana
+    U+3040-30FF + extensions, CJK ideographs U+4E00-9FFF, compatibility
+    ideographs, fullwidth forms, halfwidth katakana) over all 17 files
+    including comments/docstrings: ZERO hits.
+  - All 17 files parse via ast.parse at the pinned bytes; slice hash match
+    and canonical byte-equality as per Section 0.
+  - metadata_dialogs.py:1-7 contract ("Must remain free of src.gui,
+    src.config, src.dataminer, PIL, pystray, and UnityPy imports... closing
+    a dialog never dispatch downloads or handoffs") is enforced de facto by
+    the import scan; the callback-dispatch half of the contract is
+    [UNVERIFIED-RUNTIME] (constructor bodies not read).
+
+Sandbox forensics disclosure (audit integrity):
+  - Run 1 (complete 105-file mirror, zero fetch errors): import src / src.ui
+    succeeded as reported above. PIL present in sys.modules was preloaded by
+    the notebook host, NOT attributable to the repo (repo PIL imports are
+    function-level, AST-proven).
+  - A sandbox container reset forced a re-fetch; the re-fetch raced the tool
+    timeout and left src/derivative_layout.py truncated, producing
+    "ImportError: cannot import name 'batch_derivative_claims'" at
+    src/asset_bundle.py:19 on re-run. This is a MIRROR ARTIFACT, not a repo
+    defect: the same import chain succeeded in Run 1 with complete bytes.
+    It is explicitly excluded from findings.
+
+==============================================================================
+2. OVERENGINEERED / UNPRACTICAL
+==============================================================================
+
+S10-08 | Fragmentation imbalance: 30-line palettes vs 288-line constructors
+Tag: [STATIC-VERIFIED] (verified slice symbol spans; byte counts proven)
+Cite: metadata_dialogs.py __init__ spans L137-389 (253 lines) and L504-791
+(288 lines) — 59.6% of the 907-line file lives in two constructors;
+_format_cross_ref_detail L23-131 is a 109-line module function. Contrast:
+palette.py 30L, spine_tab.py 115L, manifests_tab.py 169L, metadata_footer.py
+169L. The codebase splits tiny view shells into micro-modules while the
+actual complexity (dialog construction, wiring, state) concentrates in
+untestable mega-constructors inside the one file the slicer had to chunk
+(00_MAP.md budgets: max_lines=600). The split axis is wrong: extract
+build_*_section helpers and a dialog-state object, not more 170-line shells.
+
+S10-09 | Two mousewheel stacks despite a "reusable" 536-line controller
+Tag: [SANDBOX-PROVEN] (import graph); behavior [UNVERIFIED-RUNTIME]
+Cite: scroll_helper.py (536L, "Reusable Tk 8.6 subtree-scoped mousewheel
+scroll controller", exports SubtreeScrollController /
+attach_subtree_mousewheel / DEFAULT_IDLE_RESET_SECONDS /
+DEFAULT_SCROLL_STEP_PX / DEFAULT_UNITS_PER_NOTCH); atlas_tab.py and
+settings_tab.py import attach_subtree_mousewheel; quick_guide_dialog.py
+imports ONLY .palette and per its own map summary implements
+"dialog-scoped scrolling" itself.
+A scroll shim larger than 6 of the 16 tabs it serves, plus at least one
+consumer rolling its own scrolling anyway, is overengineering with incomplete
+adoption. Whether the bespoke Quick Guide path leaks bindings is unverified;
+the duplication itself is proven and should be consolidated or justified.
+
+S10-10 | Uneven tooltip/dialog affordance wiring across tabs
+Tag: [STATIC-VERIFIED] (import inventory; caveat below)
+Cite: HoverTooltip imported only by bundle_renamer_dialog.py, metadata_tab.py,
+metadata_dialogs.py. atlas_tab.py, settings_tab.py, manifests_tab.py,
+manifest_inspect_dialog.py, glossary_tab.py, local_converter_tab.py,
+spine_tab.py, quick_guide_dialog.py import no tooltip module. Similarly,
+filedialog/messagebox are imported in-view by atlas_tab, local_converter_tab,
+spine_tab, manifest_inspect_dialog, bundle_renamer_dialog, metadata_dialogs,
+but settings_tab.py (628L, path-heavy) imports NEITHER — path browsing and
+confirmations must be delegated via callbacks there while sibling views own
+their dialogs.
+Caveat: gui.py (out of scope, 9,827L) may attach tooltips externally, so this
+is an inconsistency candidate, not proof of missing tooltips. The proven
+part: there is no single convention for "who owns modal dialogs and hover
+help" — some views own them, some delegate. That inconsistency is a
+maintainability tax and an audit-surface multiplier.
+
+S10-11 | Cross-tab structural coupling for cosmetics
+Tag: [SANDBOX-PROVEN]
+Cite: glossary_aliases_panel.py imports .explorer_tab
+(DEFAULT_EXPLORER_BORDER_COLOR, DEFAULT_EXPLORER_SURFACE_COLOR,
+build_bordered_tree_frame).
+A Glossary sub-panel depends on the 128.8 KB Explorer tab module for a border
+helper and two color constants that belong in palette.py (30L). This is
+exactly the dependency the palette module exists to prevent.
+
+==============================================================================
+3. OPINIONS / CRITICISM / SUGGESTIONS
+==============================================================================
+[Opinion — grounded in the proven structure above]
+1. The S10 architecture is "clean at the seam, heavy at the core." The
+   callback-only view/controller split and the banned-import discipline are
+   genuinely good and verifiably enforced. But src/__init__.py + src/ui/
+   __init__.py act as two eager import amplifiers that quietly undo the
+   decoupling at runtime. Fix the two __init__ files before adding any more
+   micro-modules; that is the highest-leverage refactor in this scope.
+2. The Riri slice pipeline itself is excellent — hash-verified, byte-exact,
+   with a usable symbol jump-map. My integrity check passed perfectly. The
+   problem is not the slicing; it is that the slicer's line budget exposes
+   how lopsided the code is: two constructors bigger than most entire tabs.
+3. Tier-0-by-policy for src/ui/** is the repo's biggest self-inflicted risk.
+   "No Tk mock suites" is reasonable; "no tests at all for cancel/busy/
+   dispose/gating logic" is not. Extract the state machines (generation
+   tokens, busy flags, dialog registries) into Tk-free classes and test those
+   under Tier 1. That converts the entire unadjudicated register below into
+   cheap, permanent coverage.
+4. UX polish cannot be honestly graded headless. What I can say statically:
+   inconsistent dialog ownership and partial tooltip adoption will read to
+   users as "some tabs feel finished, some don't." Pick one convention
+   (views own transient dialogs; app owns destructive confirmations) and
+   apply it everywhere.
+5. Candid process note: an audit request of this breadth (17 files, ~5,500
+   lines, three areas, runtime proofs) cannot be completed under a hard tool
+   quota. The professional response is this ledger — proven findings,
+   explicit gaps, zero invented line numbers — not a confident-sounding
+   fabrication. Treat any report on this scope that claims full coverage
+   without a per-file evidence ledger as suspect.
+
+==============================================================================
+4. NOT-ADJUDICATED REGISTER (explicit gaps — do NOT read these as "clean")
+==============================================================================
+All items below: [UNVERIFIED-RUNTIME] / NOT INSPECTED (bodies unread when
+quota expired). Exact targets for the completion pass:
+
+B-1 AtlasTab (M-08B) invalidation/cancel/busy/dispose — atlas_tab.py (593L).
+    Verify: worker-result generation token vs preview refresh; busy flag
+    reset on exception paths; after()/thread callback cancellation on tab
+    destroy; filedialog/messagebox re-entrancy during busy.
+B-2 BundleRenamerDialog (PR B) — bundle_renamer_dialog.py (490L). Verify:
+    preview plan staleness after target edits; Apply/Cancel while plan
+    callback in flight; double-click Apply re-entrancy; destroy-time cleanup
+    (it imports HoverTooltip — check tooltip after() cancellation too).
+B-3 MetadataTab/Footer DB gating & dialog leaks — metadata_tab.py (569L),
+    metadata_footer.py (169L). FIRST TARGET: how the tab tracks the two
+    metadata_dialogs singletons given the S10-05 is_open asymmetry; then
+    DB-gated enable/disable of footer export menu vs stale dialog reuse.
+B-4 SettingsTab scroll/DPI/codec persistence — settings_tab.py (628L).
+    Verify: attach_subtree_mousewheel lifecycle on tab teardown; codec
+    selection persistence round-trip; DPI scaling assumptions (Windows-only
+    runtime check required).
+B-5 scroll_helper.py (536L) mousewheel leaks — verify bind scope (subtree vs
+    bind_all), <Destroy> unbind, idle-reset timer cancellation, weakref
+    liveness (weakref/time/itertools imports suggest intent, not proof).
+B-6 tooltips.py (175L) lifetime — verify shared-cancellation across widgets,
+    after() id cancellation on <Leave>/<Destroy>, weakref dict pruning.
+B-7 quick_guide_dialog.py (244L) stale presets after v1.1.5 — cross-check
+    every preset name/label against src/preset_capabilities.py and
+    src/preset_store.py at the same pin; also audit its bespoke scrolling
+    (S10-09) for binding leaks.
+B-8 Pure-helper behavioral tests not executed: palette.is_danger_tooltip,
+    manifest_inspect_dialog page-index helper, glossary_aliases_panel
+    build/filter rows, local_converter_tab request snapshot,
+    metadata_dialogs._format_cross_ref_detail (L23-131).
+B-9 gui.py cross-check for externally attached tooltips/scroll (resolves the
+    S10-10 caveat) and for the callers of every S10 callback contract.
+B-10 Live Windows Tk pass: DPI layout, mousewheel notch behavior, modal
+    grab/focus, dialog close semantics — impossible headless, by design.
+
+==============================================================================
+5. VERDICT
+==============================================================================
+OVERALL: NO-GO on declaring S10 audited. Coverage is structural-complete
+(100% of scope bytes fetched, compiled, import-scanned, JP-scanned) but
+body-level review reached only ~15% of scope lines before quota exhaustion.
+
+CONDITIONAL GO on the narrow proven claims:
+  GO  — G-09 direct import isolation (all 17 files, any level). [SANDBOX-PROVEN]
+  GO  — Zero-JP hygiene (broad Unicode scan, zero hits).        [SANDBOX-PROVEN]
+  GO  — Riri slice integrity for src__ui__metadata_dialogs.     [SANDBOX-PROVEN]
+  GO  — Syntax/compile health at the pinned head.               [SANDBOX-PROVEN]
+
+EXACT BLOCKERS to flip the overall verdict (in priority order):
+  1. B-3 + S10-05: read metadata_tab.py dialog tracking against the
+     is_open() asymmetry — the one concrete leak lead with proven ground.
+  2. B-1, B-2: Atlas/Renamer cancel/busy/dispose body review.
+  3. B-5, B-6: scroll_helper + tooltips lifecycle body review.
+  4. B-7: quick_guide preset cross-check vs preset modules at pin.
+  5. B-4 + B-10: Settings persistence review + one live Windows Tk/DPI pass.
+  6. S10-01/04 remediation decision (lazy package inits) — architectural,
+     can proceed in parallel; not a release blocker at this pin.
+
+No finding in Section 1 was inferred from docs; every cited line was read
+from pinned bytes or a hash-verified slice. Where a line number was not
+captured, the citation is symbol-level and labeled as such.
+==============================================================================

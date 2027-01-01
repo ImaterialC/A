@@ -1,0 +1,443 @@
+================================================================================
+INDEPENDENT ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+Scope S02: Master DB Browser (M-01) & Unit JSONL / Mimi Bridge (M-02)
+Auditor role: independent senior adversarial reviewer (no trust in prior docs)
+================================================================================
+
+PINS INSPECTED (source of truth)
+--------------------------------
+- Core logic slices: branch ai-slices @ 9340f301, path ai-code-slices/
+    src__db_browser            (src/db_browser.py,            1862 L, sha256-lf f53277badf6d…)
+    src__master_db_translation (src/master_db_translation.py,  982 L, sha256-lf a46f3ace2cf5…)
+    src__ui__db_browser_tab    (src/ui/db_browser_tab.py,     1746 L, sha256-lf 3c4081c2c321…)
+- Unsplit: main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016 :: src/translation_export.py
+- Context dependencies read for correctness: src/path_safety.py (build_sqlite_file_uri),
+  src/config.py (staged_path), AGENTS.md, AI_INDEX.md, docs/ledger/ARCHITECTURE.md,
+  docs/ledger/DELTA_AND_GUI.md, README.md.
+- 00_MAP.md confirms slices were generated at Source Base HEAD 81fcce33 ("Dirty: false").
+
+VERIFICATION LEGEND
+-------------------
+[SANDBOX-PROVEN]      Reproduced by executing real SQLite/CSV/JSONL/authorizer code in a
+                      Python 3.10 sandbox (sqlite3 3.27.2) against synthetic DBs. UnityPy absent.
+[STATIC-VERIFIED]     Established by reading the pinned source text (targeted verbatim quotes).
+[UNVERIFIED-RUNTIME]  Tk/display behavior or spreadsheet-app behavior that cannot be exercised
+                      headless; asserted from code only.
+
+METHODOLOGY & HONESTY NOTES (read first)
+----------------------------------------
+1. The sandbox has no network and no UnityPy. All SQLite/CSV/JSONL tests run against synthetic
+   databases built in-sandbox. No Tk display is available, so every GUI claim is code-level
+   ([STATIC-VERIFIED]) and actual on-screen behavior is [UNVERIFIED-RUNTIME].
+2. Source was pulled via a summarizing web extractor. Long "verbatim" reproductions proved to
+   carry transcription noise (collapsed PEP8 double-blank-lines, occasional identifier drift).
+   I therefore RE-VERIFIED every reported finding with short targeted quotes against the pinned
+   source, and rejected two attractive candidate bugs as extraction artifacts:
+     - REJECTED: alleged NameError `raw_col` in parse_column_filter_text. Pinned main shows
+       `col_raw` (src/db_browser.py, raise "Unknown column in filter: {col_raw!r}"). Not a bug.
+     - REJECTED: alleged infinite recursion in _validate_unit_id. Pinned main shows
+       `return unit_id`. Not a bug.
+   Do not treat those as findings; they are documented here only to show the adversarial filter.
+3. Line numbers: the extractor collapses blank lines, so absolute line numbers are derived from
+   the authoritative slice spans (filename encodes original line range) plus internal structure,
+   cross-checked against per-slice line-count totals (429/456/431/546; 486/496; 417/443/445/441).
+   They are accurate to ~±1–2 lines. Citations therefore always pair the EXACT symbol name and
+   the authoritative slice span with a best-effort "~L" anchor. Snippet text was verified verbatim.
+4. "Mimi Bridge" context: docs/ledger/DELTA_AND_GUI.md §"Bundle Renamer Dialog (PR B) & Metadata
+   DB Browser (M-01 / M-02)" states "Indices 5 and 6 expose M-02 Unit JSONL export and Mimi
+   handoff." M-02 is the per-unit Japanese-text JSONL corpus handed to the downstream
+   translation stage (PriconneRe-TL / Mimi). README confirms Kyouka is the datamining stage only.
+
+================================================================================
+AREA 1 — REAL BUGS
+================================================================================
+
+--------------------------------------------------------------------------------
+[HIGH] H-01  M-02 JSONL silently omits chara_story_status for most units
+             (schema-drift / composite-key divergence between M-01 and M-02)
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN] (divergence) + [STATIC-VERIFIED] (source)
+Files/symbols:
+  src/master_db_translation.py::iter_unit_translation_entries
+      (slice src__master_db_translation/02_L487-982, ~L835–851; section "# 6. Character stories")
+  src/db_browser.py::build_character_map  (slice src__db_browser/04_L1317-1862, ~L1743–1782)
+
+The two code paths that are supposed to describe the SAME unit disagree:
+  Browser (M-01):
+      chara_ids = [unit_id]
+      if unit_id >= 100_000: chara_ids.append(unit_id // 100)
+      matches ANY column chara_id_1..chara_id_N (dynamic _CHARA_ID_COL_RE), OR-combined.
+  JSONL (M-02):
+      if "chara_id_1" in css_names and has_text and uid >= 100:
+          WHERE "chara_id_1" = ?   params=(uid // 100,)
+      -> only chara_id_1, threshold uid>=100, always uid//100.
+
+Sandbox result (synthetic chara_story_status(chara_id_1,chara_id_2,story), row (1001,1002,'JP')):
+      unit 100201 -> browser rows=[(1001,1002,'JP text')] ; JSONL rows=[]
+      uid=1001    -> browser chara_ids=[1001] ; JSONL uses uid//100=10
+Impact: For any unit whose chara id sits in chara_id_2..N (very common), the per-unit JSONL
+export drops Character Story Status text entirely while the Browser shows it. The uid>=100
+threshold also mis-divides 4-digit ids (1001 -> 10). Translators receive an incomplete corpus
+with no warning. This is a data-completeness bug in the export contract, not cosmetics.
+Fix: share ONE chara-resolution helper between M-01 and M-02 (same columns, same threshold).
+
+--------------------------------------------------------------------------------
+[MEDIUM] M-01  CSV export apostrophe-mangles legitimate negative numbers
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN]
+Files/symbols:
+  src/translation_export.py::spreadsheet_safe_cell + _SPREADSHEET_FORMULA_PREFIX_RE (~L219–227)
+  src/db_browser.py::export_table_query_to_csv / export_rows_to_csv
+      (slice 02_L430-885, ~L786–883) apply spreadsheet_safe_cell(_format_cell_full(cell)).
+
+_format_cell_full stringifies EVERY cell, then the formula regex prefixes any leading
+[= + - @ ＋ － ＠] (after whitespace/control). A numeric cell -5 becomes "-5" -> "'-5".
+Sandbox:
+      -5    -> "'-5"     -0.5 -> "'-0.5"     3.14 -> "3.14" (ok)     0 -> "0" (ok)
+Impact: Every negative numeric column (stat deltas, offsets, modifiers — abundant in master.db)
+is exported as text with a leading apostrophe. Excel/pandas/datamining pipelines see strings,
+not numbers; sorts/aggregations break. Over-sanitization defeats the tool's datamining purpose.
+Fix: only neutralize formula risk for TEXT-typed cells; leave genuine numeric values numeric
+(e.g., skip prefix when the stripped cell parses as a number and the column affinity is numeric).
+
+--------------------------------------------------------------------------------
+[MEDIUM] M-02  "Hide 0/empty" + CSV export silently drops columns from the FULL export
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN] (core) + [STATIC-VERIFIED] (UI wiring)
+Files/symbols:
+  src/db_browser.py::query_table_page hide_empty block (slice 02, ~L728–746):
+      kept = [idx for idx ... if any(row[idx] not in ("", "0") for row in full_rows)]
+      (computed over the CURRENT PAGE only)
+  src/ui/db_browser_tab.py::_export_table_csv (slice 03_L861-1305, ~L1275):
+      visible_cols = self._visible_columns if self.hide_empty_var.get() and self._visible_columns else None
+      DbTableExportRequest(..., visible_columns=visible_cols, overwrite=True)
+  src/db_browser.py::export_table_query_to_csv(columns=visible_cols) exports ALL filtered rows
+      but ONLY those columns.
+
+Sandbox (t(id,flag); page0 flag all 0, page1 flag=1):
+      page0 visible cols=['id']  page1 visible cols=['id','flag']
+Impact: A full CSV export launched while on a page where a column happens to be all 0/empty
+permanently drops that column for the entire export, even though other pages have real data.
+Silent, page-position-dependent data loss. The per-page visibility also makes columns flicker
+as the user pages (confusing UX).
+Fix: compute hide-empty over the whole filtered set (or label it "this page only"); NEVER let
+page visibility prune columns from a full export — default export to all columns.
+
+--------------------------------------------------------------------------------
+[MEDIUM] M-03  "Follow Value" round-trips a value through the filter mini-language and breaks
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN]
+Files/symbols:
+  src/ui/db_browser_tab.py::show_value_references_popup._jump (slice 04_L1306-1746, ~L1672):
+      column_filter=f"{target_col}={value}"
+  src/ui/db_browser_tab.py::_open_follow_value_picker (slice 04, ~L1548): clean=val.strip()
+  src/db_browser.py::parse_column_filter_text / parse_column_filter_clause (slice 02, ~L430–533)
+
+Sandbox (TEXT column "comment", filter built as f"comment={value}"):
+      value 'hello;world'  -> RAISES "Invalid column filter segment 'world'"
+      value 'line1\nline2' -> RAISES "Invalid column filter segment ..."
+      value 'null'         -> parsed as IS NULL (matches NULLs, NOT the literal text "null")
+      value '  padded  '   -> stripped to 'padded' (won't match the real padded cell)
+      value 'a=b','x: y','100%' -> ok
+Impact: Following a text cell (comments/descriptions — exactly what translators follow) errors
+out or returns wrong rows whenever the value contains ';', a newline, equals the word "null",
+or has leading/trailing spaces. The picker also strips whitespace before searching, so padded
+cells never match.
+Fix: pass a structured (column, value) pair to the query layer and bind it as a parameter;
+do not re-parse a user-facing filter string for an internal navigation action.
+
+--------------------------------------------------------------------------------
+[MEDIUM] M-04  query_table_page has no default ORDER BY -> unstable pagination
+--------------------------------------------------------------------------------
+Tag: [STATIC-VERIFIED] design flaw; [SANDBOX-PROVEN] planner-dependent ordering
+Files/symbols:
+  src/db_browser.py::query_table_page (slice 02, ~L665–724) + _build_order_by (~L590):
+      order_sql = _build_order_by(...)  -> "" when sort_column is None
+      SELECT ... LIMIT ? OFFSET ?  (no ORDER BY)
+Impact: Without an explicit sort, row order is whatever the query planner chooses. LIMIT/OFFSET
+pagination is then not guaranteed stable across plan changes, index creation, ANALYZE, or schema
+drift — pages can skip or duplicate rows. Sandbox confirms order is planner-defined (index vs
+scan produce different orders for the same logical set). For a 380-table browser used to page
+large tables, this is a correctness hazard.
+Fix: default to a deterministic ORDER BY (PK columns from PRAGMA table_info, else rowid) so
+paging is stable even when the user has not clicked a sort header.
+
+--------------------------------------------------------------------------------
+[LOW] L-01  spreadsheet_safe_cell misses invisible Unicode format characters before '='
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN] regex gap; [UNVERIFIED-RUNTIME] spreadsheet execution
+File/symbol: src/translation_export.py::_SPREADSHEET_FORMULA_PREFIX_RE (~L219–221)
+  Pattern: ^[\s\x00-\x20\uFEFF]*(?:[=+\-@＝＋－＠]|\t|\r|\n|\x00)
+Sandbox:
+  '\u200b=1+1' (ZWSP), '\u200e=1+1' (LRM), '\u2060=1+1' (WJ) -> pass-through (NOT prefixed)
+  '\ufeff=1+1' (BOM), '\xa0=1+1' (NBSP), '\t/\r/\n=cmd', fullwidth ＝＋－＠ -> prefixed (good)
+The prefix class covers whitespace/control/BOM but not Cf format chars (ZWSP/LRM/WJ). Whether
+Excel/LibreOffice actually evaluates such a cell as a formula is [UNVERIFIED-RUNTIME] here
+(headless, no spreadsheet). The regex gap itself is proven. Coverage is otherwise strong.
+Fix: add \u200b\u200c\u200d\u200e\u200f\u2060\u2066-\u2069 to the leading-char class.
+
+--------------------------------------------------------------------------------
+[LOW] L-02  CSV vs JSONL destination policy inconsistency ('..' traversal)
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN]
+Files/symbols:
+  src/translation_export.py::_validate_jsonl_destination (~L314–332): rejects ".." in parts.
+  src/db_browser.py::_validate_export_destination (slice 01, ~L219): does NOT reject "..".
+Sandbox: JSONL "sub/../x.jsonl" -> ValueError; CSV "sub/../x.csv" -> ALLOWED.
+Not a security hole (ancestors are still symlink/game-dir checked after cwd join), but two
+export paths in the same product enforce different hardening policies — a maintenance trap.
+Fix: one shared destination validator for CSV and JSONL.
+
+--------------------------------------------------------------------------------
+[LOW] L-03  Read-only depth: ro-URI alone permits VACUUM INTO exfil; function denylist is narrow
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN]
+Files/symbols:
+  src/db_browser.py::_open_readonly_db (slice 01, ~L242–291), _readonly_authorizer (~L220–240),
+  _BLOCKED_SQL_FUNCTIONS (~L50), src/path_safety.py::build_sqlite_file_uri(mode="ro").
+Sandbox matrix (synthetic master.db):
+  STRICT console (authorizer + PRAGMA query_only=ON + ro URI):
+    INSERT/UPDATE/DELETE/DROP/CREATE/ATTACH -> "not authorized"
+    PRAGMA writable_schema / query_only=OFF / journal_mode -> "not authorized"
+    load_extension / fts3_tokenizer -> denied
+    VACUUM INTO 'exfil.db' -> "authorization denied" (NO file created)
+    "SELECT 1; DROP TABLE t" -> sqlite3 Warning (one statement only)
+    => Console triple-layer is EFFECTIVE against all tested write/exfil vectors. (strength)
+  NON-STRICT table-browser path (query_only + ro URI, NO authorizer):
+    PRAGMA query_only=OFF -> ALLOWED (but ro URI still blocks main-DB writes: INSERT fails)
+    VACUUM INTO -> OperationalError, yet a 0-BYTE exfil2.db IS created at the target path.
+  ro-URI ONLY (no query_only, no authorizer):
+    VACUUM INTO -> ALLOWED; exfil3.db = 12288 bytes, a FULL valid copy of all tables/rows.
+Findings:
+  (a) mode=ro does NOT mean "no file writes": VACUUM INTO copies the whole DB to an arbitrary
+      path. The authorizer/query_only layers are load-bearing; the docstring's "triple"
+      framing undersells that the console actually stacks four mechanisms and the table path
+      stacks two. Keep them.
+  (b) The non-strict path leaves a 0-byte file artifact on a blocked VACUUM INTO (minor).
+  (c) _BLOCKED_SQL_FUNCTIONS is a 2-name DENYLIST; any future built-in write-capable function
+      (writefile/edit/zipfile/fts3_tokenizer variants) would be allowed by default. An allowlist
+      of known-safe scalar functions would be more robust.
+  (d) The non-strict path is not reachable with arbitrary user SQL (built queries only), so this
+      is defense-in-depth, not a console bypass. No Critical read-only bypass was found.
+
+--------------------------------------------------------------------------------
+[LOW] L-04  Reference search: no-affinity columns missed; "Related Tables" same-name-only
+--------------------------------------------------------------------------------
+Tag: [SANDBOX-PROVEN] (affinity edge) + [STATIC-VERIFIED] (same-name design)
+File/symbol: src/db_browser.py::_find_value_references_conn (slice 03_L886-1316, ~L886–943)
+  bind = parsed_int if _is_int_affinity(col_type) else value_text
+Sandbox:
+  column declared INTEGER storing 1001, search "1001" -> match (binds int 1001).
+  column declared NUMERIC storing 1001 -> ALSO matches (SQLite applies NUMERIC affinity to RHS).
+  column declared '' (no affinity) storing INTEGER 1001 -> MISSED (binds TEXT '1001', 0 matches).
+  (Corrects a naive assumption: NUMERIC is fine; the gap is no-affinity columns.)
+Design limit: only columns literally named like the source column are searched, so unit
+references stored under chara_id / requirement_id / equip_id are never reported as Related
+Tables. Under-reports cross-table links for dataminers.
+Fix: bind by stored value type / try both int and text; optionally follow known FK aliases.
+
+--------------------------------------------------------------------------------
+[LOW] L-05  Atomic no-clobber fallback has a TOCTOU clobber window
+--------------------------------------------------------------------------------
+Tag: [STATIC-VERIFIED]
+Files/symbols:
+  src/db_browser.py::_commit_staged_file (slice 02, ~L763): os.link -> on EXDEV/EPERM/EACCES/
+      ENOTSUP/EINVAL falls back to `if os.path.lexists(dest): raise; os.replace(tmp, dest)`.
+  src/translation_export.py::write_translation_entries_jsonl (~L381–399): same pattern on
+      EPERM/EXDEV/EOPNOTSUPP/ENOSYS.
+The happy path (os.link / Windows os.rename) is atomic no-clobber — sandbox-proven correct
+(FileExistsError raised, original preserved, no stray .tmp). But the cross-device/permission
+fallback does a non-atomic lexists()-then-replace(), which can clobber a file created between
+the check and the replace. Local-only race; low severity. Also note three separate staging
+implementations exist (staged_path, _commit_staged_file, inline mkstemp in write_jsonl).
+
+--------------------------------------------------------------------------------
+[LOW] L-06  JSONL report output_path is not the validated/committed path
+--------------------------------------------------------------------------------
+Tag: [STATIC-VERIFIED]
+File/symbol: src/master_db_translation.py::export_unit_translation_jsonl (slice 02, ~L906–982)
+  out_path = Path(destination).expanduser()   # relative, not absolutized
+The writer (_validate_jsonl_destination) absolutizes against cwd and commits there, but the
+returned UnitJsonlExportReport.output_path may be a relative path. Consumers of the report
+(Mimi handoff) can mis-resolve the file location. Minor provenance inconsistency.
+
+--------------------------------------------------------------------------------
+[LOW] L-07  Unit name search case-insensitivity is ASCII-only
+--------------------------------------------------------------------------------
+Tag: [STATIC-VERIFIED]
+File/symbol: src/db_browser.py::_resolve_unit_row (slice 03, ~L1198–1316)
+  LOWER(CAST(col AS TEXT)) = LOWER(?)  and LIKE (default NOCASE = ASCII only).
+Non-ASCII EN names (e.g., accented characters) won't case-fold; Japanese exact/substring works.
+Minor lookup miss for localized names.
+
+--------------------------------------------------------------------------------
+G-09 IMPORT ISOLATION — VERIFIED NEGATIVE (no violation found)
+--------------------------------------------------------------------------------
+Tag: [STATIC-VERIFIED]; runtime display [UNVERIFIED-RUNTIME]
+File: src/ui/db_browser_tab.py (slice src__ui__db_browser_tab/01_L1-417)
+Contract (module docstring, L1–6): "Strictly isolated under G-09: imports only stdlib,
+Tkinter/ttk, .palette, and .tooltips. All SQLite I/O, thread dispatch, and settings resolution
+are owned by the application layer."
+Exhaustive import scan of pinned main (module-level AND nested): exactly 10 imports, all
+compliant —
+  from __future__ import annotations; import sys; import tkinter as tk;
+  from collections.abc import Callable, Mapping, Sequence; from contextlib import suppress;
+  from dataclasses import dataclass; from tkinter import filedialog, messagebox, ttk;
+  from typing import Any; from .palette import COLORS; from .tooltips import HoverTooltip.
+No sqlite3, no core-module import, no function-local import. filedialog/messagebox are Tkinter
+(allowed) and are injectable (pick_save_file/notify_*). RESULT: G-09 import rule is SATISFIED.
+Note: the canonical repo-wide G-09 rule text was not locatable in AGENTS.md/AI_INDEX.md/ledger
+(ARCHITECTURE.md only references "G-09-isolated" for another dialog); the file's own docstring
+is the operative contract audited here. Minor coupling smell (not an import violation):
+dispose() calls the private HoverTooltip._hide() (slice 04, ~L1698).
+
+--------------------------------------------------------------------------------
+TK AUX-WINDOW / TRACE / DISPOSE — largely sound; minor notes
+--------------------------------------------------------------------------------
+Tag: [STATIC-VERIFIED] code; actual display behavior [UNVERIFIED-RUNTIME] (headless)
+File: src/ui/db_browser_tab.py
+  _create_aux_window (slice 04, ~L1331): keys windows in _aux_windows, WM_DELETE_WINDOW +
+    Escape -> _close_aux_window, <Destroy> pops the dict entry. close_aux_windows iterates a
+    copy. set_db_available(False) and dispose() both close aux windows. No leak path found.
+  _watch/_trace_bindings (slice 01, ~L169): table_filter_var trace registered and removed in
+    dispose. open_quick_find's query_var.trace_add (slice 04, ~L1427) is NOT registered, but the
+    variable is master=win so it is destroyed with the window — acceptable, not a leak.
+  dispose (slice 04, ~L1698): cancels after-id timers, bumps render generations, removes traces,
+    closes aux, hides tooltips, clears caches and _sql_history. Sound.
+  Minor: dispose does not clear sql_history_combo values, does not reset char_query_var /
+    global_search_var / sql_text contents, and does not destroy self.frame (caller-owned).
+    _record_sql_history (slice 03, ~L1197) dedupes on RAW sql but displays compacted labels, so
+    whitespace-variant duplicates can both persist (cosmetic).
+  Batched renderers _render_data_grid / _render_sql_grid (slice 03, ~L1105–1172) use generation
+    guards + after(1) batching and cap at _MAX_TREE_ROWS=5000 — correct cancellation design.
+
+================================================================================
+AREA 2 — OVERENGINEERED / UNPRACTICAL
+================================================================================
+
+O-01  Helper duplication across the three modules (drift factory). [STATIC-VERIFIED]
+  Near-identical copies live in db_browser.py, master_db_translation.py, translation_export.py:
+    _quote_ident (2 copies); _positive_int / _positive_id (2); _is_game_dir + _GAME_DIRS +
+    _GAME_MARKERS (2); symlink/reparse probe (_is_reparse_or_symlink / _is_db_redirect /
+    _is_redirect, 3); DB-path validator (_validate_db_path / _validate_readonly_db_path, 2);
+    skill-slot regex (_SKILL_SLOT_RE / _SLOT, identical, 2); action regex (_ACTION_COL_RE /
+    _UNIT_ACTION_COL_RE / _ACTION, 3); IN-chunk size 400 (3). H-01 (chara divergence) is a direct
+    symptom of this duplication. Three staging implementations (O-02) compound it.
+
+O-02  Three atomic-write code paths. [STATIC-VERIFIED]
+  config.staged_path (mkstemp+close+yield+unlink), db_browser._commit_staged_file (link/replace
+  fallback), and translation_export.write_translation_entries_jsonl (its own mkstemp+link/rename
+  +fallback). Same intent, three slightly different fallback errno sets and TOCTOU behaviors.
+
+O-03  Read-only stacking is belt-and-suspenders beyond what the console needs. [STATIC-VERIFIED]
+  Console = ro URI + query_only + progress budget + authorizer allowlist (four mechanisms); the
+  authorizer alone already denies every write. The table path uses none of the authorizer. The
+  "triple read-only" docstring is marketing-imprecise (see L-03). Not harmful, but the budget
+  default (5,000,000 ticks × 1000 VM ops ≈ minutes; sandbox: 2000 ticks ≈ 2M ops) is far too
+  lenient to be a useful interactive guard.
+
+O-04  UI bulk for a single tab. [STATIC-VERIFIED]
+  1746 lines: six request dataclasses + callback wiring (clean G-09 decoupling, but heavy),
+  four aux popups rebuilt from scratch on each open, two near-duplicate batched grid renderers,
+  verbose _build_*_subtab. Character Map concatenates ALL sections into one read-only Text blob
+  (set_character_map, slice 03 ~L867) rather than a navigable structure — hard to use for large
+  units; Related Tables double-click always filters unit_id even when the match was another col.
+
+O-05  Filter mini-language complexity vs payoff. [STATIC-VERIFIED]
+  parse_column_filter_text supports col=val / col>=3 / col!=null / col:text / "col val" with
+  three regexes and affinity-aware clause building. Powerful, but undocumented beyond one
+  tooltip, terse errors, and it is the root cause of M-03 (internal navigation reuses a
+  user-facing parser). The complexity is not matched by UI affordances.
+
+================================================================================
+AREA 3 — OPINIONS / CRITICISMS / SUGGESTIONS (candid)
+================================================================================
+
+Performance on 380 tables
+  - inspect_database_overview (slice 02, ~L607) runs COUNT(*) + PRAGMA table_info per table on
+    EVERY Refresh: ~760 statements, full scans of every row. On a real master.db (tens of MB,
+    millions of rows) this is seconds-to-tens-of-seconds of UI-blocking work. Suggest cached
+    counts, sqlite_dbstat, or approximate counts with an opt-in exact refresh.
+  - global_search_tables (slice 03, ~L966) issues COUNT(*) with OR-of-LIKE '%q%' across all
+    non-BLOB columns per table — leading-wildcard LIKE cannot use indexes, so it is a full scan
+    of the whole DB per search. The int-id fast path only helps id/*_id columns. Consider an
+    opt-in FTS5 index or a prebuilt text index for the search corpus.
+  - build_character_map Related Tables scans every table for unit_id equality (380 COUNTs);
+    fine when indexed, but it is still 380 round-trips per character load.
+
+Usability for translators / dataminers
+  - Pagination is Prev/Next only (slice 03, ~L1035): no page jump, no "go to page", no row-count
+    target. Paging a 50k-row table 100 at a time is painful. Add a page spinner + jump.
+  - "Hide 0/empty" is per-page and leaks into export (M-02): confusing AND lossy. Make it a
+    global, clearly-labeled view toggle that never affects full exports.
+  - Follow Value breaking on ';'/newline/"null"/spaces (M-03) hits precisely the comment and
+    description cells translators care about. This should "just work" via parameter binding.
+  - CSV negative-number apostrophes (M-01) quietly ruin numeric analysis. Dataminers will not
+    notice until their pivot tables fail.
+  - Character Map as one giant Text blob (O-04) is hard to scan; a section tree + per-section
+    CSV/JSONL export would be far more useful. Related Tables should follow the actual matched
+    column and surface chara_id/requirement_id links (L-04).
+  - Unit name search is ASCII-case-insensitive only (L-07); localized EN names miss.
+
+Concrete improvements (priority order)
+  1. Unify chara_story_status resolution into one shared helper used by BOTH M-01 and M-02
+     (fixes H-01, the highest-impact correctness bug).
+  2. Extract a single _safety module: path validators, symlink/game-dir probe, quote_ident,
+     affinity helpers, atomic staging. Kill the 3-way duplication (O-01/O-02) and the CSV/JSONL
+     '..' policy split (L-02).
+  3. query_table_page: default deterministic ORDER BY (PK else rowid) for stable paging (M-04).
+  4. Export: default to ALL columns; compute hide-empty over the full filtered set; decouple
+     view visibility from export column selection (M-02).
+  5. Follow Value / Related Tables: bind (column, value) directly; stop round-tripping through
+     the filter parser (M-03); follow the real matched column (L-04).
+  6. spreadsheet_safe_cell: exempt genuine numeric cells; add Cf format chars to the prefix
+     class (M-01, L-01).
+  7. Authorizer: move functions to an allowlist; document that ro-URI alone permits VACUUM INTO
+     exfil so query_only/authorizer must remain (L-03). Lower the default tick budget and show
+     elapsed/budget in the SQL status bar.
+  8. Overview/search: cache counts; offer FTS-backed global search for the 380-table corpus.
+
+================================================================================
+STRENGTHS (adversarial balance — verified, not assumed)
+================================================================================
+[SANDBOX-PROVEN] SQL Console triple-layer blocks every tested write/ATTACH/VACUUM INTO/
+  load_extension/fts3_tokenizer/multi-statement vector. No critical read-only bypass found.
+[SANDBOX-PROVEN] _validate_single_sql_statement (slice 03, ~L1022) correctly handles quotes,
+  doubled-quote escapes, backtick/bracket identifiers, line/block comments, trailing semicolons,
+  and rejects multi-statement / unterminated literals across 14 edge cases.
+[SANDBOX-PROVEN] JSONL destination guards reject existing-file no-clobber, '..' traversal,
+  symlink parent, symlink dest, and game dirs; atomic os.link no-clobber preserves the original
+  and leaves no stray .tmp; overwrite works.
+[SANDBOX-PROVEN] progress_handler cancellation raises DbBrowserCancelled (~0.02s after Event.set)
+  and the tick budget raises TimeoutError; mapping of interrupted OperationalError is correct.
+[STATIC-VERIFIED] G-09 import isolation is genuinely clean; aux-window/trace/dispose lifecycle
+  is well-structured with generation-guarded batched rendering.
+
+================================================================================
+FINDINGS SUMMARY
+================================================================================
+ID    Sev     Tag                          Locus (symbol @ slice)
+H-01  High    SANDBOX-PROVEN/STATIC        iter_unit_translation_entries chara block @ master 02
+M-01  Medium  SANDBOX-PROVEN               spreadsheet_safe_cell + export_*_to_csv
+M-02  Medium  SANDBOX-PROVEN/STATIC        query_table_page hide_empty + _export_table_csv
+M-03  Medium  SANDBOX-PROVEN               show_value_references_popup._jump + parse_column_filter_*
+M-04  Medium  STATIC/SANDBOX               query_table_page / _build_order_by (no default ORDER BY)
+L-01  Low     SANDBOX/UNVERIFIED-RUNTIME   _SPREADSHEET_FORMULA_PREFIX_RE (Cf format chars)
+L-02  Low     SANDBOX-PROVEN               _validate_export_destination vs _validate_jsonl_destination
+L-03  Low     SANDBOX-PROVEN               _open_readonly_db / _readonly_authorizer (defense-in-depth)
+L-04  Low     SANDBOX/STATIC               _find_value_references_conn (no-affinity + same-name)
+L-05  Low     STATIC-VERIFIED              _commit_staged_file / write_jsonl fallback TOCTOU
+L-06  Low     STATIC-VERIFIED              export_unit_translation_jsonl output_path
+L-07  Low     STATIC-VERIFIED              _resolve_unit_row LOWER() ASCII-only
+G-09  None    STATIC-VERIFIED              db_browser_tab imports — COMPLIANT (no violation)
+TK    Info    STATIC/UNVERIFIED-RUNTIME    aux/trace/dispose sound; minor cosmetic notes
+REJECTED —    extraction artifacts         raw_col NameError; _validate_unit_id recursion (NOT bugs)
+
+Bottom line: No Critical security bypass exists in the user-reachable SQL Console; the read-only
+stack and JSONL guards are genuinely effective. The real damage is correctness/completeness for
+the translation workflow: H-01 (JSONL drops story-status text), M-01/M-02 (CSV corrupts numbers
+and silently drops columns), M-03 (Follow Value breaks on ordinary text), and M-04 (unstable
+paging). These are driven largely by duplicated, drifting helpers (O-01/O-02). Consolidating the
+safety/chara/staging logic and binding navigation values directly would remove most of the
+Medium+ findings at once.
+================================================================================

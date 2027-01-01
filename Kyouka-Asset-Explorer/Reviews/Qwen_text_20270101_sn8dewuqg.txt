@@ -1,0 +1,258 @@
+# S09 ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6 (UI Workflows)
+Auditor: independent senior adversarial review (headless sandbox + pinned-source static analysis)
+Pins: main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016 · ai-slices @ 9340f301 (Source Base HEAD matches)
+Scope: Explorer, Download Right Panel, Telemetry, Completion (M-05), Tray + unsplit UI files
+Method: full tarball fetch of BOTH pinned commits via codeload; slice reconstruction diff; AST import
+inventory; real import-isolation execution (UnityPy genuinely absent); Pillow decode + RIFF/ANMF parse
+of all 5 Done_*.webp; line-by-line static review of everything listed as REVIEWED below.
+
+## 0. VERDICT (conditional)
+NO-GO for declaring S09 "fully audited" / locking implementation issues yet. Exact blockers:
+  B1. [SANDBOX-PROVEN] Python 3.10 import-time crash blocks EVERY S09 module and the whole app
+      (Finding R1). Fix the UTC import or raise the launcher floor to 3.11+.
+  B2. Coverage gap: tool quota was exhausted mid-audit. The files/ranges in §5 were NOT reviewed
+      and carry NO findings here — including explorer dispose()/debounce/selection-echo handlers,
+      DownloadRightPanel capability/preset sync + dispose(), DeltaReviewDialog, and 5 small unsplit
+      files. A GO requires a follow-up pass over exactly those ranges.
+  B3. [STATIC-VERIFIED] Stale pending-completion state path (Finding R2) should be closed before
+      locking Tray/Completion issues.
+Everything else below is actionable now. Findings are limited to what was actually inspected; no
+finding is invented for unread code.
+
+## 0.1 Evidence integrity & environment caveats
+- [SANDBOX-PROVEN] Slice freshness: concatenating the ai-slices .txt parts (LF-normalized) is
+  BYTE-IDENTICAL to main canonical for all 4 sliced modules:
+    src/ui/explorer_tab.py          3184 L / 128,822 B (7 slices)  == main
+    src/ui/download_right_panel.py  1672 L /  73,495 B (3 slices)  == main
+    src/ui/progress_telemetry.py     883 L /  31,709 B (2 slices)  == main
+    src/ui/completion_dialog.py      699 L /  27,333 B (2 slices)  == main
+  Therefore all citations below use original repo line numbers (= slice Orig Lines).
+- Sandbox: CPython 3.10.9, Pillow 9.4.0 (repo pins Pillow>=10.0.0), no _tkinter C extension, no
+  display, UnityPy NOT installed. Two shims were used ONLY for the import-isolation test:
+  datetime.UTC := timezone.utc (py3.10) and a permissive tkinter.* stub. No other module was faked;
+  the forbidden-import check (UnityPy / pystray / src.gui / PIL in sys.modules) is independent of
+  the stubs. All live Tk, High-DPI, tray-flash, and clipping behavior is [UNVERIFIED-RUNTIME].
+- WebP decode proven on Pillow 9.4; behavior on the pinned Pillow>=10 floor is assumed equivalent
+  (duration-after-load semantics) but not executed here — flagged where relevant.
+
+## 1. AREA 1 — REAL BUGS
+
+### R1 [HIGH] [SANDBOX-PROVEN] App and every S09 module fail to import on Python 3.10 (launcher-supported)
+Chain (reproduced ImportError in sandbox, one subprocess per module):
+  src/__init__.py:4            from .dataminer import ...
+  src/dataminer.py:117         from .local_bundle_reuse import ...
+  src/local_bundle_reuse.py:15 from .bundle_renamer import ...
+  src/bundle_renamer.py:13     from datetime import UTC, datetime   <-- UTC exists only on 3.11+
+run_gui.bat explicitly iterates (3.12 3.13 3.11 3.14 3.10) and run_gui.sh accepts python3.10, so a
+3.10 interpreter with deps installed is a selectable, supported config that crashes at startup.
+All 11 scope modules + src.ui package import failed identically in the sandbox before the shim.
+Root-cause file is outside S09, but it is a hard S09 import blocker (G-09 test cannot even run on
+3.10). Fix: `try: from datetime import UTC except ImportError: UTC = timezone.utc`, or use
+datetime.now(timezone.utc), or raise launcher floor to 3.11 and update README/CI matrix.
+
+### R2 [MEDIUM] [STATIC-VERIFIED] Stale completion summary can resurface after a later restore
+gui.py `_pending_completion_data` is cleared only at L8800 (_close_when_idle), L8820 (restore
+branch), L9611 (consume). The visible-completion path L8826 `_show_completion_dialog(...)` does NOT
+clear it, and `_consume_pending_completion_dialog` (L9605-9613) early-returns while `_busy`.
+Constructible sequence: cancel run1 -> minimize during cancel-drain -> run1 completion defers
+pending=s1 (L8822-8823) -> restore during drain (consume skipped, busy) -> run2 completes while
+visible (dialog s2 shown, pending s1 retained) -> minimize -> restore -> STALE s1 dialog pops over
+the newer result. Fix: clear `_pending_completion_data` on every `_show_completion_dialog` call.
+Runtime repro not executed headless: [UNVERIFIED-RUNTIME] for the live sequence; the code path is
+statically confirmed.
+
+### R3 [MEDIUM] [STATIC-VERIFIED] Breadcrumb truncates the WRONG end of deep paths
+explorer_tab.py `breadcrumb_segments` L1168: `for fid in path[:BREADCRUMB_SLOT_COUNT]` keeps the
+FIRST 4 (root-side) segments. At depth > 4 the current folder is invisible in the address bar and
+there is no ellipsis/overflow marker (BREADCRUMB_SLOT_COUNT=4, L45). Windows-Explorer convention is
+tail-preserving with a leading ellipsis. Daily deep-browsing disorientation; the full path is only
+recoverable via tooltips. Fix: keep last 3 segments + a leading "…" root jump slot.
+
+### R4 [LOW-MEDIUM] [STATIC-VERIFIED] Chip grid overflows horizontally once the row cap is hit
+explorer_tab.py `compute_chip_grid_layout` L123: wrap only `if col > 0 and needed > limit and
+row + 1 < row_cap`. On the last allowed row (MAX_CHIP_WRAP_ROWS=4) chips keep placing past
+`max_width`; `_reflow_chip_pool` L558-568 grids every placement unconditionally, so chips extend
+past the container edge in narrow panes (clipped, unreachable). Pure-helper logic proven by reading;
+actual clipping [UNVERIFIED-RUNTIME]. Fix: hide overflow chips behind a "+N" affordance (the variant
+pool already has one; the What pool does not).
+
+### R5 [LOW] [STATIC-VERIFIED] `_suppress_folder_select_echo` is a dead guard for async Tk echoes
+explorer_tab.py `_highlight_left_folder` L953-971 sets the flag True and resets it in `finally`
+within the SAME synchronous call, but Tk delivers <<TreeviewSelect>> asynchronously (the method's
+own docstring says so, L947-949). The flag can never suppress a queued echo; real suppression must
+happen in `on_folder_select` (L1979-1998) via `_programmatic_left_iids` — which is in the UNREVIEWED
+range (§5). Either drain the set correctly there or delete the misleading flag. Note
+`reset_tree` L1544 clears `_programmatic_left_iids`; if the echo handler does not drain it per
+event, stale entries could suppress legitimate later user clicks — unresolved, see §5.
+
+### R6 [LOW] [STATIC-VERIFIED] Completion dialog DPI policy is internally inconsistent
+completion_dialog.py: `chars_per_line = max(32, int(60 / dpi_scale))` (L364) IS DPI-aware, but
+`duration_label wraplength=400` (L272) and `cdb_detail_label wraplength=390` (L412) are fixed
+pixels. At 150-200% scaling (point fonts scale via tk scaling) these labels wrap ~1.5-2x tighter
+than designed while the banner budget (L509-524) only ever shrinks, never scales up. Visual impact
+[UNVERIFIED-RUNTIME]; the inconsistency itself is in the source.
+
+### R7 [LOW] [STATIC-VERIFIED] "skipped" CDB outcome branded as warnings/failures
+completion_dialog.py `build_completion_header` L101 includes "skipped" in the warn set, producing
+"Datamine Complete (with warnings/failures)". If "skipped" can mean user opt-out of CDB post-
+processing, the header cries wolf on a clean, intentional run. Producer semantics for "skipped"
+were not verified (dataminer side out of scope) — conditional finding; confirm before rewording.
+
+### R8 [LOW] [SANDBOX-PROVEN] pystray is absent from requirements.txt — tray silently unavailable
+requirements.txt contains only requests, UnityPy==1.25.4, Pillow>=10.0.0, cryptography.
+tray_controller.py `show()` L156-193 lazily imports pystray (L152) and returns False on ImportError;
+gui.py L9652-9656 then falls back to `iconify()`. A fresh `pip install -r requirements.txt` env
+therefore has NO tray, while the footer button/tooltip (progress_telemetry.py L780-786, L839-842)
+promises "Minimize to Tray". Graceful degradation exists, but the feature gap is silent. Add pystray
+as a declared (optional-extra) dependency and surface "tray unavailable" in the UI/log.
+
+### R9 [LOW] [STATIC-VERIFIED] ProgressBarFacade state can report value > maximum
+progress_telemetry.py `configure` L396-400 clamps value only at >=0, while `reset` L371 clamps to
+maximum. `cget("value")` / observer notifications can therefore carry value > maximum; the rendered
+fraction is clamped (L405-408) so display is safe. Minor contract inconsistency for any consumer
+reading the facade state.
+
+### R10 [LOW] [STATIC-VERIFIED] Tray stop/show race can transiently duplicate the tray icon
+tray_controller.py `stop()` L215-231 nulls `_icon`/`_thread` under lock, then sets visible=False and
+calls icon.stop() WITHOUT joining the run thread; `show()` L158-160 keys only on `_icon is not None`.
+A stop->show sequence during shutdown can create a second icon before the first loop exits (ghost
+icon until it processes stop). Daemon thread + visible=False mitigate. Actual ghosting
+[UNVERIFIED-RUNTIME].
+
+### R11 [LOW] [STATIC-VERIFIED] GB threshold inconsistency in completion size label
+completion_dialog.py `format_total_download_size` L43 switches at `mb > 1000` (decimal) while the
+telemetry footer's `format_compact_bytes` (progress_telemetry.py L64-75) is strictly binary. The
+1000.00-1023.99 MB band displays as MB; cosmetic but inconsistent across two adjacent surfaces.
+
+## 1.1 ATTACKED AND DISPROVED (verified-correct — do not "fix" these)
+- [SANDBOX-PROVEN] G-09 import isolation PASSES: all 11 scope modules + src.ui import with NO
+  UnityPy, pystray, src.gui, or PIL loaded (tkinter stub + datetime.UTC shim caveat in §0.1).
+  Deferred imports are correctly function-local: completion_dialog L167 (assets), L503 (PIL);
+  tray_controller L76-77 (ctypes), L117 (PIL), L152 (pystray); explorer_tab L501/L2383 (tk font).
+- [SANDBOX-PROVEN] WebP timing is CORRECT, not the suspected 120 ms fallback: all 5 assets carry
+  ANMF durations 33/34 ms (RIFF parse), 70 frames, 2333 ms loop, loop=0. Pillow sets info["duration"]
+  in load(), and `_try_gif` reads it AFTER convert/copy (L537-550), so playback runs ~30 fps as
+  authored. `max(33, min(3000, dur*step))` (L550) is a safe clamp; step=1 for these assets.
+- [SANDBOX-PROVEN] All 5 Done_*.webp decode fully (every frame) without error: 420x240 RGBA,
+  70 frames each, 0.94-1.33 MB/file, 5,752,396 B total. PIL-only pipeline simulation (composite +
+  LANCZOS thumbnail, exact `_try_gif` order): 0.168 s for 70 frames, ~21.2 MB RGB held.
+- [STATIC-VERIFIED] Completion dialog teardown is sound: after-id lifecycle (L575-613 sets None on
+  entry, cancels before reschedule, guards _closed/_anim_stopped/winfo_exists), Destroy child-event
+  filter `event.widget is not self.window` (L639-642), idempotent close (L685-699), once-only close
+  callback (L630-636), grab_release before destroy. NO StringVar usage, NO trace leak, NO after()
+  leak found. Frames are bounded (MAX_GIF_FRAMES=70) and released via `_cleanup_animation`
+  L615-628; ~28 MB Tk-side worst case is held only while the dialog is open — not a leak.
+- [STATIC-VERIFIED] Telemetry timer state machine is sound: single shared after (90 ms), Unmap ->
+  pause, Map -> resume gated by `can_resume` which gui.py L1701-1703 wires to VISIBILITY
+  (not in-tray / not iconic), Destroy -> cancel. The suspected "_paused latch after idle restore"
+  was DISPROVED via that wiring: restore always fires Map with can_resume True. GradientProgressBar
+  after_idle relayout + Destroy guard (L144-186) and footer subbar grid/grid_remove memory
+  (L487-488, L496-510; builder grids first at L801-810) are correct.
+- [STATIC-VERIFIED] Tray thread-safety: menu callbacks enqueue pure tokens only
+  (tray_controller L195-201) into gui `_queue_ui_event`'s control queue (queue.Queue, thread-safe);
+  no Tk touched off-thread. `flash_window` uses the correct GetParent(winfo_id()) recipe and
+  FLASHW_ALL|FLASHW_TIMERNOFG=0x0F (L79-111); no-op off Windows. `resolve_close_action` /
+  `resolve_completion_attention` branch logic traced exhaustively — sound (mutual exclusivity of
+  in_tray vs iconic holds because withdraw != iconic).
+- [STATIC-VERIFIED] Paging clamp math in the reviewed range is sound: go_to_page clamps to
+  page_count-1 (L1364-1374), model re-clamps offset (L1046), sort resets offset (L1416), navigate
+  resets offset (L1315/L1323), set_tree remaps folders via nearest_existing_folder and prunes both
+  back-stacks (L1440-1475, L1503-1532). No stale-page bug found in L1-1559.
+
+## 2. AREA 2 — OVERENGINEERED / UNPRACTICAL
+- [STATIC-VERIFIED] ExplorerTabWidgets is a ~2,100-line dataclass god-object (L222-2318) with 90+
+  fields (L225-346), ~40 of them init=False controller state mirroring the headless model
+  (filter_result, current_page, two materialized-iid sets, dual back-stacks, variant slot arrays,
+  breadcrumb slot arrays, 6 suppression/latch flags). The builder adds another ~830 lines
+  (L2321-3152). 129 KB for one browse pane is a maintenance and test liability; the pure model
+  (cdn_explorer_tree) already exists — the widget class should be a thin view + small controller.
+- [STATIC-VERIFIED] Dead compatibility surface: PLACEHOLDER_PREFIX / LOAD_MORE_PREFIX /
+  is_sentinel_iid / parse_load_more_iid (L59-62, L197-218) are documented deprecated since 1.0.112
+  yet still exported through src/ui/__init__.py. Delete or quarantine; they invite accidental reuse.
+- [STATIC-VERIFIED] Defensive bloat in hot paths: `_clear_treeview` triple-except delete ladder
+  (L817-841), `_insert_tv_row` TypeError image-less fallback (L934-942), and pervasive
+  getattr(widget,"method")+callable probing exist to satisfy test fakes, not real Tk. This is
+  test-driven defensive code shipped in production render paths; prefer a narrow widget protocol.
+- [STATIC-VERIFIED] Redundant pause/resume mirroring: gui.py root Unmap/Map handlers (L9615-9630),
+  explicit set_paused in _minimize_to_tray/_restore_from_tray (L9642-9644, L9670-9672), AND the
+  footer's own container bindings (progress_telemetry L489-491, L686-696) all do the same job.
+  gui also aliases footer vars/buttons (L1705-1711) and the footer reaches into facade._state
+  privately (L522-523). One owner (the footer) should own pause/resume; gui should only notify.
+- [STATIC-VERIFIED] Chip layout machinery is heavy for its payoff: font-measure heuristic
+  (measure*1.12+28, min 44 — L504-507), after_idle reflow + width fallbacks (560/840/240/72 magic
+  numbers, L535-540, L581), dual row-frame pools. Combined with R4's overflow-at-cap behavior, this
+  is complexity that still fails at the edge it exists to handle.
+- [STATIC-VERIFIED] Completion banner pre-decodes all 70 frames synchronously on the Tk thread at
+  completion (L529-550): ~0.17 s PIL + 70 PhotoImage allocations (~28 MB Tk) for a 2.3 s loop that
+  then animates forever while open (loop=0). A 24-35 frame decimation or lazy seek would halve cost
+  with no visible quality loss at 420x240.
+
+## 3. AREA 3 — OPINIONS / CRITICISMS / SUGGESTIONS
+- Daily workflow: the completion modal is celebratory but grab-modal + heavyweight; the primary
+  button "Open Kyouka Output" silently prefers the CDB export dir over the download dir when
+  export_nonstory is set (resolve_completion_output_dir L64-83). Users who just downloaded 40 GB
+  will expect the download folder. Make the target explicit in the button label or offer both.
+- High-DPI ergonomics: the banner is capped at 420x240 PHYSICAL px and never scales up, while point
+  fonts do scale — at 200% the banner reads half-size relative to its own dialog text. Adopt one
+  DPI policy (scale the banner budget up with dpi_scale, and scale the fixed wraplengths R6).
+  Whether the process is DPI-aware on Windows was not verified in gui.py — [UNVERIFIED-RUNTIME].
+- Diagnosability: `_try_gif`'s blanket `except Exception` (L569-573) and the silent static fallback
+  hide WHICH candidate failed and WHY (missing file? decode error? Tcl photo failure?). Log the
+  fallback reason to the Log tab; the 5-candidate chain (L491-497) is otherwise undebuggable in the
+  field. Same pattern in tray show()/notify() and flash_window — at least one debug-level log each.
+- Wording: distinguish user opt-out ("skipped") from real warnings in the completion header (R7);
+  unify the MB/GB threshold (R11); tell the user when tray support is absent instead of silently
+  iconifying (R8).
+- Cleanup priorities: (1) fix R1, (2) delete deprecated sentinel API, (3) collapse pause/resume
+  ownership into the footer, (4) split ExplorerTabWidgets into pure controller + view, (5) replace
+  getattr-probing with a typed widget protocol, (6) decimate banner frames.
+- Engineering credit where due: the slice pipeline is genuinely fresh (byte-identical), G-09
+  isolation is real and enforced by construction, the telemetry O(1) mask rendering and single
+  shared timer are well-designed, and the tray token-queue boundary is textbook-correct.
+
+## 4. FINDING INDEX (severity x tag)
+  R1 HIGH   [SANDBOX-PROVEN]      py3.10 import crash (bundle_renamer.py:13 chain)
+  R2 MEDIUM [STATIC-VERIFIED]     stale _pending_completion_data (gui.py:8826 vs 8800/8820/9611)
+  R3 MEDIUM [STATIC-VERIFIED]     breadcrumb keeps first-4, loses tail (explorer_tab.py:1168)
+  R4 LOW-MED[STATIC-VERIFIED]     chip overflow at row cap (explorer_tab.py:123, 558-568)
+  R5 LOW    [STATIC-VERIFIED]     dead sync echo-suppress flag (explorer_tab.py:953-971)
+  R6 LOW    [STATIC-VERIFIED]     fixed wraplengths vs DPI-aware chars (completion_dialog.py:272,412,364)
+  R7 LOW    [STATIC-VERIFIED]     "skipped" -> warn header (completion_dialog.py:101) [conditional]
+  R8 LOW    [SANDBOX-PROVEN]      pystray missing from requirements.txt (tray_controller.py:152)
+  R9 LOW    [STATIC-VERIFIED]     facade value>maximum (progress_telemetry.py:396-400 vs 371)
+  R10 LOW   [STATIC-VERIFIED]     tray stop/show race (tray_controller.py:158-160, 215-231)
+  R11 LOW   [STATIC-VERIFIED]     1000 MB GB threshold (completion_dialog.py:43)
+  All live-Tk visual/runtime consequences: [UNVERIFIED-RUNTIME] (headless, no _tkinter, no display).
+
+## 5. COVERAGE GAPS — NOT REVIEWED, NO FINDINGS CLAIMED (tool quota exhausted)
+Reviewed in full: completion_dialog.py (699 L), ui/progress_telemetry.py (883 L),
+tray_controller.py (231 L), explorer_tab.py L1-1559; gui.py wiring ranges L1690-1711,
+L8790-8826, L9561-9790, _queue_ui_event; AST imports of all 11 scope files; requirements.txt;
+slice indexes; asset bytes. NOT reviewed (required follow-up before GO):
+  - explorer_tab.py L1554-3184: apply_filter body, clear_search / _cancel_pending_search /
+    schedule_filter / _run_debounced_filter (stale debounce-callback risk), selection handlers
+    incl. on_folder_select L1979-1998 (does it drain _programmatic_left_iids? R5 depends on it),
+    handle_tree_* / update_selection_bar / send_selection, sash placement, dispose() L2302-2318
+    (StringVar trace removal of _search_trace_id, after-id cancellation completeness), and the
+    830-line builder (binding teardown, chip row-frame parenting, chip style font vs TkDefaultFont).
+  - download_right_panel.py L1-1672 body: _watch/dispose L271-284 (trace teardown),
+    apply_capability L460-557, sync_cdb_option_states L417-458, preset/capability sync, queue strip.
+  - Unsplit bodies (imports only so far): download_tab.py (485 L), preview_tab.py (182 L),
+    delta_review_dialog.py (417 L — page-index state machine), failed_tab.py (96 L),
+    log_tab.py (116 L), explorer_icons.py (207 L — DPI rowheight/icon helpers).
+  - gui.py: whether ExplorerTabWidgets.dispose() / DownloadRightPanelWidgets.dispose() are invoked
+    on close (not present in the reviewed L9694-9764 close path — only atlas/db/renamer disposed).
+  - Pillow>=10 execution (sandbox had 9.4) and all Windows-live behavior (DPI awareness, grab on
+    restored-from-tray parent, taskbar flash, chip clipping, short-screen dialog clipping at
+    completion_dialog.py L647-670 with resizable(False,False) at L161).
+
+## 6. REPRODUCTION NOTES (for the follow-up auditor)
+- Fetch: codeload.github.com/ImaterialC/Kyouka-Asset-Explorer/tar.gz/<sha> for both pins works even
+  when raw.githubusercontent is reset; api.github.com git/trees?recursive=1 for the file map.
+- G-09 test: stub ONLY tkinter.* (sandbox lacks _tkinter), shim datetime.UTC on py3.10, import each
+  src.ui.* in a fresh subprocess, assert no UnityPy/pystray/src.gui/PIL in sys.modules. All pass.
+- WebP: RIFF walk -> ANMF 3-byte duration field at payload[12:15]; Pillow exposes info["duration"]
+  only after frame load — read it AFTER convert()/copy() exactly as _try_gif does, or you will
+  falsely conclude a 120 ms fallback bug (this auditor initially did, then disproved it).
+- Slice check: join NN_L*.py.txt in order, normalize CRLF->LF, compare to main canonical — 4/4 equal.
+END OF REPORT

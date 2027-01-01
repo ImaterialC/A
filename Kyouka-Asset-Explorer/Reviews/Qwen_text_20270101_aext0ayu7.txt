@@ -1,0 +1,429 @@
+# S07 ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+## CLI Contracts, JSON Reports & Entrypoints
+Repo: ImaterialC/Kyouka-Asset-Explorer · main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+Slices: ai-slices @ 9340f301 (ai-code-slices, 00_MAP.md) · Auditor role: independent senior adversarial reviewer
+
+====================================================================
+0. VERDICT (conditional)
+====================================================================
+CONDITIONAL GO for continued human use; NO-GO for declaring the S07 CLI
+contract "stable/frozen" for downstream automation (Mimi / Quria / Misora)
+until the blockers in §6 are closed. No Critical or High bug was confirmed
+at the CLI-contract layer from pinned source. The JSON-stdout-purity
+architecture is genuinely well built. The risk surface is contract
+AMBIGNuity and SILENT flag loss, not memory-safety or injection.
+
+====================================================================
+1. METHODOLOGY & EVIDENCE INTEGRITY (read this first)
+====================================================================
+What I actually did:
+- Fetched pinned source directly (raw.githubusercontent @81fcce33 and
+  ai-slices @9340f301), NOT old docs/summaries. Read in full:
+  kyouka_asset_explorer.py, priconne_asset_extractor.py, pae_gui.py,
+  example.py, src/cli_json_reports.py, src/config.py, src/cli.py (all 5
+  slices L1-2455), src/glossary.py, src/preset_resolver.py,
+  src/bundle_content_index.py, src/bundle_renamer.py, src/path_safety.py,
+  src/files/file_container.py, src/files/__init__.py, src/abc/*,
+  src/preset_store.py, src/__init__.py, requirements.txt,
+  .github/release/build.py, tests/test_cli_exit_codes.py, and the
+  src__cli / tests__test_cli_bundle_json / tests__test_cli_update_master_db
+  slice indexes (symbol→Orig-Line maps).
+- Lossless cross-check: the vanilla text extractor silently mangles
+  markdown-link-shaped regex fragments (it collapsed
+  ["\']([^"\']+)["\'] into a broken-looking "\'["\'] ). I therefore
+  pulled priconne_asset_extractor.py via the GitHub Contents API as
+  base64 and DECODED it in-sandbox. Confirmed the real line is:
+      match = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', init_text)
+  i.e. a CORRECT regex with a capture group. There is NO broken-regex
+  bug here; application_version resolves to "1.1.6". I discarded the
+  false positive that the mangled text would have produced.
+
+HONEST LIMITATION (material):
+- My sandbox has no UnityPy (as specified) and NO network egress. I
+  rebuilt the scope files byte-faithfully (AST-validated) with inert
+  stubs for heavy out-of-scope modules, intending to run the real
+  subprocess / argparse / JSON-stdout / exit-code / import-isolation
+  battery. The sandbox filesystem RESET repeatedly between calls, and
+  the tool quota was exhausted BEFORE I could finish assembling cli.py
+  and execute that battery. Consequently I did NOT run the CLI runtime
+  tests. I will not fabricate results.
+
+Tag discipline used below:
+- [SANDBOX-PROVEN] — ONLY for facts I actually executed: the base64
+  decode of the version regex; AST validity of reconstructed modules;
+  platform probes (Python 3.10.9 lacks datetime.UTC; stat.FILE_ATTRIBUTE_
+  REPARSE_POINT exists on Linux). NOTHING about CLI behavior carries this
+  tag, because those tests were not executed.
+- [STATIC-VERIFIED] — read directly from pinned source; logic traced by
+  hand. High confidence, but not runtime-executed by me.
+- [UNVERIFIED-RUNTIME] — requires UnityPy extraction, a real Windows
+  cp932 console, a frozen PyInstaller EXE, or db_updater/gui internals
+  outside S07. Reasoned, not proven.
+
+Every CLI finding below is therefore [STATIC-VERIFIED] or
+[UNVERIFIED-RUNTIME]. Treat them as strong code-review conclusions that
+still owe a runtime regression test before merge.
+
+====================================================================
+2. AREA 1 — REAL BUGS
+====================================================================
+
+--- M1 [STATIC-VERIFIED] Atlas cancellation exits 1, not 130 (Medium)
+File/symbol: src/cli.py::_run_atlas (Orig L1945-2011; except L1990-1999,
+return L2011).
+Evidence: the handler sets outcome="cancelled" for AtlasCancelled /
+KeyboardInterrupt, but the final line is
+    return 0 if payload["outcome"] == "ok" else 1
+So Ctrl+C during --atlas-slice/compare/rebuild yields exit 1. Every other
+subcommand (_summary_exit_code L1014-1020, _run_list_bundles L1283-1288,
+_run_sync_bundles_json, _run_update_master_db L1116, _run_export_unit_jsonl
+L2135, _run_bundle_names L2199) maps cancelled→130.
+Impact: downstream tools that key on 130 to distinguish "user cancelled"
+from "failed" will misclassify atlas cancellation as a hard failure and
+may retry/alert incorrectly.
+Fix: return 130 when outcome=="cancelled"; reserve 1 for error.
+
+--- M2 [STATIC-VERIFIED] --update-master-db JSON error bypasses the shared sanitizer (Medium)
+File/symbol: src/cli.py::_run_update_master_db (Orig L1023-1171; error
+branch ~L1120-1150) vs src/cli_json_reports.py::sanitize_cli_error_message /
+classify_exception.
+Evidence: error text is built as
+    err_text = (str(exc) if isinstance(exc, DatabaseUpdateError)
+                else f"{type(exc).__name__}: {exc}")[:500]
+and placed raw into MasterDbUpdateResult.error → to_json_dict. There is NO
+call to sanitize_cli_error_message. By contrast _run_list_bundles and
+_run_sync_bundles_json route every exception through classify_exception,
+which redacts URLs ([redacted-url]), /dl/pool/ tokens ([redacted-path]),
+and Japanese ([non-ascii]).
+Impact: if ensure_latest_detailed lets a raw transport exception escape
+(e.g. requests.HTTPError whose str embeds the full CDN pool URL+token, or
+a JP message), the update-master-db JSON "error" leaks it. Defense-in-depth
+is inconsistent across subcommands that share one stated sanitization
+contract. Caveat: actual leak content depends on db_updater message hygiene
+(out of S07) → the leak manifestation is [UNVERIFIED-RUNTIME]; the missing
+sanitizer at the CLI layer is [STATIC-VERIFIED].
+Fix: pass err_text through sanitize_cli_error_message(redact_tokens=...)
+before emitting, mirroring list/sync.
+
+--- M3 [STATIC-VERIFIED] --gui silently swallows non-headless operations (Medium)
+File/symbol: priconne_asset_extractor.py::main (has_headless_op + GUI
+branch; Orig ~L187-235).
+Evidence: has_headless_op is True ONLY for --atlas-*/--restore-canvas,
+bundle-name opts, unit-export opts (--export-unit-jsonl/--db/--overwrite),
+--update-master-db, --list-bundles, or (--json AND --manifest). The GUI
+branch fires when `not args or ("--gui" in args and not has_headless_op)`.
+Therefore these launch the GUI and DROP the operation with no error:
+    --gui --manifest X        (no --json)
+    --gui --retry-failed
+    --gui --explain X
+    --gui --resolve-alias Q
+    --gui --validate-sample F / --inspect-cdb F
+    --gui --export-cdb-text F / --export-unity-text F
+The same flags WITHOUT --gui run headlessly. Note the JSON path IS guarded:
+--gui --manifest X --json reaches cli.main and is rejected (exit 2) by the
+json+manifest conflict check (src/cli.py::main ~L2380). So strictness is
+asymmetric: JSON mode errors, human mode silently obeys --gui.
+Impact: automation passing --gui plus a headless op gets a GUI instead of
+the requested work, silently.
+Fix: either reject --gui+any-op uniformly (exit 2) or let headless ops win
+uniformly; document precedence.
+
+--- M4 [STATIC-VERIFIED] Human-mode silent flag precedence in _run_noninteractive (Medium)
+File/symbol: src/cli.py::_run_noninteractive (Orig L1603-1824) + main
+selected_ops (Orig ~L2255-2275).
+Evidence: dispatch order is update→list→export_unity→export_cdb→sample→
+resolve_alias→explain→(settings overrides)→manifest→retry_failed.
+selected_ops mutual-exclusion covers only the 7 "ops" (validate-sample,
+inspect-cdb, export-cdb-text, export-unity-text, resolve-alias,
+update-master-db, list-bundles). --manifest, --retry-failed, --explain are
+NOT in that set, and main only rejects gui/cli/retry/explain combos when
+`--json AND --manifest`. Hence in human mode:
+    --explain X --manifest Y     → explain runs, exit 0; --manifest ignored
+    --retry-failed --manifest Y  → manifest download runs; --retry-failed ignored
+    --resolve-alias Q --manifest Y → alias JSON; --manifest ignored
+Impact: silent wrong-operation; inconsistent with the strict JSON path.
+Fix: extend the conflict matrix to human mode, or make precedence explicit
+and warn on stderr.
+
+--- M5 [STATIC-VERIFIED] Exit code 2 is overloaded (usage vs partial-success) (Medium)
+File/symbol: src/cli.py::_run_noninteractive sample return map (Orig
+~L1730-1740) + _print_cli_help (Orig L1827-1860).
+Evidence: Parser Lab / CDB inspector returns
+    {"complete":0,"partial":2,"failed":1,"unsupported":3}.get(report.outcome,1)
+and the help text documents "exit code 2" for partial V3 extraction and
+"exit 3" for unsupported. But argparse ALSO exits 2 for any usage error.
+Impact: a downstream tool cannot distinguish "bad flags" (2) from "partial
+extraction succeeded" (2) by exit code alone; 3 (unsupported) is outside the
+0/1/2/130 vocabulary the rest of the CLI uses.
+Fix: reserve 2 for usage; encode partial/unsupported in the JSON status
+field and use a distinct nonzero (or 0+status) for runtime outcomes.
+
+--- M6 [STATIC-VERIFIED] kyouka_config.json inheritance leaks into headless runs; report is opaque (Medium)
+File/symbol: src/config.py::RuntimeSettings.load + legacy_master_candidates;
+src/cli.py::_run_sync_bundles_json effective_settings (Orig ~L1320-1335) +
+_run_noninteractive overrides (Orig ~L1745-1770).
+Evidence: load() reads SETTINGS_PATH (kyouka_config.json), then legacy
+pae_config.json, then (non-frozen) CWD/kyouka_config.json and
+CWD/pae_config.json. Headless --manifest/--list-bundles/--update-master-db
+call load(). CLI flags override only mode/convert/no_convert/workers/
+convert_workers/version/output/content_profile/skip_unindexed/typetree.
+NOT overridable: image_format (no flag), convert_text/storydata/spine/audio/
+video, flatten/prefix, max_unknown_size caps, connect/read timeouts,
+max_retries, master_db_source/custom_url. The sync JSON effective_settings
+exposes mode/enable_convert/convert_images/image_format/flatten/prefix/
+content_profile/delete_raw_after_convert — but NOT the other convert
+toggles, workers, timeouts, or version-pin provenance.
+Impact: a GUI wizard that enabled convert_spine/convert_audio silently
+changes headless --manifest --json results; Mimi/Quria/Misora cannot fully
+reconstruct effective state from the report. Reproducibility hazard.
+Positive: headless ops READ but never WRITE config (update/list use load();
+sample/cdb/unity/alias use RuntimeSettings() defaults; unit-export loads
+config only when --db is absent, documented "defaults to active DB").
+Fix: add --no-config / --config PATH; emit the FULL effective settings +
+a "version_source: flag|config|auto" provenance field.
+
+--- M7 [STATIC-VERIFIED + UNVERIFIED-RUNTIME] CWD master.db adoption for non-default providers (Medium, trust boundary)
+File/symbol: src/cli.py::_run_update_master_db legacy_candidates (Orig
+~L1055-1065); src/config.py::legacy_master_candidates.
+Evidence: when master_db_source != official_cdb and not --check-only,
+legacy_candidates = (resolve_output_dir()/"master.db",
+*legacy_master_candidates(), *bundled_database_candidates()). Non-frozen
+legacy_master_candidates() returns (Path.cwd()/"master.db",). So a headless
+--update-master-db run from a directory containing a stray/planted
+master.db, with config set to robo_ninon/custom, feeds that CWD file into
+the updater's adoption path. For the default official_cdb provider
+legacy_candidates=() (safe).
+Impact: potential adoption of an untrusted CWD database in automation.
+The actual adoption/merge semantics live in db_updater (out of S07) →
+[UNVERIFIED-RUNTIME]; the CLI passing CWD candidates is [STATIC-VERIFIED].
+Fix: gate legacy adoption behind an explicit flag; never adopt from CWD
+in headless mode without opt-in.
+
+--- L1 [STATIC-VERIFIED] --cli + headless op: silent drop vs hard error (Low)
+File/symbol: priconne_asset_extractor.py::main (--cli strip) +
+src/cli.py::main conflict lists.
+Evidence: `if "--cli" in args and not has_headless_op: strip --cli`.
+    --cli --manifest X (no json) → --cli stripped → non-interactive download
+        (interactive-menu request silently ignored).
+    --cli --list-bundles --json --manifest X → has_headless_op True → --cli
+        kept → cli.main rejects args.cli in the list-bundles forbidden list
+        → exit 2.
+Impact: inconsistent UX; the hard-error case is safe, the silent-drop case
+is the wart. Fix: define and document precedence.
+
+--- L2 [STATIC-VERIFIED] Abbreviation + missing-requests degrade the JSON contract (Low)
+File/symbol: priconne_asset_extractor.py::_ensure_requests / has_headless_op
+(exact string matching) vs src/cli.py::main (general path keeps
+argparse allow_abbrev=True; only naming/unit/atlas islands set False).
+Evidence: cli accepts abbreviations (--update→--update-master-db,
+--list→--list-bundles, --mani→--manifest) on the general path. The launcher
+uses exact membership (`"--update-master-db" in args`, _has_flag("--manifest")).
+With requests PRESENT, `--update --json` works and emits JSON. With requests
+MISSING, the same argv misses every launcher branch → human stderr error,
+exit 1, NO JSON. Also `--json --db X` (no --export-unit-jsonl): missing-
+requests → _has_unit_export_option True → emits an export_unit_jsonl error
+payload (unit_id null, exit 1); with requests → cli strict unit path →
+parser.error exit 2. Same argv, two contracts depending on environment.
+Fix: normalize argv (resolve abbreviations) before launcher routing, or
+disable allow_abbrev globally and reject abbreviations uniformly.
+
+--- L3 [STATIC-VERIFIED] bundle-list validation exit code differs by --json (Low)
+File/symbol: src/cli.py::_run_list_bundles (Orig L1190-1215) vs
+_run_noninteractive human path (Orig ~L1790).
+Evidence: load_bundle_name_list ValueError → JSON emits error object, exit
+1; human mode prints [ERROR] to stderr, exit 2. Sync mirrors this (JSON 1,
+human 2). So identical bad input → 2 (human) vs 1 (JSON), while argparse
+usage is always 2. Muddled vocabulary for automation. Fix: pick one code
+for input-validation across modes.
+
+--- L4 [STATIC-VERIFIED + UNVERIFIED-RUNTIME] Windows cp932 human-mode Unicode crash (Low/Medium)
+File/symbol: src/cli.py::_run_export_unit_jsonl (Orig L2021-2135; reconfigure
+guarded by emit_json; human success prints unit_name) +
+kyouka_asset_explorer.py::__main__ (frozen reconfigure only when not isatty).
+Evidence: JSON paths reconfigure stdout to utf-8/replace, so JSON is safe.
+Human-mode unit export prints the Japanese unit_name WITHOUT reconfigure.
+On a cp932 console, names containing chars outside cp932 (e.g. U+301C 〜
+wave dash, JIS X 0213-only kanji, emoji) raise UnicodeEncodeError →
+traceback exit 1. Frozen EXE on a real console (isatty True) skips the
+launcher reconfigure, so human-mode JP output is exposed there too.
+Naming JSON uses json.dumps(...) WITHOUT ensure_ascii=False (ASCII-escaped)
+→ safe, but inconsistent with every other subcommand (ensure_ascii=False).
+The actual Windows crash is [UNVERIFIED-RUNTIME] (no Windows sandbox; real
+unit-name charset unknown); the unguarded code path is [STATIC-VERIFIED].
+Fix: reconfigure stdout utf-8/replace for ALL human-mode JP output, or
+standardize ensure_ascii policy.
+
+--- L5 [STATIC-VERIFIED + UNVERIFIED-RUNTIME] Frozen portable-dir failure breaks JSON contract (Low)
+File/symbol: kyouka_asset_explorer.py::prepare_portable_data (Orig L13-29).
+Evidence: frozen + unwritable EXE dir + headless JSON op (argv!=1, no --gui)
+→ plain message to stderr, SystemExit(1), NO JSON on stdout. Downstream
+expecting one JSON object gets empty stdout. Also KyoukaData is mkdir'd on
+EVERY frozen invocation including --help/--app-version (build.py asserts
+this) — side-effectful --help. Frozen behavior [UNVERIFIED-RUNTIME]; the
+code path [STATIC-VERIFIED]. Fix: emit a JSON error envelope for --json ops
+even at the portable-data gate; skip dir creation for --help/--app-version.
+
+--- L6 [STATIC-VERIFIED] GUI-fallback handler can raise UnboundLocalError; masks import bugs (Low)
+File/symbol: priconne_asset_extractor.py::main GUI except block.
+Evidence: `import tkinter as tk` is inside the try; the except references
+tk.TclError. If the tkinter import itself raises a NON-ImportError (e.g.
+MemoryError/RuntimeError during init), tk is unbound → UnboundLocalError
+masks the original error. (If exc IS ImportError, short-circuit avoids the
+tk reference — safe.) Separately, `from src.gui import launch_gui` raising
+ImportError is treated as "GUI unavailable" → interactive fallback, masking
+real import bugs as a headless fallback. Fix: import tkinter before the try
+or guard the tk reference; distinguish src.gui import failure from no-display.
+
+--- L7 [STATIC-VERIFIED] No-args headless first-run wizard EOF crash + stdout pollution (Low)
+File/symbol: priconne_asset_extractor.py::main fallback print (no file=stderr)
++ src/cli.py::run_interactive / configure_settings_wizard (Orig L1863-1942,
+L297-433).
+Evidence: no args → GUI fallback → headless ImportError → prints
+"[INFO] GUI is unavailable ... Falling back ..." to STDOUT (not stderr) →
+run_interactive → first_run (no config) → configure_settings_wizard input()
+on piped/EOF stdin → unhandled EOFError → traceback exit 1. The main menu
+input() IS guarded (EOFError/KeyboardInterrupt→return); the wizard's is not.
+Fix: send the [INFO] line to stderr; guard wizard input() for EOF.
+
+--- L8 [STATIC-VERIFIED] Presence-blind guards for --max-objects/--max-text-samples (Low)
+File/symbol: src/cli.py::main (Orig ~L2430-2440).
+Evidence: guards compare VALUES (`args.max_objects != 100_000`,
+`args.max_text_samples != 20`), so `--update-master-db --max-objects 100000`
+(explicit default) is silently accepted+ignored, while `--max-objects 5`
+errors. The atlas island explicitly handles "values equal to defaults"
+(comment in _run_atlas); the general path does not. Fix: track flag presence.
+
+--- INFO [STATIC-VERIFIED] v1.1.5 Unit CG PRESETS consistency
+File/symbol: src/cli.py::PRESETS "Unit CG" (slice 01, Orig ~L95-110);
+example.py; src/files/file_container.py::compile_filter.
+Evidence: Unit CG = manifest ^bg2_assetmanifest$, bundle
+^bg_still_unit_[0-9]+\.unity3d$, cdn a/; its desc example
+bg_still_unit_180931.unity3d matches its own anchored regex — internally
+consistent. example.py predates canonical prefixes (manifest_filter="bg",
+assetbundle_filter=r"still_unit_1001[0-9]{2}"); compile_filter uses
+re.search (unanchored), so "still_unit_100111" still matches inside
+"bg_still_unit_100111.unity3d" and "bg" matches "bg2_assetmanifest" — stale
+style, still functional. Built-in PRESETS live only in cli.py; whether the
+GUI Quick Download reuses them is in gui.py (out of S07) →
+[UNVERIFIED-RUNTIME]. No critical inconsistency found in pinned cli.py.
+
+--- CREDIT [STATIC-VERIFIED] JSON stdout purity is architecturally sound
+_run_list_bundles / _run_sync_bundles_json / _run_update_master_db /
+_run_export_unit_jsonl wrap worker code in contextlib.redirect_stdout(stderr),
+route logs via _on_log→stderr, reconfigure stdout utf-8/replace, and print
+exactly one JSON object AFTER the with-block. Dataminer construction in sync
+is INSIDE the redirect. This is the right design and matches the referenced
+zero-network regression tests. The pollution risks that remain are human-mode
+only: the launcher [INFO] line (L7) and atlas-compare human output (text
+header + JSONL rows on stdout, _run_atlas Orig ~L2003-2009).
+
+====================================================================
+3. AREA 2 — OVERENGINEERED / UNPRACTICAL
+====================================================================
+O1 [STATIC-VERIFIED] src/cli.py is a 2455-line / 100.9 KB monolith
+(src__cli index). One ArgumentParser carries 60+ flags and 7 mutually-
+exclusive ops, plus THREE hand-rolled "strict islands" (naming/unit/atlas)
+that re-implement argv validation with seen-set loops and allow_abbrev=False
+— duplicating what argparse subparsers give for free. main() (Orig
+L2202-2451) is ~250 lines of bespoke conflict checks. This is the primary
+maintainability liability and the root cause of M3/M4/L2/L8 asymmetries.
+
+O2 [STATIC-VERIFIED] Four overlapping launchers + example.py.
+kyouka_asset_explorer.py merely delegates to priconne_asset_extractor.main;
+pae_gui.py re-implements dependency checking + GUI launch with a different
+error UX; example.py uses the legacy Dataminer API and stale filters;
+run_gui.sh/.bat add more entry surface. Three of these duplicate routing/
+dependency logic that should live in one place.
+
+O3 [STATIC-VERIFIED] Inconsistent JSON envelopes across subcommands.
+list/sync/update/unit/naming carry schema_version+application_version+
+command/status; atlas (_run_atlas) emits operation/outcome/counts/details/
+diagnostics with NO schema_version/application_version; --resolve-alias
+prints resolution.to_dict() bare with indent=2 (multi-line) vs single-line
+elsewhere; naming uses ensure_ascii=True while others use False; --report-json
+sidecar files coexist with stdout JSON. The launcher missing-requests atlas
+fallback mirrors the atlas (envelope-less) shape, and labels a missing
+dependency cause_code="bad_request" (semantically an environment error).
+
+O4 [STATIC-VERIFIED] Flag-naming redundancy / traps.
+--version (TruthVersion int) vs --app-version (app version) is a classic
+trap; --bundle vs --bundle-list vs --bundle-family overload one prefix;
+--except needs a dest workaround; --inspect-cdb/--extract-cdb and
+--report-json/--report are aliases; --export-* is a 7-flag family.
+
+====================================================================
+4. AREA 3 — OPINIONS / CRITICISMS / SUGGESTIONS (for Mimi, Quria, Misora)
+====================================================================
+P1 Contract first. Publish ONE JSON envelope (schema_version,
+application_version, command, status, error{stage,cause_code,retryable,
+message}) for EVERY --json op including atlas and resolve-alias; standardize
+ensure_ascii=False + utf-8/replace. Downstream parsers should never branch
+on subcommand to find the status field.
+
+P2 Stable exit-code table. Reserve 0=ok, 1=runtime failure, 2=USAGE ONLY,
+130=cancelled. Move partial/unsupported into the JSON status field (fixes
+M5). Make atlas cancellation 130 (M1). Document the table in --help and CI.
+
+P3 Reproducible automation. Add --no-config and --config PATH; emit the FULL
+effective settings plus version_source provenance (M6). Never adopt CWD
+master.db headlessly without opt-in (M7). This is what Mimi/Quria/Misora need
+to make runs deterministic and auditable.
+
+P4 Symmetric strictness. Apply the SAME conflict matrix in human and JSON
+modes (M3/M4); reject --gui+op and ambiguous op combos uniformly with exit 2
+rather than silently dropping flags.
+
+P5 Subcommands over flag multiplexing. kyouka sync / list / update-db /
+export-unit / atlas / rename / explain / resolve-alias, each with its own
+parser, would delete the strict islands and most of main()'s conflict code
+(O1), and make allow_abbrev behavior uniform (L2).
+
+P6 Sanitize uniformly. Route update-master-db errors through the shared
+sanitizer (M2); add a CI test asserting zero raw URLs/pool-tokens/JP in EVERY
+subcommand's JSON error field (the bundle tests already do this for list/sync).
+
+P7 Human ergonomics. Fix the --version trap (alias --truth-version, keep
+--app-version), guard the first-run wizard against EOF (L7), send fallback
+notices to stderr, and refresh example.py to canonical bg_still_unit_* names.
+
+====================================================================
+5. COVERAGE GAPS (explicitly UNVERIFIED-RUNTIME)
+====================================================================
+- UnityPy extraction invocations (--manifest sync conversion, --export-unity-
+  text, --validate-sample Unity objects): no UnityPy in sandbox; not executed.
+- Real Windows cp932 console crashes (L4): no Windows; mechanism traced only.
+- Frozen PyInstaller EXE --cli routing / portable-data gate (L5): not frozen;
+  build.py smoke expectations read statically only.
+- db_updater adoption semantics (M7) and gui.py preset reuse (INFO): out of S07.
+- The full subprocess/argparse/JSON-stdout/exit-code/import-isolation battery:
+  NOT executed (sandbox resets + quota). All CLI conclusions are static.
+
+====================================================================
+6. EXACT BLOCKERS before locking the S07 contract (prioritized)
+====================================================================
+B1 (M1) Atlas cancelled must exit 130, not 1.
+B2 (M5) Stop overloading exit 2; encode partial/unsupported in JSON status.
+B3 (M3/M4) Reject --gui+headless and human-mode op conflicts symmetrically
+    with JSON mode; no silent flag drops.
+B4 (M6) Add --no-config/--config and emit full effective settings + version
+    provenance for reproducible downstream runs.
+B5 (M2) Sanitize --update-master-db JSON errors via the shared sanitizer.
+B6 (M7) Gate CWD/legacy master.db adoption behind explicit opt-in in headless.
+B7 (L2/L3) Uniform abbreviation policy and one validation exit code across
+    --json/human modes.
+Recommended before merge: add the runtime regression tests I could not execute
+(exit-code matrix incl. atlas-130; JSON-stdout purity for every op; missing-
+requests fallback under abbreviations; --gui+op routing; config-inheritance
+snapshot; import-isolation asserting tkinter/UnityPy absent).
+
+====================================================================
+7. BOTTOM LINE
+====================================================================
+The JSON-report plumbing is solid and the missing-requests fallback is a
+genuinely thoughtful touch. The defects are contract-level: an atlas
+cancellation code regression, an overloaded exit-2, asymmetric/silent flag
+handling, opaque config inheritance, and an unsanitized update-master-db
+error path. None is Critical/High at the CLI layer from pinned source, but
+together they make the contract unsafe to freeze for Mimi/Quria/Misora until
+B1-B7 are closed AND the runtime battery (owed, not run here) is green.
+CONDITIONAL GO (human use) / NO-GO (contract freeze) — blockers listed above.

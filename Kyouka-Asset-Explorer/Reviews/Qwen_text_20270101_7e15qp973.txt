@@ -1,0 +1,433 @@
+# Independent Adversarial Audit — Kyouka Asset Explorer v1.1.6
+## Scope S04: Unity Pipeline · Story/MonoBehaviour Extractors · TypeTree & Asset Inventory
+
+Auditor role: independent senior adversarial auditor (no affiliation with upstream).
+Pins inspected directly (no reliance on prior docs/summaries):
+- Unsplit files: main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+  (src/bundle_content_index.py, src/derivative_layout.py, src/files/bundle_file.py,
+   src/files/cdb_file.py, src/files/file_container.py; plus dependencies src/path_safety.py,
+   src/translation_export.py, src/coneshell_v3.py read for context).
+- Monolith Riri slices: branch ai-slices @ 9340f301 (Source-Base-HEAD 81fcce33; 00_MAP.md):
+  src__asset_bundle (885L), src__story_deserializer (669L), src__unity_text (780L),
+  src__unity_text_export (1761L), src__monobehaviour_extractors (2507L),
+  src__typetree_provider (1324L), src__asset_inventory (1426L), src__parser_lab (1604L).
+
+Verification tags used on EVERY finding:
+- [SANDBOX-PROVEN]      — executed in a pure-Python/SQLite sandbox (UnityPy NOT installed).
+- [STATIC-VERIFIED]     — read directly from pinned source; logic traced; not executed.
+- [UNVERIFIED-RUNTIME]  — depends on UnityPy.load()/SerializedFile behavior; never executed here.
+
+Sandbox constraints honored: UnityPy is absent; no UnityPy.load() / SerializedFile runtime path
+was executed. All such paths are tagged [STATIC-VERIFIED] or [UNVERIFIED-RUNTIME]. Pure-Python and
+SQLite paths (story_deserializer, unity_text, asset_inventory, bundle_content_index, JSON
+typetree_provider, stubbed MonoBehaviour dicts, derivative_layout, file_container) were exercised.
+
+Retrieval caveat (integrity note): the source-fetch channel demonstrably mangles backslash
+literals and occasionally mis-indents or flips a token on first pass (e.g. it rendered
+`.replace("\\","/")` as `.replace("","/")`). Every "smoking-gun" candidate was therefore
+re-verified with a targeted second read AND an independent main-branch read before being
+accepted or rejected. Several catastrophic-looking first-pass artifacts were RETRACTED (see
+Appendix A). Backslash-sensitive literals were normalized to their semantically-correct form
+for sandbox execution; no finding below depends on an unverifiable backslash literal.
+
+================================================================================
+AREA 1 — REAL BUGS
+================================================================================
+
+--------------------------------------------------------------------------------
+HIGH severity
+--------------------------------------------------------------------------------
+
+H-1  BundleContentIndex.save() rewrites the entire cache on every persist=True store
+     → O(N²) I/O across a full manifest scan; no eviction/cap.
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/bundle_content_index.py — BundleContentIndex.store()/save()
+            (store calls self.save() when persist=True; save() merges _pending_updates
+            into a freshly re-read full snapshot and json.dumps(indent=2) the WHOLE dict).
+     Evidence (sandbox): 400 store(..., persist=True) calls took ~1.57 s and produced a
+            247,894-byte file; cumulative bytes rewritten ≈ 50 MB (quadratic). The same 400
+            stores with persist=False followed by a single save() took ~0.01 s (~150× faster).
+            There is no entry cap and no eviction, so the JSON also grows without bound.
+     Impact: a full CDN manifest (tens of thousands of bundles) indexed one-by-one with
+            persist=True degenerates into repeated full-file rewrites + fsync + inter-process
+            lock acquisition per bundle. This is the dominant cost of large inventory runs.
+     Fix: batch stores (persist=False) and save() once per run/transaction; or append/SQLite;
+            add an entry cap/LRU. Keep the merge-under-lock semantics, just stop calling it
+            per object.
+
+H-2  TypeTree provider re-hashes ALL provider files on EVERY cache hit (and again per
+     DummyDll generator creation) → per-bundle re-read of up to 256 MB.
+     Tag: [SANDBOX-PROVEN] (JSON path) + [STATIC-VERIFIED] (DummyDll path uses same helper)
+     Locus: src/typetree_provider.py — _digests_match(); load_typetree_provider() cache-hit
+            branch (`if cached is not None and _digests_match(cached._file_digests)`);
+            _create_generator_with_warnings() dummydll branch (`_digests_match(dll_entries)`).
+            _hash_and_read_bounded_file streams the full file even with read_bytes=False.
+     Evidence (sandbox): a 3.6 MB JSON provider — cold load = 1 hash call; 5 subsequent warm
+            loads = 6 total hash calls, ≈21.7 MB re-hashed. Every "cache hit" still re-reads
+            and re-SHA256s the entire provider. attach_to_environment() is invoked per bundle
+            in asset_bundle.extract_matching and unity_text_export, so cost multiplies by
+            bundle count. For a 100–256 MB DummyDll folder over thousands of bundles this is
+            hundreds of GB of redundant hashing.
+     Impact: the freshness machinery defeats its own cache; throughput collapses on exactly
+            the workflows (DummyDll-generated TypeTrees) it was built to accelerate.
+     Fix: trust stat-stamps (dev/ino/size/mtime_ns) for the hot path; re-hash only on stamp
+            change or on an explicit --verify flag. The TOCTOU hardening is disproportionate
+            for a read-only, user-supplied, opt-in provider.
+
+--------------------------------------------------------------------------------
+MEDIUM severity
+--------------------------------------------------------------------------------
+
+M-1  G-07 bypass: parser_lab calls UnityPy.load() WITHOUT the pre-load magic/extension guard.
+     Tag: [STATIC-VERIFIED]  (load itself is [UNVERIFIED-RUNTIME])
+     Locus: src/parser_lab.py — _inspect_unity_bundle() (~L266–1146; `env = unitypy.load(str(path))`
+            near L289) and run_parser_lab() dispatch (~L1326–1518).
+     Detail: asset_bundle._validate_unity_bundle_input / _sniff_forbidden_magic and
+            unity_text_export._discover_unity_bundles both sniff SQLite/Coneshell V2/V3/V4/CDB
+            magic and reject non-Unity extensions BEFORE UnityPy.load(). parser_lab does not:
+            run_parser_lab dispatches purely on suffix ∈ {".unity3d",".asset"} and
+            _inspect_unity_bundle goes straight to unitypy.load(). A SQLite/CDB file renamed
+            .unity3d (or a hostile .asset) reaches UnityPy's parser unguarded. The report even
+            states "the actual format is not proven until UnityPy opens it."
+     Impact: violates the stated G-07 contract ("sniff before UnityPy.load()") on the
+            diagnostic path; exposes UnityPy's parser to non-Unity/hostile inputs that the
+            other two entry points deliberately screen. Severity bounded because parser_lab
+            is a local diagnostic, not the download pipeline.
+     Fix: call _validate_unity_bundle_input(path) (or _sniff_forbidden_magic + extension
+            allowlist) at the top of _inspect_unity_bundle, mirroring asset_bundle.
+
+M-2  Parser DoS/OOM: object/payload budgets are enforced AFTER UnityPy already materialized
+     the data; parser_lab additionally reads a single oversized non-Story TextAsset in full.
+     Tag: [STATIC-VERIFIED]  (UnityPy read/load behavior [UNVERIFIED-RUNTIME])
+     Locus: src/asset_bundle.py — inspect_bundle_details() (obj.read() precedes the
+            raw_text_asset_payload_bytes budget check; unitypy.load() precedes the
+            declared_object_count / max_objects checks); src/parser_lab.py —
+            _inspect_unity_bundle() preflight (~L505–560) + obj.read() (~L585–595),
+            run_parser_lab active_max_objects = min(1_000_000, max_objects).
+     Detail: (a) MAX_BUNDLE_INSPECTION_OBJECTS / max_objects are checked after unitypy.load()
+            has parsed the whole container — a bundle that OOMs during load is never bounded.
+            (b) TextAsset m_Script is fully decoded by obj.read() before the aggregate byte
+            budget is consulted, so one huge TextAsset can OOM before any limit fires.
+            (c) parser_lab's byte-budget preflight only skips oversized assets whose NAME
+            classifies as Story; an oversized non-Story TextAsset falls through to a full
+            obj.read(). parser_lab also allows 10× the normal object cap (1,000,000).
+     Impact: crafted/oversized local samples can exhaust memory despite the elaborate bounds.
+     Fix: use obj.byte_size + peek_name() to gate reads for ALL TextAssets (not just Story);
+            stream/limit m_Script; enforce a per-object byte ceiling before obj.read();
+            document that load()-time memory is inherently unbounded by these limits.
+
+M-3  AssetInventory local-basename identity collision → stale text-scan hits.
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/asset_inventory.py — index_bundle()/has_current_text_scan()/contains_bundle();
+            UNIQUE(truth_version, manifest_name, raw_path, pool_token);
+            src/asset_bundle.py — AssetBundle.from_local() (raw_path = basename only).
+     Evidence (sandbox): two DIFFERENT files dir1/storydata_1.unity3d and
+            dir2/storydata_1.unity3d (same size, different bytes), indexed as local bundles
+            (truth_version=0, manifest_name="", pool_token="", raw_path=basename) →
+            stats.bundle_count == 1 (second overwrote first). has_current_text_scan(...)
+            WITHOUT local_sha256 returned True for file1 (stale — row now describes file2);
+            WITH file1's sha256 returned False.
+     Impact: local bundles are keyed by basename only; distinct files in different folders
+            alias each other. The optional local_sha256 parameter is the sole mitigation;
+            any caller that omits it can serve stale/incorrect scan results.
+     Fix: include the resolved local path (or local_sha256) in the local-bundle identity key;
+            make local_sha256 mandatory for from_local-derived rows.
+
+M-4  AssetInventory cache never satisfies "current" for partial scans → expensive bundles
+     re-scanned every run; error-provider fingerprint is non-empty but never "current".
+     Tag: [SANDBOX-PROVEN] (mechanism) + [STATIC-VERIFIED] (consequence)
+     Locus: src/asset_inventory.py — has_current_text_scan() (`scan_status != "complete" → False`);
+            _derive_bundle_scan_status(); src/asset_bundle.py — inspect_bundle_details()
+            (unparsed_script_objects ⇒ scan_status="partial");
+            src/typetree_provider.py — load_typetree_provider() error path (fp="error:"+sha).
+     Evidence (sandbox): a bundle indexed with content_parse_status="unparsed_typetree"
+            (⇒ partial) → has_current_text_scan() == False.
+     Impact: the bundles that MOST need caching (stripped/unknown TypeTrees, partial scans)
+            are precisely the ones the cache refuses to recognize, so they are fully
+            re-inspected on every run. The cache pays off only for the cheap, complete case.
+     Fix: allow a "current partial" tier keyed by (scan_version, bounds_profile, fingerprint)
+            so partial results are reused until inputs change; reserve forced re-scan for
+            explicit invalidation.
+
+M-5  TypeTree fingerprint omits the actual per-bundle Unity version used by DummyDll generators.
+     Tag: [STATIC-VERIFIED]  (fingerprint version-sensitivity [SANDBOX-PROVEN])
+     Locus: src/typetree_provider.py — _compute_fingerprint(); load_typetree_provider()
+            (resolved_unity_ver = unity_version or DEFAULT_FALLBACK_UNITY_VERSION);
+            resolve_typetree_fingerprint() (unity_version="" default);
+            attach_to_environment() (resolve_env_unity_version → real per-bundle version);
+            _create_generator_with_warnings() dummydll (TypeTreeGenerator(target_unity_ver)).
+     Evidence (sandbox): resolve_typetree_fingerprint(path) vs
+            resolve_typetree_fingerprint(path, unity_version="2022.3.10f1") produce DIFFERENT
+            fingerprints — i.e. the fingerprint is version-sensitive, yet callers using the
+            default get the fallback-version fingerprint regardless of the bundle's real
+            Unity version, while the attached DummyDll generator is built with the resolved
+            env version.
+     Impact: two bundles of different Unity versions share one inventory cache fingerprint
+            even though their generated TypeTrees (and thus extracted text) can differ →
+            cross-version staleness. JSON mode is version-independent and unaffected.
+     Fix: fold the resolved per-bundle Unity version into the dummydll fingerprint/cache key,
+            or key inventory freshness on (fingerprint, unity_version).
+
+M-6  DerivativeLayoutSession per-object claim path is racy; flush() silently drops a
+     conflicting claim while the caller already holds (and writes) the colliding path.
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/derivative_layout.py — DerivativeLayoutSession.resolve_and_claim()/_ensure_loaded()
+            /flush(); contrast preclaim_batch() (allocation+write under one lock — safe).
+     Evidence (sandbox): two sessions on the same base_dir, both resolve_and_claim("a.json")
+            with different source_identity → BOTH returned the identical path a.json.
+            After s1.flush(); s2.flush(), the registry owner is session-1's identity;
+            session-2's claim was silently dropped (flush keeps an existing different owner),
+            yet session-2's caller still writes a.json.
+     Impact: concurrent processes/threads using the per-object session path (BundleFile
+            non-skel resolve_target_path; monobehaviour _resolve_monobehaviour_target_path)
+            can overwrite each other's derivatives and record false provenance. preclaim_batch
+            is correct; the lazy session path is not.
+     Fix: route ALL claims through the locked allocate-and-write transaction (preclaim_batch),
+            or re-validate ownership at flush and re-disambiguate the caller's path on conflict.
+
+M-7  Story classification inconsistency: index is payload-aware, BundleFile extraction is
+     name-only → JSON named storydata_* is force-parsed as Story binary and fails.
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/files/bundle_file.py — BundleFile.is_storydata() (calls classify_text_asset_name
+            WITHOUT payload); src/bundle_content_index.py — classify_text_asset_name(payload=...)
+            (payload sniff overrides filename on conflict).
+     Evidence (sandbox): payload b'{"text":"こんにちは"}' named "storydata_999":
+            classify WITH payload → "text"; name-only (what BundleFile uses) → "story".
+            deserialize_story(that JSON) raises ValueError ("Truncated Story command ...").
+     Impact: a TextAsset the inventory correctly counts as text is, at extraction time,
+            treated as Story binary → deserialization fails → .raw fallback + RuntimeError,
+            i.e. a spurious extraction failure for ordinary JSON text. The two classifiers
+            disagree by construction.
+     Fix: have BundleFile.is_storydata pass the (sniffed) payload, or share one classification
+            result between inspection and extraction.
+
+M-8  User regex filter compiled without ReDoS protection (GUI/CLI filter).
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/files/file_container.py — compile_filter() (`re.compile(pattern)` in regex mode).
+     Evidence (sandbox): compile_filter(r"(a+)+$").search("a"*30 + "!") exceeded a 2 s alarm
+            (catastrophic backtracking). Literal mode is safe (re.escape); regex mode is not.
+     Impact: a pathological user-supplied filter can hang the extraction worker.
+     Fix: reject/timeout pathological patterns, use a linear-time engine (e.g. re2) for user
+            filters, or run matching under a watchdog.
+
+--------------------------------------------------------------------------------
+LOW severity
+--------------------------------------------------------------------------------
+
+L-1  Legacy Story parser accepts negative argument lengths as terminators (framing desync).
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/story_deserializer.py — deserialize_story_raw() (`if length <= 0:`) vs
+            extract_story_command_texts() (`if length < 0:` → negative_arg_length, stop).
+     Evidence (sandbox): payload [PRINT, len=-1, valid PRINT("こんにちは")]:
+            legacy → 2 commands (PRINT [] then PRINT こんにちは); detailed → 1 command +
+            structural warning "negative_arg_length". Legacy silently continues past malformed
+            framing; the detailed parser flags and stops.
+     Impact: the legacy JSON export path (deserialize_story) can emit garbage from malformed
+            payloads that the lossless path correctly rejects. Divergent trust boundaries.
+     Fix: make legacy reject negative lengths (or delegate to the detailed parser).
+
+L-2  Dynamic CommandId members are not registered in _member_map_ → name lookup/iteration fail.
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/story_deserializer.py — CommandId._missing_() (inserts into _value2member_map_
+            only).
+     Evidence (sandbox): CommandId(300) → UNKNOWN_300; CommandId["UNKNOWN_300"] raises KeyError;
+            pickle round-trip works (value-based). Iteration/getattr by name also miss it.
+     Impact: minor API inconsistency for unknown opcodes (name-based access/serialization fails).
+     Fix: also register in _member_map_ (or document value-only access for dynamic members).
+
+L-3  Story .raw fallback can claim bytes were "preserved" at a name holding DIFFERENT bytes.
+     Tag: [STATIC-VERIFIED]
+     Locus: src/files/bundle_file.py — BundleFile._extract_text() story-fallback branch.
+     Detail: if both the primary .raw name and the disambiguated _{path_id}_{sha10}.raw name
+            already exist with different bytes and overwrite=False, the code skips writing
+            (`if not fallback_path.exists() or overwrite:`) yet still raises RuntimeError
+            "original bytes were preserved at {fallback_path.name}" — pointing at a file whose
+            bytes are NOT this object's. Provenance honesty defect on double-collision.
+     Fix: only claim preservation when a write actually occurred (or bytes matched); otherwise
+            report that preservation was skipped.
+
+L-4  claimed_paths_for_source_prefix uses owner.startswith(prefix) → over-broad matches.
+     Tag: [SANDBOX-PROVEN]
+     Locus: src/derivative_layout.py — claimed_paths_for_source_prefix().
+     Evidence (sandbox): owners "bundle|a|0|1|T" and "bundle|ab|0|2|T"; prefix "bundle|a"
+            matched BOTH x.json and y.json.
+     Impact: if a caller uses this for derivative cleanup/deletion, a prefix can sweep another
+            source's outputs (identity tokens are pipe-delimited; startswith ignores boundaries).
+     Fix: match on a delimited token boundary (e.g. prefix + "|") or exact identity.
+
+L-5  BundleFile.extract persists a layout claim BEFORE process_data; read failure leaves an
+     orphan claim. Also read_monobehaviour_header_safe mutates shared env (thread-unsafe).
+     Tag: [STATIC-VERIFIED]
+     Locus: src/files/bundle_file.py — extract() (resolve_target_path(claim=True) precedes
+            process_data(); on _read_error it returns "skipped" but the claim persists);
+            src/unity_text.py — read_monobehaviour_header_safe() (temporarily sets
+            env.typetree_generator=None then restores — racy across concurrent reads of one env).
+     Fix: claim only after a successful read; guard env mutation with a lock or avoid mutating
+            shared env (pass a generator override per call).
+
+L-6  unity_text_export: zero discovered bundles yields outcome "complete"/exit 0 with empty
+     outputs; _promote_staged_outputs verification loop sits outside its try/finally.
+     Tag: [STATIC-VERIFIED]
+     Locus: src/unity_text_export.py — export_unity_bundle_texts() (processed==0 and failed==0
+            falls through to finalize/promote empty files); _promote_staged_outputs()
+            (verification for-loop precedes the try whose finally unlinks staged files).
+     Detail: the staged-leak on a verification failure is in practice covered by the caller's
+            except (which unlinks staged_all), so it is a robustness nit, not an active leak.
+            The rollback itself is sound for the failure modes _atomic_promote can actually
+            raise (it raises only BEFORE creating the destination; os.replace/os.link are
+            atomic), so no partial-promotion gap exists with the current helper — but the
+            helper is not robust to a hypothetical promote-then-raise.
+     Fix: treat zero-bundle runs as a distinct "no_input" outcome; move verification inside the
+            try; document the promote-then-raise invariant.
+
+================================================================================
+AREA 2 — OVERENGINEERED / UNPRACTICAL
+================================================================================
+
+O-1  Three parallel implementations of the same Unity inspection logic. [STATIC-VERIFIED]
+     - src/asset_bundle.py inspect_bundle_details() (~600L),
+     - src/unity_text_export.py export_unity_bundle_texts() (~1180L),
+     - src/parser_lab.py _inspect_unity_bundle() (~880L, a single function).
+     All three re-implement: header-safe MonoBehaviour read → monoscript metadata →
+     has_game_specific_typetree → read_monobehaviour_typetree_checked → TextAsset sniff →
+     story/text extraction → truncation bookkeeping, with subtly different bounds and status
+     vocabularies. This is the root cause of M-1/M-2/M-7 (the copies drift: parser_lab skips
+     G-07, export and inspection differ in payload gating, BundleFile differs in classification).
+     A single shared "inspect one object → records" core consumed by all three would remove
+     hundreds of lines and an entire class of divergence bugs.
+
+O-2  Duplicated safety/layout helpers across modules. [STATIC-VERIFIED]
+     - _sanitize_filename + _INVALID_FILENAME_CHARS: bundle_file.py AND monobehaviour_extractors.py.
+     - _CONTAINER_PREFIX_RE: bundle_file.py AND monobehaviour_extractors.py.
+     - _split_compound_ext (monobehaviour_extractors) vs _split_derivative_name (derivative_layout):
+       near-identical compound-extension tables, maintained separately.
+     - PPtr coercion: unity_text._extract_pptr_pair vs monobehaviour_extractors._pptr_key vs
+       _sf_pptr_key — three implementations of the same (m_FileID,m_PathID) extraction.
+     - Layout resolution: BundleFile._layout_descriptor vs monobehaviour_extractors.
+       _monobehaviour_rel_location — two flatten/prefix/container rule sets that can disagree.
+     Consolidate into path_safety/derivative_layout/unity_text shared primitives.
+
+O-3  Freshness/provenance machinery that costs more than it saves. [SANDBOX-PROVEN via H-2/M-4]
+     stat-stamps + full SHA-256 re-verification on every cache hit (H-2), LRU provider/generator/
+     lookup caches, fingerprint schema with mode/unitypy_version/unity_version/api_available/
+     per-file digests, plus an inventory that refuses to cache partial results (M-4). The net
+     effect is negative for the expensive cases. The TOCTOU/O_NOFOLLOW/fstat hardening on a
+     read-only, opt-in, user-supplied TypeTree provider is disproportionate to the threat.
+
+O-4  Bounds/telemetry surface area. [STATIC-VERIFIED]
+     TextExtractionResult (7 fields), StoryTextExtractionResult (12 fields), per-extractor
+     result dataclasses, and overlapping caps (MAX_BUNDLE_JAPANESE_TEXT_BYTES vs
+     max_raw_text_bytes_per_bundle vs CORPUS_EXTRACTION_BOUNDS vs per-extractor MAX_*). The
+     honesty telemetry is genuinely good, but the proliferation of near-duplicate limits and
+     result shapes raises maintenance cost and makes the effective bound hard to reason about
+     (and, per M-2, several bounds are post-hoc anyway).
+
+O-5  Derivative layout registry for a single-user datamining tool. [STATIC-VERIFIED + M-6]
+     A persistent cross-process claim registry (.kyouka_derivative_layout.json) with flock/
+     msvcrt locks, batch preclaim sessions, lazy sessions, flush-merge, and Windows 260-char
+     ceiling math is a lot of concurrency machinery for a workflow that is usually one process
+     extracting one bundle. The lazy-session path even introduces a real race (M-6). A simpler
+     deterministic hash-suffixed naming scheme (no shared mutable registry) would cover the
+     actual collision cases with far less code and no cross-process state.
+
+================================================================================
+AREA 3 — OPINIONS / CRITICISMS / SUGGESTIONS
+================================================================================
+
+Architecture critique:
+- The codebase is defensively excellent at the SMALL scale (bounded sniffing, lossless story
+  telemetry, atomic writes, path-safety, spreadsheet-injection guards) but the defenses are
+  applied INCONSISTENTLY across the three inspection copies and sometimes AFTER the expensive
+  operation (M-2). The result is "secure-looking" code whose real guarantees vary by entry
+  point. The highest-value refactor is unification (O-1/O-2), not more bounds.
+- G-07 is a good idea undermined by one unguarded door (parser_lab, M-1). Make the guard a
+  single chokepoint that EVERY UnityPy.load() must pass through (a wrapper), so it cannot be
+  bypassed by a new caller.
+- Caching is the weakest subsystem in practice: quadratic JSON writes (H-1), re-hash-on-hit
+  (H-2), partial-never-current (M-4), basename aliasing (M-3), version-blind fingerprints (M-5).
+  For a datamining tool whose entire value is "scan once, reuse forever," this is where ROI is
+  being lost.
+
+Translator-workflow fit:
+- The lossless story command export (serialize_story_commands_lossless / StoryCommandRecord with
+  raw_argument_bytes_hex and decode warnings) is genuinely translator-friendly and a strength.
+- But M-7 means some ordinary JSON text assets surface as extraction FAILURES (.raw + RuntimeError),
+  which is confusing noise for translators. And dropping oversized strings entirely (rather than
+  chunking) in preview bounds means silent gaps flagged only via telemetry.
+- The .raw fallback provenance lie (L-3) and orphan claims (L-5) erode trust in the output tree.
+
+High-ROI simplifications (ranked):
+1. Unify the three inspection pipelines behind one object-inspection core (fixes M-1/M-2/M-7
+   structurally; removes ~1000+ duplicated lines).
+2. Batch BundleContentIndex writes; add a cap (H-1). One-line change of persist=False + periodic
+   save() yields ~150× on large runs (measured).
+3. Trust stat-stamps for TypeTree cache hits; re-hash only on change (H-2). Removes per-bundle
+   full-provider hashing.
+4. Route all derivative claims through the locked preclaim transaction; delete the racy lazy
+   path (M-6), or drop the shared registry for deterministic hash-suffix naming (O-5).
+5. Make local-bundle identity include local_sha256/path (M-3); add a "current partial" cache
+   tier (M-4); fold unity_version into dummydll freshness (M-5).
+6. Gate ALL TextAsset reads by byte_size+peek_name before obj.read() (M-2); add a regex watchdog
+   (M-8).
+
+================================================================================
+APPENDIX A — VERIFIED NON-BUGS (first-pass artifacts RETRACTED)
+================================================================================
+Adversarial integrity requires reporting the scary-looking issues that did NOT survive
+verification. Each was re-read targeted + cross-checked against main @ 81fcce33:
+- extract_monobehaviour_structures() is called ONCE per extract_matching, AFTER the
+  `for bfile in matched_bfiles:` loop (16-space indent, sibling of the loop) — NOT per-bfile.
+  A first-pass slice rendering mis-indented it inside the loop; retracted. [STATIC-VERIFIED]
+- _matches_consttext_data_array() ends with `return False` (the for-loop is meaningful) —
+  NOT a dead `return True`. First-pass artifact; retracted. [STATIC-VERIFIED]
+- extract_story_command_texts() text_limit line tests `max_text_length is None` — NOT an
+  UnboundLocalError on `text_limit`. First-pass artifact; retracted. [STATIC-VERIFIED]
+- DerivativeLayoutSession._ensure_loaded() references `self._state_path` — NOT a bare
+  `_state_path` NameError. First-pass artifact; retracted. [STATIC-VERIFIED]
+- AssetInventory LIKE escaping is correct (sandbox: "100%_done" matches literally; "100X_done"
+  does not match via `_` wildcard). No escaping bug. [SANDBOX-PROVEN]
+- Story sniff arg_len%4 check is correct for Base64; the str>2M full_len lower-bound does NOT
+  misclassify real stories because story payloads are ASCII Base64 (len(str)==len(bytes)).
+  Sandbox: large JP story delivered as str still classified story_binary. Retracted as a bug.
+  [SANDBOX-PROVEN]
+
+APPENDIX B — POSITIVE CONTROLS (sandbox, pure-Python/SQLite)
+================================================================================
+- Story round-trip: deserialize_story + extract_story_command_texts recover PRINT/CHOICE/BUSTUP
+  text and field paths story[i].arguments[j]; truncated=False on well-formed input.
+- JSON TypeTree provider works WITHOUT UnityPy: JsonTypeTreeGenerator.get_nodes_up returns a
+  list of node dicts; generic-only (4 base field) trees are correctly rejected by
+  has_game_specific_typetree, custom-field trees accepted.
+- Derivative collision disambiguation: same.json vs same__2ab01f2e.json (distinct); Windows
+  ceiling shortens a 305-char name to 183 chars deterministically.
+- resolve_output_path rejects "..", absolute, drive-qualified, NUL, and reserved-device components.
+
+APPENDIX C — SANDBOX PROOF LOG (key measured results)
+================================================================================
+H-1: 400 persist=True stores ≈1.57 s / ~50 MB cumulative rewrite; persist=False+1 save ≈0.01 s.
+H-2: 3.6 MB provider; cold=1 hash call; 5 warm loads → 6 calls / 21.7 MB re-hashed.
+M-3: 2 distinct same-basename files → bundle_count=1; has_current w/o sha=True, w/ sha=False.
+M-4: partial (unparsed_typetree) → has_current_text_scan=False.
+M-6: two sessions → identical path a.json; registry keeps source X, drops source Y.
+M-7: JSON named storydata_999 → index "text" vs BundleFile "story"; deserialize_story raises.
+L-1: negative-length payload → legacy 2 cmds vs detailed 1 cmd + negative_arg_length warning.
+L-2: CommandId["UNKNOWN_300"] → KeyError (pickle OK).
+L-4: prefix "bundle|a" matched owners "bundle|a|..." AND "bundle|ab|...".
+M-8: (a+)+$ on "a"*30+"!" exceeded 2 s alarm.
+
+================================================================================
+BOTTOM LINE
+================================================================================
+No Critical correctness bug survived verification (the would-be Criticals were retrieval
+artifacts — Appendix A). The real, confirmed problems are: two HIGH throughput defects in the
+caching/freshness layer (H-1 quadratic cache writes, H-2 re-hash-on-every-hit), a MEDIUM G-07
+bypass and post-hoc DoS bounds in the Unity pipeline (M-1/M-2), several MEDIUM cache-staleness
+and classification-consistency defects (M-3..M-7), a MEDIUM ReDoS (M-8), and a cluster of LOW
+honesty/robustness nits. The dominant architectural issue is triplicated inspection logic
+(O-1) plus duplicated helpers (O-2); unifying them is the highest-ROI fix and structurally
+eliminates several of the confirmed bugs. The caching subsystem, despite elaborate provenance
+machinery, currently delivers negative ROI on the expensive cases and should be simplified
+(batched writes, stamp-trusted hits, a partial-current tier, content-bound local identity).
+
+All UnityPy.load()/SerializedFile runtime behavior in this report is tagged
+[STATIC-VERIFIED]/[UNVERIFIED-RUNTIME]; no UnityPy runtime execution was performed or claimed.

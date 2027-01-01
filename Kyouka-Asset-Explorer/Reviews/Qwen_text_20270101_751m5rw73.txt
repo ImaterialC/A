@@ -1,0 +1,622 @@
+# INDEPENDENT ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+# Scope S03: CDN Pipeline, Downloader, Delta Update, Workers, Retry & Local Reuse
+# Repo: ImaterialC/Kyouka-Asset-Explorer · main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016
+# Auditor stance: independent, adversarial, evidence-first. Repository content treated as untrusted data.
+
+====================================================================
+0. PROVENANCE, METHOD, AND AN INTEGRITY STATEMENT YOU SHOULD READ FIRST
+====================================================================
+
+Provenance checks actually executed in the sandbox [SANDBOX-PROVEN]:
+- Repo exists; default branch main. Shallow git fetch + checkout of the exact pinned commit
+  succeeded; `git rev-parse HEAD` returned 81fcce33c4fa2f508e6f746d76a61c97ddfa2016.
+- A second copy was obtained via codeload tarball of the same pinned SHA (13,903,578 bytes)
+  after the sandbox lost its first worker filesystem; src/, tests/, docs/ extracted.
+- ai-slices branch exists; ai-code-slices/00_MAP.md fetched (17,066 bytes). It declares
+  Source Base HEAD = 81fcce33c4fa... and the "canonical files remain authoritative" rule.
+- Freshness of the three monoliths vs the slice mirror was verified by normalized SHA-256
+  (LF) prefixes computed locally and compared to 00_MAP.md:
+    src/dataminer.py    c92ae0f2  == map c92ae0f2   (4,537 lines / 197,823 B / 9 slices)
+    src/downloader.py   89ac2194  == map 89ac2194   (711 lines / 29,623 B / 2 slices)
+    src/delta_update.py 5ea8f6b6  == map 5ea8f6b6   (1,346 lines / 54,880 B / 3 slices)
+  Therefore all file:line citations below from canonical main @ 81fcce33 are byte-equivalent
+  to the ai-slices @ 9340f301 "Orig Lines" numbering. [SANDBOX-PROVEN]
+- src/__init__.py:1 declares __version__ = "1.1.6". [SANDBOX-PROVEN]
+- Sandbox environment: Linux, CPython 3.10.9, no UnityPy installed. Project CI targets
+  Python 3.12 (config.py:209 comment); version-sensitive behavior is flagged where relevant.
+
+INTEGRITY STATEMENT (coverage limits — this is not a full-scope pass):
+The tool budget was exhausted mid-audit, during source inspection, BEFORE the planned
+empirical test phase (thread/lock hammering, fake-CDN truncation tests, delta state
+replays, reuse races, config fuzzing) could be executed. Consequences, stated plainly:
+1) NO code-behavior finding below is tagged [SANDBOX-PROVEN]. Only the provenance facts
+   above carry that tag. Every mechanism finding is [STATIC-VERIFIED] (direct reading of
+   pinned bytes) or [UNVERIFIED-RUNTIME] (needs execution / Windows / UnityPy / callers).
+2) Several scope files were NOT read at all. They are listed as NOT AUDITED, not "clean".
+   Most importantly src/dataminer.py (4,537 lines) was never opened. I therefore make NO
+   findings about the 3-stage pipeline races, DataminePreview.resolved_version edge cases,
+   or dataminer orchestration internals. Any auditor claiming those from this report would
+   be fabricating. Section 4 gives the exact tests the next pass must run.
+
+Coverage ledger:
+  FULLY READ (pinned bytes, line-numbered):
+    src/config.py (645 L), src/downloader.py (711 L), src/delta_update.py (1,346 L),
+    src/failed_task_store.py (171 L), src/local_bundle_reuse.py (192 L),
+    src/raw_cleanup.py (258 L), src/download_handoff.py (295 L), src/protocols.py (27 L)
+  PARTIALLY READ:
+    src/dataminer_workers.py L1-260 of 506 (stage pools / process-pool init NOT read)
+    Dependencies: bundle_renamer.py L111-201, L263-272 + symbol map;
+    asset_inventory.py L27-147 (_local_file_integrity); path_safety.py L1-130
+  NOT AUDITED (no findings, no clearance):
+    src/dataminer.py; dataminer_workers.py L260-506; src/retry_planner.py;
+    src/version_finder.py (incl. its Windows/POSIX locking); src/process_control.py;
+    src/local_convert_planner.py; src/progress_telemetry.py; src/manifests/*; src/abc/*
+  Context only (not trusted as evidence): docs/ledger mentions of G-07; 00_MAP.md.
+
+Tag legend:
+  [SANDBOX-PROVEN]      executed in sandbox against pinned source/artifacts
+  [STATIC-VERIFIED]     mechanism established by reading exact pinned lines; not executed
+  [UNVERIFIED-RUNTIME]  requires runtime, Windows, UnityPy, or unread-caller confirmation
+
+====================================================================
+1. REAL BUGS
+====================================================================
+
+--------------------------------------------------------------------
+S03-01 · HIGH (reachability conditional) · Delta pending queue silently
+drops entries when the current manifest set is partial
+[STATIC-VERIFIED] mechanism · [UNVERIFIED-RUNTIME] caller reachability
+--------------------------------------------------------------------
+Cite: src/delta_update.py:1127-1151 (carry-forward), :1138-1140 (the gate),
+      :1198-1222 (state_out overwrite), :1186-1196 (warnings that do NOT cover this).
+Mechanism: prepare_delta_plan rebuilds `pending` from the persisted queue, but an old
+pending target survives only if `current_by_key.get(old_target.identity)` is non-None
+(L1138-1140). There is no else-branch. If `current_targets` lacks a whole manifest class
+(e.g., sound/movie manifest fetch failed upstream, or an asset-only pass is handed in),
+every pending sound/movie entry is dropped from the persisted state at L1220-1222 with
+no warning. The warnings list only covers CDB omission and missing Master DB snapshot.
+Secondary effect: `manifest_targets` baseline is overwritten with the partial current
+list (L1201), so the next full pass reports spurious "added" for everything that was
+temporarily absent (diff at :295-317), inflating work and counts.
+Impact: silent loss of queued user work — the exact failure class the module's own
+fail-closed comments (L1017-1019, L845-847) promise to prevent.
+Caveat: the only caller found by grep is src/gui.py (not read). If GUI guarantees a
+complete three-manifest set before calling, this is latent, not live. Must be confirmed.
+Fix: carry forward old pending entries whose identity is absent from current_targets
+(mark them "stale/unseen this pass"), or refuse to persist when a manifest class is
+missing; emit a warning either way. Never let absence-of-evidence delete queued work.
+
+--------------------------------------------------------------------
+S03-02 · MEDIUM · One malformed numeric-string config field silently
+resets the ENTIRE settings file
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/config.py:563-564 (integer fields), :575-577 (version), :628-629 (outer catch),
+      :509-511 (the per-field-sanitization promise this violates).
+Mechanism: the guard is `value.strip().lstrip("+-").isdigit()` then `int(value)`.
+Python's str.isdigit() is True for characters int() rejects (e.g. superscript "²"),
+and lstrip("+-") strips ALL leading sign chars, so "+-5" passes the guard ("5".isdigit())
+but int("+-5") raises ValueError. The ValueError escapes the per-field loop into the
+outer `except (OSError, json.JSONDecodeError, TypeError, ValueError): return cls()`
+at L628-629, resetting every preference — output_dir, download_mode, worker counts,
+pinned version — to defaults. Same hole in the version branch (L575-577).
+Impact: a single hand-edited or corrupt field wipes user configuration silently; with
+output_dir reset to ".", subsequent runs write into the app root instead of the user's
+library. Directly contradicts the stated design ("one malformed preference does not
+crash startup or reset other valid preferences", L509-511).
+Fix: per-field try/except around int(); accept only `re.fullmatch(r"[+-]?[0-9]+", s.strip())`
+(ASCII), or `s.isascii() and s.isdigit()`. Add regression tests T1/T2 in Section 4.
+
+--------------------------------------------------------------------
+S03-03 · MEDIUM · Windows replace-vs-read races: settings and failed-task
+queue; fail-closed loader misreports transient sharing violations as corruption
+[STATIC-VERIFIED] (Win32 semantics; Linux sandbox cannot execute this)
+--------------------------------------------------------------------
+Cite: src/config.py:473-483 (save under _SETTINGS_LOCK + process lock + os.replace),
+      :485-629 (load takes NO lock), :628-629 (OSError → full defaults);
+      src/failed_task_store.py:86-131 (load holds only the in-process RLock, L89),
+      :142-163 (save os.replace at L161), :166-171 (clear unlink at L171),
+      :96-99 (OSError → RuntimeError "queue is unreadable").
+Mechanism: on Windows, os.replace onto a destination that another thread/process has
+open for reading fails with PermissionError (CRT opens lack FILE_SHARE_DELETE), and
+readers can hit sharing violations against replace/unlink. POSIX is safe (atomic
+rename, readers keep the old inode). Settings.load() has no lock at all, so a GUI
+load racing a save can (a) crash the save with PermissionError, or (b) on the load
+side, fall into L628 and silently return full defaults — after which a subsequent
+save persists the reset (permanent settings loss). For the failed queue, a transient
+sharing violation during load is converted by L96-99 into the fail-closed
+"unreadable; refusing to overwrite" RuntimeError — a spurious corruption report that
+blocks queue operations until the race window passes or the user intervenes.
+Impact: intermittent Windows-only settings resets and spurious queue-lockout errors;
+this is a Windows-first product (frozen exe + KyoukaData), so exposure is real.
+Fix: take the same process lock (or at least _SETTINGS_LOCK) around load; on Windows
+retry replace/unlink briefly on PermissionError; distinguish transient OS errors from
+parse corruption in load_failed_records before declaring the queue unreadable.
+
+--------------------------------------------------------------------
+S03-04 · MEDIUM · Cross-process file locks are unbounded and uncancellable;
+Windows branch can spin forever on a non-contention EACCES
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/config.py:32-62 (process_file_lock): Windows `while True` + LK_NBLCK +
+      sleep(0.05) at L42-49 with no deadline and no cancel_event; POSIX blocking
+      flock(LOCK_EX) at L58; retryable errno set (EACCES, EAGAIN, EDEADLK) at L47.
+Consumers: failed_task_store.py:28-32; delta_update.py:30-39 (_state_transaction_lock),
+      :911 (held across the ENTIRE plan transaction), :1257, :1292; config.py:478.
+Mechanism: any peer that holds a sidecar lock for a long time (see S03-06: Delta holds
+the state lock across full-DB SHA-256 + PRAGMA quick_check + table scans) blocks every
+other caller indefinitely; GUI cancellation cannot interrupt the wait. On Windows,
+EACCES is also returned for ACL/permission problems on the lock file, which the loop
+cannot distinguish from contention → infinite 50 ms spin instead of an error.
+Credit where due: never unlinking the lock sidecar is the CORRECT inode-stability
+choice (documented at config.py:34 and delta_update.py:34-35). The defect is liveness,
+not the locking model.
+Fix: deadline + cancel_event parameter; surface "waiting for lock held by PID/instance"
+to the UI; treat repeated EACCES with no progress as a hard error after N seconds.
+
+--------------------------------------------------------------------
+S03-05 · MEDIUM · Truncated close-delimited downloads are classified as
+PERMANENT integrity errors and never retried
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/downloader.py:573-577 (short body → DownloadIntegrityError),
+      :276-285 (_is_retryable_error excludes DownloadIntegrityError),
+      :159 (docstring promise of transient-error retries).
+Mechanism: when a response has Content-Length, urllib3 raises on truncation
+(ChunkedEncodingError → retryable). When the body is connection-close-delimited
+(no Content-Length — proxy strips it, HTTP/1.0 origin, middlebox), an early FIN is a
+normal EOF: bytes_written < expected_size → DownloadIntegrityError → L602 raises
+immediately, zero retries. A transient network truncation is thus treated as
+deterministic corruption. MD5 mismatch (L579-585) is likewise permanently fatal;
+defensible for deterministic mismatch, but a single transient bit-flip from a proxy
+also kills the task with no second attempt.
+Impact: avoidable task failures on flaky links/proxies; failed records then require
+manual retry via the queue. Exposure is bounded because Akamai normally sends
+Content-Length — hence Medium, not High.
+Fix: split "incomplete transfer" (retryable) from "digest mismatch" (permanent, or
+one retry). Test T5 in Section 4 demonstrates it with a local close-delimited server.
+
+--------------------------------------------------------------------
+S03-06 · MEDIUM · Delta "leaks" in practice: seconds-long exclusive state
+lock + O(changes×targets) verification scan + unbounded state growth
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/delta_update.py:911-919 (snapshot built INSIDE _state_transaction_lock),
+      :370-378 (full-file SHA-256 of derived DB), :399 (PRAGMA quick_check),
+      :426-440 (full scans of up to 30 curated tables, 250k rows/table cap at :25),
+      :1100-1111 (nested verification: for each changed record × identifier column ×
+      EVERY db_candidate target × evidence startswith), :770-814 (token-based classify
+      is bounded — the verification pass is not), :1013-1015 (translation queue
+      deliberately unbounded), :1198-1222 (entire manifest_targets + all queues
+      re-serialized with indent=2 every pass), :873-888 (_save_state, no fsync).
+Mechanism: the state transaction serializes across threads AND processes (L30-39)
+while doing full-database hashing, integrity checks, table scans, and a quadratic
+evidence-matching loop. With ~10^5 manifest targets and a few hundred pending master
+changes, L1100-1111 alone is 10^7-10^8 string operations under the global lock; every
+other Delta caller (plan, resolve targets, resolve translations) waits uninterruptibly
+(S03-04). State file size grows with the full target catalogue every version; the
+translation queue has no cap by design. This is the concrete, code-level substance
+behind the "G-07 Delta leaks" prompt: not a CDB isolation breach (see verdict below)
+but lock-hold time, unbounded state, and quadratic work leaking into UI responsiveness.
+Fix: hash/snapshot the DB OUTSIDE the lock (lock only load→merge→save); replace the
+nested scan with a token→records index (the classify pass already builds one); paginate
+or compact state; fsync before replace if power-loss durability matters.
+
+--------------------------------------------------------------------
+S03-07 · MEDIUM-LOW · Local reuse: the main MD5+size TOCTOU is mitigated;
+residual race converts benign outcomes into hard errors
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/local_bundle_reuse.py:117-128 (probe cache keyed path/size/mtime_ns),
+      :130-156 (_publish), :144 (copy-time re-hash vs expected md5), :147 (fsync),
+      :151-155 (no-clobber loser path), :164 (dest.exists precheck);
+      src/bundle_renamer.py:263-272 (rename_no_clobber: nt os.rename / POSIX link+unlink).
+Verdict on the prompt's TOCTOU concern: the design is sound. Probe digests (even stale
+ones from coarse-mtime filesystems) cannot publish bad bytes because _publish streams
+the source again and compares the fresh digest to the expected MD5 before the atomic
+no-clobber install. Two concurrent reusers cannot clobber each other (link/rename fail
+on occupied names). Credit.
+Residual defects:
+(a) Loser-path hard error (L152-155): on FileExistsError the winner is re-hashed; if the
+    winner is complete-but-different (e.g. a REDOWNLOAD-mode writer installed a newer
+    version mid-run) or is a third-party partial copy, `_stream_md5` returns a mismatch
+    or None and the code RAISES OSError("Concurrent destination failed verification")
+    instead of returning a miss. A benign race becomes a failed download task.
+(b) EXDEV: POSIX os.link across filesystems (bind mounts inside the output tree are
+    invisible to the symlink/reparse checks in checked_path, bundle_renamer.py:146-160)
+    raises OSError out of try_reuse_into — again an error, not a graceful miss.
+(c) Root normalization: self._root is .absolute() (L47) while checked_root resolves and
+    refuses linked parents (bundle_renamer.py:138-143); a symlinked output root makes
+    every reuse attempt silently return None (L167-171) — reuse disabled without notice.
+(d) One-shot index (L69-79) built under self._lock during the first probe: all other
+    threads park in the 0.1 s acquire loop (L66) for the whole walk (≤100k files, L18),
+    and files downloaded later in the run never become candidates. Start-of-run
+    serialization + missed reuse; perf only.
+Fix: on winner mismatch, return None (miss) when the winner is a complete regular file;
+map EXDEV to miss; log once when reuse is disabled by root checks; refresh the index
+opportunistically between stages.
+
+--------------------------------------------------------------------
+S03-08 · LOW · Portable KyoukaData path edges: lexical ".." escape survives
+save/load round-trip; drive-relative inputs take the relative branch
+[STATIC-VERIFIED] for the lexical escape · [UNVERIFIED-RUNTIME] for Windows drive-relative outcome
+--------------------------------------------------------------------
+Cite: src/config.py:107-118 (_portable_paths), :113-117 (expanduser, is_absolute,
+      is_relative_to, APP_ROOT join), :421-427 (resolve_output_dir resolves ".."),
+      :99 (APP_ROOT beside sys.executable when FROZEN).
+Mechanism: is_relative_to/relative_to are purely lexical. A saved value like
+"C:\App\KyoukaData\..\evil" passes L116, is stored as "..\evil", and rehydrates at
+L115 to a path OUTSIDE APP_ROOT on next load — the portability invariant ("relative
+means inside the app folder") is not actually enforced. Separately, a drive-relative
+value "C:foo" is not is_absolute() on Windows, so it enters the relative branch; the
+join/resolve outcome for drive-relative operands is platform-sensitive and can end up
+resolved against the per-drive CWD rather than APP_ROOT (needs Windows confirmation —
+hence the runtime tag on that half). Non-FROZEN runs skip portability entirely (L108),
+so a config written by the frozen exe and read from a source checkout rehydrates
+relative paths against the repo root instead of the exe folder.
+Impact: user-config-owned, so not a security boundary, but it breaks the portable-app
+contract and can silently redirect output/tools outside KyoukaData.
+Fix: normalize with resolve() before the containment test; reject any relativized result
+whose parts contain ".."; reject drive-relative strings explicitly; document the
+frozen/source asymmetry.
+
+--------------------------------------------------------------------
+S03-09 · LOW · Crash-orphaned kyouka-*.part files are never swept
+[STATIC-VERIFIED] (sweep absence confirmed only within read files; dataminer unread)
+--------------------------------------------------------------------
+Cite: src/downloader.py:256-273 (_create_part_path mkstemp beside dest), :599, :620
+      (in-process cleanup only).
+Mechanism: part files are cleaned on exception and in finally, but a hard crash, kill,
+or power loss leaves kyouka-XXXX.part siblings forever. No startup sweep was found in
+any file I read; dataminer.py was not read, so absence there is unconfirmed. With 2 GiB
+movie ceilings (config.py:165), a few crashed runs can strand gigabytes.
+Fix: at run start, delete kyouka-*.part older than the current run under the output
+root (they are exclusively-owned names; safe), or resume from them if Range is added.
+
+--------------------------------------------------------------------
+S03-10 · LOW · Per-thread HTTP sessions accumulate for the downloader's lifetime
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/downloader.py:182-202 (thread-local sessions appended to self._sessions),
+      :227-236 (only close() releases them).
+Mechanism: sessions of dead threads stay in the list with their pooled sockets until
+close(). Bounded by distinct-thread count; with per-run ThreadPoolExecutors on a
+long-lived RobustDownloader this grows run over run. If the pipeline constructs a fresh
+downloader per run (dataminer usage unread), impact is negligible — caller-dependent.
+Fix: prune sessions whose owning thread is dead, or scope the downloader to the run.
+
+--------------------------------------------------------------------
+S03-11 · LOW · RawCleanup output-count boundary inconsistency (256 vs 257)
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+Cite: src/raw_cleanup.py:43 (_MAX_OUTPUTS=256), :79 (`len(outputs) > _MAX_OUTPUTS`
+      permits appending the 257th), :158 (`count <= len(outputs) <= _MAX_OUTPUTS`
+      rejects 257).
+Mechanism: a worker producing exactly 257 outputs passes the capture gate but fails the
+converted() gate, permanently disqualifying that item from cleanup. Direction is
+fail-safe (raw retained), so this is a correctness wart, not data loss.
+Fix: use `>=` at L79 (cap at 256) so both gates agree.
+
+--------------------------------------------------------------------
+S03-12 · LOW (contract risk) · RawCleanup evidence keyed by id(item) without
+holding item references
+[STATIC-VERIFIED] shape · [UNVERIFIED-RUNTIME] caller contract
+--------------------------------------------------------------------
+Cite: src/raw_cleanup.py:99-117 (ctor stores paths, not items), :147, :154, :172
+      (originals/outputs keyed by id(item)).
+Mechanism: if the caller ever lets a target object be garbage-collected between
+downloaded() and converted(), a new object can reuse the id and inherit another file's
+deletion evidence. The pipeline almost certainly keeps targets alive for the run —
+but dataminer.py was not read, so the contract is unverified. Cheap hardening: store
+the item (or a weakref + identity token) in _Original and compare identity on use.
+Related residual window: the final stamp recheck (:245) and path.unlink() (:256) are
+not atomic against ANOTHER process replacing the raw; the queue lock does not cover
+foreign downloaders. Tiny cross-instance window; deletion of a freshly-replaced raw is
+possible. Both items are fail-safe in the single-instance case.
+
+--------------------------------------------------------------------
+S03-13 · LOW · RawCleanup trusts worker-reported success; output CONTENT is
+never validated before raw deletion
+[STATIC-VERIFIED] cleanup logic · [UNVERIFIED-RUNTIME] worker validation behavior
+--------------------------------------------------------------------
+Cite: src/raw_cleanup.py:153-172 (converted() accepts converted>0, errors==[], stamps
+      only), :194-198 (_check_outputs compares identity/stamps, not content),
+      :228-232 (raw re-hash), :256 (unlink).
+Mechanism: the raw is hash-verified twice, but derivatives are only stamp-verified.
+A converter that writes truncated/corrupt outputs while reporting success causes raw
+deletion with unusable derivatives — net asset loss. Whether workers validate their
+own outputs lives in unread code (asset_bundle/dataminer); flagged as a design risk.
+Also note: RunCancellation.set() is a no-op after commit (:29-32, :247-253), so GUI
+Cancel is silently ignored for the remainder of a long cleanup; the post-commit
+is_set() check at :254 is dead code unless clear() races. Document or surface this.
+Fix: record output content hashes at note_output time and re-verify at cleanup;
+show "cleanup committed — cancel unavailable" in the UI.
+
+--------------------------------------------------------------------
+S03-14 · LOW · Delta minor defects (grouped)
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+(a) Dead "translator-field protection" loop: src/delta_update.py:679-686.
+    `refreshed = {**old_item, **item}` already contains every old key; the subsequent
+    loop re-assigns identical values and its exclusion set excludes nothing. The real
+    protection is L689-690 plus merge order. Misleading no-op code in a data-safety path.
+(b) One bad queued record aborts the whole translation export: :563-567 and :592-603
+    return (0, None) for a single malformed rowid/identity, blocking ALL changed-row
+    exports until state is repaired. Fail-closed, but brittle; skip-and-warn is better.
+(c) PK-less/rowid-less tables use `row:{digest}:{index}` keys (:455-458): row reorder
+    between versions fabricates "changed" rows, churning the deliberately unbounded
+    translation queue (:1013-1015).
+(d) resolve_delta_targets (:1282-1313) removes by identity regardless of content hash:
+    if a concurrent prepare_delta_plan re-adds the same identity with a NEW hash during
+    a run, the post-run success resolve deletes the never-downloaded new revision.
+    Both functions lock correctly; the window is the run itself, not the lock.
+    Caller success-semantics (whole-run vs per-target) live in unread gui.py — caveat.
+(e) _save_state (:873-888) does not fsync; power loss can roll state back to the prior
+    snapshot (atomic replace). Acceptable for a queue, worth a comment.
+
+--------------------------------------------------------------------
+S03-15 · LOW · Downloader minor issues (grouped)
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+(a) fetch_text decodes with errors="replace" (src/downloader.py:695): non-UTF8 manifest
+    bytes become U+FFFD silently; JSON failures surface far from the cause.
+(b) SKIP mode with size but no MD5 trusts size-only (:317-320) — documented trade-off;
+    sound/movie rows without content_md5 can accept same-size corrupt caches. SKIP_ANY
+    bypasses everything by explicit user choice (:305-308). Both are honest, but the
+    GUI should label the integrity level per kind.
+(c) get() telemetry wrapper (:360-415): the bound-close fallback (:403-412) builds a
+    strong reference cycle (resp → instance dict → closure → bound method → resp),
+    delaying the weakref finalizer until GC; the active-HTTP gauge can overcount in the
+    interim, and a caller that neither closes nor drops a streamed response leaks the
+    gauge permanently. download() itself bypasses the wrapper correctly (:486-571).
+(d) No resume: every retry truncates the part file (:532) and restarts from byte 0;
+    no Range support. Multi-GB movies on flaky links pay full re-transfer. Reliability
+    bought with throughput; see Section 3.
+
+--------------------------------------------------------------------
+S03-16 · LOW · runtime_state_path migration fallback can split brain across
+instances; worker payload protocols are arity-fragile
+[STATIC-VERIFIED]
+--------------------------------------------------------------------
+(a) src/config.py:246-288: when APP_ROOT is unwritable, the legacy CWD file is returned
+    (L271-272, L285-288). Two instances launched with different CWDs then use DIFFERENT
+    queue/state files — cross-process locks protect different inodes and serialize
+    nothing. Documented as a compatibility fallback, but it silently defeats the
+    cross-process story exactly where it matters (portable exe on read-only media).
+    The copy-migration itself (L277-284) is race-benign (unique temp + replace).
+(b) src/dataminer_workers.py:63-88 and :134-159: length-based tuple dispatch (7 vs 8;
+    mode sentinel True/"capture_paths"/"cleanup_and_paths"). Any future arity change
+    falls through to _convert_file(payload) with the sentinel still inside → unpack
+    ValueError at :168, recorded as a conversion failure rather than a protocol error.
+    Positional, version-by-length IPC is fragile coupling (see Section 2).
+(c) src/dataminer_workers.py:251 sets a thread-local cancel event per task; whether it
+    is cleared in the unread finally (L260+) is UNVERIFIED — if not, stale cancellation
+    scope could bleed across tasks on pooled threads. Flagged for the next pass, NOT
+    claimed as a bug.
+
+--------------------------------------------------------------------
+G-07 VERDICT (CDB/signature isolation in Delta + handoff)
+--------------------------------------------------------------------
+[STATIC-VERIFIED] within read code: isolation is enforced at four independent layers —
+  build_manifest_targets skips CdbFile/kind=="cdb" and suffix hits
+    (delta_update.py:263-264, :273-274);
+  ManifestTarget.is_cdb_or_sig covers legacy mislabeled snapshots (:122-127);
+  prepare_delta_plan omits incoming AND persisted CDB rows with an explicit warning
+    (:905-909, :1135-1137, :1187-1191);
+  DeltaPlan.select filters again (:224);
+  handoff validate_queue_match raises on CDB/sig matches and unknown kinds
+    (download_handoff.py:32-41), and queue identity/key helpers keep CDB out (:48-61).
+Residual bypass surface: the suffix heuristic (download_handoff.py:27-29) misses
+trailing-slash, query-suffixed, or percent-encoded spellings of ".cdb"/".sig". Not
+realistic for this CDN's manifest grammar; no leak path found in the Delta code itself.
+[UNVERIFIED-RUNTIME]: the promised input AND resolved-item checks inside
+Dataminer.download_cdn_assets (dataminer.py) were not read; G-07 clearance is therefore
+PARTIAL. The practical "Delta leak" is S03-06 (lock time, state growth, quadratic work),
+not a CDB breach.
+
+--------------------------------------------------------------------
+EXPLICITLY NOT AUDITED — NO FINDINGS, NO CLEARANCE
+--------------------------------------------------------------------
+- src/dataminer.py: 3-stage pipeline races/resource leaks; DataminePreview.resolved_version
+  edge cases (including pinned-version vs auto-latest interplay with config.py:568-579,
+  which silently maps invalid/<=0 pinned versions to None=latest — the config half is
+  read, the preview half is NOT); worker orchestration; retry wiring.
+- src/retry_planner.py, src/version_finder.py (its Windows/POSIX locking was specifically
+  in scope and was NOT reached), src/process_control.py, src/local_convert_planner.py,
+- src/progress_telemetry.py, src/manifests/*, src/abc/*, dataminer_workers.py L260-506.
+- All UnityPy-touching branches (AssetBundle.inspect/extract, Sound/Movie convert):
+  [UNVERIFIED-RUNTIME] by construction — no UnityPy in sandbox.
+
+====================================================================
+2. OVERENGINEERED / UNPRACTICAL
+====================================================================
+
+O-1 · Monolith gravity [SANDBOX-PROVEN metrics only; content unread]
+dataminer.py is 197,823 bytes / 4,537 lines (9 AI slices per 00_MAP). gui.py is 448,724
+bytes (context). The project built an elaborate AI-slice mirror apparatus (00_MAP,
+per-folder index.md, Orig Lines rules, freshness hashes) to make an unreadable monolith
+navigable — that is tooling compensating for structure. The slicing budget (max 600
+lines/slice) is an admission the physical modules exceed human review units. I did not
+read dataminer.py, so this is a size/structure observation, not a content critique.
+
+O-2 · Telemetry by monkeypatch [STATIC-VERIFIED]
+downloader.py:360-415 spends ~55 lines on weakref.finalize + instance-attribute close
+patching + a two-branch unbound/bound fallback to keep one integer gauge accurate.
+A plain context manager (`with downloader.tracked_get(url) as resp:`) or a wrapper
+object with __enter__/__exit__/close would be shorter, cycle-free, and debuggable.
+The current shape already produces a reference cycle and gauge-leak edge (S03-15c).
+
+O-3 · Two overlapping output-capture systems + sentinel-mode IPC [STATIC-VERIFIED]
+raw_cleanup.capture_outputs (ContextVar, raw_cleanup.py:58-85) and
+cli_json_reports.capture_conversion_outputs are BOTH wrapped around the same conversion
+in "cleanup_and_paths" mode (dataminer_workers.py:152-158), producing two parallel
+"what was written" ledgers (written_outputs vs output_paths_written/existing) that the
+parent must reconcile. One capture mechanism with two views would remove a whole class
+of disagreement bugs. The True/"capture_paths"/"cleanup_and_paths" sentinel appended to
+an otherwise positional tuple (S03-16b) is a stringly-typed protocol where a dataclass
+payload belongs.
+
+O-4 · Identity sprawl across modules [STATIC-VERIFIED]
+Four parallel identity notions must stay compatible by hand:
+  failed_record_identity — 11-field tuple (failed_task_store.py:35-52)
+  queue_item_identity — 7-field tuple (download_handoff.py:48-55)
+  queue_target_key — 3-field tuple (download_handoff.py:58-61)
+  ManifestTarget.identity — 3-field tuple (delta_update.py:130-135)
+plus the three-branch reconciliation in reconcile_queue_after_run
+(download_handoff.py:171-197) with a legacy-key uniqueness fallback. Every field added
+to one identity (e.g. content_md5, asset_content_profile) risks silent divergence in
+the others; the reconciliation branches exist precisely because the identities already
+diverged historically. One canonical TargetIdentity value object, with explicit
+projections, would delete the legacy branch.
+
+O-5 · Reducer with an implicit event schema [STATIC-VERIFIED]
+download_handoff.py:226-267: reduce_download_tab_state ends in `origin = origins[kind]`
+(L260) — KeyError on any unrecognized event kind. A UI reducer with no default branch
+and no typed event union means every new UI event is a potential crash in a "pure"
+state module. Either handle unknown kinds explicitly or type the events.
+
+O-6 · Delta module scope creep [STATIC-VERIFIED]
+delta_update.py (1,346 lines) is five subsystems in one file: manifest diffing, Master
+DB snapshot hashing/validation, translation export + merge, numeric-token scope
+heuristics, and locked state persistence. The hand-curated 30-table map (:62-89) is a
+maintenance treadmill (new game tables are silently uncovered), and the token heuristic
+(:770-814) generates "candidate evidence" strings that a quadratic pass (:1100-1111)
+then re-parses with startswith — evidence as formatted prose instead of structured data
+is the root cause of both the cost and the fragility. Store (table, column, value)
+tuples; match on structure; render prose only for the UI.
+
+O-7 · Hand-rolled config sanitization with a hole [STATIC-VERIFIED]
+config.py:500-629 is ~130 lines of bespoke per-field coercion that still resets
+everything on the isdigit edge (S03-02). A 20-line schema table (name, type, parser,
+clamp, default) applied per field with per-field try/except would be shorter AND match
+the stated promise. Dead surface adds noise: BundleSource.LOCAL "not implemented"
+(config.py:311), PricoHost.EN "not implemented" (:316), for_legacy_api (:631-645).
+
+O-8 · Defensive code that does not defend [STATIC-VERIFIED]
+The no-op translator-field loop (delta_update.py:684-686, S03-14a) and the post-commit
+cancel checks (raw_cleanup.py:254, S03-13) are comments-and-code theater: they read as
+protections but execute nothing. In a codebase this comment-heavy, dead defenses are
+worse than none — reviewers stop at the comment. Also: per-file gc.collect() in both
+worker paths (dataminer_workers.py:131, :229) is a full-heap tax per target; UnityPy
+memory pressure is real [UNVERIFIED-RUNTIME], but collect(0)/collect(1) or arena
+recycling per batch is the cheaper lever.
+
+O-9 · protocols.py over-abstraction [STATIC-VERIFIED]
+27 lines, four Protocols, including Readable exposing the PRIVATE method _read
+(protocols.py:15-17). A protocol over a private API formalizes the very coupling
+protocols exist to prevent. Either promote read() to public or drop the protocol.
+
+====================================================================
+3. OPINIONS / CRITICISMS / SUGGESTIONS
+====================================================================
+
+P-1 · The defensive instinct is right; the philosophy is inconsistent.
+Queues fail CLOSED (unreadable file → refuse to operate, failed_task_store.py:96-99;
+delta state → RuntimeError, :826-843) while settings fail OPEN to full defaults
+(config.py:628-629). Both choices are defensible individually; together they mean the
+most user-visible state (settings) is the least protected. Pick per-state-class
+semantics, write them down, and give every fail-closed state a quarantine/repair path
+(today the only repair is manual file surgery).
+
+P-2 · Correct lock model, wrong liveness. The persistent sidecar + flock/msvcrt choice
+shows real cross-process sophistication (inode-split awareness is rare). But no
+deadline, no cancel, no holder identity (S03-04) turns that sophistication into
+uninterruptible hangs behind a GUI. My blunt recommendation: a single-writer state
+daemon (one process owns queues/state; others IPC) deletes the entire OS-lock surface,
+the Windows replace races (S03-03), and the split-brain fallback (S03-16a) at once.
+If multi-writer must stay: lock(timeout, cancel_event) + holder PID stamped in the
+sidecar + UI surfacing.
+
+P-3 · Reliability is bought with repeated O(bytes) work. SKIP re-hashes whole cached
+files every run (downloader.py:312-316); Delta re-hashes the whole DB under the global
+lock every plan (:370-378); reuse already demonstrates the right pattern — cache
+integrity keyed by (path, size, mtime_ns) with copy-time re-verification
+(local_bundle_reuse.py:117-128, :144). Generalize that ONE pattern pipeline-wide and
+most of the throughput cost disappears without weakening verification.
+
+P-4 · Retry policy conflates "wrong bytes" with "not enough bytes" (S03-05). Split the
+error taxonomy: transport-truncation retryable, digest-mismatch permanent-or-one-retry,
+policy-limit permanent. Add Range resume for media and a startup .part sweep; together
+they convert the worst real-world failure (2 GiB movie, flaky link, crash) from
+"start over forever" into "finish next run".
+
+P-5 · Make the physical structure match the AI-slice structure. The 00_MAP apparatus
+(O-1) is effectively a proposed module decomposition already validated by reviewers.
+Promote the slice boundaries into real modules (pipeline stages, preview/version
+resolution, orchestration) with typed queue contracts between them; keep the monolith
+as a facade during migration. The worker payload dataclass (O-3) and canonical
+identity (O-4) are the two contracts to pin first.
+
+P-6 · Windows is the product; CI should be too. Nearly every residual race in this
+report is Windows-specific (replace-vs-read, EACCES spin, drive-relative paths,
+reparse/8.3 edges). The path-safety code shows the team knows this
+(raw_cleanup.py:120-121 comment; path_safety.py:55-63). Add Windows contention jobs:
+concurrent save/load hammer, replace-while-open, lock-holder-crash recovery.
+
+P-7 · What is genuinely good (adversarial does not mean dishonest): copy-time re-hash
+before reuse publish; no-clobber install on both platforms; exclusively-named part
+files with atomic replace; cancellation checked per chunk and in 0.25 s backoff slices
+(downloader.py:605-613); parent-only raw deletion with double stamp+hash verification
+and a commit gate; fail-closed queue/state loaders; G-07 layered isolation in every
+Delta/handoff path I could read. The skeleton is sound. The defects above are mostly
+liveness, classification, and boundary consistency — fixable without redesign, except
+where Section 2 recommends deletion of complexity.
+
+====================================================================
+4. REPRODUCTION BACKLOG — TESTS DESIGNED BUT NOT EXECUTED (tool quota exhausted)
+====================================================================
+Each entry is a concrete, runnable sketch for the next pass; expected outcomes are
+PREDICTIONS from static analysis, not results. No UnityPy needed for T1-T9.
+
+T1/T2 · Config reset (S03-02): write kyouka_config.json with valid output_dir plus
+  max_workers="²" (T1) or "+-5" (T2); call RuntimeSettings.load(path=...); assert
+  output_dir preserved. Predicted: FAIL — full defaults returned (config.py:628).
+T3 · Delta pending drop (S03-01): seed .kyouka_delta_state.json with a pending sound
+  target; call prepare_delta_plan with current_targets containing only asset-bundle
+  targets; reload state. Predicted: pending sound entry GONE, no warning.
+T4 · Reuse race (S03-07a): thread A probes+stages; before A's rename, install a
+  complete different-content file at dest; predict OSError from _publish L155 rather
+  than a miss. Also two concurrent try_reuse_into on one dest: predict one hit, one
+  hit-or-None, never clobber.
+T5 · Truncation classification (S03-05): local HTTP server, no Content-Length,
+  close after expected_size-1 bytes; RobustDownloader.download with expected_size;
+  count attempts via server hits. Predicted: exactly 1 attempt, DownloadIntegrityError.
+T6 · Lock liveness (S03-04): child process holds process_file_lock; parent attempts
+  acquire with a cancel event set after 1 s. Predicted: parent waits indefinitely
+  (no cancel path exists).
+T7 · Queue hammer (S03-03): 8 threads × save/load/clear on POSIX (predict clean) and
+  Windows (predict PermissionError/RuntimeError windows).
+T8 · Cleanup boundary (S03-11): note_output ×257 then converted(count=257).
+  Predicted: item rejected from cleanup (raw retained).
+T9 · Delta matcher cost (S03-06): 100k synthetic targets × 500 changed records;
+  time prepare_delta_plan; predict multi-second lock hold dominated by L1100-1111.
+T10 · Portable paths (S03-08): PureWindowsPath drive-relative join/resolve semantics;
+  ".." round-trip escape assert. Windows runner for the real-path half.
+T11 · NOT-AUDITED coverage: dataminer.py 3-stage pipeline cancel/leak tests,
+  DataminePreview.resolved_version matrix (pinned/auto/legacy/manifest-mismatch),
+  retry_planner + version_finder lock behavior, worker thread-local cancel reset
+  (dataminer_workers.py L260+), progress_telemetry, manifests/abc. These require
+  reading first; UnityPy branches remain [UNVERIFIED-RUNTIME] without a UnityPy env.
+
+====================================================================
+5. BOTTOM LINE
+====================================================================
+Within the code actually inspected at the pinned commit, S03's integrity core is
+better than typical for this class of tool: reuse TOCTOU is closed by copy-time
+re-hash, installs are atomic and no-clobber, raw deletion is evidence-gated, and G-07
+CDB isolation holds at every Delta/handoff layer I could read. The serious exposure is
+elsewhere: a silent pending-queue drop on partial manifest sets (S03-01, reachability
+to be confirmed in gui.py), a config sanitizer that resets everything on one bad field
+(S03-02), Windows replace/read races plus uninterruptible cross-process locks
+(S03-03/04/06), and a retry taxonomy that makes transient truncation permanent
+(S03-05). Complexity hotspots (telemetry monkeypatch, dual output capture, identity
+sprawl, the five-in-one Delta module) are concrete deletion/consolidation targets, not
+vague "clean code" advice.
+
+This report is a PARTIAL-scope audit: dataminer.py, retry_planner.py, version_finder.py,
+process_control.py, local_convert_planner.py, progress_telemetry.py, manifests/*, abc/*,
+and the worker stage pools were not inspected, and no behavioral tests were executed
+before the tool budget ended. Those areas are unassessed — not cleared. Section 4 is
+the executable bridge to a full pass.
+
+— End of S03 report · pinned 81fcce33 · slice-freshness verified · all findings tagged.

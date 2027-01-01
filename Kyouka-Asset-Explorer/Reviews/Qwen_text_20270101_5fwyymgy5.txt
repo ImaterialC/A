@@ -1,0 +1,379 @@
+# S08 ADVERSARIAL AUDIT — Kyouka Asset Explorer v1.1.6
+## GUI Core Orchestrator & App Lifecycle — Independent Senior Review
+
+Audit base (pinned, fetched directly; no docs/summaries trusted):
+- main @ 81fcce33c4fa2f508e6f746d76a61c97ddfa2016 — src/gui.py (canonical, fetched whole: 448,724 bytes / 9,827 lines),
+  assets/splash.py (310 L), assets/support.py (254 L), assets/icon.py (138 L).
+- ai-slices @ 9340f301 — ai-code-slices/00_MAP.md used as the freshness oracle. The canonical src/gui.py LF-normalized
+  SHA-256 prefix computed in-sandbox = 54f52bab, matching the map's src__gui row (9827 L / 438.2 KiB / 21 slices).
+  [SANDBOX-PROVEN] Per the map's own routing rule for shell/git-capable agents, canonical-file reads at verified
+  freshness supersede the .txt slices; no truncation occurred, so slice reassembly was unnecessary.
+- Cross-referenced at the same pin: src/ui/tooltips.py (full), .github/release/build.py (full), src/config.py
+  (L1–172, L415–500). src/ui/tray_controller.py was fetched but its body was NOT inspected before quota exhaustion.
+
+Evidence discipline:
+- [SANDBOX-PROVEN] = executed/measured in the Python sandbox (no UnityPy, no Tk display available).
+- [STATIC-VERIFIED] = read directly from pinned source; logic traced, not executed.
+- [UNVERIFIED-RUNTIME] = requires a real Windows Tk / DPI / PyInstaller runtime; explicitly not executed here.
+- Nothing in this audit was run under a Tk display. All Tk behavior is static or sandbox-simulated.
+
+Coverage gaps (honest limits — do not treat these as cleared):
+- version_finder.py internals (_AUTOMATIC_SLOT type, _publish_version, get_cached_version) NOT read.
+- src/ui/__init__.py (resolve_close_action / DownloadCompleteDialog modality / flash_window) NOT read.
+- src/ui/preview_tab.py (render_generation increment timing), src/ui/tray_controller.py body NOT read.
+- gui.py bodies not inspected: L844–866 (_bind_tooltip_provider), L1303 (_show_help), L5412 / L5670 (invalidation
+  sites), L5763 (_set_busy call site context), L9554 (_explore_again_from_completion). Findings that depend on
+  these are marked conditional.
+
+-----------------------------------------------------------------------------------------------
+VERDICT (S08 only): CONDITIONAL GO for v1.1.6 as shipped.
+- Proven Critical: 0. Proven High: 0. The lifecycle core (queue discipline, bounded close drain, control-signal
+  isolation, worker/Tk separation) is genuinely well-hardened — better than most Tkinter code I audit.
+- Release blockers: none proven. Must-fix-next-release (Medium): F-02, F-03, F-04, F-05, F-07 below.
+- GO is conditional on executing the Windows runtime test matrix in §3.4; two items (T1, T2) can upgrade
+  F-02/F-07 to High and flip this to NO-GO for the next tag if they reproduce.
+-----------------------------------------------------------------------------------------------
+
+## 1. REAL BUGS
+
+Severity summary:
+  F-01 Low    Quick Download dialog renders literal "\n" text                [SANDBOX-PROVEN]
+  F-02 Medium G-12 busy-walk disables ALL Toplevels; modal-trap edge          [STATIC-VERIFIED] + [UNVERIFIED-RUNTIME]
+  F-03 Medium G-12 _set_busy(True) re-entry overwrites restore snapshot      [STATIC-VERIFIED] (latent)
+  F-04 Medium UX-04 version-check retry strands on slot contention           [STATIC-VERIFIED] (precondition unverified)
+  F-05 Medium UX-04 preview/download review-integrity gap on version bump    [STATIC-VERIFIED]
+  F-06 Low    _last_queue_preview_sig is write-only; "current" claim is truthiness [STATIC-VERIFIED]
+  F-07 Medium _on_close: unguarded dispose chain can zombie the app; 15 s auto-force-exit [STATIC-VERIFIED]
+  F-08 Low    done/error events carry no run-token; purge drop accounting    [STATIC-VERIFIED]
+  F-09 Low    Startup I/O on Tk thread; splash not pumped during __init__    [STATIC-VERIFIED] + [UNVERIFIED-RUNTIME]
+  F-10 Low    Tooltip/binding load, WeakKeyDictionary pin risk, idle poll    [STATIC-VERIFIED] (one conditional)
+  F-11 Low    Frozen-path fragilities (splash iterdir, temp .ico, double icon, DPI) [STATIC-VERIFIED]/[UNVERIFIED-RUNTIME]
+  F-12 Low    Dead code: _request_cancel branch; misc                        [STATIC-VERIFIED]
+
+### F-01 [SANDBOX-PROVEN] Low — Quick Download confirmation shows literal backslash-n
+src/gui.py:L8082–8088, _start_preview._done -> messagebox.askyesno("Confirm Quick Download", ...).
+The source bytes contain DOUBLE-escaped newlines (backslash backslash n) inside the f-strings, e.g. L8082:
+    f"Verified targets: {preview.total_files:,}\\n"
+Sandbox proof: extracted the exact source line, AST-parsed it, evaluated with a stub (total_files=1234):
+    result == 'Verified targets: 1,234\\n'   -> contains real newline: False; contains literal "\n": True.
+Every Quick Download confirm dialog renders "Verified targets: 1,234\nAssetBundles: ...\n..." as one mangled
+line. Contrast the correct single-escaped message in _on_close (src/gui.py:L9718–9721). One-character-class
+fix; shipped user-facing defect.
+
+### F-02 [STATIC-VERIFIED] Medium — G-12: busy-lock leaks into every Toplevel except the renamer
+src/gui.py:L7195–7288, _set_busy:
+- L7230: stack = list(self.root.winfo_children()). In Tk, Toplevels are children of root in the widget tree,
+  so the walk at L7231–7259 descends into EVERY open Toplevel and disables every widget whose class is in
+  control_classes (L7219–7223: includes tk.Button/ttk.TButton — i.e., dialog Close buttons).
+- The ONLY Toplevel exemption is L7234: `if renamer is not None and widget is renamer.win: continue`.
+  DB-browser aux windows are not exempted — they are force-CLOSED as a side effect of going busy
+  (L7226–7228, db_browser_tab.close_aux_windows()). Destroying user windows on busy-start is hostile.
+- Consequence: any non-modal dialog open at busy-start (completion dialog, quick guide, inspect dialogs —
+  modality of each is in unread src/ui/* files) has its buttons, including Close, disabled until the run
+  ends. Restore (L7262–7275) only touches the snapshot list, so the lock persists for the whole run.
+- Sharpest edge [UNVERIFIED-RUNTIME]: SupportAuthorDialog is application-modal (assets/support.py:L159
+  grab_set) and its Ko-fi/Patreon/PayPal/Close are tk.Button (L100–145). IF any path starts a run while it
+  is open (e.g., a done-callback continuation, or _explore_again_from_completion at gui.py:L9554 — body
+  unread), the grab traps focus inside a dialog whose Close is disabled and whose escape route (main-window
+  Cancel) is unreachable behind the grab. That is a soft-lock until task completion. Reachability was NOT
+  proven; the walk mechanics ARE proven. Test T1 below.
+- Also: id()-based protection set (L7214–7218) works only because Tkinter's _nametowidget returns the
+  registered wrapper; comparing Tk path names (widget._w) or `is` against the three buttons is sturdier.
+- Perf: the walk issues >=3 Tcl round-trips per control (winfo_class, instate x2 / cget, state/configure)
+  across the entire tree, twice per run (busy True and False). With this app's widget census that is a
+  visible hitch on run start/finish. [STATIC-VERIFIED] structure; [UNVERIFIED-RUNTIME] magnitude.
+
+### F-03 [STATIC-VERIFIED] Medium (latent High) — G-12: nested _set_busy(True) bricks the UI
+src/gui.py:L7229–7260: every busy=True call rebuilds _busy_widget_states from CURRENT widget states. There
+is no `if self._busy == busy: return` guard and no depth counter. If _set_busy(True) runs twice without an
+intervening False, the second snapshot records "disabled" as the previous state for everything the first
+call disabled; the eventual _set_busy(False) (L7262–7275) then "restores" the entire UI to disabled —
+permanently, including Download/Preview. Note the menu path DOES guard nesting correctly (L7203: `if busy
+and label not in saved`), which shows the author knew about re-entrancy — the widget path just doesn't.
+Today the single-flight gate in _run_in_background (L7337 `if self._busy: ... return`) is the only thing
+preventing this. Call sites: L5763 (context NOT inspected — audit follow-up), L7367 (run start), L7650 /
+L7677 (done/error -> False). Any future caller at L5763-style sites that fires while busy turns this into
+a hard UI lock. Fix: early-return on unchanged state, or refcount.
+
+### F-04 [STATIC-VERIFIED] Medium — UX-04: "Another check is running" can strand the version header
+src/gui.py:L7815–7841 (_start_automatic_probe), L7843–7853 (_finish_automatic_probe), L7870–7894
+(_schedule_adoption / _try_adopt_probe), L536–549 (_StartupProbe.run):
+- L7827–7831: if version_finder._AUTOMATIC_SLOT.acquire(blocking=False) fails, the code sets
+  _refresh_requested=True, calls _version_failed("Another check is running"), and returns. The comment
+  says "Retry on the next idle adoption" — but NOTHING schedules that adoption on this path.
+- Adoption is only scheduled from _guard_version.__exit__ (L7868) — i.e., a background run finishing —
+  or from _finish_automatic_probe for the CURRENT probe. A superseded probe's late ("startup_probe", old)
+  event is dropped at L7844 (`probe is not self._automatic_probe` -> return) WITHOUT scheduling adoption.
+- Net: on an idle app (no runs -> no guard exits), _refresh_requested stays True forever and the header
+  sits at "(Cached · Check failed)" / "Check failed · Retry" until the user double-clicks the version
+  label (L1660) or runs a task. The slot-contention precondition (superseded probe still inside
+  _discover_version when the replacement starts, L7824 supersede -> L7827 acquire) depends on
+  version_finder._AUTOMATIC_SLOT semantics, which I did NOT read — precondition [UNVERIFIED-RUNTIME],
+  control-flow gap [STATIC-VERIFIED]. Fix: schedule a bounded retry timer on acquire failure, or have
+  _finish_automatic_probe call _schedule_adoption() even for stale probes.
+- Related ceremony: _StartupProbe.run puts its completion event in `finally` (L547–549) BEFORE the thread
+  exits, forcing _finish_automatic_probe to poll is_alive() every 10 ms (L7846–7848). Putting the event
+  after thread cleanup (or joining via the queue payload alone) deletes the poll loop.
+
+### F-05 [STATIC-VERIFIED] Medium — UX-04: review-integrity asymmetry between handoff and plain Download
+src/gui.py:L8494–8558 (_start_download_guarded), L2621–2651 (_current_preview_key), L8047–8053
+(_start_preview._done), L4843–4851 (_set_detected_truth_version):
+- The strict guard "Targets changed. Preview again before downloading." exists ONLY when
+  reviewed_version is not None (L8540–8544). On the plain Download path (reviewed_version=None,
+  handoff=None), a TruthVersion adoption between preview completion and the click makes
+  cached_preview=None (L8554–8558) and the worker silently re-resolves a NEW, unreviewed target set.
+- This window is not exotic: adoption is deliberately deferred while busy (L7871–7875, L7882) and
+  scheduled via after_idle at guard exit (L7868) — i.e., it lands exactly between preview-done and the
+  user's next click. _set_detected_truth_version then calls _invalidate_download_preview (L4849), and
+  _update_download_action_summary (L7142–7173) clears the tree and flags "not generated / outdated" —
+  so the user gets a passive footer signal, but the Download button still fires a potentially
+  tens-of-GB different set. The app's own posture (block on the handoff path) says this should block,
+  or at least re-confirm, on the plain path too.
+- Key-construction edge: _current_preview_key folds THREE version sources into one tuple slot
+  (effective -> _handoff_version -> _last_preview.resolved_version, L2630–2637), while _last_preview_key
+  is minted from preview.resolved_version with a fallback to the captured UI key tail (L8050–8053).
+  None-version keys compare equal only while both sides stay None; the first adoption invalidates.
+  Consistent today, but this is exactly the kind of tri-source fold that regresses silently. One
+  authoritative PreviewState object would remove the class of edge (see §3).
+- Positive credit where due: output_dir in the key is resolved against APP_ROOT, not CWD
+  (src/config.py:L421–427), so the classic Windows file-dialog CWD mutation cannot spuriously
+  invalidate keys. [STATIC-VERIFIED]
+
+### F-06 [STATIC-VERIFIED] Low — queue preview "currency" is a write-only signature
+src/gui.py:L7983 stores _last_queue_preview_sig = (self._preview_render_generation, str(output));
+L7083 renders "Preview Queue is current." from `if getattr(self, "_last_queue_preview_sig", None)` —
+pure truthiness. The stored generation and output dir are NEVER compared to anything (all four uses:
+L703 init, L5670 clear, L7083 truthiness, L7983 write). Any queue/output mutation that does not pass
+the single clear site at L5670 leaves a false "current" claim. (Whether _invalidate_download_preview
+at L5412 also clears it: body unread — coverage gap.) Either compare the signature or delete it and
+store a bool; today it is dead precision pretending to be validation. Related: L7982–7983 reads
+_preview_render_generation AFTER populate; whether PreviewTab.populate_rows bumps render_generation
+synchronously is in unread src/ui/preview_tab.py — moot while the sig is never compared, but it is
+coupled dead code.
+
+### F-07 [STATIC-VERIFIED] Medium — _on_close: zombie-app window and unconsented auto-force-exit
+src/gui.py:L9694–9797, L552, L7335–7336, L8799–8801:
+- Good (verified): bounded drain CLOSE_DRAIN_TIMEOUT_SECONDS = 15.0 (L552); 100 ms poll (L9795);
+  second-close Force Exit prompt (L9695–9701); _close_when_idle suppresses the completion dialog
+  (L8799–8801); _closing blocks new runs (L7335); _drain_queue keeps flushing done/error during the
+  drain because it reschedules itself (L7748) and the wait loop requires BOTH _busy False and worker
+  dead (L9784), so final callbacks do run before destroy.
+- Bug A — unguarded dispose chain: L9732 sets _closing=True, then L9733–9745 calls atlas_tab.dispose(),
+  db_browser_tab.dispose(), renamer.close(), _supersede_probe(), tray.stop() with NO try/except/finally.
+  Any exception aborts _on_close with the window still open and _closing stuck True: every future
+  _run_in_background silently returns (L7335–7336) and _start_automatic_probe returns (L7816). The app
+  becomes a zombie that looks alive. Dispose robustness is in unread ui modules — mechanism proven,
+  trigger probability unverified. Wrap each dispose; reset _closing on failure or finish the close.
+- Bug B — timeout force-exit without consent: at L9787–9791, if the worker has not stopped within 15 s,
+  the app logs one warning and calls _finish_close() -> root.destroy() (L9766–9773). The worker is a
+  daemon thread (L7424): interpreter exit kills it wherever it is — mid-write, mid-cleanup. The
+  graceful-path comment (L9748–9750) promises converter process-tree termination, but on this timeout
+  path nothing joins the worker or reaps converter children (process_control not in scope; orphan
+  behavior [UNVERIFIED-RUNTIME]). The user consented to "cancel and exit", not to "abandon verified
+  cleanup at 15 s"; the manual second-close path prompts, the automatic path does not. At minimum:
+  prompt on timeout (when not already force_quit), and surface partial-output risk. Test T2.
+- Note: TRAY_ACTION_QUIT and menu "Exit Kyouka" pass force_quit=True (L7602, L1124); what force_quit
+  does while busy depends on unread resolve_close_action (src/ui/__init__.py) — flagged, not cleared.
+
+### F-08 [STATIC-VERIFIED] Low — dispatcher hardening gaps
+src/gui.py:L7437–7455, L7306–7323, L7603–7684, L7686–7751:
+- Architecture credit: workers only enqueue (_queue_ui_event); done/error/foreground_version/tray go to
+  an unbounded SimpleQueue control channel (L7440–7442) that backpressure can never evict; activity
+  queue is bounded (5000, L689) with drop-oldest (L7444–7453) and a locked drop counter (L7433–7435);
+  drain applies 80 activity + 20 control events per 60 ms tick and survives callback exceptions
+  (L7690–7725, L7745–7751). Stage/progress closures carry run-token guards (L7390–7405). This is sound.
+- Gap 1: "done"/"error" handlers (L7603–7684) have NO run-token check. Single-flight via _busy is the
+  only thing preventing a stale worker's done from flipping busy False and invoking a stale callback.
+  Cheap fix: stamp run_token into the done/error payload and compare, exactly like stage/progress.
+- Gap 2: _purge_stale_ui_progress_events (L7306–7323) drains the whole queue and re-puts only logs;
+  a producer racing the re-put interleaves newer events ahead of preserved logs (ordering), and a
+  Full re-put silently discards preserved logs WITHOUT incrementing _dropped_ui_events (L7320–7323
+  break) — the drop warning at L7732–7736 then under-reports. Cosmetic but it is an accounting lie.
+- Gap 3: the drop counter is only reported when the queue is fully empty (L7728) — under sustained
+  load the user may never see the warning. Consider reporting on a threshold too.
+- Smell: class-level _ui_drop_lock (L7431) explicitly exists for "lightweight instances constructed
+  without __init__" (L7430) — production code shaped by test shortcuts. Give tests a real factory.
+
+### F-09 [STATIC-VERIFIED] Medium-low — startup blocks the Tk thread; splash is decorative during init
+src/gui.py:L9800–9819 (launch_gui), L671–784 (__init__), L3283–3345 (_refresh_master_db_status):
+- launch_gui pumps the splash ONCE (L9807) and then runs the entire app construction synchronously:
+  settings load, preset load, full layout/style build (180-line _setup_style, 142-line _build_layout,
+  all tab builders), and _refresh_master_db_status — which on the Tk thread does active_db.is_file()
+  (L3297), DatabaseUpdater(active_db).get_local_metadata() (L3326, SQLite open), stat (L3341), and a
+  provenance-file fallback read (L3332). No event pumping happens during any of it; the splash cannot
+  repaint and Windows may ghost it. [STATIC-VERIFIED] synchronous I/O; [UNVERIFIED-RUNTIME] stall length.
+- Same class of issue: _current_preview_key calls settings.resolve_output_dir() (L2649), which ends in
+  Path.resolve() (src/config.py:L427) — a filesystem resolution on EVERY filter-keystroke summary update
+  (L7132–7139). If output_dir is a disconnected UNC/mapped drive this can hang the UI thread for seconds
+  per keystroke. [STATIC-VERIFIED] call chain; [UNVERIFIED-RUNTIME] hang. Cache the resolved dir; resolve
+  on change, not on read.
+- _initialize_version_header (L7800–7805) also does a disk read (get_cached_version) at startup, and
+  _startup_truth_version is initialized twice (L746 then L7802) — redundant two-phase init.
+
+### F-10 [STATIC-VERIFIED] Low — tooltip/binding load and lifecycle nits
+- gui.py L1029–1090 (_install_control_tooltips) attaches HoverTooltip to ~20 widget types including every
+  hand-cursor Label, Treeview, Scrollbar, Notebook — thousands of Tcl bindings. HoverTooltip._on_motion
+  (src/ui/tooltips.py:L48–50) invokes the provider on EVERY motion event; the app's provider
+  (_tooltip_widget_text, gui.py:L868–989) is 122 lines of per-motion work. [STATIC-VERIFIED] cost;
+  [UNVERIFIED-RUNTIME] magnitude. Throttle by cell/region change, not per pixel.
+- Conditional leak: gui.py L743 stores tooltips in weakref.WeakKeyDictionary keyed by widget;
+  HoverTooltip holds a STRONG self.widget (tooltips.py:L34) and is pinned on the widget
+  (tooltips.py:L37). IF _bind_tooltip_provider (L844, body unread) stores the HoverTooltip as the dict
+  VALUE, value->key strong reference makes every entry immortal — the classic WeakKeyDictionary trap.
+  Both facts are verified; the storage line is not. Confirm L844–866; if confirmed, store weakref.ref
+  or attach only the provider. Bounded by widget count either way (no unbounded growth per dialog).
+- Positive: HoverTooltip cancels its after-id on hide/destroy (tooltips.py:L160–175), uses a WeakSet
+  registry (L14), and SupportAuthorDialog cancels its GIF after-id and releases grab on close
+  (assets/support.py:L235–254). No after()-leak found in the inspected paths. gui.py itself has only
+  4 after() sites (L771, L7748, L7847, L9795), all self-rescheduling with TclError exits; zero
+  after_cancel — acceptable, but the 60 ms drain poll runs forever even fully idle (16.7 wakeups/s
+  plus footer snapshots while busy, L7738–7744). Consider slowing the idle cadence.
+- _save_log (L9683–9692): Path(dest).write_text(...) is unguarded; OSError escapes into a Tk callback
+  and, under --hide-console hide-early (build.py L18), Explorer-launched users see nothing. Wrap it.
+- _on_root_mapped/_unmapped (L9615–9630) correctly filter child Map/Unmap via `event.widget is not
+  self.root` — verified correct against Tk bindtag semantics. Credit.
+
+### F-11 Frozen PyInstaller (sys._MEIPASS) — mostly CLEAN, with fragile edges
+- [STATIC-VERIFIED] CLEAN: build.py L16–22 bundles assets:assets, config:config, and src/__init__.py:src,
+  so ASSET_DIR = Path(__file__).resolve().parent (splash.py:L33, support.py:L11, icon.py:L15) resolves
+  under _MEIPASS with artwork/GIF/ICO present; splash._load_app_version (splash.py:L43–53) can read the
+  bundled src/__init__.py. config.py L97–99 splits RESOURCE_ROOT (_MEIPASS) from APP_ROOT
+  (exe_dir/KyoukaData); SETTINGS_PATH (L121) and resolve_output_dir (L421–427) anchor to APP_ROOT, and
+  _portable_paths (L107–118) relativizes portable paths. Settings save is atomic under a cross-process
+  file lock (L473–483). This is deliberate, tested design (build.py L24–33 asserts portable isolation).
+- [STATIC-VERIFIED] Low fragilities:
+  (a) splash._discover_splash_images (splash.py:L64–74) calls ASSET_DIR.iterdir() UNGUARDED, outside any
+      try. If a future build drops --add-data assets:assets, the splash constructor raises
+      FileNotFoundError -> launch_gui's except (gui.py:L9816–9819) destroys root and re-raises into a
+      hidden console: app fails to start with no visible error. Guard the iterdir.
+  (b) icon.py L112–119: predictable %TEMP%/kyouka_asset_explorer_icon.ico with `if not is_file()` — a
+      stale/corrupt file from a crashed write is never regenerated; iconbitmap then throws, is swallowed
+      (L122–123), and the app silently degrades to the pixel-loop fallback icon. Per-user TEMP keeps the
+      planting risk low. Regenerate on size/mtime mismatch or use a hashed name.
+  (c) apply_window_icon runs TWICE on root (gui.py:L674 and L9804) — duplicate decode/resize; the global
+      _ICON_REF single slot plus window._kyouka_icon_ref (icon.py:L17, L106–120) is belt-and-suspenders
+      for a problem the double call created. Also `import math` inside the star-point loop (icon.py:L72).
+- [UNVERIFIED-RUNTIME] DPI: there is NO DPI-awareness call anywhere in gui.py (grep hits at L2224/L2836
+  are comments only). Awareness is inherited from the interpreter/bootloader manifest; mixed-DPI
+  multi-monitor behavior of the splash centering (splash.py:L122–126, primary-screen math) and the
+  clamped geometry (gui.py:L555–560) is untested here. Also onefile + --collect-all UnityPy means every
+  launch pays a full _MEIxxxx extraction before ANY splash can appear. Test T3/T6.
+
+### F-12 [STATIC-VERIFIED] Low — dead code / micro-defects
+- _request_cancel (gui.py:L7789–7795): `self._cancel_event.set()` followed by `if not
+  self._cancel_event.is_set():` — the branch is unreachable (set() is unconditional; the only clear()
+  is L7347 on the same Tk thread). Dead code that reads like a lost retry design.
+- _handle_ui_event progress branch duplicates 84-char label truncation logic four times
+  (L7494–7496, L7520–7521, L7558–7563, L7577–7582) and drops determinate updates when footer+telemetry
+  exist but mode is single with tot<=0 (L7499 elif) — stats still update, bar doesn't. Minor.
+- _resolve_active_truth_version_int (L4835–4836) is a one-line alias of _effective_truth_version;
+  splash.set_progress (splash.py:L269–271) is a "Misora-compatible" alias; PAEStudioApp (gui.py:L9823)
+  is a back-compat alias. Each is cheap alone; collectively they are the alias sprawl in §2.
+
+## 2. OVERENGINEERED / UNPRACTICAL — why src/gui.py is still ~448 KB after M-09
+
+Measured in-sandbox on the pinned canonical file [SANDBOX-PROVEN]:
+- 9,827 lines / 448,724 bytes; ONE class KyoukaAssetExplorerApp spans L668–9797 (~9,130 lines), 248 methods.
+- 273 distinct self.* attributes assigned; 89 import statements.
+- 160 facade alias assignments of the form self.X = panel/ui/self._obj.Y (AST/regex measured).
+- 229 getattr(self, ...) + 80 hasattr(self, ...) + 8 self.__dict__.get(...) defensive accesses.
+- 51 of 248 methods are <=6 lines — pure delegation glue.
+- Largest methods: _start_delta_update 303 L (L6395–6697), _start_download_guarded 231 L (L8494–8724),
+  _handle_ui_event 228 L (L7457–7684), _download_delta_selection 195 L (L6761–6955).
+
+Diagnosis — M-09 moved widgets out but kept the god-object facade:
+1. The alias facade defeats the extraction. L1705–1888 and L2804–2823 re-alias essentially every panel
+   variable back onto the orchestrator (self.stage_var = footer.stage_var, self.cdb_export_scope_var =
+   panel.cdb_export_scope_var, ...). Every variable now has two names and TWO access idioms in active
+   use: cdb_export_scope_var is read via getattr(panel, ...) at L5856/L6226/L8114 but via the self alias
+   created at L1843 elsewhere. Extraction ADDED lines (aliases + getattr ceremony) instead of removing
+   them. That is the single biggest reason the file grew rather than shrank.
+2. Defensive getattr/hasattr (309 sites) is not robustness — it is unowned initialization order. The
+   _preview_render_generation property (L787–800) needs a __dict__.get fallback counter because callers
+   can't know whether _preview_tab_ui exists yet; _record_ui_drop needs getattr(self, "_dropped_ui_events", 0)
+   and a CLASS-level lock (L7431) because tests build instances without __init__. Each defensive site
+   papers over a lifecycle that should be explicit.
+3. The ProgressBarFacade loopback is glue ceremony: footer.compat_progress_facade() (L1707) mimics a
+   ttk.Progressbar, then set_single_bar_observer (L1708) calls back into _on_single_bar_changed
+   (L7290–7304), which writes tel_state.set_single_bar, which the footer then re-snapshots
+   (L7738–7744). Three layers to move one number in a circle.
+4. Redundant/derivable state flags: _busy, _worker_thread, _closing, _close_when_idle, _in_tray,
+   _version_guard_depth, _adoption_scheduled, _refresh_requested, _pending_probe, _automatic_probe,
+   _automatic_thread — 11 overlapping lifecycle flags, several derivable (adoption flag could be an
+   after-id; thread handle could live on the probe; _close_when_idle vs _closing is a two-flag encoding
+   of one close state machine). Plus the preview triple (_last_preview / _last_preview_key /
+   _last_queue_preview_sig) with three invalidation sites (L5412, L5670, L8015–8016) and the
+   tri-source version fold (F-05). The version subsystem alone carries generation + sequence +
+   probe + pending + refresh + guard-depth + adoption flags — a state machine written as flag soup.
+5. Justified complexity (do NOT cut): the dual queue with control-signal isolation (L689–692, L7440),
+   run-token guards, bounded close drain, atomic settings save, APP_ROOT anchoring, tooltip after-cancel
+   hygiene, single-frame GIF playback. These earn their lines.
+
+## 3. OPINIONS / CRITICISM / SUGGESTIONS
+
+### 3.1 Candid take
+This is above-average Tkinter engineering wrapped around a below-average architecture. The threading
+contract (workers never touch Tk — stated at L4831 and actually honored in the paths I read), the
+control queue, and the bounded drain show real senior instincts. But the orchestrator is a 9k-line
+god object whose own modularization is negated by a 160-alias facade, and its lifecycle correctness
+rests on implicit invariants (single-flight _busy, init order, "only one probe slot holder") instead
+of explicit state machines. The team already built pure state machines for telemetry
+(progress_telemetry) and the download reducer (download_handoff) — the lifecycle deserves the same
+treatment and currently gets the opposite. Responsiveness is decent steady-state (batched preview
+population, bounded drain) but weak at the two moments users notice most: startup (F-09) and
+run-start/finish (whole-tree busy walk, F-02).
+
+### 3.2 Highest-impact changes, ranked
+1. Delete the alias facade. Access panel/footer variables through their owners (self._download_tab_ui.
+   manifest_filter_var). Removes ~160 aliases and most of the 309 defensive accesses; makes ownership
+   grep-able. Add a CI AST lint that FAILS on any new `self.X = <owner>.Y` alias and ratchets the
+   getattr(self,...) count downward. Without the lint, the facade regrows.
+2. Extract LifecycleController (busy/cancel/close/drain) and VersionController as pure, headless state
+   machines with a thin Tk shell — same pattern as progress_telemetry. This structurally fixes F-03
+   (busy refcount), F-04 (explicit retry state), F-07 (close states with guarded transitions), and
+   makes the whole thing unit-testable WITHOUT Tk (which the sandbox constraint proves is valuable).
+3. Replace the whole-tree busy walk with an explicit control inventory: panels register their lockable
+   controls once; Toplevels declare a busy policy (ignore / disable / close). Fixes the entire G-12
+   class (F-02/F-03) and removes the per-run O(N) Tcl storm. Never force-close user windows on busy.
+4. One PreviewState object: {key, rows, generation, queue_sig, resolved_version} with ONE invalidation
+   entry point and ONE version source per operation. Kills F-05/F-06 and the tri-source fold.
+5. Move startup I/O off the Tk thread (DB metadata probe, cached-version read) or pump the splash on a
+   timer during construction; cache resolve_output_dir() results (F-09).
+6. Cheap hardening now: run-token on done/error; `if self._busy == busy: return` in _set_busy;
+   try/finally around the close dispose chain; guard _save_log and splash iterdir; fix the L8082–8088
+   escapes; schedule the F-04 retry; delete the dead _request_cancel branch.
+7. Long-term sanity budget: set a per-release line ratchet (e.g., -800 lines/release) enforced in CI.
+   At 248 methods the class is past the point where any reviewer can hold it in their head; the
+   delta/download/rename/export flows are each natural controllers.
+
+### 3.3 What I would NOT do
+No rewrite to another toolkit; no async conversion of the worker model; no removal of the control
+queue or the drain timeout. The bones are right. The problem is ownership and ceremony, not Tk.
+
+### 3.4 Required Windows runtime test matrix (all currently [UNVERIFIED-RUNTIME])
+T1 (upgrades F-02): open each modeless dialog (completion, quick guide via F1 L1145, support) and start
+   a run via every continuation path (incl. _explore_again_from_completion L9554); assert no dialog
+   Close button ends up disabled, and specifically that the modal support dialog can never coexist
+   with busy-start. Also inspect the L5763 _set_busy call site for double-True (F-03).
+T2 (upgrades F-07): start a large download+convert, choose "Cancel active job and exit", stall the
+   converter past 15 s; verify no orphan converter process tree, no truncated final outputs, and
+   decide whether the unconsented auto-force-exit needs a prompt.
+T3: mixed-DPI multi-monitor: splash centering, clamped geometry, tooltip clamping (tooltips.py
+   L113–152), tray restore.
+T4: frozen launch from Explorer with a corrupted %TEMP% kyouka_asset_explorer_icon.ico (F-11b) and
+   with assets stripped from the build (F-11a) — confirm failure modes are visible.
+T5: output_dir on a disconnected UNC drive; type in filter boxes; measure UI-thread stall (F-09).
+T6: cold onefile launch timing (extraction before splash) on a clean machine with AV active.
+T7: force slot contention in version_finder (two probes) and confirm the header strands (F-04);
+   confirm _bind_tooltip_provider L844–866 value type for the WeakKeyDictionary pin (F-10).
+
+### 3.5 Bottom line
+v1.1.6 S08 ships no proven Critical/High defect: CONDITIONAL GO. The five Mediums (F-02, F-03, F-04,
+F-05, F-07) are all in the same root cause — lifecycle invariants enforced by convention instead of
+structure — and one architectural pass (items 1–4 above) closes them as a class. Fix the literal-\n
+dialog (F-01) immediately; it is a one-line, user-visible embarrassment. Execute T1/T2 before the
+next tag; either can flip this verdict.
+
+— End of S08 audit. All citations are original repo line numbers at main @ 81fcce33 (freshness
+verified against ai-slices 00_MAP.md, LF SHA-256 prefix 54f52bab). No Tk display, no UnityPy, and no
+Windows runtime was available in the audit sandbox; every claim is tagged accordingly.
