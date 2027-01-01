@@ -6,14 +6,14 @@
 - **Execution Model:** **6-Track Continuous Marathon — Tests Deferred to Final Session.**
   - Shared isolated worktree & branch: `D:\Kyouka-audit-marathon` on `fix/v1-1-7-audit-remediation-marathon` rooted at `origin/main` (`703ec9b4`). Leave `D:\Kyouka-Asset-Explorer` untouched.
   - **Tracks 1–6 (Smart Agent — 1 track per session, NO `/plan` mode):** Implement production fixes strictly from each track's blueprint, critically challenge/improve weak seams inline, run syntax/compile check ONLY (`py -3.12 -m py_compile` on touched `.py` files + YAML/shell syntax check if applicable), commit ONE clean local checkpoint commit (`checkpoint(N/6): ...`), and hand off to `ImaterialC/A/Kyouka-Asset-Explorer/Reports/` without pushing or running test suites.
-  - **Final Session (Chores / Tester Agent — Consolidated Verification & Green Release `v1.1.7`):** Restore ~14–16 high-signal headless test suites from `399f91a9` (`v1.1.3`), author lean regression tests for all 6 tracks, run native Windows Tk / `UnityPy` / multi-process / CP932 runtime verification, pass `ruff`, `compileall`, `run_tier --tier 2`, sync final version (`1.1.7`) & live docs (`IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, `QUALITY_AND_REUSE.md`, `LEDGER.md`, `README.md`), push branch, and publish `v1.1.7` once ALL hosted CI (`Validate (windows-latest)`, `Validate (ubuntu-latest)`, `windows-exe`) pass.
+  - **Final Session (Chores / Tester Agent — Consolidated Verification & Green Release `v1.1.7`):** Restore ~17 high-signal headless test suites from `399f91a9` (`v1.1.3`), author lean regression tests for all 6 tracks, run native Windows Tk / `UnityPy` / multi-process / CP932 runtime verification, pass `ruff`, `compileall`, `run_tier --tier 2`, sync final version (`1.1.7`) & live docs (`IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, `QUALITY_AND_REUSE.md`, `LEDGER.md`, `README.md`), push branch, and publish `v1.1.7` once ALL hosted CI (`Validate (windows-latest)`, `Validate (ubuntu-latest)`, `windows-exe`) pass.
 
 ## 6-Track Blueprint Register
 
 | Track | Scope & Audit Sources | Blueprint File (`ImaterialC/A/Kyouka-Asset-Explorer/Plans/`) | Status |
 | :--- | :--- | :--- | :--- |
-| **1 / 6** | CI Safety Net (`run_tier.py`), Docs-vs-EXE Decoupling, Release/Discord/GDrive Hardening, Launchers, Py3.10 Fix & Stray Audit Cleanup (`S11` + `S09 R1`) | `2027-01-01-track1-ci-release-launchers-plan.md` | **Blueprint Ready (Rev 1)** |
-| **2 / 6** | CDB Single-Copy Resilience (`10072000`+), Adapter Locking, MDB Read-Only & Full-Extract Bounds (`S01`) | `2027-01-01-track2-cdb-masterdb-plan.md` | Pending |
+| **1 / 6** | CI Safety Net (`run_tier.py`), Docs-vs-EXE Decoupling, Release/Discord/GDrive Hardening, Launchers, Py3.10 Fix & Stray Audit Cleanup (`S11` + `S09 R1`) | `2027-01-01-track1-ci-release-launchers-plan.md` | **Blueprint Ready (`8699ce31`)** |
+| **2 / 6** | CDB Single-Copy Resilience (`10072000`+), Adapter Locking, MDB Read-Only & Full-Extract Bounds (`S01`) | `2027-01-01-track2-cdb-masterdb-plan.md` | **Blueprint Ready (Rev 1)** |
 | **3 / 6** | Pipeline, Delta Generation Safety, Retry Canonical Paths, Config, Locks & Media/Renamer Transactions (`S03` + `S05`) | `2027-01-01-track3-pipeline-delta-media-plan.md` | Pending |
 | **4 / 6** | M-01/M-02 DB Browser & JSONL Identity + Unity/Parser G-07 & Extractors (`S02` + `S04`) | `2027-01-01-track4-db-browser-jsonl-unity-plan.md` | Pending |
 | **5 / 6** | Search Precision, Presets Preservation & CLI Contracts (`S06` + `S07`) | `2027-01-01-track5-search-presets-cli-plan.md` | Pending |
