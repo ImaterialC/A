@@ -2,33 +2,33 @@
 
 Date: 2027-01-01  
 Runbook: [8755f105](https://github.com/ImaterialC/A/commit/8755f1059b58f4aab0b6b5b99b051aa8e4559680)  
-Source: `fix/v1610-wave0-ci-youagain-hygiene` at `f39ad886e2c800548d531cdf881ccca6edb3f36b`
+Source: `fix/v1610-wave0-ci-youagain-hygiene` at `1c09c0040319ce62fb516d87e837aebef120a6ea` (pinned implementation baseline `8f558366a001239522eaa4a06686f6210f402729`)
 
 ## Outcome
 
-**INCOMPLETE. No source push or PR.** G0 and G1 compile/hygiene passed previously, and G3 passed 4/4 at the pinned source. Additional live Tk and browser behavior checks were completed. Full Tier 2 and the remaining browser checks are unverified. A menu focus probe did not establish restoration under its synthetic setup; production impact is undetermined. G4 was not performed. No merge, tag, or release workflow was initiated.
+**G4 PREP COMPLETE; MERGE BLOCKED.** The source branch is pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) targets `main`. G0 and G1 pass on the pinned implementation baseline, G2 is partial, and G3 passes 4/4. Hosted PR CI is pending. D2 (`S03-B03` / `S03-B06`) still blocks merge pending explicit owner acceptance or closure. STOP BEFORE MERGE. No merge, tag, or release workflow was initiated.
 
 | Gate | Result |
 |---|---|
 | G0 | PASS |
-| G1 | PARTIAL — compile and hygiene passed; full Tier 2 unverified |
-| G2 | PARTIAL — additional live Tk and browser behavior checks passed; menu focus and remaining browser checks unverified |
+| G1 | PASS — 697 tests: 690 PASS / 7 SKIP / 0 FAIL / 0 ERROR; compile and hygiene pass |
+| G2 | PARTIAL PASS — Phase 1 34/34 shortcuts, Phase 2 live Tk, and real Chrome W3 dashboard checks passed; DarkMenuBar OS-foreground focus and native 125% DPI visual QA open |
 | G3 | PASS — four disposable checks; original hashes unchanged |
-| G4 | NOT RUN — no source commits, index generation, push or PR |
+| G4 | PASS — Commits A/B created, symbol index check passed, branch pushed, PR #87 opened; Hosted CI and D2 owner decision pending before merge |
 
 ## G0 and G1
 
 - Branch and HEAD matched the requested values. `git status --porcelain=v1 --untracked-files=all` was empty at start and finish. Windows Python 3.12.10; root version, `core.mtl_engine.APP_VERSION`, and `tools.release.read_repo_version()` all returned `1.6.10`.
 - With `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUTF8=1` and `py -3.12 -B -W error::SyntaxWarning`, in-memory UTF-8-SIG compilation passed for all 208 tracked Python files from `git ls-files -z`, including `.github/scripts/build_gemini_index.py`.
 - `AGENTS.md` 5,880 / 8,192 bytes; `PROJECT_STATE.md` 13,969 / 15,360 bytes. `misora_config.default.json` parsed as a JSON object. Both initial and final source scans found 0 `.pyc` and 0 `__pycache__` directories.
-- The prescribed `py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 2 -v` was not run. The 37/37 suite load and total pass/skip/fail/error counts are **unknown**.
-- A focused, non-security unittest run on a disposable tracked copy used `-B -W error::SyntaxWarning -m unittest tests.test_sub01_subtitle_model_and_codecs tests.test_lipsync_others_io -v`. Results were 42 run, 39 pass, 3 skip, 0 fail, 0 error. The three `TestBundleIOIntegration` skips were `test_inspect_translatable_bundles`, `test_roundtrip_edit_preserves_structure`, and `test_roundtrip_noop_logical_identity`, each because `MISORA_CDN_ROOT` was unset. This is not a Tier 2 total.
+- Owner-executed at `8f558366` with Windows Python 3.12.10, `PYTHONDONTWRITEBYTECODE=1`, and `PYTHONUTF8=1`: `py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 2 -v` ran 697 tests in 47.616s: 690 PASS, 7 SKIP, 0 FAIL, 0 ERROR. This is the supplied G1 evidence; G4 did not rerun Tier 2.
+- G4 rechecked the branch with a BOM-safe in-memory compile across all 208 tracked Python files from `git ls-files -z` using `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUTF8=1`, and `py -3.12 -B -W error::SyntaxWarning`: COMPILE PASS. Final source scan: 0 `.pyc`, 0 `__pycache__`. `AGENTS.md` 5,880 / 8,192 bytes; `PROJECT_STATE.md` 14,315 / 15,360 bytes; `misora_config.default.json` parsed as a JSON object.
 
 ## G2 live Tk evidence
 
 A disposable tracked copy and separate temporary application data directories were used on Windows. Tk 8.6.15 reported scaling 1.3333333333333333 and 96.0 pixels/inch. OS display scaling was not independently measured. A disposable ADV opened with three boxes.
 
-- 34 selected shortcut dispatcher cases passed using synthetic events and mocked action callbacks. Coverage included 14 Ctrl, 9 Ctrl+Shift, 6 Ctrl+Alt, 4 native and AltGr+Q cases. State masks included NumLock 0x8, ScrollLock 0x20, CapsLock 0x2 and Alt 0x20000.
+- Track 0 Phase 1 passed 34/34 shortcut dispatcher cases using synthetic events and mocked action callbacks. Coverage included 14 Ctrl, 9 Ctrl+Shift, 6 Ctrl+Alt, 4 native and AltGr+Q cases. State masks included NumLock 0x8, ScrollLock 0x20, CapsLock 0x2 and Alt 0x20000.
 - Seven auxiliary entry shortcut cases passed, with two real entries reporting `exportselection=0`. This does not establish native clipboard behavior or coverage across all Entry/TEntry widgets.
 - The locked dialogue remained disabled in Preview Off, Split and Legacy, and returned to normal when unlocked. Empty AutoWordWrapDialog Apply was disabled and its grab was released.
 - Preview color parsing was checked for the exercised tag forms and reset behavior. This was parser evidence only, without a complete visual rendering assessment. No callback errors were recorded in the corrected probe.
@@ -42,7 +42,7 @@ A disposable tracked copy and separate temporary application data directories we
 - A synthetic 16-box document exercised Dual View at five scroll positions and refreshed the target after an edit. All Script cleared a ghost selection when focus moved and restored the dialogue caret to `1.5` on exit.
 - Nested modal grabs were restored. BatchTranslateDialog closed with a bad spinbox value and released its grab.
 - DarkMenuBar header hopping passed. An outside-click focus assertion returned `None` under a synthetic setup. Initial OS focus was not independently established, so restoration remains unverified. The probe did not establish a production defect.
-- In real Chrome, a two-batch dashboard retained a collapsed section after filtering. A simulated HTTP 503 displayed the stale notice, then a successful response cleared it. The other requested browser checks remain unverified.
+- Track 0 Phase 2 live Tk checks and the real Chrome W3 dashboard checks passed. The dashboard retained a collapsed section after filtering; a simulated HTTP 503 displayed the stale notice, then a successful response cleared it. The outstanding manual checks are DarkMenuBar outside-click OS-foreground focus and native 125% DPI visual QA.
 
 ### Probe diagnostics
 
@@ -82,4 +82,4 @@ The following table is reproduced from the runbook. The LipSync observation abov
 
 ## Delivery and residuals
 
-No W0f documentation changes, Commit A, Commit B, source push or PR were made. Source remains clean at `f39ad886e2c800548d531cdf881ccca6edb3f36b`. The full 37-suite counts remain unknown. Resolve the outstanding G1/G2 checks before green-gate delivery. D2 remains a release-merge hold.
+W0f Commit A: `edfb0d77ab09728ec56a6f0a719f016fcc7769d8`. N-4 Commit B: `1c09c0040319ce62fb516d87e837aebef120a6ea`; `py -3.12 -B tools/generate_symbol_index.py --check` passed. The branch was pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) opened targeting `main`. G4 is complete; Hosted CI and the D2 owner decision remain pending. STOP BEFORE MERGE. The working source checkout was clean after the commits, with 0 `.pyc` and 0 `__pycache__` directories.
