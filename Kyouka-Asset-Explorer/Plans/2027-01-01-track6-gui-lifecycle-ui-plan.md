@@ -1,92 +1,117 @@
-# Implementation Plan — Marathon Track 6 of 6 (Final Coding Track)
+# Implementation Plan — Marathon Track 6 of 6 (Final Coding Track — Rev 2, Live-Tempered)
 ## GUI Lifecycle, Event Ordering, `_set_busy` Toplevel Isolation, Scroll/Tooltip Teardown & UI Hygiene (`S08` + `S09` + `S10` + GUI `S06`)
 
 - **Target Repository:** `ImaterialC/Kyouka-Asset-Explorer`
-- **Shared Marathon Worktree & Branch:** `D:\Kyouka-audit-marathon` · `fix/v1-1-7-audit-remediation-marathon` (continuing directly on top of Track 5 `checkpoint(5/6)`).
+- **Shared Marathon Worktree & Branch:** `D:\Kyouka-audit-marathon` · `fix/v1-1-7-audit-remediation-marathon` (continuing directly on top of Track 5 `checkpoint(5/6)` and Track 4 `checkpoint(4/6)` `1f1174f8`).
+- **Revision:** **Rev 2 (Live-Source Tempered)** — verified directly against live commits `ba71a54b` (`v1.0.147`), `f6df1ad3`, `e71abdf4`, `8483ee68`, `71084b0f`, `f423619f`, `da5552f6`, `fe7f32c3`, `81fcce33`, `06e8f993`, and Track 4 `1f1174f8` to lock 14 concrete compatibility traps before coding.
 - **Audit Evidence Closed by Track 6:**
   - `S08`: `GPT R-01`..`R-05`, `Qwen F-01`..`F-04`, `F-07`..`F-12`.
   - `S09`: `GPT S09-01`, `S09-02`, `S09-04`, `Qwen R2`, `R3`, `R4`, `R6`, `R9`, `R11`.
   - `S10`: `GPT S10-01`..`S10-04`, `Qwen S10-02`, `S10-04`, `S10-05`, `S10-11`.
-  - `S06` (GUI-owned items deferred from Track 5): `Qwen S06-02` (mixed CDN union in Download dropdown), `GPT S06-05` / `Qwen S06-03` (built-in preset name reservation & bounded UI lock handling).
+  - `S06` (GUI-owned items deferred from Track 5): `Qwen S06-02` (mixed CDN union in Download dropdown), `Qwen S06-03` (built-in preset name reservation wired to Track 5's `save_user_preset`).
 - **Explicitly Excluded / Deferred (Do NOT Change in Track 6):**
-  - Do NOT perform a big-bang rewrite of `src/gui.py` (deleting the 107–160 alias facade or extracting `LifecycleController`/`VersionController` is reserved for Wave 4 P3 after all functional bugs are shipped and verified).
+  - Do NOT perform a big-bang rewrite of `src/gui.py` (retiring the 107–160 alias facade or extracting `LifecycleController`/`VersionController` is reserved for Wave 4 P3).
+  - Do NOT touch Track 4's `exact_column_filter=request.exact_column_filter` wiring in `src/gui.py` (`1f1174f8`).
   - Do NOT break any existing `src/ui/` G-09 direct isolation contract (`0` imports of `src.gui`, `UnityPy`, `PIL`, `pystray` at module level).
-  - Do NOT author/run `unittest`/`pytest` suites, bump `1.1.7`, edit root docs, or push/PR (all handed off to the Final Consolidated Chores/Tester Session immediately after Track 6!).
+  - Do NOT author/run `unittest`/`pytest` suites, bump `1.1.7`, edit root docs, or push/PR (all handed off to the Final Consolidated Chores/Tester Session immediately after Track 6).
 
 ---
 
-## 1. Live-Verified Defects, Compatibility Traps & Exact Design Specifications
+## 1. Live-Verified Defects, Locked Compatibility Traps (14 Traps) & Exact Specifications
 
-### 1.1 GUI Core Event Ordering, Quick Download `\\n`, `_set_busy` Isolation & `_on_close` Safety (`src/gui.py` — `GPT R-01`, `R-02`, `R-03`, `R-04`, `R-05`, `Qwen F-01`..`F-04`, `F-07`..`F-10`, `F-12`, `S09 R2`)
-**Live evidence (`src/gui.py` @ `81fcce33`, verified by both S08 audits):**
-1. **Quick Download literal `\n` (`Qwen F-01 Low [SANDBOX-PROVEN]`, `gui.py:8082-8088`):** Double-escaped `\\n` inside f-strings in `messagebox.askyesno("Confirm Quick Download", ...)` prints literal `\n` on one mangled line.
-   - **Fix:** Replace `\\n` with real `\n` across `L8082-8088`.
-2. **Completion overtaking queued `stage`/`progress` events (`GPT R-01 Med [SANDBOX-PROVEN]`, `Qwen F-08 Low`, `gui.py:7390-7716`):** `_drain_queue` drains up to 80 items from `_ui_queue`, then processes `_ui_control_queue` (`done`/`error`), while `_handle_ui_event` checks no `run_token` on `stage`, `progress`, `done`, or `error`. When >80 activity events are queued, stale progress events apply on the *next* 60 ms poll *after* `done`, making an idle app look active!
-   - **Fix:**
-     - Stamp `run_token` into every `stage`, `progress`, `done`, and `error` event payload (keeping backward-compatible tuple unpacking if any internal caller sends legacy payloads without a token).
-     - Inside `_handle_ui_event`: discard any `stage` or `progress` event whose `run_token != self._active_run_token` (or when `not self._busy`), and ignore stale `done`/`error` events whose `run_token != self._active_run_token`.
-   - **Log preservation on `_ui_queue` overflow (`GPT R-02 Low`, `gui.py:7437-7455`):**
-     - Route `log` events to a dedicated bounded queue (`_ui_log_queue`, or prefer evicting only replaceable `stage`/`progress` items when `_ui_queue` is full) so diagnostic log records are never silently evicted by progress bursts, and count any dropped logs accurately in `_purge_stale_ui_progress_events` (`Qwen F-08`).
-3. **`_set_busy()` re-entrancy lockup & `Toplevel` sweep (`GPT R-04 Low`, `Qwen F-02`, `F-03 Med`, `gui.py:7195-7288`):**
-   - **Re-entrancy bug (`F-03`):** Calling `_set_busy(True)` twice without an intervening `False` overwrites `_busy_widget_states` with `"disabled"`, permanently bricking controls on `_set_busy(False)`.
-   - **`Toplevel` sweep (`R-04` / `F-02`):** `stack = list(self.root.winfo_children())` descends into every open `Toplevel` except `renamer.win`, disabling Close buttons on independent dialogs (`MetadataUnityCrossRefDialog`, `QuickGuide`, `CompletionDialog`, and potentially soft-locking modal `SupportAuthorDialog`).
-   - **Fix:**
-     - Guard `_set_busy(busy)` against redundant/nested transitions (`if bool(busy) == bool(getattr(self, "_busy_ui_applied", False)): return`, setting `_busy_ui_applied = bool(busy)` — keeping menu-state restoration symmetric).
-     - Inside the `busy=True` widget walk: skip ALL `tk.Toplevel` children (`if isinstance(widget, tk.Toplevel): continue`) so the busy sweep only locks widgets owned by the main window, NEVER independent dialogs! Keep explicit `renamer.set_app_busy(busy)` notification (and keep `db_browser_tab.close_aux_windows()` inside `_run_db_browser_job()` rather than force-closing DB Browser popups during unrelated downloads!).
-4. **`_on_close` unguarded dispose chain & unconsented 15s auto-destroy (`Qwen F-07 Med`, `gui.py:9694-9797`):**
-   - Wrap each disposal call (`atlas_tab.dispose()`, `db_browser_tab.dispose()`, `renamer.close()`, `explorer_tab.dispose()`, `download_tab.dispose()`, `_supersede_probe()`, `tray.stop()`) in individual `try/except Exception` blocks so an error in one widget can NEVER abort `_on_close` and leave `_closing=True` as a zombie window.
-   - At the 15s `CLOSE_DRAIN_TIMEOUT_SECONDS` boundary (`L9787-9791`): when `not force_quit`, ask the user via `messagebox.askyesno("Background Task Still Stopping", ...)` whether to force-exit immediately (risking partial outputs) or continue waiting another 15s (resetting deadline), instead of silently destroying the app mid-write.
-5. **UX-04 Probe Stranding, Stale Completion Dialog & Keystroke `Path.resolve()` (`Qwen F-04`, `F-09`, `F-12`, `S09 R2`):**
-   - In `_start_automatic_probe()` slot-contention branch (`L7827-7831`) and `_finish_automatic_probe()` stale-probe drop (`L7844`): schedule a bounded idle retry (`self.root.after(1000, self._try_adopt_probe)` / `_schedule_adoption()`) so `_refresh_requested=True` never strands the header at `"Check failed · Retry"` when idle (`F-04`).
-   - In `_show_completion_dialog()` (`L8826`): clear `self._pending_completion_data = None` so an older minimized completion dialog can never resurface on a later minimize→restore (`S09 R2`).
-   - Cache the resolved output directory on settings load/save/edit instead of calling `self.settings.resolve_output_dir()` (`Path.resolve()`) on every filter keystroke in `_current_preview_key()` (`F-09`).
-   - Debounce `_bind_inventory_filter` (`gui.py:563-591`, `GPT R-05`) with a `120 ms` `after()` timer (cancelling prior timer on edit and on window `<Destroy>`) so 5,000-row inventory filters never rebuild synchronously on every keystroke.
-   - Remove the unreachable `if not self._cancel_event.is_set():` dead branch in `_request_cancel()` (`L7789-7795`, `F-12`), and wrap `_save_log()` `write_text` in `try/except OSError` with `messagebox.showerror` (`F-10`).
-6. **GUI-Side `S06` Polish (`Qwen S06-02`, `S06-03`, `GPT S06-05`):**
-   - Pass built-in preset labels (`reserved_names=[p["label"] for p in PRESETS]`) when calling `save_user_preset(...)` from `_save_current_preset()` so users cannot create a duplicate `"Unit CG"` row (`S06-03`).
-   - In `_set_cdn_path_filter_value()` / `_cdn_path_filter_value()` (`gui.py:6989-6999`): preserve exact mixed CDN unions (`"a/|v/|b/|s/"`, `"a/|m/"`, etc.) in `self._custom_cdn_path_filter` (displaying a clear label like `Mixed (a/|v/|b/|s/)`) instead of silently widening them to `"*"` ("All CDN Paths") (`S06-02`).
+### 1.1 GUI Core Event Ordering, Quick Download `\\n`, `_set_busy` Isolation & `_on_close` Safety (`src/gui.py` — `GPT R-01`..`R-05`, `Qwen F-01`..`F-04`, `F-07`..`F-10`, `F-12`, `S09 R2`)
+
+1. **Quick Download literal `\n` (`Qwen F-01` — `src/gui.py:8082-8088`):**
+   - Replace double-escaped `\\n` inside the f-strings of `messagebox.askyesno("Confirm Quick Download", ...)` with real `\n`.
+
+2. **Completion overtaking >80 queued `stage`/`progress` events + Log Preservation (`GPT R-01`, `R-02`, `Qwen F-08` — `src/gui.py:7390-7736`):**
+   - **LOCKED TRAP (`object.__new__` & legacy direct-call test compatibility):** Existing GUI tests call `app._handle_ui_event("stage", "...")`, `app._handle_ui_event("progress", (done, total, label))`, or `app._handle_ui_event("done", (on_done, res))` directly with raw legacy payloads, and construct `app = object.__new__(KyoukaAssetExplorerApp)` without `__init__`.
+   - **Exact fix:**
+     - Introduce a tiny private wrapper `@dataclass(frozen=True) class _RunScopedPayload: run_token: int; data: Any` (never alter raw tuple arities!).
+     - Stamp `_RunScopedPayload(run_token, payload)` on `stage`, `progress`, `done`, and `error` events emitted by `_run_in_background`.
+     - Inside `_handle_ui_event`: if `isinstance(payload, _RunScopedPayload)`, verify `payload.run_token == getattr(self, "_active_run_token", payload.run_token)` (and for `stage`/`progress` also verify `getattr(self, "_busy", True)`). Discard stale events silently; otherwise unwrap `payload = payload.data`. Legacy unwrapped payloads continue to work unchanged.
+     - Route `"log"` events into a separate bounded queue `self._ui_log_queue: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=5000)` (lazily resolved via `getattr` so `object.__new__` instances stay safe) and drain it in `_drain_queue()` alongside `_ui_queue`, tracking `_dropped_log_events` separately from `_dropped_ui_events` under `_ui_drop_lock` so progress bursts NEVER evict diagnostic log records and `_purge_stale_ui_progress_events()` only drains progress/stage items.
+
+3. **`_set_busy()` Re-entrancy Lockup & `Toplevel` Ownership Isolation (`GPT R-04`, `Qwen F-02`, `F-03` — `src/gui.py:7195-7288`):**
+   - **LOCKED TRAP (`tests/test_atlas_tab.py:553-577` `object.__new__` seam):** Tests construct `app = object.__new__(KyoukaAssetExplorerApp)` with only `app.root`, `app.btn_cancel`, `app._busy_widget_states = []` (no `_busy` or `_busy_ui_applied` pre-initialized).
+   - **Exact fix:**
+     - Always update `self._busy = bool(busy)` first.
+     - Track widget-lock application separately via `applied = bool(getattr(self, "_busy_ui_applied", False))`:
+       - If `busy and applied`: return early (prevents nested `_set_busy(True)` from overwriting `_busy_widget_states` with `"disabled"`!).
+       - If `not busy and not applied`: still restore `options_menu` if `_saved_options_menu_states` is non-empty and call `renamer.set_app_busy(False)` if present, then return early.
+       - Set `self._busy_ui_applied = bool(busy)`.
+     - Inside the `busy=True` widget walk: check `if isinstance(widget, tk.Toplevel): continue` **before** `stack.extend(widget.winfo_children())` so `_set_busy(True)` NEVER descends into or disables independent dialogs (`SupportAuthorDialog`, `MetadataUnityCrossRefDialog`, `MetadataAssetMatchesDialog`, `QuickGuide`, `CompletionDialog`, `ManifestInspectDialog`, `DeltaReviewDialog`, `BundleRenamerDialog`, or inventory popups).
+     - Remove `db_browser_tab.close_aux_windows()` from `_set_busy(True)` — `_run_db_browser_job()` already closes DB Browser aux popups right before starting DB Browser work, so unrelated downloads/previews must not destroy open DB Browser popups.
+     - Keep explicit `renamer.set_app_busy(busy)` notification (paired with `S10-04` below).
+
+4. **`_on_close` / `_finish_close` Guarded Disposal Chain (`Qwen F-07` — `src/gui.py:9694-9797`):**
+   - **LOCKED TRAP (`v1.0.147` `ba71a54b` bounded 15s drain contract):** Do **NOT** insert a blocking `messagebox.askyesno(...)` inside `_wait_for_cancelled_task_before_close()` when `CLOSE_DRAIN_TIMEOUT_SECONDS` expires — `v1.0.147` (`docs/ledger/DELTA_AND_GUI.md`) and restored shutdown tests patch `CLOSE_DRAIN_TIMEOUT_SECONDS = 0.01` and require deterministic bounded exit (the second-close `messagebox.askyesno("Force Exit", ...)` already provides the manual user prompt!).
+   - **Exact fix:**
+     - Extract a shared `_dispose_for_close()` helper invoked in **BOTH** `_on_close()` (immediate exit) AND `_finish_close()` (post-drain exit — previously `_finish_close()` skipped `atlas_tab`/`db_browser_tab`/`renamer`/`_supersede_probe`!).
+     - Inside `_dispose_for_close()`, wrap every individual teardown step (`atlas_tab.dispose()`, `db_browser_tab.dispose()`, `renamer.close()`, `explorer_tab.dispose()`, `download_tab.dispose()`, `settings_tab.dispose()`, `preview_tab.dispose()`, `_completion_dialog`, `_support_dialog`, `_supersede_probe()`, `tray.stop()`) in its own `try/except Exception` block so one failing widget can NEVER abort shutdown and leave a zombie window with `_closing=True`.
+     - Ensure `self.root.destroy()` runs in `finally:` guarded with `suppress(tk.TclError)`.
+
+5. **UX-04 Probe Stranding, Stale Completion Dialog, Keystroke I/O & Inventory Debounce (`Qwen F-04`, `F-09`, `F-10`, `F-12`, `S09 R2`, `GPT R-05`):**
+   - **`_start_automatic_probe` / `_finish_automatic_probe` (`Qwen F-04`):** When `_AUTOMATIC_SLOT.acquire(blocking=False)` fails (slot contention) or a stale probe is dropped while `self._refresh_requested` is `True` and idle, schedule a single bounded retry (`self.root.after(1000, ...)` tracked in `self._probe_retry_after_id` and cancelled on close/version-pin/new probe) so the header never strands at `"Check failed · Retry"`.
+   - **`_show_completion_dialog()` (`Qwen S09 R2`, `gui.py:8826`):** Clear `self._pending_completion_data = None` whenever a completion dialog is shown directly so an older deferred completion from a prior minimized run can never resurface on a later minimize->restore.
+   - **Zero keystroke `Path.resolve()` (`Qwen F-09`):** Add a drift-proof 1-entry cache `(raw_output_dir, APP_ROOT) -> resolved_str` helper used by `_current_preview_key()` so typing in filter fields never calls `Path.resolve()` on every keystroke while still recomputing automatically whenever `settings.output_dir` or `APP_ROOT` changes (zero manual invalidation sites needed!).
+   - **`_bind_inventory_filter` debounce (`GPT R-05`, `gui.py:563-591`):** Keep the initial `refresh()` synchronous so the dialog opens populated immediately, then debounce subsequent `StringVar` `"write"` edits by `120 ms` via `win.after(120, ...)`, cancelling any pending handle on each new edit AND inside `cleanup()` (`<Destroy>` / `close()`).
+   - **Small cleanups (`Qwen F-10`, `F-12`):** Remove the unreachable `if not self._cancel_event.is_set():` dead branch in `_request_cancel()`; wrap `_save_log()` file write in `try/except OSError as exc:` showing `messagebox.showerror("Save Log Failed", str(exc), parent=self.root)`.
+
+6. **GUI-Side `S06` Polish (`Qwen S06-02`, `S06-03` — verify Track 5 `checkpoint(5/6)` first!):**
+   - **Built-in preset name reservation (`Qwen S06-03`):** Inspect live `src/preset_store.py::save_user_preset` signature from `checkpoint(5/6)` first, then pass `reserved_names=[p["label"] for p in PRESETS]` (matching the exact parameter name landed in Track 5) from `_save_current_preset()`.
+   - **Preserve mixed CDN unions in Download dropdown (`Qwen S06-02`, `gui.py:6989-6999`):** In `_set_cdn_path_filter_value()` / `_cdn_path_filter_value()`, when an exact valid multi-root union like `"a/|v/|b/|s/"` or `"a/|m/"` is applied (from Manifests, Explorer, or a saved preset), store it in `self._custom_cdn_path_filter` and display `f"Mixed ({canonical})"` in `cdn_path_display_var` instead of silently widening it to `"*"` (`All CDN Paths`). Return `self._custom_cdn_path_filter` when the display var matches that mixed label, and clear `self._custom_cdn_path_filter` whenever a standard `CDN_PATH_CHOICES` option is selected.
 
 ---
 
-### 1.2 Fix `WeakKeyDictionary` Tooltip Retention & Tcl `bind_class` Command Leaks (`src/gui.py`, `src/ui/glossary_aliases_panel.py`, `src/ui/scroll_helper.py`, `src/ui/quick_guide_dialog.py` — `GPT S08 R-03`, `GPT S10-01`, `S10-02`)
-**Live evidence (`SANDBOX-PROVEN` by GPT S08 & S10):**
-1. **`src/gui.py:837-866` (`R-03 Low`):** `_register_widget_tooltip` stores a closure with `target=widget` inside `WeakKeyDictionary`, keeping every registered widget key strongly alive forever.
-   - **Fix:** Store plain tooltip text or a non-capturing callable (e.g., `lambda _event, text=text: text`, or `weakref.ref(widget)` when a provider actually needs the widget) so the registry value NEVER holds a strong reference to its own key!
-2. **`src/ui/glossary_aliases_panel.py:567-572` (`S10-02 Low`):** Status-label tooltip provider closes over the `widgets` dataclass containing `status_label` (its own `WeakKeyDictionary` key).
-   - **Fix:** Capture only `status_var = widgets.status_var` (not `widgets`) inside the provider closure.
-3. **`src/ui/scroll_helper.py:151-190, 269-298` & `src/ui/quick_guide_dialog.py:196-231` (`S10-01 Med`):** `bind_class()` registers Tcl commands on the Tk root, and `unbind_class()` without `deletecommand(token)` leaks those Python callback commands on every Settings dispose and every F1 Quick Guide open/close (contrast `atlas_tab.py:85-103` `_AtlasCanvas`, which already deletes its tokens).
-   - **Fix:**
-     - In `SubtreeScrollController` (`src/ui/scroll_helper.py`): store every `(sequence, token)` returned by `bind_class(...)` in `self._class_binding_tokens: list[tuple[str, str]]`. In `cleanup()`, call `unbind_class(tag, seq)` AND delete every stored `token` via `root.deletecommand(token)` (wrapped in `suppress(tk.TclError)` and cleared idempotently so double-cleanup is safe).
-     - In `src/ui/quick_guide_dialog.py`: store all 3 `bind_class` callback tokens and call `deletecommand(token)` in its cleanup/destroy handler (or reuse `attach_subtree_mousewheel` from `.scroll_helper` directly so there is only ONE lifecycle-safe scroll implementation!).
+### 1.2 Fix `WeakKeyDictionary` Tooltip Retention & Tcl `bind_class` Command Leaks (`src/gui.py`, `src/ui/glossary_aliases_panel.py`, `src/ui/scroll_helper.py`, `src/ui/quick_guide_dialog.py` — `GPT S08 R-03`, `S10-01`, `S10-02`)
+
+7. **Break `WeakKeyDictionary` / `HoverTooltip` strong-value key cycles (`GPT S08 R-03`, `S10-02`):**
+   - **`src/gui.py::_register_widget_tooltip` (`L837-866`):** Store plain `str` `text` in `registry[widget]` (NOT a closure capturing `widget`!). When instantiating `HoverTooltip(widget, ...)`, pass a provider backed by `weakref.ref(widget)` (or `event.widget` lookup) rather than `target=widget` strong default arg, and preserve compatibility when tests set `app._explicit_widget_tooltips = {}` (plain `dict`).
+   - **`src/ui/glossary_aliases_panel.py:567-572` (`S10-02`):** Capture only `status_var = widgets.status_var` inside the status-label tooltip provider instead of closing over the full `widgets` dataclass (which owns `status_label`, its own weak key).
+
+8. **Delete Tcl `bind_class` command tokens on cleanup (`GPT S10-01`):**
+   - **`src/ui/scroll_helper.py:151-190, 269-298`:**
+     - **LOCKED TRAP (`_AtlasCanvas` double-delete & fake-canvas tests):** `AtlasTab._AtlasCanvas` already overrides `unbind_class()` to delete tokens, and unit tests pass fake canvases whose `bind_class()` may return `None` and lack `_root()`.
+     - Store every non-empty `str` token returned by `bind_class(...)` in `self._class_binding_tokens: list[tuple[str, str]]`.
+     - In `cleanup()`: unbind each sequence via `unbind_class(self.bindtag, seq)`, then for each stored token call `root.deletecommand(token)` (via `getattr(self.canvas, "_root", None)`), wrapped in `try/except (tk.TclError, AttributeError): pass`, and clear `self._class_binding_tokens` idempotently so double-cleanup and `_AtlasCanvas` are both 100% safe.
+   - **`src/ui/quick_guide_dialog.py:196-231`:** Either reuse `attach_subtree_mousewheel(canvas, inner)` from `.scroll_helper` (calling `controller.cleanup()` on `<Destroy>`) OR capture all 3 `bind_class` return tokens and call `deletecommand(token)` safely in `_cleanup_guide_bindtag` (see §3 Critique #3).
 
 ---
 
-### 1.3 UI Workflows, Dialogs, High-DPI Clamping & Transitive G-09 Hygiene (`src/ui/*`, `assets/{splash,icon}.py` — `S09` + `S10`)
-**Live evidence (`GPT S09-01`..`S09-04`, `S10-03`..`S10-05`, `Qwen S09 R3/R4/R6/R9/R11`, `S10-02/04/11`, `S08 F-11`):**
-1. **`src/ui/delta_review_dialog.py` (`GPT S09-02 Med`, `S09-04 Low`):**
-   - Precompute a normalized lowercase searchable string tuple for all targets once when the dialog is constructed (avoiding repeated per-keystroke string formatting in `delta_review_page_indices`).
-   - Debounce `_on_search_changed` with a `140 ms` `after()` timer (cancel previous timer on keystroke and cancel in close/destroy cleanup).
-   - Clamp requested dialog geometry (`1240×700`) and `minsize` (`900×520`) against `winfo_screenwidth()` / `winfo_screenheight()` margins (matching `completion_dialog.py` / `bundle_renamer_dialog.py`) so high-DPI laptops never lose the confirmation bar off-screen.
-2. **`src/ui/explorer_tab.py` (`Qwen S09 R3 Med`, `R4 Low-Med`):**
-   - **Tail-preserving breadcrumb (`L1168`, `R3`):** When `len(path) > BREADCRUMB_SLOT_COUNT` (`4`), keep the **last `BREADCRUMB_SLOT_COUNT - 1` (3) segments** (always showing the active deep folder!) and put a clickable `"…"` overflow segment at slot 0 (jumping to the root or immediate hidden ancestor, with full path in tooltip).
-   - **Chip overflow at row cap (`L123`, `L558-568`, `R4`):** When `compute_chip_grid_layout` reaches `row == row_cap - 1` and the next chip would exceed `max_width`, stop placing overflowing chips past the right edge and render/update a compact `"+N"` overflow indicator (or tooltip summary) instead of clipping buttons off-screen.
-3. **`src/ui/metadata_tab.py` (`GPT S10-03 Low`):**
-   - In `apply_metadata_availability` / `set_db_available(True)`: when transitioning to available while `count_var` currently holds `METADATA_DB_MISSING_COUNT` (or `detail_text` holds `METADATA_DB_MISSING_DETAIL`), reset `count_var` to `"Ready — choose a category and search."` (or `""`) and clear/replace the stale missing-DB detail placeholder!
-4. **`src/ui/bundle_renamer_dialog.py` (`GPT S10-04 Low`):**
-   - In `set_app_busy(True)`: if `self._ready_preview` is currently armed (and the renamer itself is not the active running job), invalidate the armed preview, notify `on_invalidate()`, and set a clear status message (`"Preview cleared while another task runs — preview again when ready."`) so Apply never re-arms on potentially mutated files.
-5. **`src/ui/metadata_dialogs.py` (`Qwen S10-05 Low`):**
-   - Add `is_open(self) -> bool` on `MetadataAssetMatchesDialog` (mirroring `MetadataUnityCrossRefDialog.is_open()` at `L489-494`) for symmetric singleton tracking.
-6. **`src/ui/completion_dialog.py` & `src/ui/progress_telemetry.py` (`Qwen S09 R6`, `R9`, `R11`):**
-   - In `completion_dialog.py`: scale `duration_label` and `cdb_detail_label` `wraplength` with `dpi_scale` (matching `chars_per_line` at `L364`), change `format_total_download_size` MB→GB threshold from `1000` to `1024` (binary GiB parity with telemetry footer), and log `_try_gif` fallback decode exceptions via `logging.getLogger(__name__).debug(...)` instead of swallowing silently.
-   - In `progress_telemetry.py:396-400`: clamp `value` to `[0.0, maximum]` inside `ProgressBarFacade.configure()` (matching `reset()`).
-7. **Package-Level & Transitive G-09 Hygiene (`GPT S09-01`, `Qwen S10-02`, `S10-04`, `S10-11`):**
-   - **`src/ui/download_right_panel.py:10`:** Replace `from ..cdn_explorer_tree import format_bytes` with a tiny local/palette `format_bytes` helper — breaking the transitive `download_tab -> download_right_panel -> cdn_explorer_tree -> intent_resolver -> src.config` import edge!
-   - **`src/ui/palette.py` + `src/ui/glossary_aliases_panel.py` + `src/ui/explorer_tab.py`:** Move `DEFAULT_EXPLORER_BORDER_COLOR`, `DEFAULT_EXPLORER_SURFACE_COLOR` (and if tiny, `build_bordered_tree_frame`) into `src/ui/palette.py` (re-exporting from `explorer_tab.py` for full backward compatibility) so `glossary_aliases_panel.py` does not import 129 KB `explorer_tab.py` for border colors.
-   - **`src/ui/spine_tab.py`:** Change `from src.glossary import decode_unit_id` → `from ..glossary import decode_unit_id`.
-   - **`src/ui/__init__.py`:** Convert eager top-level sibling imports into lazy PEP 562 `__getattr__(name)` + `dir()` dispatch preserving 100% of existing `__all__` exports! (So importing `src.ui.atlas_tab` or `src.ui.palette` no longer eagerly pulls in `explorer_tab`, `download_right_panel`, `intent_resolver`, etc.)
-8. **Frozen Asset Helpers (`assets/splash.py`, `assets/icon.py` — `Qwen S08 F-11`):**
-   - In `assets/splash.py::_discover_splash_images`: guard `ASSET_DIR.iterdir()` with `try/except OSError: return []` so a missing assets dir degrades gracefully to `_fallback_artwork()` instead of crashing before `mainloop()`.
-   - In `assets/icon.py`: move `import math` out of the star-point loop; when `iconbitmap(default=str(icon_path))` fails on a corrupt cached temp `.ico`, overwrite/regenerate the temp `.ico` cleanly once before falling back; avoid calling `apply_window_icon(self.root)` twice in `src/gui.py` (keep one call).
+### 1.3 UI Workflows, Dialogs, High-DPI Clamping & Transitive G-09 Hygiene (`src/ui/*`, `assets/{splash,icon}.py` — `S09` + `S10` + `S08 F-11`)
+
+9. **`src/ui/delta_review_dialog.py` Pre-indexed Search, Hybrid Debounce & Screen Clamping (`GPT S09-02`, `S09-04`):**
+   - **LOCKED TRAP (`tests/test_delta_review_dialog.py:99-104, 135-138`):** Restored real-Tk tests call `dialog.search_var.set("ev_003"); root.update()` immediately without sleeping 150 ms!
+   - **Exact fix:**
+     - Precompute normalized lowercase searchable strings `_search_haystacks: tuple[str, ...]` once in `__init__` (using the exact same fields as `delta_review_page_indices` so match behavior is 100% identical while eliminating repeated string formatting).
+     - Add optional `search_debounce_ms: int | None = None`: default `None` uses `0` ms (immediate) when `len(self._targets) <= 1_000` (sub-millisecond with precomputed haystacks, keeping synchronous tests 100% green!) and `140` ms when `len(self._targets) > 1_000`. Cancel `_search_after_id` on new edit, `render_page()`, `change_page()`, `set_all()`, and `dispose()`.
+     - Clamp dialog geometry (`1240x700`) and `minsize` (`900x520`) against `winfo_screenwidth() - 40` / `winfo_screenheight() - 80` (matching `BundleRenamerDialog._compute_dialog_geometry`), and clamp `notes` label `wraplength` to `max(300, width - 80)`.
+
+10. **`src/ui/explorer_tab.py` Tail-Preserving Breadcrumbs & Bounded Chip Overflow (`Qwen S09 R3`, `R4`):**
+    - **Tail-preserving breadcrumb (`R3`):** When `len(path) > BREADCRUMB_SLOT_COUNT` (`4`), preserve the **last `BREADCRUMB_SLOT_COUNT - 1` (3) segments** (so the active deep folder is ALWAYS shown!) with a clickable `"…"` overflow segment at slot 0 jumping to the immediate hidden parent (or root), keeping the exact segment return structure expected by callers.
+    - **Bounded chip overflow (`R4`):** In `compute_chip_grid_layout`, stop placing chips beyond `max_width` on the final row (`row == row_cap - 1`), keeping existing callers compatible and surfacing overflow cleanly (e.g., `"+N"` indicator or tooltip) instead of clipping buttons off-screen.
+
+11. **`src/ui/metadata_tab.py` Recovery Placeholder Reset (`GPT S10-03`):**
+    - **LOCKED TRAP (preserve live search results on idempotent `available=True`):** In `apply_metadata_availability(True, ...)`:
+      - Reset `count_var` to `"Master DB ready — choose a category and search."` **only if** `count_var.get() == METADATA_DB_MISSING_COUNT`.
+      - Reset `detail_text` to `"Select a matching database record to inspect its complete fields."` **only if** current text (`try/except (tk.TclError, AttributeError)`) equals `METADATA_DB_MISSING_DETAIL` (leaving active user search results untouched!).
+
+12. **`src/ui/bundle_renamer_dialog.py` Preview Invalidation on App-Busy (`GPT S10-04`) & `src/ui/metadata_dialogs.py` `is_open()` (`Qwen S10-05`):**
+    - In `BundleRenamerDialog.set_app_busy(busy)`: guard `if self._disposed: return`; when `busy` is `True` and `not self._running` and `self._ready_preview is not None`, clear `self._ready_preview = None`, invoke `self._on_invalidate()`, and set `self._status = "Preview cleared while another task runs — preview again when ready."` + `self.status_var.set(self._status)` before `_sync_controls()`. (When the renamer itself starts a job, `set_running()` already set `_running = True` and `_ready_preview = None` before `_set_busy(True)` runs!)
+    - In `src/ui/metadata_dialogs.py`: add `is_open(self) -> bool` on `MetadataAssetMatchesDialog` (mirroring `MetadataUnityCrossRefDialog.is_open()`).
+
+13. **`src/ui/completion_dialog.py` & `src/ui/progress_telemetry.py` (`Qwen S09 R6`, `R9`, `R11`):**
+    - In `completion_dialog.py`: scale `duration_label` and `cdb_detail_label` `wraplength` with `dpi_scale` (matching `chars_per_line`), change `format_total_download_size` MB->GB threshold from `1000` to `1024` (binary GiB parity with telemetry footer), and log `_try_gif` fallback exceptions via `logging.getLogger(__name__).debug(...)`.
+    - In `progress_telemetry.py`: clamp `value` to `[0.0, maximum]` inside `ProgressBarFacade.configure()` (matching `reset()`).
+
+14. **Package-Level & Transitive G-09 Hygiene + Frozen Asset Hardening (`GPT S09-01`, `Qwen S10-02/04/11`, `S08 F-11`):**
+    - **`src/ui/download_right_panel.py`:** Replace `from ..cdn_explorer_tree import format_bytes` with a pure `format_bytes` helper in `src/ui/palette.py` (breaking the transitive `download_tab -> download_right_panel -> cdn_explorer_tree -> intent_resolver -> src.config` chain!).
+    - **`src/ui/palette.py` + `src/ui/glossary_aliases_panel.py` + `src/ui/explorer_tab.py`:** Move `DEFAULT_EXPLORER_BORDER_COLOR`, `DEFAULT_EXPLORER_SURFACE_COLOR`, and `build_bordered_tree_frame` into `src/ui/palette.py` (re-exporting them from `explorer_tab.py` for full backward compatibility) so `glossary_aliases_panel.py` no longer imports the 129 KB `explorer_tab.py`.
+    - **`src/ui/spine_tab.py`:** Replace `from src.glossary import decode_unit_id` with `from ..glossary import decode_unit_id`.
+    - **`src/ui/__init__.py`:** Convert eager sibling imports into lazy PEP 562 `__getattr__(name)` + `__dir__()` caching resolved symbols in `globals()[name]` and preserving 100% of `__all__` (so `import src.ui.download_tab` or `import src.ui.atlas_tab` loads zero `src.config`, `src.gui`, `UnityPy`, `PIL`, or `pystray`!).
+    - **`assets/splash.py`:** Guard `ASSET_DIR.iterdir()` in `_discover_splash_images()` with `try/except OSError: return []`.
+    - **`assets/icon.py`:** Move `import math` to module top; reject symlink/reparse on `%TEMP%/kyouka_asset_explorer_icon.ico`; if `icon_path` is missing, 0-byte, or fails `window.iconbitmap(default=str(icon_path))`, atomically write via `tempfile.mkstemp(..., dir=icon_path.parent)` + `os.replace()` and retry `iconbitmap` once. Check `src/gui.py` for any duplicate `apply_window_icon(self.root)` call and deduplicate if redundant.
 
 ---
 
@@ -118,14 +143,14 @@
 
 ## 3. Open Critique & Alternative Solutions Space for Smart Agent (Senior AI Peer)
 
-Smart Agent is explicitly invited to inspect live files and **challenge, simplify, or propose a cleaner solution** on any of these design points:
+Smart Agent is explicitly invited to inspect live files on top of `checkpoint(5/6)` and **challenge, simplify, or propose a cleaner solution** on any of these design points:
 
-1. **`_set_busy(True)` skipping all `tk.Toplevel`s vs `db_browser_tab.close_aux_windows()` (`GPT R-04` / `Qwen F-02`):** Verify every open `Toplevel` in `src/gui.py` when skipping `isinstance(widget, tk.Toplevel)` in `_set_busy(True)`. Specifically check whether `MetadataUnityCrossRefDialog` or `MetadataAssetMatchesDialog` can trigger a conflicting background job while `_busy=True` — remember `_run_in_background` already enforces single-flight (`if self._busy: return`), so skipping `Toplevel`s in `_set_busy()` cannot cause concurrent workers while preventing disabled Close buttons and modal soft-locks! Verify and confirm this invariant in live `src/gui.py`.
-2. **Lazy PEP 562 `src/ui/__init__.py` compatibility:** Verify every `from src.ui import ...` and `import src.ui` consumer in `src/gui.py` (and `patch("src.ui....")` patterns) so lazy `__getattr__` introduces zero subtle `AttributeError` or `mock.patch` breakage.
-3. **`quick_guide_dialog.py` reusing `scroll_helper.py` vs local `deletecommand`:** Check whether replacing Quick Guide's 35-line bespoke mousewheel block with `attach_subtree_mousewheel` from `.scroll_helper` is cleaner and keeps Quick Guide scroll behavior identical, OR if storing + deleting the 3 tokens locally is less risky for a single dialog. Pick the cleaner option!
-4. **Explorer chip overflow `"+N"` (`Qwen S09 R4`):** Verify how the Variant chip pool in `src/ui/explorer_tab.py` already handles overflow, and decide whether applying the same cap to the What chip pool is straightforward without breaking `compute_chip_grid_layout` callers.
-5. **Caching `resolve_output_dir()` in `src/gui.py` (`Qwen F-09`):** Verify every site in `src/gui.py` where `self.settings.output_dir` can change (startup, Settings Apply/Save/Reset, preset apply?) so a cached `_resolved_output_dir` can NEVER go stale relative to `_current_preview_key()`! If invalidation sites are scattered, caching by `(self.settings.output_dir, APP_ROOT)` as a pure 1-entry cache keyed on the raw string is 100% drift-proof (zero invalidation sites needed!).
-6. **Review-integrity asymmetry on plain Download (`Qwen F-05`):** Check `_start_download_guarded()` (`gui.py:8494-8558`) — if the user previously generated a preview and a deferred TruthVersion adoption invalidated it (`_last_preview_key` no longer matches), weigh whether plain Download should ask a brief confirmation or keep passive warning + re-resolve without disrupting intentional skip-preview workflows.
+1. **`_set_busy(True)` skipping all `tk.Toplevel`s (`GPT R-04` / `Qwen F-02`):** Verify every open `Toplevel` in `src/gui.py` (`MetadataUnityCrossRefDialog`, `MetadataAssetMatchesDialog`, `SupportAuthorDialog`, `ManifestInspectDialog`, etc.) to confirm `_run_in_background()` single-flight gating prevents any conflicting worker launch while keeping Close/Escape/read-only controls responsive.
+2. **Lazy PEP 562 `src/ui/__init__.py` & `mock.patch` safety:** Verify every `from src.ui import ...` and `import src.ui` consumer in `src/gui.py` and `tests/test_completion_popup_and_tray.py` so lazy `__getattr__` with `globals()[name]` caching introduces zero `AttributeError` or patch regression.
+3. **`quick_guide_dialog.py` reusing `scroll_helper.py` vs local 3-token `deletecommand`:** Weigh replacing Quick Guide's bespoke wheel block with `attach_subtree_mousewheel(canvas, inner)` vs storing + deleting the 3 tokens locally (preserving the `else: canvas.bind(...)` fallback if any fake-widget test exercises it). Pick the cleaner, lower-risk option.
+4. **Explorer chip overflow (`Qwen S09 R4`):** Inspect all call sites of `compute_chip_grid_layout` in `src/ui/explorer_tab.py` and choose the cleanest way to prevent chips overflowing past `max_width` on row 4 without breaking pure helper contracts.
+5. **Tooltip `HoverTooltip` cycle audit (`GPT S08 R-03`):** Inspect `src/ui/tooltips.py` alongside `src/gui.py:837-866` — confirm whether `HoverTooltip` itself holds `self.widget` while `widget._kyouka_tooltip_instance` holds `self` (creating a 2-object cycle that GC collects vs a `WeakKeyDictionary` value->key pin that blocks weak-key eviction), and ensure both `_register_widget_tooltip` and `_bind_tooltip_provider` let destroyed widgets collect cleanly.
+6. **Review-integrity asymmetry on plain Download (`Qwen F-05`):** Inspect `_start_download_guarded()` (`gui.py:8494-8558`) — decide whether an invalidated preview after deferred TruthVersion adoption should keep the passive warning + re-resolve or prompt briefly without breaking intentional skip-preview workflows.
 
 ---
 
@@ -133,9 +158,9 @@ Smart Agent is explicitly invited to inspect live files and **challenge, simplif
 
 1. Verify syntax & G-09 hygiene ONLY (do NOT run `unittest` or `pytest`):
    - `py -3.12 -m py_compile` on every modified `.py` file in Track 6.
-   - Verify `py -3.12 -c "import src.gui; from assets import KyoukaSplashScreen, SupportAuthorDialog, apply_window_icon"` succeeds cleanly.
-   - Verify zero forbidden imports (`src.gui`, `UnityPy`, `PIL`, `pystray`) at module level in all touched `src/ui/*` files and zero transitive `src.config` import from `src/ui/download_tab.py` / `src/ui/download_right_panel.py`.
-   - Confirm zero raw Japanese characters in all modified lines.
+   - `py -3.12 -c "import src.gui; from assets import KyoukaSplashScreen, SupportAuthorDialog, apply_window_icon"`
+   - Fresh-interpreter transitive G-09 check: `py -3.12 -c "import sys, src.ui.download_tab; bad=[m for m in ('src.config','src.gui','UnityPy','PIL','pystray') if m in sys.modules]; assert not bad, bad; print('Transitive G-09 PASS')"`
+   - `git diff --check` and confirm zero raw Japanese characters in all modified lines.
 2. Create ONE clean local checkpoint commit in `D:\Kyouka-audit-marathon` on `fix/v1-1-7-audit-remediation-marathon`:
    - `checkpoint(6/6): harden GUI event ordering, _set_busy Toplevel isolation, scroll/tooltip cleanup, and UI hygiene`
    - Do **NOT** `git push`, open a PR, or merge.
