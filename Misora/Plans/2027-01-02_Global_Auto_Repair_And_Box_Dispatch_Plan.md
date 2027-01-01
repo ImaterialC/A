@@ -200,6 +200,19 @@ Catat urutan kejadian dengan waktu, versi, sumber, manifest dan hash, cakupan pa
 - **Pelepasan Global dan konfigurasi.** Catat niat, bukti, backup dan keadaan registry/config sebelumnya dalam jurnal yang dapat dipulihkan. Verifikasi pengeluaran file sebelum menyimpan status pending atau pengecualian. Jika langkah berikut gagal, pulihkan file dan status milik transaksi tanpa menimpa perubahan lain. Jika tidak aman, tampilkan konflik pemulihan dan tahan dispatch. Jangan biarkan pengecualian aktif untuk penghapusan yang gagal.
 - **Undo penggantian atau penghapusan.** Batalkan reservasi terkait, mundurkan apply terkait lebih dahulu, pulihkan backup dan status sebelumnya termasuk registry, hapus hanya entri pending atau pengecualian milik transaksi, lalu pindai ulang. Jangan menyentuh sumber CDN. Perubahan eksternal memerlukan review.
 
+### Pertanyaan terbuka — kapan hasil CDN pertama kali dipasang?
+
+Bagian 2.2 mengeluarkan Global dari instalasi. Jika hanya sebagian terjemahan lolos, bagian 5.1 perlu menentukan kapan tujuan yang masih kosong berubah menjadi file terpasang. Keputusan ini hanya menyangkut instalasi pertama dari J. Episode lain dalam tugas yang sama tetap diproses.
+
+**Contoh.** Dari 10 box JP, pengguna memilih 2. Satu terjemahan lolos dan satu gagal. Simpan hasil sah. Hanya satu box yang gagal boleh ditawarkan untuk retry. Delapan box di luar pilihan tetap memerlukan persetujuan baru, termasuk setelah restart.
+
+| Pilihan | Dampak saat ini | Setelah retry berhasil |
+|---|---|---|
+| Pasang hasil parsial saat Collect & Apply | File berisi 1 box Inggris dan 9 JP. Status tetap parsial. | Perbarui satu box pada file yang sama setelah memeriksa hash. |
+| Tunggu seluruh pilihan lolos | Simpan 1 hasil sah secara lokal. Tujuan masih kosong. | Pasang file berisi 2 box Inggris dan 8 JP setelah memastikan tujuan masih kosong. |
+
+**Usulan untuk ditinjau.** Gunakan alur hasil parsial yang sudah ada bila ada setidaknya satu terjemahan sah yang bisa diterapkan. Jika tidak ada hasil sah, jangan pasang J mentah. Uji dengan menutup dan membuka kembali Misora sebelum retry. Daftar kirim harus tetap berisi tepat satu box.
+
 ## 9. Syarat penerimaan
 
 | Tahap | Bukti yang harus ditunjukkan |
