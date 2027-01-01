@@ -92,3 +92,8 @@ The table records the runbook dispositions with the verified D2 closure. The Lip
 ## Original G4 delivery
 
 W0f Commit A: `edfb0d77ab09728ec56a6f0a719f016fcc7769d8`. N-4 Commit B: `1c09c0040319ce62fb516d87e837aebef120a6ea`; `py -3.12 -B tools/generate_symbol_index.py --check` passed. The branch was pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) opened targeting `main`. This records the original G4 delivery before the D2 follow-up. The working source checkout was clean after the commits, with 0 `.pyc` and 0 `__pycache__` directories.
+
+
+## Follow-up pre-check
+
+The requested continuation stopped at pre-check. Live `git branch --show-current` returned `main` and `git rev-parse HEAD` returned `8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81d`. The working tree contains modified and untracked files. The required branch was `fix/v1610-wave0-ci-youagain-hygiene` at `f39ad886e2c800548d531cdf881ccca6edb3f36b` with a clean tree. No local changes were made or discarded. Dispatch and playback checks, chores, commit and push were not performed. The existing work must be preserved while the intended source is identified.
