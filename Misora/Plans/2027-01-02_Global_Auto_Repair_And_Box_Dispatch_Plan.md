@@ -211,7 +211,9 @@ Bagian 2.2 mengeluarkan Global dari instalasi. Jika hanya sebagian terjemahan lo
 | Pasang hasil parsial saat Collect & Apply | File berisi 1 box Inggris dan 9 JP. Status tetap parsial. | Perbarui satu box pada file yang sama setelah memeriksa hash. |
 | Tunggu seluruh pilihan lolos | Simpan 1 hasil sah secara lokal. Tujuan masih kosong. | Pasang file berisi 2 box Inggris dan 8 JP setelah memastikan tujuan masih kosong. |
 
-**Usulan untuk ditinjau.** Gunakan alur hasil parsial yang sudah ada bila ada setidaknya satu terjemahan sah yang bisa diterapkan. Jika tidak ada hasil sah, jangan pasang J mentah. Uji dengan menutup dan membuka kembali Misora sebelum retry. Daftar kirim harus tetap berisi tepat satu box.
+**Usulan untuk ditinjau.** Tunggu seluruh bagian yang dipilih untuk episode itu lolos, lalu pasang sekali. Alur saat ini [menyimpan bagian yang lolos](https://github.com/ImaterialC/Misora-Editor/blob/8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81/core/story_workflow.py#L1128-L1132) dan [melewati episode yang masih bermasalah](https://github.com/ImaterialC/Misora-Editor/blob/8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81/core/story_workflow.py#L1233-L1238). Pemasangan lebih awal mengubah tujuan retry karena [pengiriman biasa melewati episode terinstal](https://github.com/ImaterialC/Misora-Editor/blob/8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81/core/story_dispatch.py#L903-L906).
+
+Uji dengan menutup dan membuka kembali Misora sebelum retry. Daftar kirim harus tetap berisi tepat satu box. Jangan pasang J mentah jika tidak ada hasil sah.
 
 ## 9. Syarat penerimaan
 
