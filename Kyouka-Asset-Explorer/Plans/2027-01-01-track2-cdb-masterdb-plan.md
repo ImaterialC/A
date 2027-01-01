@@ -1,152 +1,155 @@
-# Implementation Plan — Marathon Track 2 of 6
-## CDB Single-Copy Resilience (`10072000`+), Adapter Locking, `MDB` Read-Only, `path_safety` POSIX/UNC & Full-Extract Bounds (`S01`)
+# Implementation Plan — Marathon Track 2 of 6 (Rev 2 — Sharpened Against Live Source)
+## CDB Single-Copy Resilience (`10072000`+), Reentrant Per-Path DB Locks, Adapter Isolation, `MDB` Read-Only, `path_safety` POSIX/UNC & Bounded Full-Extract Sort (`S01`)
 
 - **Target Repository:** `ImaterialC/Kyouka-Asset-Explorer`
 - **Shared Marathon Worktree & Branch:** `D:\Kyouka-audit-marathon` · `fix/v1-1-7-audit-remediation-marathon` (continuing directly on top of Track 1 `checkpoint(1/6)`).
-- **Audit Evidence Closed by Track 2:** `S01` — `GPT F-01`..`F-09` (with live-compatibility guard on `F-07`), `Qwen 1.1`, `1.3`..`1.14`, `O-03`, `O4`.
+- **Audit Evidence Closed by Track 2:** `S01` — `GPT F-01`..`F-09` (with explicit compatibility guard on `F-07`), `Qwen 1.1`, `1.3`..`1.14`, `O-03`, `O4`.
 - **Explicitly Excluded / By-Design (Do NOT Change):**
   - `Qwen 1.15` (no pinned Cygames RSA SPKI key — intentional by-design policy; keep honest `skipped_by_config`/`partial` wording).
-  - Do NOT break existing 380-table SHA-256 value anchors in `cdb_adapter_anchors.py` / `cdb_skill_anchors.py` / `cdb_wave1_data.py` / `cdb_wave2_data.py`.
+  - Do NOT alter existing 380-table SHA-256 value-anchor digests in `src/cdb_adapter_anchors.py`, `src/cdb_skill_anchors.py`, `src/cdb_wave1_data.py`, or `src/cdb_wave2_data.py`.
   - Do NOT author/run `unittest`/`pytest` suites, bump `1.1.7`, edit root docs, or push/PR (all deferred to Final Chores Session).
 
 ---
 
-## 1. Live-Verified Defects, Compatibility Traps & Exact Design Specifications
+## 0. Eight Critical Live-Source Traps Caught & Locked in Rev 2
 
-### 1.1 Per-Path Reentrant Cross-Process Lock & `check_only` Race Fix (`src/db_updater.py` — `F-06`, `O-03`, `Qwen 1.10`)
-**Live evidence (`d3edce99`, `src/db_updater.py:298, 368-466, 1283-1307` & `tests/test_cli_update_master_db.py:296`):**
-1. `_MASTER_DB_UPDATE_THREAD_LOCK = threading.RLock()` is a single module-global lock serializing unrelated DB paths (`O-03` / `1.10a`).
-2. Because the thread lock is reentrant while `fcntl.flock` / `msvcrt.locking` are per-open-file-description/handle, a **same-thread nested call** to `_master_db_update_lock(same_path)` passes the `RLock` and **self-deadlocks** on the OS lock (`1.10b`). Fixing this is a **prerequisite** for locking `build_derived_master_db()` in §1.3!
-3. `lock_path.open("a+b")` follows planted symlinks (`1.10c`).
-4. **LIVE COMPATIBILITY TRAP (`tests/test_cli_update_master_db.py:296`):**
-   - `ensure_latest_detailed(check_only=True)` currently checks `lock_path = self.db_path.with_name(...)` (using **unresolved** `self.db_path`, unlike `_master_db_update_lock`'s `Path(db_path).expanduser().resolve()`) and uses `nullcontext()` when absent (`F-06` / `1.10d`).
-   - Existing `tests/test_cli_update_master_db.py:296` explicitly asserts `self.assertFalse(lock_path.exists())` after `check_only=True` on a clean directory! **Simply creating `.update.lock` on `check_only=True` will break the read-only `check_only` contract and fail CI.**
+Every one of these 8 live-source seams was verified verbatim against commits `PR #213`, `31008209`, `f65994b7`, `d3edce99`, `f48422a5`, `5c185a7b`, `bb1c2aab`, and `168744fa`:
 
-**Exact specification (`src/db_updater.py`):**
-1. **Keyed, Truly Reentrant `_master_db_update_lock(db_path, cancel_event=None, *, timeout=None)`:**
-   - Canonicalize `canonical_path = Path(db_path).expanduser().resolve()` and derive `lock_path = canonical_path.with_name(f".{canonical_path.name}.update.lock")`.
-   - Maintain a small registry guarded by a short-lived registry mutex (`_LOCK_REGISTRY_GUARD`): per `canonical_path`, store a `_PathLockEntry(rlock=threading.RLock(), owner_thread_id=None, depth=0)`.
-   - Acquire `entry.rlock` with the existing polling/deadline/cancellation loop (no longer blocking unrelated DB paths!).
-   - **OS-lock reentrancy:**
-     - If `entry.depth > 0` (same thread re-entering the same canonical DB path): increment `entry.depth += 1`, `yield`, and decrement in `finally` — do **NOT** open a second OS file handle or re-lock `flock`/`msvcrt`!
-     - If `entry.depth == 0`: open `lock_path` safely against symlinks/reparse points:
-       - POSIX: `os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)` (rejects planted symlink with `ELOOP`, translated to `DatabaseUpdateError`).
-       - Windows: verify parent & `lock_path` (if existing) are not symlinks/reparse points (`lstat` + `FILE_ATTRIBUTE_REPARSE_POINT`), open `"a+b"`, and verify `os.path.samestat` before locking byte 0.
-     - Acquire OS lock with bounded `timeout`/`cancel_event`, set `entry.depth = 1`, `yield`, and in `finally` decrement `entry.depth -= 1`, unlock and close handle when `entry.depth == 0` (keeping the persistent lock file on disk — never unlink!).
-2. **Race-Safe, Zero-Write `check_only=True` in `ensure_latest_detailed()`:**
+1. **Same-thread OS-lock deadlock + circular import trap (`src/db_updater.py` ↔ `src/cdb_master_adapter.py`):**
+   - `DatabaseUpdater._install_official_cdb_from_local_with_outcome_locked()` ALREADY holds `_master_db_update_lock(self.db_path)` when calling `build_derived_master_db()`. Because `fcntl.flock` / `msvcrt.locking` are per-descriptor/handle, naively taking `_master_db_update_lock(target_db)` inside `build_derived_master_db()` would **self-deadlock every official CDB update**!
+   - Furthermore, `src/cdb_master_adapter.py` already uses lazy local `from .db_updater import ...` inside functions to avoid circular module imports.
+   - **Lock:** Upgrade `_master_db_update_lock` to a **per-canonical-path reentrant lock registry** (`depth == 0` acquires OS lock; `depth > 0` increments depth without re-opening/re-locking the OS handle), and import `_master_db_update_lock` lazily inside `build_derived_master_db()`.
+2. **Live Tier 2 test asserts zero `.update.lock` on clean-dir `check_only=True` (`tests/test_cli_update_master_db.py:296`):**
+   - `test_up_to_date_and_check_only_when_current` explicitly asserts `self.assertFalse(lock_path.exists())` after `ensure_latest_detailed(check_only=True)`. Creating the lock file unconditionally on `check_only=True` breaks this contract!
+   - **Lock:** Canonicalize `canonical_db = Path(self.db_path).expanduser().resolve()` first, always take the **in-process per-path RLock** (zero disk write), take the OS lock if `canonical_lock.exists()`, and if absent run once without creating it followed by a post-check `if canonical_lock.exists():` re-run under the OS lock if a competing process created the lock mid-check.
+3. **Live Tier 1 test locks `coneshell_v3._sqlite_uri(path)` default to `mode=ro&immutable=1` (`tests/test_sqlite_uri.py:217-225`):**
+   - `test_uri_wrappers_never_emit_percent3f_when_resolve_returns_extended_path` calls `coneshell_v3._sqlite_uri(Path("/tmp/master.db"))` directly and asserts `"?mode=ro&immutable=1"`.
+   - **Lock:** Keep `_sqlite_uri(path: Path, *, immutable: bool = True) -> str` defaulting to `immutable=True` (so `test_sqlite_uri.py` and app-owned staged temp files stay 100% unchanged), and explicitly pass `immutable=False` + `PRAGMA query_only = ON` for caller-supplied external SQLite inputs (`source_kind == "decoded_sqlite"`, standalone `resolve_cdb_anchor_map`, `cdb_full_extract`).
+4. **Live Tier 1 test passes Windows path strings on Ubuntu CI (`tests/test_sqlite_uri.py:114-198`):**
+   - `test_sqlite_uri.py` runs on `ubuntu-latest` with `resolve=False` and explicit Windows strings (`r"\\?\C:\..."`, `"//?/C:/..."`, `r"\\fileserver\share\..."`, `"//?badhost/share/a.db"`, `r"C:\work\master.db"`, `"//./pipe/sqlite"`).
+   - **Lock:** In `src/path_safety.py`, preserve Windows backslash/UNC/extended-prefix handling for ALL explicit Windows-style input strings (cross-platform), while skipping `.replace("\\", "/")` on standard single-leading-slash POSIX paths (`/data/weird\name.db`) on non-Windows so `\` encodes cleanly as `%5C`!
+5. **Single-copy auto-detection must NOT break small synthetic `missing_twin` tests (`src/cdb_anchor_map.py`):**
+   - Real `10072000` (`0c03fd68`) has 1,012 `v1_*` tables where **all 380 pairs dropped to 1 copy** (22 blocking singletons before `PR #213`), while synthetic `missing_twin` unit tests have 1–10 tables and real twin DBs (`10071800`/`10071910`) with a damaged pair still have ~379 twin matches.
+   - **Lock:** Split `resolve_cdb_anchor_map` into Pass 1 (match candidates) → Layout Classification (`copy_layout: Literal["auto", "twin", "single"] = "auto"`) → Pass 2 (copy-count, twin digest, collision arbitration). Auto-detect single-copy ONLY when `single_copy_inventory_sha256` matches OR (`twin_matched_count == 0` AND `singleton_matched_count >= SINGLE_COPY_AUTO_MIN_MATCHED_SPECS (16)` AND every matched mandatory spec is a singleton).
+6. **`SAVEPOINT optional_projection` exception masking (`src/cdb_master_adapter.py:590-597`):**
+   - Never put `RELEASE optional_projection` in an unconditional `finally:` over unhandled I/O/disk-full `sqlite3.OperationalError` (which would mask the real SQLite error). Catch `(_ProjectionMismatch, sqlite3.IntegrityError)` only, execute `ROLLBACK TO optional_projection` + `RELEASE optional_projection` + `_skip_projection(...)` on handled errors, and `RELEASE optional_projection` in `else:` on success.
+7. **Collision guard must protect mandatory owners without breaking twin-mandatory collisions (`src/cdb_anchor_map.py:1210-1243`):**
+   - If a physical `v1_*` table is claimed by 1 mandatory spec (`not spec.optional`) and ≥1 optional specs (`spec.optional`), preserve the single mandatory owner and mark ONLY the optional claimants as `physical_table_collision`. If ≥2 mandatory specs collide (or only optional specs collide), fail closed on all claimants.
+8. **`cdb_full_extract.py` FD/memory bounds & generator handle leaks (`src/cdb_full_extract.py:826-897, 1300-1365`):**
+   - `_iter_sorted_canonical_rows` currently opens all spilled runs simultaneously (`EMFILE`), skips `len(payload) == size` verification, and appends before checking the 16 MiB cap; `_iter_table_export_rows` buffers arbitrary duplicate nullable-PK groups in memory (`F-03`).
+   - **Lock:** Multi-pass bounded merge (`MAX_EXTERNAL_MERGE_FAN_IN = 32`), strict pre-append size checks, truncated-run `CdbError`, explicit run-file cleanup on early generator close, and spillable duplicate-PK groups.
+
+---
+
+## 1. Exact File-by-File Implementation Specifications
+
+### 1.1 Per-Path Reentrant Cross-Process Lock & Zero-Write `check_only` (`src/db_updater.py` — `F-06`, `O-03`, `Qwen 1.10`)
+1. **Per-Path Reentrant Lock Registry (`_master_db_update_lock`):**
+   - Replace the single global `_MASTER_DB_UPDATE_THREAD_LOCK = threading.RLock()` with:
+     - `_LOCK_REGISTRY_GUARD = threading.Lock()`
+     - `_PATH_LOCKS: dict[Path, _PathLockEntry] = {}` where `_PathLockEntry` holds `rlock: threading.RLock` and `os_depth: int = 0` (protected while `rlock` is held by the owning thread).
+   - Inside `_master_db_update_lock(db_path, cancel_event=None, *, timeout=None)`:
+     - Canonicalize `canonical_path = Path(db_path).expanduser().resolve()` and `lock_path = canonical_path.with_name(f".{canonical_path.name}.update.lock")`.
+     - Look up/create `entry` under `_LOCK_REGISTRY_GUARD`.
+     - Acquire `entry.rlock` using the existing bounded polling loop (`timeout`, `cancel_event`).
+     - **Same-thread reentrancy:** if `entry.os_depth > 0`, increment `entry.os_depth += 1`, `yield`, and decrement in `finally` (never opening a second OS fd or self-deadlocking!).
+     - **First entry (`entry.os_depth == 0`):**
+       - Open `lock_path` safely against symlinks/reparse points:
+         - Verify parent & existing `lock_path` are not symlinks/reparse points (`_is_reparse_or_symlink` / `lstat`).
+         - POSIX: `os.open(lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)` (catch `ELOOP`/symlink `OSError` and raise `DatabaseUpdateError`).
+         - Windows: open via `lock_path.open("a+b")` after `lstat` check and verify `os.path.samestat(before, os.fstat(fd))` if `lock_path` pre-existed (reject symlink/reparse swap with `DatabaseUpdateError`).
+       - Acquire OS lock (`msvcrt.LK_NBLCK` / `fcntl.LOCK_EX | fcntl.LOCK_NB`) with existing bounded deadline & `cancel_event` polling.
+       - Set `entry.os_depth = 1`, `yield`, and in `finally`: set `entry.os_depth = 0`, unlock OS lock, close fd (NEVER unlink the persistent `.update.lock` file!), and release `entry.rlock`.
+   - Also expose a lightweight internal helper `_master_db_inprocess_lock(db_path, cancel_event=None, *, timeout=None)` acquiring ONLY `entry.rlock` (for zero-disk-write `check_only=True`).
+2. **Race-Safe, Zero-Write `check_only=True` (`ensure_latest_detailed`):**
    - Compute `canonical_db = Path(self.db_path).expanduser().resolve()` and `canonical_lock = canonical_db.with_name(f".{canonical_db.name}.update.lock")`.
-   - Always acquire the **in-process per-path `rlock`** (eliminating same-process races without touching disk).
-   - If `canonical_lock.exists()`: acquire `_master_db_update_lock(canonical_db, cancel_event, timeout=validated_timeout)` and run `_ensure_latest_detailed_locked(...)`.
-   - If `canonical_lock` does NOT exist: run `_ensure_latest_detailed_locked(...)` under the in-process per-path lock without creating `canonical_lock`, then immediately recheck `if canonical_lock.exists():` — if another process created the lock file during the check, re-run `_ensure_latest_detailed_locked(...)` once cleanly under `_master_db_update_lock(...)` so a concurrent first-run updater never produces a torn check-only snapshot while clean-directory `check_only` still creates **zero** lock files!
+   - When `check_only=True`:
+     - If `canonical_lock.exists()`: run under `_master_db_update_lock(canonical_db, cancel_event, timeout=validated_timeout)`.
+     - Else: run under `_master_db_inprocess_lock(canonical_db, cancel_event, timeout=validated_timeout)` WITHOUT creating `canonical_lock`; immediately before returning, check `if canonical_lock.exists():` — if another process created the lock mid-check, re-run `_ensure_latest_detailed_locked(...)` once under `_master_db_update_lock(canonical_db, cancel_event, timeout=validated_timeout)` so a torn snapshot is never returned while clean-dir `check_only` creates zero lock files!
 
 ---
 
-### 1.2 Patch-Resilient Single-Copy CDB Classification & Optional Isolation (`src/cdb_anchor_map.py`, `src/cdb_master_adapter.py`, `src/cdb_anchor_specs.py` — `F-01`, `F-08`, `F-09`, `Qwen 1.1`, `1.4`)
-**Live evidence (`PR #213`, `bb1c2aab`, `cdb_master_adapter.py:61-64, 161-219, 443-487, 610-649, 836-850`, `cdb_anchor_map.py:988-994, 1105-1121, 1210-1243`):**
-1. `_SINGLE_COPY_INVENTORY_SHA256` hashes `"\n".join(sorted(index.by_name))` (every `v1_*` table name) and is passed ONLY when `anchor_specs is None`. Any future patch that adds/renames 1 unrelated `v1_*` table or rotates salts turns `single_copy_layout=False`, breaking single-copy Master DB builds (`F-01` / `1.1`).
-2. `compute_adapter_contract_sha256()` omits layout-classifier / resolver algorithm revision, so behavior fixes can silently reuse stale derived DBs (`F-08`).
-3. `_LOCAL_MAPPING_FAILURES` omits `"unexpected_copy_count"` and `"mapping_review_required"` (`F-09` / `1.4.1`).
-4. Optional `SAVEPOINT` envelope in `_copy_resolved_tables_to_derived` catches only `_ProjectionMismatch`, letting `sqlite3.IntegrityError` from an optional table abort the entire build (`1.4.2`).
-5. Physical-table collision guard (`cdb_anchor_map.py:1210-1243`) pops **every** owner of a colliding physical table — allowing an `optional=True` spec to kill a mandatory (`optional=False`) spec (`1.4.3`).
-
-**Exact specification:**
-1. **Structural Single-Copy Classifier with Safe Threshold (`src/cdb_anchor_map.py` & `src/cdb_master_adapter.py`):**
-   - Add parameter `copy_layout: Literal["auto", "twin", "single"] = "auto"` to `resolve_cdb_anchor_map(...)` (preserving backward-compatible `single_copy_inventory_sha256: str | None = None`).
-   - Add constant `SINGLE_COPY_AUTO_MIN_MATCHED_SPECS = 16` (matching the 16 mandatory core tables).
-   - **Two-pass match classification in `resolve_cdb_anchor_map`:**
-     - Collect candidate `matched_entries` per spec first (before applying copy-count rejection).
-     - Determine `single_copy_layout` and `layout_detection_reason`:
-       - `copy_layout == "single"` → `True` (`"explicit_single"`).
-       - `copy_layout == "twin"` → `False` (`"explicit_twin"`).
+### 1.2 Patch-Resilient Single-Copy Classification, Contract Revision & Collision Arbitration (`src/cdb_anchor_map.py`, `src/cdb_master_adapter.py` — `F-01`, `F-08`, `F-09`, `Qwen 1.1`, `1.4`, `1.6`, `1.7`)
+1. **Two-Pass Layout Classification (`src/cdb_anchor_map.py`):**
+   - Add constant `SINGLE_COPY_AUTO_MIN_MATCHED_SPECS = 16`.
+   - Update `resolve_cdb_anchor_map(...)` signature to add backward-compatible keyword args:
+     - `copy_layout: Literal["auto", "twin", "single"] = "auto"`
+     - `immutable: bool | None = None` (defaults to `False` for standalone external SQLite callers so `-wal` sidecars are honored; `build_derived_master_db` passes `immutable=(source_kind == "cdb_v3")`!).
+     - Keep `single_copy_inventory_sha256: str | None = None` intact!
+   - Validate `copy_layout in {"auto", "twin", "single"}` (else raise `CdbError("anchor_resolution", ...)`).
+   - **Pass 1:** For every spec in `scoped_specs`, run `_match_table_candidate` over `index.candidates(spec)` and record `(spec, matched_entries, ambiguity_errors, secondary_miss_errors)`. (Reset the per-connection SQLite progress-tick counter at the start of each spec so 380 tables never hit a single cumulative counter, while each table remains bounded by `limits.max_sqlite_progress_ticks` — `Qwen 1.6`!)
+   - **Layout Classification:**
+     - Compute `v1_inventory_sha256 = hashlib.sha256("\n".join(sorted(index.by_name)).encode("utf-8")).hexdigest()`.
+     - Count `twin_matched_count = sum(1 for item in pass1 if len(item.matched_entries) == 2)` and `singleton_matched_count = sum(1 for item in pass1 if len(item.matched_entries) == 1)`.
+     - Check `all_matched_mandatory_singletons = all(len(item.matched_entries) == 1 for item in pass1 if (not item.spec.optional) and item.matched_entries)`.
+     - Determine `(single_copy_layout, layout_detection_reason)`:
+       - `copy_layout == "single"` → `(True, "explicit_single")`
+       - `copy_layout == "twin"` → `(False, "explicit_twin")`
        - `copy_layout == "auto"`:
-         - Fast diagnostic match: if `single_copy_inventory_sha256` matches `SHA256("\n".join(sorted(index.by_name)))` → `True` (`"pinned_inventory_sha256"`).
-         - **Patch-resilient structural match:** else if `twin_matched_count == 0` (zero specs matched `len == 2`) AND `singleton_matched_count >= SINGLE_COPY_AUTO_MIN_MATCHED_SPECS` → `True` (`"structural_singleton_quorum"`).
-         - Otherwise → `False` (`"twin_default"`).
-     - **Why this threshold is critical:**
-       - Small synthetic unit tests (1–10 tables) testing `missing_twin` have `singleton_matched_count < 16` → stay in strict twin mode → zero false regressions!
-       - Real twin-layout DBs (`10071800`, `10071910`) missing 1–5 twins still have `twin_matched_count > 0` → stay in strict twin mode → fail closed on `missing_twin`!
-       - `10072000` and ANY future `100720xx+` single-copy DB (with ±N unrelated `v1_*` tables or salt rotation, AND for custom `anchor_specs` ≥ 16) has `twin_matched_count == 0` and `singleton_matched_count >= 16` → cleanly activates single-copy mode and logs a warning + records `copy_layout_mode`, `layout_detection_reason`, and `v1_inventory_sha256` in provenance!
-   - Pass `copy_layout="auto"` unconditionally from `build_derived_master_db()` (even when custom `anchor_specs` are supplied; keep `_SINGLE_COPY_INVENTORY_SHA256` as optional diagnostic hint).
-2. **Contract Cache Invalidation (`src/cdb_master_adapter.py` — `F-08`):**
-   - Introduce `RESOLVER_ALGORITHM_REVISION = 2` (or bump contract payload explicitly) and include `"resolver_algorithm_revision": RESOLVER_ALGORITHM_REVISION` and `"single_copy_auto_min_matched_specs": SINGLE_COPY_AUTO_MIN_MATCHED_SPECS` inside `compute_adapter_contract_sha256(...)` and provenance JSON so older derived DBs automatically rebuild once after these resolver fixes.
-3. **Close All 3 Optional-Isolation Gaps (`src/cdb_master_adapter.py` & `src/cdb_anchor_map.py` — `F-09`, `1.4`):**
-   - Add `"unexpected_copy_count"` and `"mapping_review_required"` to `_LOCAL_MAPPING_FAILURES` in `src/cdb_master_adapter.py`.
-   - In `_copy_resolved_tables_to_derived` (`SAVEPOINT optional_projection`): for specs where `spec.optional and spec.isolate_optional`, catch `(_ProjectionMismatch, sqlite3.IntegrityError)` — roll back to savepoint, release savepoint, and record structured diagnostic in `optional_table_issues`. (Keep disk-full / I/O `sqlite3.OperationalError` fatal outside the optional-skip catch so genuine disk failures still fail closed!)
-   - In `resolve_cdb_anchor_map()` physical-table collision arbitration (`L1210-1243`): when multiple specs claim the same physical `v1_*` table, if **exactly one** claimant is mandatory (`not spec.optional`) and all other claimants are `optional=True`, preserve the mandatory owner and mark only the optional claimants as `physical_table_collision`! If ≥2 mandatory specs collide (or only optional specs collide), fail closed on all colliding claimants as before.
+         - If `single_copy_inventory_sha256` matches `v1_inventory_sha256` → `(True, "pinned_inventory_sha256")`
+         - Else if `twin_matched_count == 0` and `singleton_matched_count >= SINGLE_COPY_AUTO_MIN_MATCHED_SPECS` and `all_matched_mandatory_singletons` → `(True, "structural_singleton_quorum")`
+         - Else → `(False, "twin_default")`
+     - If `single_copy_layout`: append a clear warning noting single-copy mode and `layout_detection_reason` (no twin comparison available).
+   - **Pass 2:** Enforce ambiguity/secondary-miss/copy-count (`1` if `single_copy_layout` else `2`), twin row-count & content-digest equality (when `len > 1`), and mandatory-preserving physical-table collision arbitration (Trap 7!).
+   - Include `"copy_layout_mode": "single" if single_copy_layout else "twin"`, `"layout_detection_reason": layout_detection_reason`, and `"v1_inventory_sha256": v1_inventory_sha256` in the returned `anchor_report`.
+   - Catch `sqlite3.Error` (including `OperationalError("interrupted")`) across `resolve_cdb_anchor_map` and raise staged `CdbError("anchor_resolution", ...)` (`Qwen 1.6`).
+2. **Adapter Contract, Locked Promotion, Optional Isolation & Error Wrapping (`src/cdb_master_adapter.py`):**
+   - Add `RESOLVER_ALGORITHM_REVISION = 2` and include `"resolver_algorithm_revision": RESOLVER_ALGORITHM_REVISION` and `"single_copy_auto_min_matched_specs": SINGLE_COPY_AUTO_MIN_MATCHED_SPECS` in `compute_adapter_contract_sha256(...)` (`F-08`).
+   - Add `"unexpected_copy_count"` and `"mapping_review_required"` to `_LOCAL_MAPPING_FAILURES` (`F-09` / `1.4.1`).
+   - In `_copy_resolved_tables_to_derived`:
+     - Pass `immutable` through `_open_readonly_source` (`True` ONLY for app-owned temp SQLite decoded from `cdb_v3`; `False` for caller-supplied `decoded_sqlite` — `1.7`).
+     - Reset SQLite progress ticks per copied table (`1.6`) and wrap `sqlite3.Error` (other than handled optional `sqlite3.IntegrityError`) into `CdbMasterAdapterError(..., stage="schema_build")`.
+     - Inside optional `SAVEPOINT optional_projection` (Trap 6): catch `(_ProjectionMismatch, sqlite3.IntegrityError)`, roll back to savepoint, release savepoint, and call `_skip_projection(...)`; on clean copy release savepoint in `else:`.
+   - In `build_derived_master_db()`:
+     - Always pass `copy_layout="auto"` and `single_copy_inventory_sha256=_SINGLE_COPY_INVENTORY_SHA256` to `resolve_cdb_anchor_map` (even when custom `anchor_specs` are provided — `Qwen 1.1`!).
+     - Record `"copy_layout_mode"`, `"layout_detection_reason"`, `"v1_inventory_sha256"`, and `"resolver_algorithm_revision"` in `cdb_master_provenance.json`.
+     - Lazily import `_master_db_update_lock` and `DatabaseUpdateError` from `.db_updater` and wrap the reuse-check → build → atomic promotion sequence in `_master_db_update_lock(target_db)` (translating `DatabaseUpdateError` to `CdbMasterAdapterError(..., stage="atomic_output_write")` — Trap 1 & `Qwen 1.3`!).
+     - Wrap ALL promotion `os.replace` / backup / rollback `OSError`s into `CdbMasterAdapterError(..., stage="atomic_output_write")`; if rollback restore fails after provenance promotion error, chain both errors clearly into the raised `CdbMasterAdapterError` without leaking raw `OSError` (`Qwen 1.3`).
+     - Preserve diagnostic warnings cleanly: replace lossy `"Non-ASCII diagnostic omitted."` with ASCII-safe escaping (`w if w.isascii() else w.encode("ascii", "backslashreplace").decode("ascii")`) — check in §3 whether any existing test specifically expects the old placeholder string!
 
 ---
 
-### 1.3 Atomic Locked Adapter Promotion, Progress-Tick Scoping & External SQLite WAL Safety (`src/cdb_master_adapter.py`, `src/cdb_anchor_map.py`, `src/coneshell_v3.py` — `Qwen 1.3`, `1.5`, `1.6`, `1.7`, `1.13`, `1.14`, `O4`)
-**Live evidence (`cdb_master_adapter.py:323-328, 537-540, 610-649, 831-881, 931-976`, `coneshell_v3.py:792-803, 990-1010`):**
-1. `build_derived_master_db()` takes no cross-process lock; two concurrent builders can interleave `os.replace(staged_db, target_db)` and `os.replace(staged_prov, prov_path)` (`1.3`), and raw `OSError` escapes `CdbMasterAdapterError`.
-2. `_open_readonly_source` uses `immutable=1` even on caller-supplied `source_kind="decoded_sqlite"`, silently ignoring `-wal` sidecars (`1.7`).
-3. Single cumulative `progress_ticks` counter per connection across all 380 tables can interrupt mid-copy with raw `sqlite3.OperationalError("interrupted")` escaping `CdbError` / `CdbMasterAdapterError` (`1.6`).
-4. `cdb_master_adapter.py:863` scrubs all non-ASCII warnings into `"Non-ASCII diagnostic omitted."` despite provenance JSON already using `ensure_ascii=True` (`O4`).
-5. `coneshell_v3.py:792-803` `_atomic_promote` uses `os.link` with no fallback on exFAT/FAT32 (`1.13`), and error classification at `:990-1010` checks error message substrings (`"requires a certificate"`, `"cryptography"`) instead of `CdbError.code` (`1.14`).
-
-**Exact specification:**
-1. **Locked Promotion & Error Contract (`src/cdb_master_adapter.py`):**
-   - Wrap the build-or-reuse + staged promotion section of `build_derived_master_db()` in `_master_db_update_lock(target_db)` (safe and deadlock-free thanks to §1.1's reentrant per-path lock!).
-   - Wrap promotion `os.replace` / backup / restore `OSError`s into `CdbMasterAdapterError(..., stage="atomic_output_write")`; if rollback restore itself fails, include both the provenance failure and restore failure in the `CdbMasterAdapterError` message instead of propagating a raw `OSError`.
-   - Remove the lossy ASCII-only warning replacement (`"Non-ASCII diagnostic omitted."`) if zero-JP tests still pass — **WAIT: CHECK ZERO-JP RULE!** Remember `tests/test_cdb_master_adapter.py` checks zero raw JP in *source* files and zero JP in `cdb_jp_coverage.json`; provenance JSON (`cdb_master_provenance.json`) already serializes with `ensure_ascii=True`, so escaping non-ASCII as `\uXXXX` preserves diagnostics safely without emitting raw JP bytes. Smart Agent should check whether any existing test specifically asserts `"Non-ASCII diagnostic omitted."` before changing that line!
-2. **External `decoded_sqlite` WAL Safety (`src/cdb_master_adapter.py` & `src/cdb_anchor_map.py`):**
-   - Keep `immutable=1` ONLY for app-owned staged temp files produced by `inspect_cdb_v3()` inside `build_derived_master_db()`.
-   - For external caller-supplied SQLite inputs (`source_kind="decoded_sqlite"` and standalone `resolve_cdb_anchor_map` / `export_cdb_nonstory_texts`), open with `build_sqlite_file_uri(path, mode="ro", immutable=False)` + `PRAGMA query_only = ON` so SQLite respects locks and reads `-wal` pages honestly.
-3. **Scoped Progress-Tick Budgets & Staged Interrupt Errors (`src/cdb_anchor_map.py`, `src/cdb_master_adapter.py`):**
-   - Reset the per-connection tick counter per table/phase (instead of one cumulative counter across 380 tables) while preserving the per-phase ceiling against runaway queries.
-   - Catch `sqlite3.Error` (including `OperationalError("interrupted")`) at `resolve_cdb_anchor_map` and `_copy_resolved_tables_to_derived` boundaries and re-raise as staged `CdbError` / `CdbMasterAdapterError`.
-   - Add `NOT NULL` to declared PK columns in `_create_table_ddl` (`cdb_master_adapter.py:537-540`) ONLY if source rows have no NULL PKs (check carefully in §3 Open Critique — some legacy game tables may theoretically hold NULL in composite non-rowid keys; evaluate whether `NOT NULL` risks rejecting real retail rows!).
-4. **`coneshell_v3.py` exFAT Fallback & Typed Error Codes (`1.13`, `1.14`):**
-   - In `_atomic_promote` when `overwrite=False`: try `os.link(staged, dest, follow_symlinks=False)` first; ONLY on unsupported-hardlink errors (`EXDEV`, `ENOTSUP`, `EOPNOTSUPP`, `EPERM`, Windows `ERROR_NOT_SUPPORTED`/`50`), fall back to **true atomic `O_CREAT | O_EXCL`** (`os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_BINARY, 0o600)`), stream-copy from `staged`, `fsync`, close, and unlink `dest` on copy failure (NEVER `lexists()` + `os.replace()`!).
-   - Replace `"requires a certificate" in str(exc)` / `"cryptography" in str(exc)` substring checks with explicit `CdbError.code` checks (`missing_dependency`, `missing_certificate`, etc.).
+### 1.3 `src/coneshell_v3.py` exFAT Fallback, Typed Error Codes & Immutable Parameter (`1.7`, `1.13`, `1.14`)
+- Update `_sqlite_uri(path: Path, *, immutable: bool = True) -> str` to forward `immutable=immutable` to `build_sqlite_file_uri(path, mode="ro", immutable=immutable)` (default `True` preserves `tests/test_sqlite_uri.py`!).
+- In `_atomic_promote(..., overwrite=False)`: keep `os.link(staged_path, dest_path, follow_symlinks=False)` primary; ONLY on unsupported-hardlink `OSError` (`EXDEV`, `ENOTSUP`, `EOPNOTSUPP`, `EPERM`, `EINVAL`, Windows `winerror in (1, 50)` — never `FileExistsError`), fall back to kernel-atomic `os.open(dest_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)`, stream-copy + `fsync` + close + unlink `staged_path` (cleaning up `dest_path` on copy error).
+- Replace `"requires a certificate" in str(exc)` / `"cryptography" in str(exc)` string matching in `inspect_cdb_v3()` (`L990-1010`) with typed `exc.code` checks (`1.14`).
 
 ---
 
-### 1.4 Enforce Read-Only Invariant & Thread Safety in `src/mdb.py` (`F-02`, `Qwen 1.9`)
-**Live evidence (`f65994b7`, `src/mdb.py:11-89`):**
-- `MDB.__init__` opens with `mode=ro` but never runs `PRAGMA query_only = ON`, allowing `ATTACH DATABASE` + `CREATE TABLE`/`INSERT` writes on a supposedly read-only connection (reproduced by GPT `F-02`).
-- `MDB.c` returns the raw unlocked `self._c` cursor on the shared `check_same_thread=False` connection, bypassing `self._lock` (`1.9`).
-- If `sqlite3.connect` fails in `__init__`, `__del__ -> close()` raises `AttributeError` on missing `_closed`/`_mdb`.
-
-**Exact specification (`src/mdb.py`):**
-1. Initialize `self._mdb = None`, `self._c = None`, `self._closed = True` at the very start of `__init__` before `sqlite3.connect(...)`, and guard `close()` cleanly against partial init.
-2. Immediately after `sqlite3.connect(...)`, execute `self._mdb.execute("PRAGMA query_only = ON")` (closing `self._mdb` if that fails), and only then set `self._closed = False`.
-3. Inspect all usages of `.c` on `MDB` across `src/` (e.g., `rg "\.c\b" src/`):
-   - Migrate any internal caller using `mdb.c.execute(...)` to `mdb.fetchall(...)` / `mdb.fetchone(...)` / `mdb.iter_batches(...)`.
-   - Remove the raw `.c` escape hatch (or if any public/legacy compatibility caller requires `.c`, return a tiny lock-wrapping read-only cursor proxy rather than exposing raw `self._c`).
+### 1.4 Enforce Read-Only & Thread Safety in `src/mdb.py` (`F-02`, `Qwen 1.9`)
+- At the top of `MDB.__init__`, initialize `self._mdb = None`, `self._c = None`, `self._closed = True`, `self._lock = threading.Lock()`, `self._path = None` before any `Path` / `sqlite3.connect` call so `__del__ -> close()` is always safe on partial init.
+- Immediately after `sqlite3.connect(...)`, execute `self._mdb.execute("PRAGMA query_only = ON")` (closing `self._mdb` on error before re-raising), then set `self._closed = False`.
+- Verify all callers of `.c` on `MDB` across `src/` (`rg "\.c\b" src/`):
+  - Migrate any remaining internal caller in `src/` to `mdb.fetchall(...)` / `mdb.fetchone(...)` / `mdb.iter_batches(...)`.
+  - Remove the raw unlocked `.c` property (or if an external compatibility caller needs it, return a minimal lock-acquiring read-only proxy that rejects non-read statements via `query_only=ON`).
 
 ---
 
-### 1.5 Bound Memory & File Descriptors in `src/cdb_full_extract.py` (`F-03`, `F-04`, `1.12`)
-**Live evidence (`cdb_full_extract.py:84-89, 229-263, 826-897, 1310-1352`):**
-1. `_iter_sorted_canonical_rows` spills chunks at 20,000 rows / 16 MiB, then opens ALL spilled run files simultaneously in a single `heapq.merge` (`EMFILE` reproduced at 100 runs / 48 FD limit); `_read_run` does not verify `len(payload) == size`; an oversized row is appended before checking the 16 MiB cap (`F-04` / `1.12`).
-2. `_iter_table_export_rows` buffers every row sharing the same `pk_token` in `pending_group` with zero row/byte limit — SQLite allows multiple `NULL`s in `TEXT PRIMARY KEY` (reproduced 12,000-row in-memory group, `F-03`).
-
-**Exact specification (`src/cdb_full_extract.py`):**
-1. **Bounded Multi-Pass External Merge (`_iter_sorted_canonical_rows`):**
-   - Define `MAX_EXTERNAL_MERGE_FAN_IN = 32` and `MAX_SINGLE_ENCODED_ROW_BYTES = MAX_IN_MEMORY_SORT_BYTES` (16 MiB).
-   - Before appending a row to the in-memory chunk, check `len(encoded_row) > MAX_SINGLE_ENCODED_ROW_BYTES` → raise explicit `CdbError("resource_limit", ...)` (never silently blow past the byte ceiling). Flush existing chunk *before* adding a row that would push `chunk_bytes + len(encoded_row) > MAX_IN_MEMORY_SORT_BYTES`.
-   - When `len(run_paths) > MAX_EXTERNAL_MERGE_FAN_IN`, iteratively merge groups of at most `MAX_EXTERNAL_MERGE_FAN_IN` runs into new temporary run files (unlinking consumed intermediate runs immediately after each group merge) until `len(run_paths) <= MAX_EXTERNAL_MERGE_FAN_IN`, then stream the final `heapq.merge`.
-   - In `_read_run`: use `with path.open("rb") as f:` (explicit close on generator exit/error) and validate `len(payload) == size`, raising `CdbError("sort_run_corrupt", ...)` on short/truncated reads.
-2. **Spillable Duplicate-PK Grouping (`_iter_table_export_rows`):**
-   - Track row count and approximate byte size of `pending_group`.
-   - While within `MAX_IN_MEMORY_SORT_ROWS` and `MAX_IN_MEMORY_SORT_BYTES`, sort `pending_group` in memory as today (zero overhead on normal unique PKs!).
-   - If a duplicate-PK group exceeds either budget, spill `pending_group` to temporary sorted runs and stream it back through the same bounded multi-pass external merge helper before yielding!
+### 1.5 Bounded Multi-Pass External Merge & Spillable Duplicate-PK Grouping (`src/cdb_full_extract.py` — `F-03`, `F-04`, `1.12`)
+- Add constants `MAX_EXTERNAL_MERGE_FAN_IN = 32` and `MAX_SINGLE_ENCODED_ROW_BYTES = MAX_IN_MEMORY_SORT_BYTES`.
+- In `_open_readonly_sqlite`: pass `immutable=False` to `_sqlite_uri(sqlite_path, immutable=False)` so external caller-supplied SQLite databases with `-wal` sidecars read accurately (keeping `PRAGMA query_only = ON`).
+- Add `_read_sorted_run(path: Path)`: read 4-byte `!I` length header (`len(hdr) != 4` → `CdbError("sort_run_corrupt", ...)`), validate `size <= MAX_SINGLE_ENCODED_ROW_BYTES`, read `payload = fh.read(size)` (`len(payload) != size` → `CdbError("sort_run_corrupt", ...)`), yield `payload` inside `with path.open("rb") as fh:`.
+- Add `_merge_sorted_runs_bounded(run_paths: list[Path], temp_dir: Path, *, fan_in: int = MAX_EXTERNAL_MERGE_FAN_IN)`:
+  - Iteratively merge slices of at most `fan_in` runs into new temp runs (unlinking consumed source runs immediately after each slice merges) until `len(current_runs) <= fan_in`.
+  - Stream final `heapq.merge(*(_read_sorted_run(p) for p in current_runs))`, explicitly closing all run generators (`gen.close()`) and unlinking all remaining temp runs in `finally:`.
+- In `_iter_sorted_canonical_rows`:
+  - Check `len(encoded) > MAX_SINGLE_ENCODED_ROW_BYTES` → raise `CdbError("resource_limit", ...)`.
+  - If `chunk_rows` is non-empty and (`len(chunk_rows) >= MAX_IN_MEMORY_SORT_ROWS` or `chunk_bytes + len(encoded) > MAX_IN_MEMORY_SORT_BYTES`), call `_spill_chunk()` **before** appending `encoded`!
+  - Delegate spilled runs to `_merge_sorted_runs_bounded(run_paths, temp_dir)`.
+- In `_iter_table_export_rows` (`F-03`):
+  - Track `pending_group_bytes` alongside `len(pending_group)`.
+  - For normal unique/small PK groups (`len <= MAX_IN_MEMORY_SORT_ROWS` and `bytes <= MAX_IN_MEMORY_SORT_BYTES`), sort in memory unchanged.
+  - When a duplicate-PK group exceeds either limit, spill encoded `(sort_key, record_key, jp_vals)` tuples to a `TemporaryDirectory` and stream back through `_merge_sorted_runs_bounded()` before assigning `#occ1`, `#occ2`, ...!
 
 ---
 
-### 1.6 Cross-Platform `src/path_safety.py` POSIX Backslash & UNC Host Tightening (`Qwen 1.8`, `F-05` Note)
-**Live evidence (`f65994b7`, `src/path_safety.py:98-195` & `tests/test_sqlite_uri.py:114-198`):**
-- `_validate_unc_remainder` rejects only `?#% \t\r\n`, letting `@`, `[`, `]`, `:` into the raw URI authority (`1.8`).
-- `_strip_windows_extended_prefix` runs `raw_path.replace("\\", "/")` unconditionally on every OS, breaking legal POSIX filenames containing `\` (`/data/weird\name.db`), and treats POSIX `//tmp/x.db` as UNC (`1.8`).
-- **LIVE COMPATIBILITY TRAP (`tests/test_sqlite_uri.py:114-198`):** `tests/test_sqlite_uri.py` runs on Ubuntu CI and explicitly passes Windows path strings (`r"\\?\C:\..."`, `r"\\fileserver\share\..."`, `r"C:\work\master.db"`, `"//?/UNC/..."`) with `resolve=False`!
-
-**Exact specification (`src/path_safety.py`):**
-1. Tighten `_validate_unc_remainder` to reject `@`, `:`, `[`, `]`, `;`, `/`, `\`, control chars (`ord(ch) < 0x20`), in addition to `?#% \t\r\n` (accept standard hostnames / IPv4; if IPv6 bracketed literals are ever needed, reject unbracketed `:`/`@`).
-2. Preserve 100% of `tests/test_sqlite_uri.py` cross-platform cases while protecting POSIX paths:
-   - Detect explicit Windows-style input strings: `is_windows_input = (os.name == "nt") or raw_path.startswith(("\\\\", "//?/", "//./")) or (len(raw_path) >= 3 and raw_path[0].isascii() and raw_path[0].isalpha() and raw_path[1] == ":" and raw_path[2] in ("\\", "/"))`.
-   - When `is_windows_input` is `True`: run the existing backslash-to-slash + extended-prefix/UNC normalization.
-   - When `is_windows_input` is `False` (POSIX path like `/data/weird\name.db`): do **NOT** replace `\` with `/`, and collapse/handle plain POSIX leading `/` via `quote(normalized, safe="/")` (percent-encoding `\` as `%5C` cleanly in `file://...`!). Note: keep `"//?..."` and `"//./..."` rejected and verify `"//host/share/..."` UNC handling against `tests/test_sqlite_uri.py` (which tests `"//?badhost/share/a.db"` and `r"\\fileserver\share\..."`).
+### 1.6 Cross-Platform POSIX Backslash & UNC Host Tightening (`src/path_safety.py` — `Qwen 1.8`)
+- Tighten `_validate_unc_remainder` to reject `@`, `:`, `[`, `]`, `;`, `/`, `\`, and ASCII control characters (`ord(ch) < 0x20`) in `host`, in addition to `?#% \t\r\n`.
+- In `_strip_windows_extended_prefix(raw_path: str)`:
+  - Detect Windows-style / UNC strings explicitly:
+    `is_windows_or_unc = (os.name == "nt") or raw_path.startswith(("\\\\", "//")) or (len(raw_path) >= 2 and raw_path[0].isascii() and raw_path[0].isalpha() and raw_path[1] == ":")`
+  - When `is_windows_or_unc` is `True`: keep the exact existing backslash-to-slash + extended-prefix/UNC normalization (100% compatible with `tests/test_sqlite_uri.py` on Ubuntu & Windows!).
+  - When `is_windows_or_unc` is `False` and `raw_path.startswith("/")` (plain single-slash POSIX path on Linux/macOS): do **NOT** replace `\` with `/`; return `raw_path` directly so `build_sqlite_file_uri` percent-encodes `\` as `%5C` cleanly!
 
 ---
 
@@ -159,33 +162,34 @@
 - `src/coneshell_v3.py`
 - `src/mdb.py`
 - `src/path_safety.py`
-- *(Only if needed after grepping `.c` callers of `MDB` in `src/`: minimal migration of callers in `src/` to `mdb.fetchall()`/`fetchone()`)*
+- *(Optional: `src/cdb_adapter_anchors.py` ONLY if Smart Agent confirms `_OPTIONAL_CONTENT_TABLES` should set `isolate_optional=True` per §3 point 2, and any `src/*.py` caller only if `rg "\.c\b" src/` finds a live `MDB.c` usage.)*
 
 **Strictly OUT OF SCOPE for Track 2:**
-- `src/cdb_wave1_data.py`, `src/cdb_wave2_data.py`, `src/cdb_adapter_anchors.py` (do NOT break 380-table anchor digests!), `src/db_browser.py`, `src/dataminer.py`, `src/delta_update.py`, `src/gui.py`, `src/ui/*`, `src/cli.py`.
+- `src/cdb_wave1_data.py`, `src/cdb_wave2_data.py`, `src/cdb_skill_anchors.py` (never alter 380-table anchor digests!).
+- `src/db_browser.py`, `src/dataminer.py`, `src/delta_update.py`, `src/gui.py`, `src/ui/*`, `src/cli.py`.
 - Any `tests/*` edits/runs, version/doc bumps, `git push`, PR, or merge.
 
 ---
 
 ## 3. Open Critique & Alternative Solutions Space for Smart Agent (Senior AI Peer)
 
-Smart Agent is explicitly encouraged to inspect the live files and **push back or propose a cleaner solution** on any of these design points:
+Smart Agent is explicitly encouraged to inspect the live files and **challenge, simplify, or propose a cleaner solution** on any of these design points:
 
-1. **Single-copy auto-detection threshold (`SINGLE_COPY_AUTO_MIN_MATCHED_SPECS = 16`):** Verify against `src/cdb_anchor_map.py` and `src/cdb_master_adapter.py` whether 16 (the exact mandatory core table count) is the sharpest threshold, or whether checking "all mandatory specs matched as singletons AND `twin_matched_count == 0`" is even cleaner and immune to partial-custom-spec edge cases.
-2. **Value-anchor scalar canonicalization (`GPT F-07`):** Deliberately NOT forced in §1 because altering `_normalize_anchor_scalar` would invalidate existing SHA-256 value-column anchor constants unless paired with a migration/re-hash. Evaluate whether there is a backward-compatible tightening (e.g., rejecting non-numeric TEXT when anchoring an integer column) or if `F-07` is better left documented/deferred to the next anchor re-baseline.
-3. **PK `NOT NULL` in `_create_table_ddl` (`Qwen 1.5`):** Verify whether adding `NOT NULL` to derived PK columns could fail on any real Priconne retail table (e.g., nullable composite key column in any of the 380 tables). If risky without live 380-table verification, skip `NOT NULL` and keep the safe existing DDL!
-4. **ASCII-only warning scrubber (`cdb_master_adapter.py:863`, `Qwen O4`):** Verify whether removing it violates any zero-JP expectation or whether replacing it with ASCII-escaped diagnostics (`text.encode("ascii", "backslashreplace").decode("ascii")`) gives the best of both worlds (preserves diagnostic context + guarantees 100% ASCII).
-5. **Pathname TOCTOU (`GPT F-05`):** For `validate_obfuscated_sqlite` / `cdb_anchor_map` / `db_updater`, weigh whether copying external SQLite inputs to a private temp snapshot is too heavy for 500 MB DBs (especially on `check_only` / `MDB` opens) versus keeping existing identity rechecks and documenting the local-directory-writer threat boundary honestly. Do NOT introduce a 500 MB copy on routine opens unless genuinely warranted!
-6. **`MDB.c` callers:** Grep all `src/` files for `.c` usage on `MDB` instances; if none remain (or only 1–2 easy ones), migrate and remove `.c`; otherwise wrap cleanly.
+1. **Single-copy quorum threshold (`SINGLE_COPY_AUTO_MIN_MATCHED_SPECS = 16`):** Inspect `src/cdb_anchor_map.py` and `src/cdb_adapter_anchors.py` live — confirm whether `16` (the 16 mandatory core tables) + `twin_matched_count == 0` + `all_matched_mandatory_singletons` is the cleanest heuristic, or whether checking `"all mandatory specs in scoped_specs matched as singletons (with >= 16 total singletons)"` is even sharper when a future patch drops 1 optional table.
+2. **`isolate_optional=True` on `_OPTIONAL_CONTENT_TABLES` (`src/cdb_adapter_anchors.py:130-134`, `GPT F-09`):** Check live `src/cdb_adapter_anchors.py` (11 non-core optional content tables: `enemy_comment_override`, `item_data`, `equipment_data`, `unique_equipment_data`, `room_item`, `room_item_detail`, `emblem_data`, `tips`, `quest_data`, `quest_area_data`, `daily_mission_data`) — if setting `isolate_optional=True` on them makes them survive unexpected schema drift identically to Wave 1/Wave 2 optional tables without breaking `bb1c2aab`'s strict `optional and require_twins` checks, adopt it; otherwise explain why keeping them strict is better.
+3. **ASCII warning escaping (`cdb_master_adapter.py:863`, `Qwen O4`):** Verify whether `w.encode("ascii", "backslashreplace").decode("ascii")` is strictly better than `"Non-ASCII diagnostic omitted."` (zero raw JP bytes, preserves diagnostic context).
+4. **Value-anchor scalar normalization (`GPT F-07`) & PK `NOT NULL` (`Qwen 1.5`):** Deliberately NOT forced in §1 because changing `_normalize_anchor_scalar` risks invalidating existing SHA-256 value anchors and adding `NOT NULL` to derived PKs risks breaking a retail table with nullable composite keys. Flag if you see any safe zero-risk subset, otherwise confirm deferral cleanly.
+5. **Pathname TOCTOU (`GPT F-05`) & `O_NOFOLLOW` on Windows:** Weigh whether keeping `build_derived_master_db` / `validate_obfuscated_sqlite` fast without copying 500 MB DBs is the right trade-off vs any cheap hardening worth adding on `validate_obfuscated_sqlite` or `resolve_output_path`.
+6. **External `decoded_sqlite` `immutable=False` inside `coneshell_v3.validate_obfuscated_sqlite()`:** Check whether `validate_obfuscated_sqlite(path, limits)` is called directly by `export_cdb_nonstory_texts()` or `build_derived_master_db()` on external `decoded_sqlite` inputs — if so, adding `*, immutable: bool = True` to `validate_obfuscated_sqlite()` and passing `immutable=False` for external caller-supplied SQLite inputs closes `1.7` end-to-end!
 
 ---
 
 ## 4. Track 2 Completion & Checkpoint Contract (Tests Deferred)
 
 1. Verify syntax ONLY (do NOT run `unittest` or `pytest`):
-   - `py -3.12 -m py_compile src/db_updater.py src/cdb_master_adapter.py src/cdb_anchor_map.py src/cdb_full_extract.py src/coneshell_v3.py src/mdb.py src/path_safety.py` (plus any other touched `src/*.py` if an `MDB.c` caller was migrated).
-   - Confirm zero raw Japanese characters in all modified lines.
+   - `py -3.12 -m py_compile src/db_updater.py src/cdb_master_adapter.py src/cdb_anchor_map.py src/cdb_full_extract.py src/coneshell_v3.py src/mdb.py src/path_safety.py` (plus any other touched `src/*.py`).
+   - Run `git diff --check` and confirm zero raw Japanese characters in all modified lines.
 2. Create ONE clean local checkpoint commit in `D:\Kyouka-audit-marathon` on `fix/v1-1-7-audit-remediation-marathon`:
-   - `checkpoint(2/6): harden CDB single-copy resilience, adapter locking, MDB read-only, URI safety, and full-extract bounds`
+   - `checkpoint(2/6): harden CDB single-copy resilience, reentrant DB locks, MDB read-only, URI safety, and bounded full-extract sort`
    - Do **NOT** `git push`, open a PR, or merge.
-3. Publish a concise handoff report to `D:\A\Kyouka-Asset-Explorer\Reports\2027-01-01-track2-implementation-report.md` (on `main` of `D:\A`) ending with `[HANDOFF: READY FOR TRACK 3 (S03+S05) — TESTS DEFERRED]`, recording local checkpoint SHA (`2/6`), changed files, decisions on §3 critique items, and Remaining Verification checklist for Final Chores Session.
+3. Publish a concise handoff report to `D:\A\Kyouka-Asset-Explorer\Reports\2027-01-01-track2-implementation-report.md` (on `main` of `D:\A`) ending with `[HANDOFF: READY FOR TRACK 3 (S03+S05) — TESTS DEFERRED]`, recording local checkpoint SHA (`2/6`), changed files, decisions on §3 critique items, and the Remaining Verification checklist for the Final Chores Session.
