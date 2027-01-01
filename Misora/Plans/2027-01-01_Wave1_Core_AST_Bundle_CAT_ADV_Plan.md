@@ -1,82 +1,42 @@
-# Wave 1 Implementation Plan (Rev 2 — Synced with `ADJ-09`) — Pure-Python Core: AST, Word Wrap, PA-04, Encoding, Bundle I/O, Integrity, Media & CAT ADV (`Seg 07 + 08 + 09`)
+# Wave 1 · Core AST, publication and CAT ADV
 
-- **Author:** Lead AI (Gemini)
-- **Date:** 2027-01-01
-- **Target Repo:** `ImaterialC/Misora-Editor`
-- **Shared Integration Branch:** `fix/v1610-v169-audit-remediation` (stacks directly on top of Wave 0 commit)
-- **Parent Roadmap:** `Misora/Plans/2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md`
-- **Source Ledger:** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md` (Rev 4)
-- **Scope:** `S07-B01..B13`, `S08-B01`, `S08-B04..B16`, `S09-B01..B06`.
-- **Excluded / Adjudicated:** `S08-B02` (`ADJ-01` POSIX `stat` false positive — optional 1-line `getattr(..., 0x0400)` hygiene only), `S08-B03` (`ADJ-02` `tier2_kernel.capture()` already resets `_tier2_verified_sha` — optional 1-line defensive reset at entry of `save_bundle_story`).
-- **Execution Discipline:** Coding + in-memory `compile()` + 1 local commit on `fix/v1610-v169-audit-remediation`. **ZERO** full Tier-2 runs, **ZERO** N-4 regeneration, **ZERO** version bumps, **ZERO** push/PR (all deferred to Final Gate after Wave 5).
+[Marathon rules](2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md) · [Previous wave](2027-01-01_Wave0_v1610_Implementation_Plan.md) · [Next wave](2027-01-01_Wave2_Security_Search_XUAT_MTL_Logger_Plan.md) · [Ledger](../Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md)
 
----
+2027-01-01 · Rev 5 · Misora v1.6.9 at `8ced16c5a67a` · Enter on the accepted Wave 0 checkpoint. Apply the roadmap's scope and stop rules. Cases below belong to the single final gate. This plan grants no execution authority.
 
-## 0. Mandatory Guardrails & Agent Traps
+## Sequence and ownership
 
-1. **Rule 22:** ZERO `tkinter` imports anywhere in `core/**`.
-2. **Zero `import misora` in `ui/**`:** Applies to `ui/kernels/adv_host_kernel.py`.
-3. **`ADJ-09` (`S09-B01`, `S09-B02`) — REAL `.unity3d` BINARIES ARE NOT BROKEN:**
-   - Verified directly against `core/adv_commands.py`, `v1.5.3` Assembly-CSharp research, and live Priconne game bundles (`[349] bloom 'false' | 41 WINDOW_VISIBLE`): real `.unity3d` binaries ALREADY emit official Cygames `Elements.CommandNumber` (`7=TAG, 8=GOTO, 11=CHOICE, 41=WINDOW_VISIBLE, 85=CHANGE_WINDOW`), and `story_ast._CMD_MAP` only attaches cosmetic legacy display names (`41 -> "bloom"`).
-   - **DO NOT** touch `core/adv_commands.py`'s official ID constants (`BRANCH_COMMANDS = {7, 8, 11}`, `WINDOW_VISIBLE = 41`) and **DO NOT** blind-union `{91, 92, 122}` (in official binaries, `91=SE_EFFECT`, `92=CHARACTER_UP_DOWN`, `122=TEXT_START`)!
-   - Fix ONLY the genuine defect: in `StoryDocument.from_v2_text()`, when a hand-authored `.v2.txt` line omits `#id` and uses a conflicting bare legacy name (`bgm`, `se`, `wait`, `bloom`, `window_visible`, `choice`, `choice_jump`, `flag_jump`), either require explicit `#id` / mark legacy-v2 provenance so `adv_commands` never misinterprets bare-name `bgm` as official `7 TAG` or ignores bare-name `choice`. Keep all real binary files (`from_binary()`) 100% unchanged!
-4. **`DEC-07` Binary Empty-Arg Sentinel (`S07-B10`):** Do **NOT** change the binary `" "` empty-arg wire encoding (`DEC-07`). Fix the misleading docstring in `to_binary` only.
+Start from W0's spacing behavior. Keep AST mutation in core and UI refresh in the host. Work through W1a and W1b before consumers. Changes under `core/` are limited to the modules named below. No new schema, blanket dialect conversion or runtime dependency.
 
----
+| Package | Ledger IDs | Required behavior and failure oracle |
+|---|---|---|
+| W1a · PA-04 | S07-B01, S07-B03, S07-B12 | `continuation_box.py`. Prove breaker ownership and parent chain before delete or merge. Preserve natural unowned TOUCH#10, including duplicates. Root mismatch or uncertain ownership leaves the document untouched. Apply the transaction rules below. |
+| W1a · Snapshots | S07-B02, S07-B04 | `story_ast.py`, `undo_journal.py`. Round-trip all voice records with order, flags and span through optional snapshot data. Preserve legacy constructors. When segment data changes presence, decline coalescing or replace the entire final payload including None. Undo returns the first state and redo the last. |
+| W1a · Format | S07-B06, S07-B10, S07-B13 | `story_ast.py`, `script_codec.py`. Reject malformed explicit IDs such as `mystery#oops` before constructing a partial document. Preserve valid unknown numeric IDs. Document blank-speaker PRINT#6 to TAG#35 and DEC-07 space sentinel without changing bytes. Round-trip CSIF body lines beginning with @@ and one or more backslashes before @@, twice. |
+| W1a · Text | S07-B05, S07-B07, S07-B11 | `word_wrap.py`. Cover mixed six/eight-digit gradients, emoji tag sequences, virama conjuncts, ZWJ next to whitespace and custom breaks. Avoid splitting a supported grapheme or swallowing adjacent whitespace. Keep default line breaks and W0 spacing stable across wrap, unwrap and second pass. |
+| W1a · Encoding | S07-B08, S07-B09 | `text_encoding.py`. Resolve codec aliases before BOM decisions. Distinguish representable full-width Japanese from arbitrary binary, NUL and invalid UTF. Confirm actual CP932 encodability before adding ranges. Preserve byte order, BOM, EOL and strict encode failures. |
+| W1b · Publication | S08-B01, S08-B04, S08-B05 | `bundle_io.py`, `monobehaviour_io.py`. Share the identity and backup contract below. Prove both writers refuse same-size, restored-mtime external changes during retries. |
+| W1b · Audit | S08-B06, S08-B10, S08-B11, S08-B13 | `installed_bundles.py` and relevant `bundle_integrity.py` helpers. Check sibling deadlines before collecting futures. On exception or timeout set aborted, cancel outstanding work and avoid waiting indefinitely. Prevent late publication. Check that cross-device quarantine under _backup is excluded from scans. Treat valid color plus [-] once. Preserve invalidation strength until metadata-only churn is distinguished from byte changes. |
+| W1b · Integrity | S08-B07, S08-B08, S08-B12 | `bundle_integrity.py`, `inject_workflow.py`. Offline ordinary slots survive unless explicit flatten-all. Reject unequal replacement counts before slice assignment with an active runtime check. Align stale input handling and header with the real caller and contract. Explicit stale veto must survive plan construction. |
+| W1b · Media | S08-B09, S08-B14, S08-B15, S08-B16 | `subtitle_doc.py`, `lipsync_others.py`. Reject duplicate row UIDs before mutation. Validate TypeTree floats, including string, boolean and nonfinite cases. Verify actual disabled flag types and mixed-case m_Name versus filename fallback before broadening recognition. Preserve unknown fields and non-target rows. |
+| W1c · Dialect | S09-B01, S09-B02, S09-B05 | `story_ast.py`, `adv_commands.py`, `adv_edits.py`. Follow ADJ-09 below. Limit default text size and window labels to their own fields. Preserve Unknown elsewhere. |
+| W1c · Host | S09-B03, S09-B04, S09-B06 | `ui/kernels/adv_host_kernel.py`. Correct exception formatting. Flush dirty Quick Edit sessions symmetrically on Raw transitions, abort navigation on failure. Pack before the clean row only under the same live parent. |
+| Quarantine | S08-B02, S08-B03 | ADJ-01 and ADJ-02. Linux reparse-constant claim disproven. Shipped Tier 2 capture already clears the verified SHA. No speculative backup or reset edit. |
 
-## 1. Authorized File Allowlist (Wave 1)
+## W1a · Atomic mutation
 
-`core/story_ast.py`, `core/continuation_box.py`, `core/word_wrap.py`, `core/text_encoding.py`, `core/script_codec.py`, `core/undo_journal.py`, `core/bundle_io.py`, `core/monobehaviour_io.py`, `core/bundle_integrity.py`, `core/installed_bundles.py`, `core/inject_workflow.py`, `core/subtitle_doc.py`, `core/lipsync_others.py`, `core/tier2_backup.py` (1-line `ADJ-01` hygiene only), `core/adv_commands.py`, `core/adv_edits.py`, `ui/kernels/adv_host_kernel.py`, plus lean regression additions in existing Tier-1/Tier-2 test files.
+Capture affected records, mutable attributes, removal set, owner links, UID allocator and derived box associations. A shallow list copy misses in-place changes. Prefer validate-then-commit. If post-rebuild box count differs from exactly old count minus one, or rebuilding throws, restore all preimages, rebuild consistently and propagate failure. Compare object references used by active callers, serialized bytes, dirty state and journal position. Exercise first, middle, last, adjacent artificial boxes and undo after a failed delete. Parent metadata stays compatible with old descriptors. No unsafe inference on a missing parent.
 
----
+## W1b · File publication
 
-## 2. Surgical Implementation Specs
+Bind the loaded target to composite `_obj_key`. Equal path IDs in distinct assets files are distinct objects. An explicit mismatched ID must never fall back to name. Verify all non-target objects after staging. Stage backups beside their destination, flush, fsync and verify content before non-clobbering publication. Preserve an existing backup and remove only owned temporary files on failure.
 
-### Task W1-1 — Story AST, PA-04 Continuation, Word Wrap, Encoding & Undo Journal (`Seg 07`: `S07-B01..B13`)
-1. **`core/continuation_box.py` (`S07-B01`, `S07-B03`, `S07-B12`):**
-   - `delete_artificial_box` (`L254-368`): capture `orig_records = list(doc.records)` and `orig_removed = set(doc.removed_records)` before mutation; restore `doc.records`, `doc.removed_records`, and `doc._rebuild_boxes()` before raising `RuntimeError` if `len(doc.boxes) != old_box_count - 1` (`S07-B01`).
-   - Protect natural unowned `touch#10` breakers (`S07-B12`): remove a leading/trailing `touch#10` ONLY when its `_pa04_owner_uid` is owned/orphaned (drop `or lead_owner is None` / `is_duplicate_boundary` on unowned natural breakers).
-   - `merge_artificial_continuation_boxes` (`L631-699`): persist optional `parent_uid` on artificial continuation records when inserted; validate `doc.boxes[idx - 1]` belongs to the same parent/root chain when recorded (`S07-B03`).
-2. **`core/story_ast.py` (`S07-B02`, `S07-B06`, `S07-B10`):**
-   - Extend `BoxSnapshot` (`L264-289`) with optional defaulted `extra_voice_records` and restore in `_records_from_snapshot()` (`S07-B02`).
-   - `from_v2_text` (`L1186-1190`): reject `#` headers with non-digit suffix (`mystery#oops`) via `ValueError` instead of falling back to `cmd_id = 0` (`S07-B06`).
-   - `to_binary` (`L1132-1160`): fix docstring to document blank-speaker `print#6 -> tag#35` & `DEC-07` `" "` sentinel (zero wire change, `S07-B10`).
-3. **`core/undo_journal.py` (`S07-B04`):** Unconditionally assign `prev_delta.new_seg_texts = delta.new_seg_texts` on coalescing (or skip coalesce when presence changes).
-4. **`core/word_wrap.py` (`S07-B05`, `S07-B07`, `S07-B11`):** Allow 17-char mixed-width hex gradients in `_parse_open_tag_meta`; add emoji tag sequences (`U+E0020-E007F`), Indic virama conjuncts, and non-whitespace ZWJ guard to `iter_graphemes`; accept optional `break_char="\n"` in `wrap_text` and align unwrap join heuristic.
-5. **`core/text_encoding.py` (`S07-B08`, `S07-B09`):** Add `U+FF01-FF60` & CJK Ext-A to `_is_plausible_cp932`; normalize encoding via `codecs.lookup(encoding).name` in `encode_with_metadata`.
-6. **`core/script_codec.py` (`S07-B13`):** Verify live `_escape_csif_body_line`/`_unescape_csif_body_line` so lines starting with `\@@` round-trip idempotently.
+Carry expected identity and SHA through `replace_file_with_retry` for ADV and MonoBehaviour. On every attempt after backoff, compare path, device/inode where meaningful, size, mtime and fresh content against the accepted preimage immediately before replace. Reject disappearance, unexpected creation or mismatch. Never rebaseline from a contested file. Record the remaining check-to-replace race. A successful check alone provides no filesystem lock. Include failed copy, partial backup and locked destination.
 
-### Task W1-2 — Bundle I/O, Integrity, Parallel Watchdog, Media & Inject (`Seg 08`: `S08-B01,B04..B16`)
-1. **`core/bundle_io.py` & `core/monobehaviour_io.py` (`S08-B01`, `S08-B04`, `S08-B05`, `ADJ-02`):**
-   - `replace_file_with_retry()`: verify full stat identity `(st_mtime_ns, st_size, st_dev, st_ino)` + optional `expected_sha256` right before `os.replace`, passed from both `save_bundle_story` and `save_monobehaviour_typetree` (`S08-B01`).
-   - `save_bundle_story`: use composite `_obj_key(o) != target_key` (matching `monobehaviour_io.py`) and reject mismatched `path_id` instead of silent `elif` name fallback (`S08-B04`); defensively clear `doc._tier2_verified_sha = None` at entry (`ADJ-02`).
-   - `_backup_bundle`: stage copy to hidden temp file + `fsync` + byte verify + atomic non-clobbering publish (`S08-B05`).
-2. **`core/installed_bundles.py` (`S08-B06`, `S08-B10`, `S08-B13`):**
-   - `Audit.parallel()`: catch per-future exceptions inside loop & scan timeouts before `fut.result()`, setting `aborted=True` so `finally` uses `wait=False` (`S08-B06`).
-   - `hazards()`: harmonize `_COLOR` and `_PAIRED` so valid `[color=ff0000]hello[-]` is not double-flagged (`S08-B10`).
-   - `stamp()`: drop `st_ctime_ns` on POSIX so `chmod` does not trigger false CDN-changed errors (`S08-B13`).
-3. **`core/bundle_integrity.py`, `subtitle_doc.py`, `lipsync_others.py`, `inject_workflow.py`, `tier2_backup.py` (`S08-B07..B09`, `S08-B11..B12`, `S08-B14..B16`, `ADJ-01`):**
-   - Offline `revert_autowrap` (`original is None`): do NOT unwrap ordinary slots unless `flatten_all=True` (`S08-B07`).
-   - `_translations`: assert `len(parts[::2]) == len(new_lines)` locally (`S08-B08`).
-   - `quarantine`: verify `_backup` skip invariant (`S08-B11`).
-   - `SubtitleDocument.replace_rows`: reject duplicate `row.uid` (`S08-B09`); `canonical_f32`: reject `str` (`S08-B14`).
-   - `lipsync_others.py`: handle `0.0`/`"0"` in `_is_disabled` (`S08-B15`) and `re.I` on `LIPSYNC_MNAME_RE` (`S08-B16`).
-   - `inject_workflow.py`: fix stale header comment & reconcile `stale_disk_diverged` contract with `test_v161_headless_contract.py` (`S08-B12`).
-   - `tier2_backup.py:61-63`: optional 1-line `getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)` (`ADJ-01`).
+## W1c · Compatibility
 
-### Task W1-3 — CAT ADV Bare-Name `.v2.txt` Guard, Quick Edit Symmetry & Ruler (`Seg 09`: `S09-B01..B06`)
-1. **`core/story_ast.py` & `core/adv_commands.py` (`S09-B01`, `S09-B02`, `S09-B05` per `ADJ-09`):**
-   - Keep `core/adv_commands.py` official numeric IDs untouched for real `.unity3d` binaries!
-   - In `StoryDocument.from_v2_text()`, track/flag documents containing bare-name (no `#id`) legacy conflicting names (`bgm`, `se`, `wait`, `bloom`, `window_visible`, `choice`, `choice_jump`, `flag_jump`) — or resolve bare `window_visible`/`choice` cleanly — so `adv_commands`/`adv_edits` fail closed on ambiguous hand-authored bare-name `.v2.txt` without ever breaking real binaries (`S09-B01`, `S09-B02`).
-   - `BoxAdvState.field()` (`L216-217`): gate `"Default (~23)"` / `"Default (~Normal)"` explicitly on `TEXT_SIZE` and `CHANGE_WINDOW` (`S09-B05`).
-2. **`ui/kernels/adv_host_kernel.py` (`S09-B03`, `S09-B04`, `S09-B06`):**
-   - Line 654: fix stray positional `exc` arg in `logger.exception` (`S09-B03`).
-   - `_refresh_quick_edit_pane` (`L501-528`): flush dirty `live_sess` in Raw-tab branch symmetrically with `L548-553` (`S09-B04`).
-   - `ensure_clean_editor_and_ruler_packed` (`L1557-1578`): verify `clean_row.master == parent` before `ruler.pack(before=clean_row, ...)` (`S09-B06`).
+Official binary IDs 7/8/11/41/80/91/92/122 remain authoritative. Explicit numeric v2 commands keep their identity. `Record.render_v2` itself can emit bare legacy names. Keep old exports readable. For ambiguous bare names such as bgm, se, wait, bloom, window_visible, choice, choice_jump and flag_jump, retain provenance and veto unsafe edits. Ensure ambiguous provenance cannot silently turn into trusted binary semantics after re-export. Require an explicit ID for new ambiguous output when known, otherwise surface the unresolved choice. Test old export → reopen, handwritten collision, explicit ID and real binary separately. D1 remains conservative.
 
----
+## Transfer
 
-## 3. Wave 1 Stop Condition
-1. Run BOM-safe in-memory `compile()` on all modified `.py` files + Rule 22 check + AST zero-`import misora` on `ui/kernels/adv_host_kernel.py`.
-2. Confirm `0 .pyc` files and create ONE local commit on `fix/v1610-v169-audit-remediation`.
-3. Do NOT run full Tier-2, regenerate N-4, or push. Proceed directly to **Wave 2**.
+Extend focused cases in existing `tests/test_bugfix_w1a_core_data_safety.py`, `tests/test_stab_w1_05_ast_voice_span.py`, `tests/test_script_codec.py`, `tests/test_stab_w1_11_bundle_external_fingerprint.py` and `tests/test_v161_headless_contract.py` as applicable. Hand W2 the encoding contract, W3 the ownership and rollback invariants, W4 the publication and journal semantics, and W5 the supported text and ADV examples. Flag unverified media type assumptions for real copies.

@@ -1,77 +1,41 @@
-# Wave 2 Implementation Plan — Security, Search ReDoS, XUAT Sync, Glossary v4 & MTL/MeCab/Logger Backend (`Seg 10 + 11`)
+# Wave 2 · Search, XUAT, glossary and translation services
 
-- **Author:** Lead AI (Gemini)
-- **Date:** 2027-01-01
-- **Target Repo:** `ImaterialC/Misora-Editor`
-- **Shared Integration Branch:** `fix/v1610-v169-audit-remediation` (stacks directly on top of Wave 1 commit)
-- **Parent Roadmap:** `Misora/Plans/2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md`
-- **Source Ledger:** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md`
-- **Scope:** `S10-B01..B09` and `S11-B01..B15` (with explicit ABI guardrail on `S11-B12` and XUnity parity guardrail on `S10-B06`).
-- **Execution Discipline:** Coding + in-memory `compile()` + 1 local commit on `fix/v1610-v169-audit-remediation`. **ZERO** full Tier-2 runs, **ZERO** N-4 regeneration, **ZERO** push/PR.
+[Marathon rules](2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md) · [Previous wave](2027-01-01_Wave1_Core_AST_Bundle_CAT_ADV_Plan.md) · [Next wave](2027-01-01_Wave3_AutoStory_CLI_Web_Dashboard_Plan.md) · [Ledger](../Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md)
 
----
+2027-01-01 · Rev 5 · Misora v1.6.9 at `8ced16c5a67a` · Enter on the accepted Wave 1 checkpoint. Apply the roadmap's scope and stop rules. Cases below belong to the single final gate. This plan grants no execution authority.
 
-## 0. Mandatory Guardrails & Agent Traps
+## Sequence and boundaries
 
-1. **Rule 22:** ZERO `tkinter` imports anywhere in `core/**`.
-2. **`TRAP-ABI` (`S11-B12` — `core/mtl_plugins/atlas_worker.py:143-185`):**
-   - Do **NOT** blindly replace `ctypes.string_at(outp.value)` with `ctypes.string_at(outp.value, size.value)`! On 32-bit `AtleCont.dll`, `size` may represent capacity or wchar count rather than exact Shift-JIS byte length. Keep NUL-bounded decoding safely capped at `size.value` ONLY if `size.value > 0` (`raw = ctypes.string_at(outp.value, size.value).split(b"\x00", 1)[0]` if `size.value > 0` else `ctypes.string_at(outp.value)`), which prevents both overread AND trailing-NUL corruption! Verify with a note for Windows ATLAS Tier-3 QA.
-3. **`TRAP-XUAT-PARITY` (`S10-B06` — `core/xunity_sync.py:217-236` & `core/xuat_index.py:90-101`):**
-   - Inspect `tests/test_stab_w1_07_xuat_norm_escape_index.py` (MAP-063) BEFORE touching `escape_xuat_value` / `unescape_xuat_value`. Preserve 100% compatibility with XUnity.AutoTranslator's C# parser and existing MAP-063 test vectors; fix only genuine round-trip corruption that does not break MAP-063 (or document exact non-bijective XUnity wire constraint if XUnity itself forbids single `\n` literal).
+Carry W1's encoding, fingerprint and conditional publication rules into text operations. Keep service behavior UI-independent. Paths below are relative to `core/`. Handle the three P1 items first. W3 consumes adapter compatibility and W5 consumes cache, cancellation and error semantics.
 
----
+| Package | Ledger IDs | Owner and acceptance at the final gate |
+|---|---|---|
+| W2a · Search | S10-B01, S10-B07, S10-B08 | `search_engine.py`. In `validate_safe_regex_pattern`, reject adjacent overlapping unbounded pairs with a failing suffix, including `a*a*Z` and `.*.*Z`. Keep `re.error` and existing protections. Explain the actual rejection. Check disjoint and small bounded examples independently before relaxing anything. Exercise normalization across decomposed Hangul, combining marks and tag boundaries. A hit maps to the exact original span and replacement preserves adjacent tags. |
+| W2b · File sync | S10-B02, S10-B06 | `xunity_sync.py`. Use the failure model below. Preserve MAP-063 and XUnity C# key/value escaping. Compare literal backslash-n, real LF, odd backslash runs, equals and mixed EOL with known wire cases. Record non-bijective forms explicitly. A nicer Python round-trip alone cannot justify changing the wire format. |
+| W2b · Input identity | S10-B03, S10-B09 | `xuat_index.py`, `text_encoding.py`. Check roots and ancestors before canonical deduplication. A rejected symlink listed first cannot suppress a valid root. Process BOM-bearing formats before NUL checks. Refuse ambiguous BOM-less NUL data as text without positive evidence. Name only encodings attempted. Preserve W1 CP932 and exact byte metadata. |
+| W2c · Glossary | S10-B04, S10-B05 | `glossary_v4/masking.py`, `glossary_v4/catalog.py`, and adapter mapping in `glossary_v4/worker.py` if needed. Protect bare HTTP(S) URLs containing glossary surfaces while leaving surrounding prose and terminal punctuation eligible. Bind behavior to the adapter version. Verify frozen v1 and current packets against their original spans. Limit export and load by the same final serialized byte count, including escaping and envelope, at 32 MiB and one byte over. |
+| W2d · Request boundary | S11-B01, S11-B04, S11-B08, S11-B09, S11-B10 | `mtl_engine.py`, `mtl_plugins/__init__.py`, `mtl_plugins/atlas_supervisor.py`, `security.py`. Apply the credential and configuration rules below before transport. No live endpoints. |
+| W2e · Protected text | S11-B03, S11-B06, S11-B07 | `ngui_tags.py`, `mecab/formatter.py`, `mtl_engine.py`. Share the grammar without a fragile replacement of the old regex string. Preserve empty-reading ruby, orphan closing tag and CR, LF, CRLF exactly. Check all engines for missing, duplicated and foreign markers including spaced variants after restoration. Preserve recorded source literals and prevent generated-marker collisions. Split by selected backend charset, retain the CP932 wrapper and pass through unencodable EUC-JP characters verbatim. |
+| W2f · Teardown | S11-B02, S11-B05, S11-B11, S11-B14, S11-B15 | `logger.py`, `mecab/runtime.py`, `mecab/python_backend.py`, `mtl_plugins/custom_cli_plugin.py`, `win32_process.py`. Use the lifecycle failure cases below. |
+| W2g · ABI HOLD | S11-B12 | `mtl_plugins/atlas_worker.py` stays untouched until the native contract is established. Unknown units, buffer extent, terminator and ownership block a change. |
+| W2g · Setup | S11-B13 | `setup_wizard.py`. Use a supported count interface or agree a catalog accessor first. Surface invalid snapshots, loader errors and path resolution loops without crashing discovery or silently accepting an invalid selection. |
 
-## 1. Authorized File Allowlist (Wave 2)
+## W2b · A truthful batch result
 
-`core/search_engine.py`, `core/xunity_sync.py`, `core/xuat_index.py`, `core/text_encoding.py`, `core/glossary_v4/masking.py`, `core/glossary_v4/catalog.py`, `core/mtl_engine.py`, `core/ngui_tags.py`, `core/mtl_plugins/__init__.py`, `core/mtl_plugins/atlas_supervisor.py`, `core/mtl_plugins/atlas_worker.py`, `core/mtl_plugins/custom_cli_plugin.py`, `core/mecab/formatter.py`, `core/mecab/python_backend.py`, `core/mecab/runtime.py`, `core/security.py`, `core/logger.py`, `core/setup_wizard.py`, `core/win32_process.py`, plus lean regression tests in `tests/test_bugfix_w3b_audit_hardening.py`, `tests/test_s9a_search_unicode.py`, `tests/test_glossary_v4_core.py`, `tests/test_mecab_ruby_headless_contract.py`, `tests/test_stab_w1_07_xuat_norm_escape_index.py`.
+1. Map token → files and file → tokens before writing. When A touches x and y and B shares x, restoring x changes both outcomes. Prefer a single batch transaction or disjoint connected components with explicit outcome boundaries.
+2. Capture exact preimages including absence, identity, BOM and mixed line endings. Validate every target, stage every output and recheck immediately on publication. Record each committed postimage. Never retry by silently adopting a changed baseline.
+3. Fail y after x succeeds. Compensate in reverse only if x still matches our postimage. Verify recovered bytes. A racing external edit or failed restoration is a partial failure. Report affected paths, tokens including `io_failed_tokens`, and recovery evidence. Invalidate affected cache entries and suppress success notifications for every impacted token. Require reconciliation before retry. Exercise first-write failure, complete recovery, partial recovery and successful replay. Leave unrelated files intact.
 
----
+## W2d · Service policy
 
-## 2. Surgical Implementation Specs
+Reject embedded userinfo and credential-bearing insecure URLs before dispatch, including mixed-case and encoded query names. Cover API key, auth key, token, access token, secret, client secret, auth and password aliases in validation and redaction. Preserve supported credential-free loopback use. An unresolved `dpapi:` value must never reach LLM, DeepL translation, usage checks, logs or fallback transport. Use sentinel credentials with fake requests and assert zero calls on rejection.
 
-### Task W2-1 — Search ReDoS, XUAT Sync/Index & Glossary v4 (`Seg 10`: `S10-B01..B09`)
-1. **`core/search_engine.py` (`S10-B01`, `S10-B07`, `S10-B08`):**
-   - `validate_safe_regex_pattern` (`L488-583`): lower adjacent overlapping unbounded-repeat rejection threshold from `len(unbounded_run) >= 3` to **`>= 2`** when followed by another token/anchor or overlapping character class so `a*a*Z`, `a*a*b`, `.*.*Z` are rejected (`S10-B01`).
-   - `_check_raw_folded_alternations` / `_check_branch_list_overlap` (`L265-485`): exempt disjoint first-character alternations (e.g. `(a|b)+c`) and small fixed bounded repeats (`(a|a){2}`) from false rejection; fix misleading `"quantified nullable alternation"` error text when branches are non-nullable (`S10-B07`).
-   - `_norm_search_with_spans` (`L739-796`): normalize consistently with `story_ast.norm_search()` on cross-token NFKC sequences (e.g. decomposed Hangul jamo `가`) by grouping/checking cross-boundary composition or normalizing full non-tag runs while maintaining accurate char-span mapping (`S10-B08`).
-   - Raise `re.error` consistently from `validate_safe_regex_pattern` (preserving `ui/mixins/search_replace.py` `except re.error:` contract).
-2. **`core/xunity_sync.py` (`S10-B02`, `S10-B06`):**
-   - `batch_sync` (`L788-829`): track `committed_originals: dict[Path, bytes]` as each file is written in Stage 5; if a later file fails for a multi-file token, restore previously mutated files for that token (or roll back the failing batch files from their captured original bytes, matching `xuat_cleanup.execute_cleanup` discipline) and record rollback outcome cleanly so a token is never reported `io_failed` while silently leaving `a.txt` mutated on disk (`S10-B02`).
-   - Check `escape_xuat_value`/`unescape_xuat_value` against `test_stab_w1_07_xuat_norm_escape_index.py` per `TRAP-XUAT-PARITY` (`S10-B06`).
-3. **`core/xuat_index.py` (`S10-B03`):**
-   - `resolve_xuat_text_roots._add()` (`L160-171`): validate `_canonical(p)` (no symlink/reparse ancestors) **before** adding `p.resolve()` to `seen`, OR deduplicate pre-validation lexically and deduplicate canonically only after acceptance — so a rejected symlink alias listed before a real root never suppresses the real root (`S10-B03`).
-4. **`core/text_encoding.py` (`S10-B09`):**
-   - `detect_encoding_and_decode` (`L83-157`): reject UTF-8 decodes containing embedded `\x00` NUL bytes (or detect BOM-less UTF-16LE/BE via null-byte parity heuristic when `\x00` ratio is high) and align the `UnicodeDecodeError` message with the actual encodings attempted (`S10-B09`).
-5. **`core/glossary_v4/masking.py` & `catalog.py` (`S10-B04`, `S10-B05`):**
-   - `masking.py` (`L48-65`): add a bare URI branch (`https?://[^\s<>"'\]「」『』（）()]+` trimming trailing sentence punctuation) to `PROTECTED_SPAN_RE` (and `_PROTECTED_SPAN_RE_V1` if versioned — verify adapter version compatibility in `tests/test_glossary_v4_core.py`!) so raw URLs containing Japanese glossary surfaces are never masked (`S10-B04`).
-   - `catalog.py` (`L140-211`): enforce the same `MAX_BUNDLE_BYTES` (32 MiB) aggregate serialized byte limit inside `export_snapshot_bundle()` so export can never emit a bundle rejected by `load_snapshot_bundle()` (`S10-B05`).
+Reject non-finite timeouts and delays including overflow at configuration and supervisor boundaries. Distinguish Windows decryption failure from documented non-Windows behavior. HOLD any plaintext persistence policy change pending explicit compatibility and migration approval. No silent downgrade and no destructive config rewrite.
 
-### Task W2-2 — MTL Security, TagMasker, MeCab, ATLAS, Logger & Win32 (`Seg 11`: `S11-B01..B15`)
-1. **`core/mtl_engine.py` (`S11-B01`, `S11-B04`, `S11-B07`, `S11-B10`):**
-   - `_validate_llm_endpoint_url` (`L175-200`): reject any URL containing `parsed.username` or `parsed.password` (userinfo), AND reject credential-bearing query parameters (`api_key`, `apikey`, `api-key`, `key`, `token`, `access_token`, `auth`, `secret`, `password`, `client_secret`) on non-loopback HTTP — or reject URL-embedded credentials outright (`S11-B01`).
-   - `MTLConfig.from_dict` (`L354-356`): validate numeric settings (`timeout_sec`, delays, etc.) with `math.isfinite(val)` and clamp/reject out-of-range values (e.g. `1e309` -> fallback default, `S11-B04`). Also add `math.isfinite` guard in `atlas_supervisor.py:400-418`.
-   - `_translate_llm`, `_translate_deepl`, `_test_deepl_usage` (`L497-587`): add fail-closed `dpapi:` unresolved-ciphertext send guard (mirroring `custom_http_plugin.py`) so undecryptable `dpapi:...` strings are never sent to external APIs (`S11-B10`).
-   - `MTLEngine.translate` (`L377-455`): apply uniform post-unmask foreign-marker check across ALL engines (`S11-B07`).
-2. **`core/ngui_tags.py` & `core/mecab/formatter.py` (`S11-B03`, `S11-B06`, `S11-B07`):**
-   - `TagMasker.TOKEN_REGEX` (`ngui_tags.py:128-138`): protect empty-annotation ruby `\[rub:[^\]]*\](?:.*?)\[/rub\]`, standalone orphan `\[/rub\]`, and bare `\r` (`\r\n|\r|\n`) (`S11-B06`). Keep `mecab/formatter.py:26-33` compatible (no `RuntimeError` if `_WIDENED_PATTERN` expects the old string — update `formatter.py` simultaneously to consume the shared pattern cleanly!).
-   - `TagMasker.unmask(strict=True)` (`ngui_tags.py:199-228`): reject any `__\s*[Mm]_\s*(\d+)\s*__` match whose key is NOT in `tag_map` (`RuntimeError("unexpected foreign protected tag marker")`, `S11-B07`). Note: still allow literal markers that were ALREADY present in the original source text if tracked, or verify against `test_bugfix_w3b_audit_hardening.py` collision tests!
-   - `core/mecab/formatter.py` (`L157-187,536-557`): generalize `split_cp932_encodable(text)` to `split_charset_encodable(text, charset)` (keeping `split_cp932_encodable` as a thin alias!) and route all non-UTF-8 charsets (including `euc-jp`) through it so non-EUC-JP chars (like emojis) stay verbatim instead of raising `UnicodeEncodeError` (`S11-B03`).
-3. **`core/mtl_plugins/__init__.py` & `core/security.py` (`S11-B08`, `S11-B09`):**
-   - `scrub_secrets` (`core/mtl_plugins/__init__.py:29-52`): expand `_QUERY_SECRET_RE` to cover `api_key|apikey|api-key|auth_key|key|token|access_token|password|secret|auth|client_secret` (`S11-B08`).
-   - `core/security.py` (`L33-77`): keep Windows DPAPI fail-closed; on non-Windows, document clearly or fail-closed unless `allow_plaintext_non_windows` / existing CI tests expect plaintext pass-through — **check `tests/test_bugfix_w3b_audit_hardening.py` & `tests/test_pa05b_headless_contract.py` on Ubuntu CI before changing non-Windows behavior so Linux CI stays green!** (`S11-B09`).
-4. **`core/logger.py` (`S11-B02`, `S11-B11`):**
-   - Fix lock-order inversion (`S11-B11`): NEVER hold `self._writer_lock` across `t.join(timeout=1.0)` in `close()`. Release `_writer_lock` before joining the writer thread.
-   - Fix dropped-entry undercount (`S11-B02`): in `_file_writer_loop`, when `entry is not None and self._stop_event.is_set()`, increment a thread-safe worker-side dropped counter (`self._dropped_by_worker += 1` under `_lock`) before `task_done()`, include it in `dropped_on_close_count`, and return `False` from `close()` whenever total dropped > 0.
-5. **Remaining Targeted Fixes (`S11-B05`, `S11-B12`, `S11-B13`, `S11-B14`, `S11-B15`):**
-   - `core/mecab/runtime.py:602-636` (`S11-B05`): invoke `python_backend.shutdown` after bounded join or with non-blocking lock acquisition / clear documentation so teardown doesn't bypass the 1.5s budget unnecessarily.
-   - `core/mtl_plugins/atlas_worker.py:143-185` (`S11-B12`): apply `TRAP-ABI`-safe bounded NUL read (`ctypes.string_at(outp.value, size.value).split(b"\x00", 1)[0]` if `size.value > 0` else `ctypes.string_at(outp.value)`).
-   - `core/setup_wizard.py:190-245` (`S11-B13`): use public entry-count accessor instead of `snapshot._index` and catch `(ValueError, OSError, AttributeError, RuntimeError)` around `resolve()`/loader.
-   - `core/mtl_plugins/custom_cli_plugin.py:91-95,153-158` (`S11-B14`): wrap `kill()`/`child.wait(timeout=2)` in `try/except Exception` inside `finally` so teardown never masks the primary exception.
-   - `core/win32_process.py:505-520` (`S11-B15`): check `res == _WAIT_FAILED` (`0xFFFFFFFF`) explicitly instead of returning `(True, None)` as finished.
+## W2f–g · Shutdown and native evidence
 
----
+- Stop intake, release writer locks before joining, account exactly once for producer and worker drops, and pair queue completion with every dequeue. A dropped entry makes close unsuccessful. Simulate close racing with a writer error, late producer, repeated close and a dequeued item abandoned at stop.
+- Test a blocked native MeCab call holding its lock. Shutdown must respect the existing 1.5 s budget including lock acquisition and cleanup. Preserve the original Custom CLI error if kill or wait also fails. Distinguish WAIT_FAILED, timeout and signaled process. Prevent late callbacks touching disposed owners.
+- For ATLAS, establish vendor ABI and validate with licensed Windows fixtures before choosing a read. Reading an unchecked size and then splitting on NUL already touches all requested bytes. Require proven bounds, null/empty/error handling, CP932 decode and release on every return. Without evidence record HOLD and UNVERIFIED.
 
-## 3. Wave 2 Stop Condition
-1. Run BOM-safe in-memory `compile()` on all modified `.py` files + fresh-process Rule 22 check.
-2. Confirm `0 .pyc` files and create ONE local commit on `fix/v1610-v169-audit-remediation` (`fix(v1.6.10): Wave 2 — security, ReDoS, XUAT rollback, Glossary v4, MTL/MeCab & logger`).
-3. Do NOT run full Tier-2, regenerate N-4, or push. Proceed directly to **Wave 3**.
+Use focused cases in `tests/test_s9a_search_unicode.py`, `tests/test_stab_w1_06_xuat_mixed_eol_safety.py`, `tests/test_stab_w1_07_xuat_norm_escape_index.py`, `tests/test_glossary_v4_core.py`, `tests/test_bugfix_w3b_audit_hardening.py`, `tests/test_mecab_ruby_headless_contract.py` and `tests/test_pa05b_headless_contract.py`. Keep regex cases small and deterministic. Static validation provides no general runtime guarantee.

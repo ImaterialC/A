@@ -1,130 +1,121 @@
-# Wave 5 Implementation Plan + Final Consolidated Gate (`v1.6.10`) — Desktop GUI, Shortcuts, Preview, WCAG, Mixins, Dialogs, MTL/XUAT UI (`Seg 01 + 02 + 03 + 05 + 06`) + Full Track 0 Sign-Off
+# Wave 5 · Desktop GUI and consolidated release gate
 
-- **Author:** Lead AI (Gemini)
-- **Date:** 2027-01-01
-- **Target Repo:** `ImaterialC/Misora-Editor`
-- **Shared Integration Branch:** `fix/v1610-v169-audit-remediation` (stacks directly on top of Wave 4 commit)
-- **Parent Roadmap:** `Misora/Plans/2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md`
-- **Source Ledger:** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_A_GUI_Seg01_to_Seg06.md` (Segments 01, 02, 03, 05, 06)
-- **Scope:** `S01-B01..B13`, `S02-B01..B22`, `S03-B01..B20`, `S05-B01..B12`, `S06-B01..B18` (plus `S06-OP07` XU003 arming-independent scan) -> followed by the **ONE Consolidated Final Gate** for `v1.6.10`.
+[Marathon rules](2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md) · [Previous wave](2027-01-01_Wave4_Desktop_Core_Kernels_Plan.md) · [Final gate](#final-gate) · [Ledger](../Reviews/v169_audit/2027-01-01_V169_Master_Ledger_A_GUI_Seg01_to_Seg06.md)
 
----
+2027-01-01 · Rev 5 · Misora v1.6.9 at `8ced16c5a67a` · Enter on the accepted Wave 4 checkpoint. Apply the roadmap's scope and stop rules. Cases below belong to the single final gate. This plan grants no execution authority.
 
-## 0. Mandatory Guardrails & Agent Traps
+## Scope and order
 
-1. **`ADJ-03` (`S01-B04` — `ui/live_preview.py:525-534`):** **DO NOT** delete the focused Split-typing early return! Keep `txt_dialogue` editable while focused so typing line 4 never yanks the user into read-only Legacy mid-sentence; update the docstring to document this intentional guard and trigger mode re-evaluation on `<FocusOut>` / explicit preview toggle.
-2. **`ADJ-04` (`S01-B03` — `misora.py:1920`):** The real host attribute is **`self._ai_prompt_panel`** (`ui/mixins/side_drawer.py:203-209`). Fix ONLY `_is_auxiliary_input_widget` to read `"_ai_prompt_panel"` — do NOT rename `self._ai_prompt_panel`.
-3. **Architecture & Mixin Locks:**
-   - Zero module-scope `import misora` across all `ui/**/*.py` (`tests/test_architecture_guard.py`).
-   - Zero `tkinter` in `ui/ruby_layout.py` and `core/**` (Rule 22).
-   - Never alter `MisoraApp`'s 9-mixin MRO order (`ChromeMixin` .. `SearchReplaceMixin`).
-   - Never alter `OptionsSettingsModal.CATEGORIES` (`test_mecab_ruby_headless_contract.py:1239`).
-   - Zero new Tkinter widget tests or proprietary `.unity3d` fixture tests.
+Use W4 owner, flush, stale and rollback contracts. Keep one `MisoraApp` root, existing MRO, late-bound host seams, `OptionsSettingsModal.CATEGORIES` and Rule 22. No Tk in `ui/ruby_layout.py` or core. Worker results carry immutable inputs, document lifetime and request identity. Only the live UI thread may publish them. Paths in the tables are relative to `ui/` except root `misora.py` and `assets/icon.py`.
 
----
+### W5a · Shortcut and focus ownership
 
-## 1. Surgical Implementation Specs (Wave 5 Coding)
+| Ledger IDs | Owners | Required behavior and negative case |
+|---|---|---|
+| S01-B01, S01-B03, S01-B09, S01-B10, S01-B11 | `misora.py` | Apply viewer, modal and auxiliary checks to both `_on_misora_shortcut` and `_guard_root_shortcut`. Ctrl+Shift+V in results or Raw viewer must leave AST, clipboard and journal untouched. Permit local copy and Entry/TEntry selection. ADJ-04 fixes only the lookup of `_ai_prompt_panel`. Route CSIF only to verified editable Text. Distinguish CapsLock S/Q/T from Shift commands and AltGr. |
+| S01-B02, S01-B12, S01-B13 | `live_preview.py`, `kernels/box_edit_kernel.py` | Locked dialogue remains disabled through every preview transition. Reject stale and negative indices before edit. Correct exception formatting. Accumulate signed high-resolution wheel deltas, preserve residuals and honor multiple notches without negative rounding drift. |
+| S01-B04 | `live_preview.py` | DESIGN under ADJ-03 and D3. Keep Split editable while typing line four. Re-evaluate on confirmed blur or explicit toggle only for the same live document and box. No focus theft, dropped text or spurious undo. |
+| S01-B05, S01-B06, S01-B07 | `mixins/speaker_autocomplete.py`, `dark_menubar.py` | Never steal focus from an active workspace or auxiliary editor. Avoid nested update. Capture original focus before dismissing a previous header. On outside click preserve a new focusable target, otherwise restore the original live widget. |
+| S01-B08 | `misora.py` | Apply the edited ruby base even when text was preselected. Cancel leaves selection and bytes intact. One Undo restores the selection content. |
 
-### Task W5-1 — Shortcuts, Focus, DarkMenuBar & Preview (`Seg 01`: `S01-B01..B13`)
-1. **`misora.py` (`S01-B01`, `S01-B03`, `S01-B08..B11`):**
-   - `_is_auxiliary_input_widget` (`L1920`): fix `"ai_prompt_panel"` -> `"_ai_prompt_panel"` (`S01-B03`, `ADJ-04`).
-   - `_on_misora_shortcut` (`L2046-2050`) & `_guard_root_shortcut` (`L1961-1991`): block story-mutating Shift shortcuts (including `Ctrl+Shift+V` -> `on_paste_cross_box`) whenever focus/widget is a read-only viewer (`_is_readonly_viewer_widget`, `S01-B01`).
-   - `on_insert_ruby._commit` (`L1787-1799`): honor edited `b_txt` even when `selected_base` was non-empty (replace selection with `[rub:{r_txt}]{b_txt}[/rub]`, `S01-B08`).
-   - `_on_entry_select_all` (`L2251-2272`): accept `(tk.Entry, ttk.Entry)` and bind class `"TEntry"` (`<Control-a>`, `<Control-A>`) alongside `"Entry"` (`S01-B09`).
-   - `_bind_shortcuts` (`L2332-2359`): add CapsLock-safe uppercase twins for `<Control-S>`, `<Control-Q>`, `<Control-T>` (checking Shift bit so `Ctrl+Shift+S`/`Ctrl+Shift+T` stay distinct, `S01-B10`).
-   - `_on_misora_shortcut` step 5 (`L2094`): restrict CSIF `Ctrl+V` target to `isinstance(event.widget, tk.Text)` before falling back to `_get_active_text_widget()` (`S01-B11`).
-2. **`ui/live_preview.py` & `ui/kernels/box_edit_kernel.py` (`S01-B02`, `S01-B04`, `S01-B12`, `S01-B13`):**
-   - `_ensure_txt_dialogue_editable` (`live_preview.py:242-264`): check `not app.is_box_locked(idx)` (mirroring `box_edit_kernel.ensure_dialogue_workspace_ready:1052`) so toggling Preview never unlocks a locked box (`S01-B02`).
-   - `on_dialogue_content_changed` (`L520-539`): keep focused Split-typing guard (`ADJ-03`), clarify docstring, and schedule mode re-evaluation on `<FocusOut>` (`S01-B04`).
-   - `install_box_wheel.navigate` (`L558-607`): consume `remainder // 120` notches on Windows and apply smooth threshold accumulation on non-Windows (`S01-B13`).
-   - `box_edit_kernel._on_dialogue_edited` (`L1107`): add `0 <= idx < len(self.current_doc.boxes)` guard (`S01-B12`); fix `logger.exception` stray arg at `L1237`.
-3. **`ui/mixins/speaker_autocomplete.py` & `ui/dark_menubar.py` (`S01-B05`, `S01-B06`, `S01-B07`):**
-   - `_restore_speaker_entry_focus` (`speaker_autocomplete.py:375-417`): check generic workspace/auxiliary editor predicate (covering All Script cards, AI Prompt, Raw edit, QE segments, MTL scratchpads) instead of hardcoded 5-tuple, and remove nested `self.update()` (`S01-B05`).
-   - `DarkMenuBar.show` (`dark_menubar.py:103-106`): capture/preserve `previous_focus` *before* internal `dismiss()` across header hops (`S01-B06`); in `click()` (`L225-253`), if clicked widget has `takefocus=="0"` (Label/Frame), restore `previous_focus` (`S01-B07`).
+### W5b · Two preview renderers
 
-### Task W5-2 — Preview NGUI Fidelity, WCAG Contrast Floor, Ruler & Ruby (`Seg 02`: `S02-B01..B22`)
-1. **`ui/preview_ruby.py` & `ui/kernels/theme_style_kernel.py` (`S02-B01`, `S02-B02`, `S02-B11`, `S02-B15`, `S02-B16`):**
-   - Support `[color=...]`, `[/color]`, `[c]hex[/c]` in BOTH `preview_ruby.parse_markup` (`L105-158`) and `theme_style_kernel._insert_compiled_ngui_text` (`L1493-1626`) (`S02-B01`).
-   - Clear `colors`/`color_stack` on `[/]` in BOTH renderers (`S02-B02`).
-   - Re-raise `search_hit` and `sel` tags after `_insert_compiled_ngui_text` in `_render_dialogue_preview_frame` (`S02-B11`).
-   - Format hidden Text mirror ruby with inline `base(reading)` separator (`S02-B15`); degrade nested ruby tags gracefully without leaking `[/rub]` (`S02-B16`); measure nameplate with bold font matching rendered bold text (`S02-B17`).
-2. **`ui/theme_utils.py`, `ui/pa01_layout.py` & `ui/kernels/theme_style_kernel.py` (`S02-B03..B10`, `S02-B12`, `S02-B18..B20`):**
-   - `best_contrast_fg` (`theme_utils.py:162-172`): when neither candidate meets `4.5:1` (e.g. `#14141a` vs `#ffffff` on `#7a7a7a`), fall back to pure `#000000` vs `#ffffff` floor (`S02-B08`).
-   - Route `get_pa01_box_cluster_palette()` (`pa01_layout.py:841-867`), `compiled_ruby`/`compiled_player` (`theme_style_kernel.py:601-626`), semantic label roles (`Header.TLabel`, `Muted.TLabel`, `label_accent`, `label_voice`, `L192-197,714-717`), and `ribbon_primary_btn` hover (`L202-208`) through contrast-safe `_ensure_wcag_fg` / `contrast_safe_accent_fg` (`S02-B03..B06`, `S02-B18`).
-   - Unify light/dark classification on one surface (`bg_panel`) across `theme_utils.py` & `theme_style_kernel.py` (`S02-B10`); add contrast-safe `fg` token + collision loop in `get_all_script_card_palette()` (`S02-B09`).
-   - Apply `selectbackground`/`selectforeground`/`inactiveselectbackground` consistently to `entry_box0_title/subtitle`, `entry_speaker`, `txt_results`, `txt_opened_files`, `txt_glossary` (`S02-B12`).
-   - `measure_box0_summary_metrics` (`pa01_layout.py:1235-1281`): preserve leading/trailing spaces & count whitespace-only paragraphs accurately (`S02-B07`).
-   - Guard `bind_editor_reflow` (`pa01_layout.py:557-612`) against duplicate `<Configure>` stacking (`S02-B19`); scale `assets/icon.py:_create_fallback_icon` coordinates proportionally to `size` (`S02-B20`).
-3. **`ui/ruby_view.py` & `ui/dialogue_ruler.py` (`S02-B13`, `S02-B14`, `S02-B21/B22`):**
-   - Add horizontal scrollbar (or wrap/clamp oversized tokens in `ruby_layout.py`) for `RubyCanvasView` (`S02-B13`); clarify `dialogue_ruler.py` docstring or sync `xview()` offset (`S02-B14`).
+| Ledger IDs | Owners | Required behavior and negative case |
+|---|---|---|
+| S02-B01, S02-B02, S02-B11, S02-B15, S02-B16, S02-B17 | `preview_ruby.py`, `kernels/theme_style_kernel.py`, `ruby_view.py` | Compare canvas and compiled Text for [color=…], [/color], [c]hex[/c], [-] and full [/] reset. Clear both style and color stack. Keep search and selection above dynamic styles. Format mirror as base(reading), degrade nested ruby without leaking closing tags, measure bold nameplate with rendered font. Preserve underlying raw text. |
+| S02-B03, S02-B04, S02-B05, S02-B06, S02-B08, S02-B09, S02-B10, S02-B18 | `theme_utils.py`, `pa01_layout.py`, theme kernel | Measure foreground against its actual surface for box clusters, card rails, compiled ruby/player, semantic labels, NGUI tags and primary hover. Include black and white fallback, 4.5 to 1 for normal text, adversarial #888888 and #7a7a7a. Use per-surface colors if no common candidate works. Bound collision search. Use one agreed panel surface for mode classification. |
+| S02-B07, S02-B12, S02-B19, S02-B20 | `pa01_layout.py`, theme kernel, `assets/icon.py` | Preserve whitespace-only paragraphs and edge spaces in Box 0 metrics. Check active/inactive selection on title, subtitle, speaker and list viewers. Bind reflow once per live owner without deleting unrelated bindings. Scale fallback glyph at 16, 32 and 64 px. |
+| S02-B13, S02-B14 | `ruby_view.py`, `ruby_layout.py`, `dialogue_ruler.py` | Make an oversized ruby token fully reachable without breaking graphemes. Confirm horizontal scroll origin, ruler and rendered content agree where horizontal movement exists. Avoid introducing a second scroll owner. |
+| S02-B21, S02-B22 | `ruby_layout.py`, `preview_ruby.py` | Compatibility check. Retain trailing newline as an empty Text row. Preserve {0} and {playername} substitution and leave {1} literal pending a documented definition. Record the decision before changing either behavior. |
 
-### Task W5-3 — Workspace Mixins, Dual View, Subtitle Editor & Debug Console (`Seg 03`: `S03-B01..B20`)
-1. **`ui/dialogs/debug_console.py` (`S03-B01`, `S03-B05`, `S03-B07`, `S03-B10..B15`):**
-   - `_broadcast`/`set_paused` (`L125-150`): detach view ONLY when `not view.winfo_exists()` (never on transient render exception, `S03-B01`).
-   - `_render` (`L482-509`): gate `see("end")` on tail-follow (`yview()[1] >= 0.999`) + incremental append when filter/search unchanged (`S03-B10`).
-   - `open_popout` (`L161-202`): early-return if `self._stopped` (`S03-B11`).
-   - Materialize `items = list(items)` before `if not items: return` in `_append` (`S03-B12`); guard `attach` setter (`S03-B15`); surface pause-overflow indicator (`S03-B13`); use monotonic entry ID for `start` seed dedupe (`S03-B14`); add `exportselection=False` on `_search_entry` (`S03-B05`) & `master=self` on `StringVar` (`S03-B07`).
-2. **`ui/dual_view.py` & `ui/mixins/all_script_view.py` (`S03-B02`, `S03-B04`, `S03-B08`, `S03-B16..B18`):**
-   - Replace `O(document)` tuple key in `DualViewController._snapshot_for_index` (`L605-660`) with an `O(1)` monotonic document/snapshot revision counter bumped on canonical doc mutations (`S03-B02`).
-   - Skip `populate_pool_card_source` work when `not (self.active and all_script)` (`S03-B18`); reset `requested=False` on `split.add` failure in `_set_active` (`S03-B17`).
-   - `all_script_view.py`: pass `lo=dlg_start_slot` directly to `bisect_right` without slicing (`L1484-1490`, `S03-B04`); clear ghost `"sel"` on non-active cards in `_focus_continuous_box` (`L1863-1926`, `S03-B08`); capture active card caret offset when leaving All Script with a doc open (`L624-692`, `S03-B16`).
-3. **`ui/mixins/side_drawer.py`, `panels.py`, `bottom_dock.py`, `ui/subtitle_editor.py` (`S03-B03`, `S03-B05..B07`, `S03-B09`, `S03-B19`, `S03-B20`):**
-   - Wire `_side_drawer_pinned` into narrow-layout auto-collapse in `ui/pa01_layout.py` (suppress collapsing right drawer when pinned) AND fix initial pin icon to `📍` (`S03-B03`, `S03-B06`).
-   - Add `exportselection=False` to `entry_box0_title/subtitle`, `ent_glossary_filter`, `source_box0_title/subtitle`, and subtitle `find`/timing entries (`S03-B05`); convert positional `tk.*Var` masters to `master=` (`S03-B07`).
-   - Bind `<Shift-Button-1>` -> `"break"` on disabled click lists (`txt_glossary`, `txt_results`, `txt_opened_files`, `S03-B09`).
-   - Guard `restore_original` (`by_uid.get(uid)`) and `populate` (`passes.get(s.filter, passes["all"])`) in `ui/subtitle_editor.py` (`S03-B19`, `S03-B20`).
+### W5c · Workspace and console
 
-### Task W5-4 — Options Modal, Dialog Grabs/Geometry & Lifecycle (`Seg 05`: `S05-B01..B12`)
-1. **Shared Modal-Grab Helper (`ui/dialogs/common.py` -> consumed by `options_modal`, `AutoWordWrapDialog`, `continuation_warning`, `tier2_restore_dialog`, `inject_dialog`, `setup_wizard`):**
-   - Add `acquire_modal_grab(win)` (calls `win.update_idletasks()`, saves previous grab, acquires `grab_set()` with 1 retry) + `release_modal_grab(win, prev_grab)` so `tier2_restore_dialog` never leaves orphans (`S05-B05`) and `AutoWordWrapDialog` never grabs before `_build_ui` (`S05-B06`).
-2. **Individual Seg 05 Fixes:**
-   - `ai_log_tab.py:253-277`: check `_save_user_prefs()` return; roll back & show error on `False` (`S05-B01`).
-   - `lifecycle_prefs_kernel.py`: show synchronous warning/confirmation on exit-time prefs-save failure (`L195-212`, `S05-B02`); move `completed_destroy = True` *after* `self.destroy()` (`L134-215`, `S05-B08`); reset touched prefs fields cleanly to defaults on corrupt-config recovery (`L623-824`, `S05-B09`).
-   - `continuation_warning.py:333-358`: route `_fit_and_center` through `ui.geometry.sanitize_window_geometry` with monitor work area (`S05-B03`).
-   - `bundle_tools_kernel.py`: in `finish_many` (`L212-231`), surface explicit toast/status when closed-tab reopen is skipped (or reopen in background without stealing active focus, `S05-B04`); in `reserve_many` rollback (`L201-210`), wrap each `open_file` in `try/except` and re-raise original error (`S05-B10`).
-   - `bundle_audit_common.py:728-753`: on `close(shutdown=True)`, wait briefly/keep `_bundle_mutating` until non-daemon writer acknowledges cancellation (`S05-B07`).
-   - `options_modal.py:377-409`: preserve unsaved drafts across ALL categories (not just `mtl`/`appearance`, `S05-B11`).
-   - `common.py` `AutoWordWrapDialog`: disable Apply when `total_boxes == 0` and persist `_ww_allow_tier2_tolerance`/`_ww_auto_insert_boxes` only after successful apply (`S05-B12`).
+| Ledger IDs | Owners | Required behavior and negative case |
+|---|---|---|
+| S03-B01, S03-B10, S03-B11, S03-B12, S03-B13, S03-B14, S03-B15 | `dialogs/debug_console.py` | A transient render exception does not detach a live view. Stop prevents popout. Materialize generators once, handle empty input, recover attach failure, expose pause overflow and deduplicate initial entries by stable identity. Preserve scrolled position, follow only the tail and append incrementally where filters permit. |
+| S03-B02, S03-B04, S03-B08, S03-B16, S03-B17, S03-B18 | `dual_view.py`, `mixins/all_script_view.py` | Eliminate per-card whole-document tuple construction. Prefer a stable snapshot with a reliable revision and lifetime. Prove invalidate-on-edit, structural change, Undo, Redo, reload and close before caching. If revision ownership requires core edits, hold that extension. Compare repeated ten-card scroll on the same corpus before and after, including fresh source after an edit. Use bisect lower bound without slicing. Avoid inactive population, reset requested state on split failure, clear ghost selections and restore the active caret across mode changes. |
+| S03-B03, S03-B06 | `mixins/side_drawer.py`, `pa01_layout.py` | HOLD D2. If pin is retained, initial icon and state agree. Narrow then wide must preserve the chosen tab and respect manual close, pinned versus unpinned and minimum usable editor width. A cosmetic icon change alone cannot close the P1. |
+| S03-B05, S03-B09 | `mixins/panels.py`, `mixins/side_drawer.py`, `mixins/bottom_dock.py`, `dual_view.py`, `subtitle_editor.py`, debug console | Keep independent selections in Box 0, source, filter, find, timing and debug entries. Disabled glossary, results and opened-files click lists ignore Shift-click without breaking normal navigation. |
+| S03-B07 | Quarantine | ADJ-08. Positional Tk variable masters are valid. No cosmetic sweep. |
+| S03-B19, S03-B20 | `subtitle_editor.py` | A missing original UID makes restore unavailable. Unknown filter safely falls back to all. Never substitute an unrelated row. |
 
-### Task W5-5 — MTL Drawer, Batch Dialog, Assistant, XUAT Cache & Glossary UI (`Seg 06`: `S06-B01..B18` + `S06-OP07`)
-1. **`ui/dialogs/mtl_batch_dialog.py` (`S06-B01`, `S06-B18`):**
-   - Validate `var_delay.get()` and build engine BEFORE setting `_is_running = True`; wrap `_begin_batch` setup in `try/except` restoring idle state; in `_on_close`, use `getattr(self, "_worker_cancel", None)` and release grab + `destroy()` immediately whenever no poll is active (`S06-B01`).
-   - Compute `_cache_skipped`/`_cache_fallbacks` over eligible targets only and separate `_is_running` re-entrancy message (`S06-B18`).
-2. **`ui/mixins/mtl_drawer.py` & `ui/mtl_drawer_helpers.py` (`S06-B02`, `S06-B03`, `S06-B08`, `S06-B14`):**
-   - Preserve user-edited scratchpad drafts per `(context, engine)` across box navigation and Dialogue<->All Script mode switch (`S06-B02`), and across transient XUAT loading in `_flush_mtl_all_scratchpad` (`S06-B08`).
-   - Protect user-typed drafts against late *manual* engine arrivals (if current text != `provider_text` and non-empty, keep draft + show "Edited (result available)" instead of wiping + `edit_reset()`, `S06-B03`).
-   - Only allocate `req_revs` / replace cancel event / increment `_mtl_single_pending` after gate checks pass and `t.start()` succeeds (wrap in `try/except`, `S06-B14`).
-3. **`ui/kernels/mtl_host_kernel.py`, `xuat_host_kernel.py`, `ui/xuat_cache.py` (`S06-B04..B07`, `S06-B15..B17`):**
-   - Roll back AST on `undo_journal.record()` failure in drawer Apply, All Script Apply Selected, and F8 poll (`mtl_host_kernel.py:408-429,543-568,1135-1176`, `S06-B04`).
-   - Pass `allow_manual_override=True` consistently in `_on_mtl_all_script_apply_all` (`L890`, `S06-B17`).
-   - `xuat_host_kernel.py`: give `_publish_xuat(..., *, unavailable=CacheState.FAILED)` default (`S06-B06`); fan out supersession notification to ALL joined `_xuat_index_callbacks` (`L244-260`, `S06-B05`); check/lift existing Import dialog BEFORE rebuilding index in `on_import_from_xuat` (`L486-521`, `S06-B07`).
-   - `xuat_cache.py`: preserve `stale`/`("stale",)` in `invalidate_engines` else-branch (`L546-551`, `S06-B15`); make XUAT card scratchpad read-only (apply `row.value`) or preserve edits (`S06-B16`).
-4. **`ui/dialogs/mtl_assistant_dialog.py` & `ui/kernels/glossary_host_kernel.py` (`S06-B09..B13`, `S06-OP07`):**
-   - Assistant: record `old_seg_texts`/`new_seg_texts` + `_resolve_get_box_uid()` in `_on_apply` (`S06-B09`); add paid-engine confirmation gate to `_on_fetch_all` (`S06-B10`); route `_on_engine_change` through `commit_mtl_config_transaction` or keep dialog-local until Apply (`S06-B11`).
-   - Glossary host: replace bare `raise IndexError` (`L1154`) with `messagebox.showwarning` + `return False` (`S06-B12`); restore `_modified_boxes`/`_modified_box_uids`/`current_box_idx` in ordinary-paste rollback and guard lipsync merged branch (`S06-B13`); run XU003 `[[G_...]]` leak scan on save/paste **even when glossary is disarmed** (`S06-OP07`).
+### W5d · Dialogs and shutdown
 
----
+| Ledger IDs | Owners | Required behavior and negative case |
+|---|---|---|
+| S05-B01, S05-B02, S05-B08, S05-B09, S05-B11 | `dialogs/options_tabs/ai_log_tab.py`, `dialogs/options_modal.py`, `kernels/lifecycle_prefs_kernel.py` | Failed preference save including False restores the applied state and retains a recoverable draft. Preserve drafts across all category switches. Confirm exit synchronously on save failure. Mark destruction complete only after success. Corrupt preferences cannot leave a partially applied mix of values. Preserve D5. |
+| S05-B03, S05-B05, S05-B06, S05-B12 | `dialogs/continuation_warning.py`, `tier2_restore_dialog.py`, `dialogs/common.py` | Fit to monitor work area. Preserve and restore an existing live grab, including nested dialogs. Fail closed on acquisition failure, disable commit callbacks and destroy the orphan. ADJ-07 confirms AutoWordWrapDialog already builds and idles before grabbing. Address silent failure only. Disable zero-box Apply and persist tolerance and auto-insert only after success. |
+| S05-B04, S05-B07, S05-B10 | `kernels/bundle_tools_kernel.py`, `dialogs/bundle_audit_common.py` | Preserve original reservation error if a tab fails to reopen. Report skipped tabs without stealing focus. Keep mutation exclusion until the writer acknowledges shutdown. Bound UI waits and prevent late callbacks or a second writer after close. |
 
-## 2. ONE Consolidated Final Gate (`v1.6.10` Release — After Waves 0–5 Complete)
+### W5e · Translation, cache and glossary
 
-Execute **ONCE** after Wave 5's commit lands on `fix/v1610-v169-audit-remediation`:
-1. **Release Metadata & Docs Sync (Final Commit 1 on branch):**
-   - Bump `__init__.py` -> `__version__ = "1.6.10"` (confirm `core/mtl_engine.APP_VERSION` matches `"1.6.10"`).
-   - Add `## [1.6.10] — 2027-01-01` entry in `CHANGELOG.md` summarizing Waves 0–5.
-   - Update `PROJECT_STATE.md` to `v1.6.10` with actual observed verification counts below.
-2. **Full Headless Verification (`PYTHONDONTWRITEBYTECODE=1`, `PYTHONUTF8=1`):**
-   - `py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 2 -v` (all 37 suites + new Wave 0–5 regression tests: **0 FAIL, 0 ERROR**).
-   - BOM-safe in-memory `compile()` across ALL tracked `.py` files including `.github/scripts/build_gemini_index.py`.
-   - Confirm `0 .pyc` files & `0 __pycache__` directories.
-3. **Full Deferred Track 0 Windows 11 Hardware Gate (`%TEMP%` disposable probe scripts — zero repo leftovers):**
-   - **Live Windows Tk Matrix:** Phase 1 + Phase 2 (shortcuts/NumLock/AltGr/CapsLock, viewer `Ctrl+Shift+V` block, `ai_prompt_panel` isolation, locked-box Preview guard, `BatchTranslateDialog` bad-spinbox close, preview `[color=...]`/`[/]`, `DebugConsole` transient error, Dual View scroll, side-drawer pin, modal grab blocking, `DarkMenuBar` header hops & outside-click, `txt_box0_summary` Cut/Paste, focus/edit/Undo recovery).
-   - **Real `UnityPy` 4-Bundle Matrix (read-only temp copies):**
-     - ADV `D:\CDN\shortcut\Storydata\storydata_0000012.unity3d` round-trip.
-     - Movie Subtitle `D:\CDN\a\storydata\assetbundle\storydata_movie_180100301.unity3d` using `.rows`.
-     - Non-dummy LipSync (`lipsyncothers_lipsync_{love,shiori,gacha}_*.unity3d`).
-     - `bundle_integrity.check_integrity` + `revert_autowrap` (including a multi-segment `youagain` fixture!) with separated `%TEMP%` Audit backup/state directories.
-4. **Two-Commit N-4 & Publish:**
-   - Commit all Wave 5 + release metadata changes (**Commit 1**).
-   - Run `py -3.12 -B tools/generate_symbol_index.py` followed by `--check` (`CHECK PASS`).
-   - Commit `docs/architecture/MISORA_SYMBOL_INDEX.md` (**Commit 2**).
-   - Push `fix/v1610-v169-audit-remediation` -> open **1x PR** -> verify **Hosted CI (`ubuntu-latest` + `windows-latest`) ALL 5 STEPS GREEN** -> merge to `main` -> verify `release.yml` builds & publishes `v1.6.10` EXE + Discord announcement -> clean up branch & temp files.
+| Ledger IDs | Owners | Required behavior and negative case |
+|---|---|---|
+| S06-B01, S06-B18 | `dialogs/mtl_batch_dialog.py` | Validate spinbox and construct engine before running state. Setup or start failure restores idle state. Close without a poll or cancel handle releases grab and destroys safely. A second start cannot duplicate work. Cache counts include eligible targets only. |
+| S06-B02, S06-B03, S06-B08, S06-B14 | `mixins/mtl_drawer.py`, `mtl_drawer_helpers.py` | Key drafts by lifetime, stable target, context and engine. Preserve edits including deliberate clear through navigation, mode switches, transient XUAT loading and late manual responses. Show pending result separately. Reject before changing request state. Reserve and roll back pending count, revision and cancel handle safely if start fails or completion is immediate. |
+| S06-B04, S06-B17 | `kernels/mtl_host_kernel.py` | Use W4 transaction rules for single Apply, selected/all and F8. Journal failure must roll back all affected state. Honor the same explicit manual override policy, preserving lock, identity and glossary gates. |
+| S06-B05, S06-B06, S06-B07, S06-B15, S06-B16 | `kernels/xuat_host_kernel.py`, `xuat_cache.py` | Settle every joined callback once, including supersession. Direct kernel failure must leave loading and use a defined unavailable state. Lift an existing Import dialog before rebuilding. Preserve stale state across invalidation. Keep editable XUAT drafts until explicit discard or successful Apply. Never substitute a refreshed value silently. |
+| S06-B09, S06-B10, S06-B11 | `dialogs/mtl_assistant_dialog.py` | Journal old/new segment text with resolved UID. Confirm paid engines before Fetch All. Keep engine selection local until agreed configuration commit. Cancel or failed commit cannot change global settings. |
+| S06-B12, S06-B13 | `kernels/glossary_host_kernel.py` | Invalid paste index warns and returns false. Restore modified indices, UIDs, current selection and AST on failure. Reject merged LipSync mutation without a valid preimage. |
+
+**XU003 decision.** S06-OP07 stays on HOLD under the armed-only contract. A change requires Lead approval covering save, paste, replace, replay and every caller that gates on arming, including `kernels/undo_kernel.py`. Verify generated nonce ownership, source literals, malformed and foreign markers, disarmed documents and legacy content. Do not block arbitrary bracketed text.
+
+**Cross-checks for final QA.** Exercise Box 0 double-click, expired MeCab dispatch epoch in Dual View and bottom dock, canonical open-document aliases, clipboard after aborted copy, F8 with zero or absent UID, cancelled Assistant, missing card and failed glossary-preview grab. Track findings against the roadmap OP references separately. Use existing helper tests such as `tests/test_pa01_layout_helpers.py`, `tests/test_sub02_subtitle_workspace_ui.py`, `tests/test_glossary_desktop.py` and `tests/test_glossary_desktop_preferences.py`. Keep real Tk outside unit suites.
+
+**Coding ends here.** Hand over the six checkpoints, residual decisions and regression cases. The following section belongs to independently authorized Chores and delivery work.
+
+## Final gate
+
+**One campaign after W5.** [Track 0 evidence](../Reviews/v169_audit/2027-01-01_V169_Master_Ledger_C_AutoStory_CI_Seg12_to_Seg15_Track0.md) predates the audit base. At `6ec7f0ab5e1e` Tier 2 recorded 617 passes and 6 skips, live Tk Phase 1 recorded 34/34, and one ADV sample passed. None certify this candidate. Repeat Phase 1 and close the deferred Phase 2 queue.
+
+For every step record command or manual actions, environment, exact SHA, expected and actual result, counts and skips with reasons, evidence location and responsible verifier. Stop at the first failed required gate. Preserve evidence and mark later gates UNVERIFIED. Missing hardware or samples remain UNVERIFIED. Route failures to the owning package. A changed input invalidates dependent checks. Repeat affected gates on the new candidate, including full Tier 2 for a changed release build.
+
+### G0 · Freeze and evidence
+
+Reconcile all 214 dispositions, open decisions, regression case ownership and checkpoint ancestry. No unreviewed P0/P1, unknown file ownership, unexplained scope expansion or unapproved release risk. Capture status including ignored artifacts, version, input hashes, Python, dependency versions and baseline bytecode. Preserve pre-existing files. Use an isolated clean environment if necessary.
+
+Reconcile the candidate version once under DEC-31 in root `__init__.py`. Confirm derived `core/mtl_engine.py` APP_VERSION, workflow reader and intended tag agree. Complete W0f, changelog with actual date, affected technical contracts and canonical ledger transitions. Keep pending QA explicit. Review and commit the final source and metadata delta once if needed. Record the candidate SHA. No second W5 commit for identical content.
+
+### G1 · Local build and headless checks
+
+Use Windows Python 3.12 with `PYTHONDONTWRITEBYTECODE=1` and `PYTHONUTF8=1`. Confirm zero repository .pyc and __pycache__ before and after. Compile all tracked Python from `git ls-files -z` in memory with BOM-aware decoding and SyntaxWarning as error, including root, tests and .github/scripts. Validate default config JSON, assets, actual doc sizes, both workflow entry points and W0 tier matrix.
+
+```text
+py -3.12 -B -W error::SyntaxWarning -m tests.run_tier --tier 2 -v
+```
+
+Confirm all 37 registered suites and expected regression cases were loaded. Count passed, skipped, failed and errored tests separately. Require zero failures/errors, investigate unexpected omissions or changed skips and document approved exceptions. Discovery alone proves no case passed. No added fixture-dependent suite.
+
+### G2 · Windows and runtime matrix
+
+Use disposable profiles, inputs and outputs, Windows 11 at 125% DPI and real Tk. Record display scaling, Tk build and each case individually. Run Phase 1 shortcuts from Track 0 and these Phase 2 cases.
+
+| Area | Required observation |
+|---|---|
+| Keyboard and ownership | NumLock, ScrollLock, CapsLock, AltGr, Ctrl+Alt and Shift variants dispatch exactly once. Native edit and formatting shortcuts remain local. Test viewer paste denial, Entry/TEntry, AI prompt, MTL, Debug, Source, Raw, Quick Edit and Box 0 summary cut/paste. |
+| Preview and selection | Locked boxes stay locked. Split line four, blur, Legacy exit and focus recovery preserve text. Check both renderers, search and Replace Next highlight, ruby dimming, selection priority, Shift+Up/Down bounds, horizontal ruler and wheel, drag lists, typing without scroll yank, theme and DPI. |
+| Workspace and lifecycle | Verify Dual View borders, source freshness and scroll timings, All Script ghost selections, pin decision, menu header hops, outside click, transient console errors, modal Ctrl+F and Ctrl+wheel blocking, nested grabs and failed preferences. |
+| Writes and workers | Bad delay and close before poll, late engine callback after navigation, stale cache, paid-engine cancellation, failed Apply and journal rollback, external file edits, subtitle restore and partial bulk compensation. Check AST, exact bytes, dirty state, focus, history and retry behavior. |
+| Other runtime evidence | Verify W3 dashboard in a real browser and disposable reset/collect fixtures. For changed native paths include Windows MeCab and licensed ATLAS as applicable. Separate client rendering, approved real-DB checks and independent live-service evidence from local simulations. Never use live data for destructive exercises. |
+
+### G3 · Real UnityPy copies
+
+Hash read-only originals before and after. Use independent disposable copies with separate input, output, backup and Audit state roots under %TEMP%. Record UnityPy version, selected object identity, hash of each output and reloaded fields. Preserve all non-target objects and prove targeted recovery. Do not assert whole-container byte equality when legitimate repacking changes it.
+
+1. ADV round-trip on `D:\CDN\shortcut\Storydata\storydata_0000012.unity3d`. Check command IDs, voices and text after reopen.
+2. Movie Subtitle `D:\CDN\a\storydata\assetbundle\storydata_movie_180100301.unity3d`. Compare rows, order, timing and subtitle session restoration.
+3. Non-dummy LipSync from love, shiori or gacha. Verify actual populated entries, disabled values and unrelated fields. Reject a dummy album as evidence.
+4. Integrity and revert on a verified multi-segment ADV case. Reproduce the W0 sequence, check detection, repair, reopen and an idempotent second pass. A synthetic equivalent proves only the local logic. Record real game-client rendering separately. Missing fixture cannot be converted to PASS.
+
+### G4 · Index and delivery
+
+1. Require clean indexed Python paths. Record the generator's latest commit touching indexed sources via its actual Git pathspec. That SHA may precede HEAD. Run the commands below once the source commit exists. Inspect the diff and commit only `docs/architecture/MISORA_SYMBOL_INDEX.md` if changed. Never edit it by hand.
+
+```text
+py -3.12 -B tools/generate_symbol_index.py
+py -3.12 -B tools/generate_symbol_index.py --check
+```
+
+2. Verify clean status, final diff and source equivalence through the index commit. With delivery authorization, push the single accepted Misora branch and use one PR. Record head, tested merge ref and base. Inspect Ubuntu and Windows logs for A compile, B hygiene, C actual N-4 outcome, D effective Tier 2 and E bytecode. Step C permits a PR warning. Require actual parity before merge. Resolve base movement or squash/rebase effects on indexed history before proceeding.
+3. **Require release authorization before merge.** A successful headless push on main can start `.github/workflows/release.yml` automatically against its head SHA. After merge immediately clean only task-created worktrees, local branches, build outputs and temporary environments, and verify preservation of unrelated work. Confirm main SHA, strict hosted checks, workflow revision, tag target, release notes, executable asset and announcement outcome. Existing tag or skipped step is not proof of publication. Do not trigger a duplicate release or repeat an uncertain announcement.
+4. Publish the dated evidence report in ImaterialC/A main with actual SHA links, results, accepted residuals, skipped checks and cleanup. Preserve useful evidence before deleting owned scratch material. If post-merge delivery fails, stop further publication, retain run IDs, reconcile tag and delivery state, and use a separately authorized corrective commit or revert. Never move a published tag.
