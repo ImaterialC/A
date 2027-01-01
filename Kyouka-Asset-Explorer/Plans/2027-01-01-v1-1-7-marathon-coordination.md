@@ -14,8 +14,8 @@
 | :--- | :--- | :--- | :--- |
 | **1 / 6** | CI Safety Net (`run_tier.py`), Docs-vs-EXE Decoupling, Release/Discord/GDrive Hardening, Launchers, Py3.10 Fix & Stray Audit Cleanup (`S11` + `S09 R1`) | `2027-01-01-track1-ci-release-launchers-plan.md` | **Blueprint Ready (`8699ce31`)** |
 | **2 / 6** | CDB Single-Copy Resilience (`10072000`+), Adapter Locking, MDB Read-Only & Full-Extract Bounds (`S01`) | `2027-01-01-track2-cdb-masterdb-plan.md` | **Blueprint Ready (`065f20c4`)** |
-| **3 / 6** | Pipeline, Delta Generation Safety, Retry Canonical Paths, Config, Locks & Media/Renamer Transactions (`S03` + `S05`) | `2027-01-01-track3-pipeline-delta-media-plan.md` | **Blueprint Ready (Rev 1)** |
-| **4 / 6** | M-01/M-02 DB Browser & JSONL Identity + Unity/Parser G-07 & Extractors (`S02` + `S04`) | `2027-01-01-track4-db-browser-jsonl-unity-plan.md` | Pending |
+| **3 / 6** | Pipeline, Delta Generation Safety, Retry Canonical Paths, Config, Locks & Media/Renamer Transactions (`S03` + `S05`) | `2027-01-01-track3-pipeline-delta-media-plan.md` | **Blueprint Ready (`3988fc5d`)** |
+| **4 / 6** | M-01/M-02 DB Browser & JSONL Identity + Unity/Parser G-07 & Extractors (`S02` + `S04`) | `2027-01-01-track4-db-browser-jsonl-unity-plan.md` | **Blueprint Ready (Rev 1)** |
 | **5 / 6** | Search Precision, Presets Preservation & CLI Contracts (`S06` + `S07`) | `2027-01-01-track5-search-presets-cli-plan.md` | Pending |
 | **6 / 6** | GUI Lifecycle, Event Ordering, `_set_busy` Toplevel Registry & UI Hygiene (`S08` + `S09` + `S10`) | `2027-01-01-track6-gui-lifecycle-ui-plan.md` | Pending |
 
