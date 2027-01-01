@@ -2,7 +2,7 @@
 
 [Marathon rules](2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md) · [Live case](../Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md) · [Next wave](2027-01-01_Wave1_Core_AST_Bundle_CAT_ADV_Plan.md) · [Ledger](../Reviews/v169_audit/2027-01-01_V169_Master_Ledger_C_AutoStory_CI_Seg12_to_Seg15_Track0.md)
 
-2027-01-01 · Rev 5 · Misora v1.6.9 at `8ced16c5a67a` · Resolve the existing branch first. Apply the roadmap's scope and stop rules. Cases below belong to the single final gate. This plan grants no execution authority.
+2027-01-01 · Rev 5 with W0c owner decision · Misora v1.6.9 at `8ced16c5a67a` · Resolve the existing branch first. Apply the roadmap's scope and stop rules. Cases below belong to the single final gate. This plan grants no execution authority.
 
 ## Entry and scope
 
@@ -37,9 +37,24 @@ These are observations of the uncommitted Wave 0 tree on 2027-01-01 at parent `8
 ## W0c · One boundary contract
 
 1. Replay ADV PRINT [345] “We're counting on you”, SE [346], PRINT [347] “again this year too♪”, then TOUCH. Both PRINT arguments remain distinct. Visible English must join as “you again” with one space. Preserve SE, order, UIDs, speaker and TOUCH. Never join across boxes.
-2. Resolve adjacent visible segments in record order. Use current bound arguments after translation and the original pair by stable identity. A snapshot of stale segment text can hide this failure. Use `needs_inter_segment_space` consistently across `missing_space_edges`, `glued_adv_boundaries` or their accepted equivalents. Ignore zero-width formatting for inspection, preserve its bytes. Protect existing space, CR/LF, literal backslash-n, custom breaks, empty sides, CJK, contractions, punctuation, hyphens and intentional source splits. Include tag-wrapped words and placeholders.
+2. Resolve adjacent visible segments in record order. Use current bound arguments after translation. Match available originals by stable identity. Apply the offline exception below only during Revert. A snapshot of stale segment text can hide this failure. Use `needs_inter_segment_space` consistently across `missing_space_edges`, `glued_adv_boundaries` or their accepted equivalents. Ignore zero-width formatting for inspection, preserve its bytes. Preserve a single existing space, CR/LF, literal backslash-n, custom breaks, empty sides, CJK, contractions, punctuation, hyphens and intentional source splits. Include tag-wrapped words and placeholders.
 3. In `inject`, after binding and before continuation insertion or serialization, allow changes only to authorized translated slots. A modified neighbor alone does not authorize editing the other UID. If a safe owned edge cannot be established, surface the unresolved finding. Keep originals and unselected arguments identical. Compiled QC must catch a deliberately re-glued result.
-4. In integrity and desktop revert, handle already-glued text without requiring an existing wrap. Count affected boxes separately from repaired edges, preserve Health defaults and tuple callers, and record one undoable desktop change. Missing original or ambiguous split requires conservative reporting. Do not flatten ordinary offline dialogue. A second pass must change zero edges and create no undo item.
+4. In integrity and desktop Revert, handle already-glued text without requiring an existing wrap. Apply the decision below. Count affected boxes separately from repaired edges, preserve Health defaults and tuple callers, and record one undoable desktop change. A second pass must repair zero edges, write nothing and create no undo item.
+
+### Offline ADV Revert
+
+**Owner decision · 2027-01-01 · Accepted heuristic risk.** When no CDN original is available, installed-bundle and desktop Revert may automatically insert a missing separator between likely English words in the same box. No dictionary proof or per-edge prompt is required. The owner accepts that `some` + `thing` can become `some thing` offline. An aligned original showing that intentional split takes precedence. Keep identity, drift and corruption checks in force. A mismatched source must never be treated as an offline lookup.
+
+Health may flag candidates without writing. During Revert, inspect the visible boundary after any permitted unwrap. On eligible English edges, normalize the run of ordinary ASCII spaces at the join to exactly one. Preserve an existing single space on its original side. Keep internal spacing, non-breaking spaces, tabs, hard breaks, markup and placeholder bytes intact. Respect the exclusions in step 2. Skip locked or unselected content. Preserve ordinary offline line breaks unless flatten-all was explicitly selected (W1b S08-B07).
+
+| Left and right visible text | Expected Revert result | Repaired edges |
+|---|---|---|
+| `"you "` + `" again"` | `"you again"` | 1 |
+| `"you "` + `"again"` or `"you"` + `" again"` | Unchanged arguments | 0 |
+| `"you"` + `"again"` without CDN | `"you again"` | 1 |
+| `"some"` + `"thing"` with a confirmed original split | `"something"` with both arguments unchanged | 0 |
+
+Keep the offline `you` + `again` + `today` regression with one affected box, two repaired edges and a verified backup before replacement. Check exact desktop undo/redo, second-pass stability and a neighboring ordinary offline slot. The offline exception grants no additional write access in `inject` and does not relax compiled QC. See the [updated audit](../Reviews/v169_audit/2027-01-01_Wave0_Rev5_Local_Implementation_Review.md).
 
 ## Evidence to transfer
 
