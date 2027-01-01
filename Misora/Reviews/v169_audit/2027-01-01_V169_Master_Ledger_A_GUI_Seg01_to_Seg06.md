@@ -2,13 +2,13 @@
 
 - **Baseline:** `ImaterialC/Misora-Editor` `main @ 8ced16c5a67a0bab8b144685a136009941e8a8e9` (`v1.6.9`)
 - **Parent Index:** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Cross_Audit_Recapitulation.md`
-- **Completeness Guarantee:** **100% lossless 1-to-1 mapping** of every single `BUG`, `OVERENG`, and `OPINION` item from all 12 Segment 01–06 reports (6 GPT Web + 6 Qwen = **202,994 bytes**). Zero bundling, zero omissions.
+- **Completeness Guarantee (Rev 3 Re-Audited):** **100% lossless, zero-bundling 1-to-1 mapping** of every single `BUG` (108 rows), `OVERENG` (52 items), and `OPINION` (73 items) from all 12 Segment 01–06 reports (6 GPT Web + 6 Qwen = **202,994 bytes**).
 
 ---
 
 ## Segment 01 — Shortcuts, NumLock/AltGr, Focus & Grab Lifecycle
 - **Sources:** `2027-01-01_Seg01_Shortcuts_Focus_Grabs_GPT.md` (11,382 B) · `Qwen_markdown_20270101_9kg0kcczd.md` (20,626 B)
-- **Raw Checksum:** GPT `2 BUG / 1 OVERENG / 3 OPINION` · Qwen `13 BUG / 7 OVERENG / 8 OPINION` (Modifier-mask probe: PASS in both).
+- **Raw Checksum:** GPT `2 BUG / 1 OVERENG / 3 OPINION` · Qwen `13 BUG / 7 OVERENG / 8 OPINION` (Overlaps: `-2 BUG` -> **13 BUG / 8 OVERENG / 11 OPINION**).
 
 ### 1.1 BUG (13 Deduplicated — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -16,7 +16,7 @@
 | **S01-B01** | **P1** | Qwen `BUG-01` | `PROVEN-IN-SANDBOX` | `misora.py:1961-1991,2046-2050,2365-2366` (`_on_misora_shortcut`, `_guard_root_shortcut`) | Read-only viewer guard checks `not is_shift`, letting `Ctrl+Shift+V` leak into `on_paste_cross_box` from `txt_results`/`txt_raw_text`; `_guard_root_shortcut` has `block_auxiliary` but no read-only viewer check. Block mutating Shift shortcuts on read-only viewers in both paths. |
 | **S01-B02** | **P1** | Qwen `BUG-02` | `PROVEN-IN-SANDBOX` + `CODE-VERIFIED` | `ui/live_preview.py:242-264` (`_ensure_txt_dialogue_editable`) | Unconditionally sets `txt_dialogue.state="normal"` without checking `is_box_locked(idx)` (unlike `box_edit_kernel.py:1052`), unlocking locked box editors on Preview off/split/Legacy exit. Add `is_box_locked` guard. |
 | **S01-B03** | **P2** | **BOTH** (GPT `#1` + Qwen `BUG-03`) | `PROVEN-IN-SANDBOX` + `CODE-VERIFIED` | `misora.py:1841,1910-1925` (`_is_auxiliary_input_widget`, `_get_active_text_widget`) | **Adjudicated (`ADJ-04`):** Real host attribute is `self._ai_prompt_panel` (`side_drawer.py:203-209`). `_is_auxiliary_input_widget` looks up `self.ai_prompt_panel`, so `Ctrl+L`, `Ctrl+Shift+V`, and `Ctrl+Alt+*` leak to root when focused in `txt_ai_prompt`. Fix lookup to `_ai_prompt_panel`. |
-| **S01-B04** | **P2 / TRADE-OFF** | **BOTH** (GPT `#2` + Qwen `BUG-04`) | `PROVEN-IN-SANDBOX` + `CODE-VERIFIED` | `ui/live_preview.py:520-539` (`on_dialogue_content_changed`) | **Adjudicated (`ADJ-03`):** When `prev_eff=="split"` and focus is on `txt_dialogue`, early-return skips `evaluate_effective_mode` (`editor_full` Split->Legacy auto-switch). Intentional `v1.6.9` anti-lock guard while typing; owner must decide whether to keep focused editing (and update docstring + add overflow indicator) or switch only on focus-out. |
+| **S01-B04** | **P2 / TRADE-OFF** | **BOTH** (GPT `#2` + Qwen `BUG-04`) | `PROVEN-IN-SANDBOX` + `CODE-VERIFIED` | `ui/live_preview.py:520-539` (`on_dialogue_content_changed`) | **Adjudicated (`ADJ-03`):** When `prev_eff=="split"` and focus is on `txt_dialogue`, early-return skips `evaluate_effective_mode` (`editor_full` Split->Legacy auto-switch). Intentional `v1.6.9` anti-lock guard while typing; owner must decide whether to keep focused editing (update docstring + add overflow indicator) or switch on focus-out. |
 | **S01-B05** | **P2** | Qwen `BUG-05` (+ GPT `OP#1`) | `PROVEN-IN-SANDBOX` | `ui/mixins/speaker_autocomplete.py:375-417` (`_restore_speaker_entry_focus`) | Whitelist only exempts 5 editors (`txt_dialogue`, `txt_quick_edit`, `search_entry`, `replace_entry`, `txt_box0_summary`); `entry_speaker.focus_force()` + nested `self.update()` can steal focus from All Script cards, AI Prompt, Raw edit, QE segments, and MTL scratchpads. Use generic editor predicate and drop nested `update()`. |
 | **S01-B06** | **P2** | Qwen `BUG-06` | `PROVEN-IN-SANDBOX` | `ui/dark_menubar.py:103-106,297-343` (`show`, `dismiss`) | `show()` calls `self.dismiss()` before `self.previous_focus = self.app.focus_get()`, overwriting originating editor with transient menu/root across header hops (File->Edit->Escape loses editor focus). Capture/preserve `previous_focus` before internal dismiss. |
 | **S01-B07** | **P2** | Qwen `BUG-07` | `PROVEN-IN-SANDBOX` | `ui/dark_menubar.py:225-253` (`click`) | Outside-click calls `dismiss(restore=False)` and `_focus_clicked` skips `takefocus=="0"` widgets (Label/Frame background), dropping editor focus completely. Restore `previous_focus` when clicked widget is non-focusable. |
@@ -54,9 +54,9 @@
 
 ## Segment 02 — UI Highlight/Selection, WCAG, Ruler, Preview & Ruby
 - **Sources:** `2027-01-01_Seg02_Highlights_Ruler_Preview_Ruby_GPT.md` (10,665 B) · `Qwen_markdown_20270101_edi1ea8sp.md` (17,729 B)
-- **Raw Checksum:** GPT `5 BUG / 2 OVERENG / 6 OPINION` · Qwen `19 BUG (2 P1 + 11 P2 + 6 in BUG-14) / 6 OVERENG / 6 OPINION` (Built-in themes, selection/search palettes, 3000 tag-soup fuzz, 8000 geometry fuzz, ruler 60x6: PASS).
+- **Raw Checksum:** GPT `5 BUG / 2 OVERENG / 6 OPINION` · Qwen `19 BUG (2 P1 + 11 P2 + 6 in BUG-14) / 6 OVERENG / 6 OPINION` (Overlaps: `-2 BUG`, `-1 OE` -> **22 BUG / 7 OVERENG / 12 OPINION**).
 
-### 2.1 BUG (21 Deduplicated — 100% Mapped)
+### 2.1 BUG (22 Deduplicated — 100% Mapped Individually)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
 |---|---|---|---|---|---|
 | **S02-B01** | **P1** | Qwen `BUG-01` | `PROVEN-IN-SANDBOX` | `ui/preview_ruby.py:105-158` (`parse_markup`), `ui/kernels/theme_style_kernel.py:1493-1626` (`_insert_compiled_ngui_text`) | Both preview renderers emit `[color=...]`, `[/color]`, and `[c]hex[/c]` as literal text despite `core/ngui_tags.py` recognizing `_COLOR_MARKUP`. Handle `_COLOR_MARKUP` via shared semantics table. |
@@ -79,10 +79,11 @@
 | **S02-B18** | **P2-lite** | Qwen `BUG-14b` | `SOURCE-OBSERVED` | `ui/kernels/theme_style_kernel.py:601-669` | `ngui_tag` candidate loop silently retains possibly-failing `accent_yellow` when no candidate passes all 3 mixed surfaces. |
 | **S02-B19** | **P2-lite** | Qwen `BUG-14c` | `SOURCE-OBSERVED` | `ui/pa01_layout.py:557-612` (`bind_editor_reflow`) | Binds `<Configure>` with `add="+"` on 8 widgets per call; repeated calls accumulate handlers. |
 | **S02-B20** | **P2-lite** | Qwen `BUG-14d` | `SOURCE-OBSERVED` | `assets/icon.py` (`_create_fallback_icon`) | Hardcoded 32px coordinates (`7..24px`) produce wrong glyph at `size != 32`. |
-| **S02-B21** | **P2-lite** | Qwen `BUG-14e/f` | `PROVEN-IN-SANDBOX` | `ui/ruby_layout.py:103-108,155`; `ui/preview_ruby.py:153-154` | Trailing `\n` adds full empty row (`content_height` 52 vs 30); only `{0}`/`{playername}` substitute (`{1}` stays literal — confirm intent). |
+| **S02-B21** | **P2-lite** | Qwen `BUG-14e` | `PROVEN-IN-SANDBOX` | `ui/ruby_layout.py:103-108,155` | Trailing `\n` adds full empty row (`content_height` 52 vs 30, `line_count` 2; matches Text convention, cosmetic). |
+| **S02-B22** | **P2-lite** | Qwen `BUG-14f` | `PROVEN-IN-SANDBOX` | `ui/preview_ruby.py:153-154` | Only `{0}`/`{playername}` substitute; `{1}` remains literal (confirm intent for `{\d+}`). |
 
-### 2.2 OVERENG (8 Distinct — 100% Mapped)
-- **S02-OE01 (GPT `#1` + Qwen `OVERENG-05`):** Duplicated per-Tk-root bounded FIFO image-cache plumbing in `assets/preview_frames.py:15-66,507-535` & `assets/icon.py:26-37,143-258` (FIFO thrashes light/dark variants; extract shared LRU primitive).
+### 2.2 OVERENG (7 Distinct — 100% Mapped)
+- **S02-OE01 (BOTH: GPT `#1` + Qwen `OVERENG-05`):** Duplicated per-Tk-root bounded FIFO image-cache plumbing in `assets/preview_frames.py:15-66,507-535` & `assets/icon.py:26-37,143-258` (FIFO thrashes light/dark variants; extract shared LRU primitive).
 - **S02-OE02 (GPT `#2`):** `ui/preview_ruby.py:174-260` duplicates per-run work building both hidden Text widget and Canvas draw records.
 - **S02-OE03 (Qwen `OVERENG-01`):** Per-character `cstyle_*` gradient tag/run churn (`theme_style_kernel.py:1513-1544`, `preview_ruby.py:165-179`); 16/32-step shared ramp cuts Tk tags ~10x.
 - **S02-OE04 (Qwen `OVERENG-02`):** 450-line `_apply_theme_and_fonts_live` with ~30 role branches + 9 copy-pasted `inactiveselectbackground` blocks (direct cause of `S02-B12`).
@@ -97,15 +98,20 @@
 - **S02-OP04 (GPT `#4`):** FIFO caches are properly bounded at 128 and pruned on teardown (not unbounded leaks).
 - **S02-OP05 (GPT `#5`):** `assets/splash.py:58-59,69-89` centers fixed `600x400` against full screen, not monitor work area or DPI scale (manual check on small/high-DPI displays).
 - **S02-OP06 (GPT `#6`):** Verification boundary (no Windows display/Tk loop exercised).
-- **S02-OP07..12 (Qwen `#1..6`):** Unify contrast resolver with `#000000`/`#ffffff` floor + single light/dark surface; share one NGUI tag table and keep 3000-soup fuzz test; add h-scroll/ruler/mirror UX fixes; praise core math; audit coverage note (`ui/widgets.py` & `assets/preview_frames.py` index-only); Conditional Pass verdict requiring `S02-B01/B02/B03/B08`.
+- **S02-OP07 (Qwen `#1`):** Unify contrast resolver with `#000000`/`#ffffff` floor + single light/dark classification surface.
+- **S02-OP08 (Qwen `#2`):** Share one NGUI tag-semantics table between `preview_ruby` and `_insert_compiled_ngui_text`; retain 3000-soup fuzz harness as regression test.
+- **S02-OP09 (Qwen `#3`):** Add h-scroll (or width clamp) to `RubyCanvasView`; align ruler code+docstring on scroll; format mirror copy with inline furigana.
+- **S02-OP10 (Qwen `#4`):** Core math praise (selection/search palettes, 8000-case geometry, ruby layout, gradient fuzz, 60x6 ruler).
+- **S02-OP11 (Qwen `#5`):** Audit coverage note (`ui/widgets.py`, `assets/preview_frames.py`, `_raise_dialogue_tags` remain for next pass).
+- **S02-OP12 (Qwen `#6`):** Segment 02 verdict: Conditional Pass requiring `S02-B01/B02/B03/B08` before next stabilization wave.
 
 ---
 
 ## Segment 03 — Workspace Mixins, Dual View & Subtitle Editor
 - **Sources:** `2027-01-01_Seg03_Workspace_Mixins_Dual_Subtitle_GPT.md` (8,316 B) · `Qwen_markdown_20270101_utkbgzz0v.md` (16,856 B)
-- **Raw Checksum:** GPT `3 BUG / 2 OVERENG / 4 OPINION` · Qwen `18 BUG (3 P1 + 15 P2 incl. sub-items) / 8 OVERENG / 9 OPINION`.
+- **Raw Checksum:** GPT `3 BUG / 2 OVERENG / 4 OPINION` · Qwen `19 BUG (3 P1 + 16 P2 incl. sub-items H1-4 & L1-2) / 8 OVERENG / 9 OPINION` (Overlaps: `-2 BUG` -> **20 BUG / 10 OVERENG / 13 OPINION**).
 
-### 3.1 BUG (19 Deduplicated — 100% Mapped)
+### 3.1 BUG (20 Deduplicated — 100% Mapped Individually)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
 |---|---|---|---|---|---|
 | **S03-B01** | **P1** | Qwen `P1-A` | `PROVEN-IN-SANDBOX` | `ui/dialogs/debug_console.py:125-150` (`_broadcast`, `set_paused`) | Any transient exception in `set_entries`/`set_paused` permanently calls `self.detach(view)` on a live docked console -> log feed dies permanently. Detach only when `not view.winfo_exists()`. |
@@ -126,9 +132,10 @@
 | **S03-B16** | **P2** | Qwen `P2-I` | `SOURCE-OBSERVED` | `ui/mixins/all_script_view.py:624-692` (`_on_toggle_continuous_view`) | Caret restore checks `if not self.current_doc`, so leaving All Script with an open doc loses active card caret offset (resets to `1.0`). |
 | **S03-B17** | **P2** | Qwen `P2-J` | `SOURCE-OBSERVED` | `ui/dual_view.py:481-546` (`_set_active`) | If `split.add` raises, `active=False` while `requested` remains `True` -> user must toggle twice to recover. |
 | **S03-B18** | **P2** | Qwen `P2-K` | `SOURCE-OBSERVED` | `ui/dual_view.py:1160-1341`; `all_script_view.py:1340-1363` | `populate_pool_card_source` formats & inserts hidden `txt_source` on every scroll rebind even when Dual View is inactive. |
-| **S03-B19** | **P2** | Qwen `P2-L1/L2` | `SOURCE-OBSERVED` | `ui/subtitle_editor.py:296-323,512-521` (`restore_original`, `populate`) | Direct `s.original.by_uid[uid]` raises `KeyError` on added cues; `passes[s.filter]` raises `KeyError` on stale persisted filter. |
+| **S03-B19** | **P2** | Qwen `P2-L1` | `SOURCE-OBSERVED` | `ui/subtitle_editor.py:512-521` (`restore_original`) | Direct `s.original.by_uid[self.row.uid]` raises `KeyError` on added cues if invoked directly. |
+| **S03-B20** | **P2** | Qwen `P2-L2` | `SOURCE-OBSERVED` | `ui/subtitle_editor.py:296-323` (`populate`) | Direct `passes[s.filter]` raises `KeyError` if stale/unknown filter value is restored from persistence. |
 
-### 3.2 OVERENG (9 Distinct — 100% Mapped)
+### 3.2 OVERENG (10 Distinct — 100% Mapped)
 - **S03-OE01 (GPT `#1`):** Keyword `master=` style rule stricter than Tk positional constructor contract.
 - **S03-OE02 (GPT `#2`):** `_compute_as_selectable_order` / `_compute_as_shift_selection` / `_focus_continuous_box` (`all_script_view.py:27-64,1884-1900`) do repeated `O(N)` list builds & linear searches; maintain index map.
 - **S03-OE03 (Qwen `#1`):** Legacy-seam ceremony (`resolve_legacy_callable`/`resolve_legacy_symbol` re-resolving top-level imports on every build/filter call).
@@ -137,22 +144,31 @@
 - **S03-OE06 (Qwen `#4`):** Dual View O(N) snapshot cache invalidation (see `S03-B02`).
 - **S03-OE07 (Qwen `#5`):** Mid-file `import tkinter` cargo-cult comment in `debug_console.py:273-276`.
 - **S03-OE08 (Qwen `#6`):** `debug_console.py:542-581` `_on_destroy` manually nulls private `ToolTip` fields instead of `tip.destroy()`.
-- **S03-OE09 (Qwen `#7` & `#8`):** `dual_view.py:790-991` `refresh_source` re-themes ~20 widgets on every box navigation; tripled MeCab stale-gen guard stacks across `bottom_dock.py` & `dual_view.py`.
+- **S03-OE09 (Qwen `#7`):** `dual_view.py:790-991` `refresh_source` re-themes ~20 widgets (`apply_theme(sync_pool=False)`) on every box navigation.
+- **S03-OE10 (Qwen `#8`):** Tripled MeCab stale-gen guard stacks across `bottom_dock.py` `_refresh_raw_text_panel` and `dual_view.py` `refresh_source`/`populate_pool_card_source`.
 
 ### 3.3 OPINION (13 Items — 100% Mapped)
 - **S03-OP01 (GPT `#1`):** `all_script_view.py:485-486,525-526` `<Double-Button-1>` `"break"` on `lbl_src_meta`/`lbl_meta` is immediately overwritten by generic loop at `L558-567` (contradictory/dead guard).
 - **S03-OP02 (GPT `#2`):** `bottom_dock.py:628-641` `_switch_bottom_tab` ignores `_flush_quick_edit_session()` boolean return.
 - **S03-OP03 (GPT `#3`):** MeCab request keys capture `runtime.dispatch_epoch` (`dual_view.py:1273`, `bottom_dock.py:931`) but completion closures ignore it (check or remove from key).
 - **S03-OP04 (GPT `#4`):** Other major lifecycle paths (card borders, click-list drag guards, subtitle import preview, debug popout detach) look sound.
-- **S03-OP05..13 (Qwen `#1..9`):** Killed false positives (glossary `\\n` verified valid, `Text.count("displaylines")` tuple valid, `PanedWindow(hide=True)` valid); verified-correct shift math (20,000 random cases) & glossary line-map; **fragile index-based menu restore** (`subtitle_editor.py:181-202`, `chrome.py` hardcoded entries 0/1); **`export_script` (`subtitle_editor.py:818-860`) uses `path.resolve() in open_documents`** instead of `_find_open_doc_key`; prioritized fix checklist & extractor hygiene.
+- **S03-OP05 (Qwen `#1`):** Prioritize fixing `S03-B01` (detach-on-transient) and `S03-B02` (O(1) snapshot cache).
+- **S03-OP06 (Qwen `#2`):** Wire or delete side-drawer pin (`S03-B03`/`S03-B06`).
+- **S03-OP07 (Qwen `#3`):** Sweep `exportselection=False` & `master=` with a lint rule (`S03-B05`/`S03-B07`).
+- **S03-OP08 (Qwen `#4`):** Add tail-follow gate + incremental append to DebugConsole (`S03-B10`).
+- **S03-OP09 (Qwen `#5`):** Centralize `"sel"` clearing in active-card transition (`S03-B08`) and guard `Shift-Button-1` (`S03-B09`).
+- **S03-OP10 (Qwen `#6`):** Capture per-card caret offset when leaving All Script (`S03-B16`) and skip hidden-source population (`S03-B18`).
+- **S03-OP11 (Qwen `#7`):** Fragile index-based menu restore in `subtitle_editor.py:181-202` (`movie_menus`) & `chrome.py` (`_sync_edit_menu_states` hardcodes entries 0/1) — prefer label-keyed restore.
+- **S03-OP12 (Qwen `#8`):** `subtitle_editor.py:818-860` (`export_script`) checks `path.resolve() in open_documents` instead of `_find_open_doc_key`.
+- **S03-OP13 (Qwen `#9`):** Raw-extractor backslash-stripping note + verified-correct positive checks (20,000-case Shift range math, glossary line-map, MeCab stale-gen guards, subtitle import preview, `Text.count("displaylines")`, `PanedWindow(hide=True)`).
 
 ---
 
 ## Segment 04 — Desktop Core Kernels: Doc I/O, Persistence, Undo, Clipboard/Raw, Replace & Wrap
 - **Sources:** `2027-01-01_Seg04_Desktop_Core_Kernels_Search_GPT.md` (13,333 B) · `Qwen_markdown_20270101_z1fjxjm4p.md` (30,503 B)
-- **Raw Checksum:** GPT `7 BUG (1 P1 + 6 P2) / 1 OVERENG / 3 OPINION` · Qwen `18 BUG (3 P1 + 15 P2) / 7 OVERENG / 9 OPINION`. *(Note: Qwen body-audited 4/9 files; `replace_kernel`, `search_replace`, `word_wrap_kernel`, `box_clipboard_raw_kernel`, `shell_integration` were body-audited by GPT only).*
+- **Raw Checksum:** GPT `7 BUG (1 P1 + 6 P2) / 1 OVERENG / 3 OPINION` · Qwen `18 BUG (3 P1 + 15 P2) / 7 OVERENG / 9 OPINION` (Overlaps: `-2 BUG` -> **23 BUG / 8 OVERENG / 12 OPINION**). *(Note: Qwen body-audited 4/9 files; `replace_kernel`, `search_replace`, `word_wrap_kernel`, `box_clipboard_raw_kernel`, `shell_integration` were body-audited by GPT only).*
 
-### 4.1 BUG (22 Deduplicated — 100% Mapped Individually)
+### 4.1 BUG (23 Deduplicated — 100% Mapped Individually)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
 |---|---|---|---|---|---|
 | **S04-B01** | **P1** | GPT `#1` | `SOURCE-OBSERVED` | `ui/kernels/undo_kernel.py:130-161,959-1049` (`_apply_bulk_file_delta`) | Bulk-file Undo/Redo overwrites post-operation external disk edits without comparing live file against expected Replace-All SHA/text; rollback also restores opposite Replace-All snapshot rather than pre-undo live bytes. Store both-side SHA-256 and abort on mismatch. |
@@ -175,8 +191,9 @@
 | **S04-B18** | **P2** | Qwen `BUG-04-13` | `SOURCE-OBSERVED` | `ui/kernels/persistence_kernel.py:99-102,871,916-919` (`_expected_widget_owner`) | Subtitle branch indexes `rows[session.index]` without bounds check; `IndexError` escapes `on_reload`. |
 | **S04-B19** | **P2** | Qwen `BUG-04-14` | `SOURCE-OBSERVED` | `ui/kernels/persistence_kernel.py:444-446,1176` | `_save_active_document_state` & `workspace_session` use raw path equality instead of `_find_open_doc_key` (BUG-24 Windows casing). |
 | **S04-B20** | **P2** | Qwen `BUG-04-15` | `SOURCE-OBSERVED` | `ui/kernels/document_io_kernel.py:93-105` (`_process_opened_folder`) | Counts failed `open_file()` calls as successes and forces search scope to `"current"` even when `opened == 0`. |
-| **S04-B21** | **P2** | Qwen `BUG-04-16/17` | `SOURCE-OBSERVED` | `ui/kernels/undo_kernel.py:173-189,243-466` | Failed rollback drops op from both stacks without invalidating `saved_revision` (dirty eval desync); non-subtitle flush preamble ignores errors/return value. |
-| **S04-B22** | **P2** | Qwen `BUG-04-18` | `SOURCE-OBSERVED` | `ui/replace_prescan_dialog.py:28-43,74-115` | Non-`Exception` worker death hangs `SimpleQueue.get()`/spinner forever; `grab_set()` `TclError` after `deiconify()` leaks visible non-modal Toplevel + running worker + `after` timer. |
+| **S04-B21** | **P2** | Qwen `BUG-04-16` | `SOURCE-OBSERVED` | `ui/kernels/undo_kernel.py:173-189,243-466` (`on_undo`, `on_redo`, `_restore_failed_undo_op`) | When compensating rollback fails, op is dropped from both stacks without invalidating `saved_revision`, causing journal-fallback dirty eval to mislabel dirty state. |
+| **S04-B22** | **P2** | Qwen `BUG-04-17` | `SOURCE-OBSERVED` | `ui/kernels/undo_kernel.py:243-466` (`on_undo`, `on_redo` flush preamble) | Non-subtitle flush calls `_flush_quick_edit_session()` + `_commit_widget_edit()` with no return-value check or error catch (asymmetric with subtitle `_flush_active_widget()`). |
+| **S04-B23** | **P2** | Qwen `BUG-04-18` | `SOURCE-OBSERVED` | `ui/replace_prescan_dialog.py:28-43,74-115` (`run_scan`, `_wait`) | Non-`Exception` worker death hangs `SimpleQueue.get()`/spinner forever; `grab_set()` `TclError` after `deiconify()` leaks visible non-modal Toplevel + running worker + `after` timer. |
 
 ### 4.2 OVERENG (8 Distinct — 100% Mapped)
 - **S04-OE01 (GPT `#1`):** `ui/mixins/search_replace.py:360-399` `on_start_search` runtime signature negotiation & mock `side_effect` introspection around `_run_background_search`.
@@ -189,14 +206,24 @@
 - **S04-OE08 (Qwen `OVERENG-04-07`):** Large monolith hotspots (`on_box_paste` 284L, `_show_box_paste_mode_dialog` 160L, `on_start_search` 181L, `apply_auto_word_wrap` 375L, `revert_auto_word_wrap` 377L).
 
 ### 4.3 OPINION (12 Items — 100% Mapped)
-- **S04-OP01..03 (GPT `#1..3`):** Name separate-destination Inject distinctly from source saved; Replace All 4-scope safeguards / `_replace_box_preserving_segments` / `_select_result_index` Preview shutdown / `on_reload` Raw check look sound; coverage boundary.
-- **S04-OP04..12 (Qwen `#1..9`):** Unify fail-closed flush policy; separate primary-write failure from secondary bookkeeping failure; decide reload<->history contract explicitly; model `injected` separately from `dirty=False`; document DEC-18 size+mtime fast-path reliance on Layer-2 SHA; DnD hit-test sound (`shell_integration.py` ctypes wndproc unaudited by Qwen); `_apply_bulk_file_delta` closed-file encoding inheritance & XU003 arming asymmetry; pending Qwen body-audit probes for 5 monoliths; audit honesty note.
+- **S04-OP01 (GPT `#1`):** Name separate-destination Inject distinctly from source saved.
+- **S04-OP02 (GPT `#2`):** Replace All 4-scope safeguards, `_replace_box_preserving_segments`, `_select_result_index` Preview shutdown, and `on_reload` Raw check look sound.
+- **S04-OP03 (GPT `#3`):** Coverage boundary (source-only, no Win32 DnD/Tk/UnityPy execution).
+- **S04-OP04 (Qwen `#1`):** Unify fail-closed flush policy across dialogue, speaker, undo, and save preflights.
+- **S04-OP05 (Qwen `#2`):** Separate primary-write failure from secondary bookkeeping failure; move `record_saved_baseline` inside checkpoint try.
+- **S04-OP06 (Qwen `#3`):** Decide reload<->history contract explicitly across all document kinds.
+- **S04-OP07 (Qwen `#4`):** Model separate-destination inject as distinct `injected` state rather than `dirty=False` + `mark_saved`.
+- **S04-OP08 (Qwen `#5`):** Document DEC-18 size+mtime fast-path reliance on Layer-2 SHA inside `save_bundle_story`.
+- **S04-OP09 (Qwen `#6`):** DnD hit-test (`_is_point_in_editor_workspace`) reviewed sound (`shell_integration.py` ctypes wndproc unaudited by Qwen).
+- **S04-OP10 (Qwen `#7`):** Fail closed/re-detect encoding on absent entry; note `_apply_bulk_file_delta` closed-file encoding inheritance & XU003 arming asymmetry.
+- **S04-OP11 (Qwen `#8`):** Pending Qwen body-audit probes for 5 monoliths (`replace_kernel`, `search_replace`, `word_wrap_kernel`, `box_clipboard_raw_kernel`, `shell_integration`).
+- **S04-OP12 (Qwen `#9`):** Audit honesty note (all 18 findings SOURCE-OBSERVED).
 
 ---
 
 ## Segment 05 — Options Modal, Bundle Integrity/Inspector UI, Tier-2 Restore UI & Lifecycle
 - **Sources:** `2027-01-01_Seg05_Dialogs_Options_Integrity_Lifecycle_GPT.md` (8,834 B) · `Qwen_markdown_20270101_n5ez36th7.md` (24,464 B)
-- **Raw Checksum:** GPT `2 BUG / 2 OVERENG / 3 OPINION` · Qwen `10 BUG / 8 OVERENG / 7 OPINION`. *(Qwen `paths_tab.py` & `mecab_glossary_tab` slice 1 index-only).*
+- **Raw Checksum:** GPT `2 BUG / 2 OVERENG / 3 OPINION` · Qwen `10 BUG / 8 OVERENG / 7 OPINION` (Overlaps: `-1 OE` -> **12 BUG / 9 OVERENG / 10 OPINION**). *(Qwen `paths_tab.py` & `mecab_glossary_tab` slice 1 index-only).*
 
 ### 5.1 BUG (12 Distinct — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -214,9 +241,9 @@
 | **S05-B11** | **P2** | Qwen `B9` | `SOURCE-OBSERVED` | `ui/dialogs/options_modal.py:295-409` (`show_category`) | Draft-preservation guard covers only `("mtl", "appearance")`; switching away discards unsaved Quick Launch / Paths / Debug drafts. |
 | **S05-B12** | **P2** | Qwen `B10` | `SOURCE-OBSERVED` | `ui/dialogs/common.py:897-899,929-1181` (`AutoWordWrapDialog`) | Apply button stays enabled when `total_boxes == 0`; `_on_apply` mutates `app._ww_allow_tier2_tolerance`/`_ww_auto_insert_boxes` before `apply_auto_word_wrap` succeeds. |
 
-### 5.2 OVERENG (10 Distinct — 100% Mapped)
+### 5.2 OVERENG (9 Distinct — 100% Mapped)
 - **S05-OE01 (GPT `#1`):** Duplicate global Tcl `after` timer sweeps in `lifecycle_prefs_kernel.py:178-186` & `335-369`.
-- **S05-OE02 (GPT `#2` + Qwen `O4`):** ~100L manual widget cycle-breaking in `destroy()` (`L488-590`) + reflective `inspect.signature` child-widget teardown (`L417-480`) across inconsistent `_close`/`_teardown`/`_on_close` names.
+- **S05-OE02 (BOTH: GPT `#2` + Qwen `O4`):** ~100L manual widget cycle-breaking in `destroy()` (`L488-590`) + reflective `inspect.signature` child-widget teardown (`L417-480`) across inconsistent `_close`/`_teardown`/`_on_close` names.
 - **S05-OE03 (Qwen `O1`):** `tier2_kernel.py:211-231` + `tier2_restore_dialog.py:165,170,175` runs full evidence chain (disk read + dual parse + Ed25519) 3x per restore click and on every tab attach on UI thread.
 - **S05-OE04 (Qwen `O2`):** `tier2_kernel.py:176-194` `_doc_lineage_state` cache key is `O(document)` per call -> `O(doc^2)` across render pass.
 - **S05-OE05 (Qwen `O3`):** `tier2_restore_dialog.py:183-185` recomputes full lineage for every applied box (`O(applied * doc)`).
@@ -226,35 +253,44 @@
 - **S05-OE09 (Qwen `O8`):** `mtl_xuat_tab.py:1305` dead `tab_eng == xuat_cache.ENGINE` branch; `options_modal.py:212-269` `_refresh_modal_theme` walks entire widget tree on every Quick Launch keystroke.
 
 ### 5.3 OPINION (10 Items — 100% Mapped)
-- **S05-OP01..03 (GPT `#1..3`):** Standardize 4 modal grab lifecycles into one lease helper; background tab reopen / cooperative cancel clarity; `AutoWordWrapDialog`, multi-file revert, Tier-2 proof, DPAPI pre-serialization & geometry clamping look sound.
-- **S05-OP04..10 (Qwen `3.1..3.7`):** Verified-safe negatives (MTL engine-ID mapping, `_focus_continuous_box(-1)` Box-0 sentinel, `checked_path` return identity, XUAT revert core TOCTOU, `+-N` geometry, DPAPI abort order); standardize 3 geometry policies; Options commit semantics inconsistent (Appearance revertible vs Log/XUAT/order immediate; Live Preview mutates `app.prefs`/`app.theme` in place); wrap `bundle_audit_common._poll._complete` in `try/finally` to restore `_controls()`; `close_file` `O(n^2)` tab-switch churn during `reserve_many`; recommended unit-test matrix; `paths_tab.py` coverage disclosure.
+- **S05-OP01 (GPT `#1`):** Standardize 4 modal grab lifecycles into one shared lease helper.
+- **S05-OP02 (GPT `#2`):** Reopen closed recovery tabs in background or explicitly warn user; keep partial-cancellation disclosure prominent.
+- **S05-OP03 (GPT `#3`):** `AutoWordWrapDialog`, multi-file revert, Tier-2 proof, DPAPI pre-serialization & geometry clamping look coherent at source level.
+- **S05-OP04 (Qwen `3.1`):** Verified-safe negatives (MTL engine-ID mapping, `_focus_continuous_box(-1)` Box-0 sentinel, `checked_path` return identity, XUAT revert core TOCTOU, `+-N` geometry, DPAPI abort order).
+- **S05-OP05 (Qwen `3.2`):** Unify 4 modal lifecycles + 3 geometry policies (`sanitize_window_geometry`).
+- **S05-OP06 (Qwen `3.3`):** Options commit semantics inconsistent (Appearance revertible vs Log/XUAT/order immediate; Live Preview mutates `app.prefs`/`app.theme` in place; Quick Launch saves whole prefs).
+- **S05-OP07 (Qwen `3.4`):** Wrap `bundle_audit_common._poll._complete` in `try/finally` to restore `_controls()`; add `prepared`/batch close mode to eliminate `O(n^2)` `close_file` churn during `reserve_many`.
+- **S05-OP08 (Qwen `3.5`):** Institutionalize sandbox probe tests (`reserve_many`/`finish_many`, multi-monitor geometry, continuation centering, DPAPI abort).
+- **S05-OP09 (Qwen `3.6`):** Coverage disclosure (`paths_tab.py` & `mecab_glossary_tab` slice 1 index-only).
+- **S05-OP10 (Qwen `3.7`):** Overall verdict: prioritize `S05-B03/B04/B05/B06`.
 
 ---
 
 ## Segment 06 — MTL Drawer, XUAT Dialogs & Host Kernels
 - **Sources:** `2027-01-01_Seg06_MTL_XUAT_Glossary_UI_Hosts_GPT.md` (11,443 B) · `Qwen_markdown_20270101_11xl4msxu.md` (26,064 B)
-- **Raw Checksum:** GPT `3 BUG / 4 OVERENG / 5 OPINION` · Qwen `16 BUG (1 P1 + 15 P2) / 6 OVERENG / 10 OPINION`. *(Qwen `mtl_settings_dialog.py` & `xuat_cleanup_dialog.py` index-only).*
+- **Raw Checksum:** GPT `3 BUG / 4 OVERENG / 5 OPINION` · Qwen `16 BUG (1 P1 + 15 P2) / 6 OVERENG / 10 OPINION` (Overlaps: `-1 BUG` [GPT `#1` splits cleanly across Qwen `B04` + `B05`] -> **18 BUG / 10 OVERENG / 15 OPINION**). *(Qwen `mtl_settings_dialog.py` & `xuat_cleanup_dialog.py` index-only).*
 
 ### 6.1 BUG (18 Deduplicated — 100% Mapped Individually)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
 |---|---|---|---|---|---|
 | **S06-B01** | **P1** | Qwen `SEG06-B01` | `SOURCE-OBSERVED` + `CODE-VERIFIED` | `ui/dialogs/mtl_batch_dialog.py:43,91-93,151-160,259-306,538-542` | `_begin_batch` sets `_is_running=True` before fallible `var_delay.get()` (free-text Spinbox) / engine build and before creating `_worker_cancel` or starting poll. First-run error -> `_on_close` raises `AttributeError` (unclosable modal); later-run error -> `withdraw()` without poll -> **invisible Toplevel holds app grab forever**. |
-| **S06-B02** | **P2** | **BOTH** (GPT `#1` + Qwen `B04` + `B05`) | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:497-520,847-868,1189-1194,1237-1244,1377-1388`; `ui/mtl_drawer_helpers.py:293-343` | Dialogue scratchpad drafts silently discarded on box navigation and Dialogue->All Script mode switch; in-flight *manual* engine results unconditionally overwrite user-typed drafts and call `edit_reset()` destroying Ctrl+Z. |
-| **S06-B03** | **P2** | GPT `#2` | `SOURCE-OBSERVED` | `ui/kernels/mtl_host_kernel.py:408-429,543-568,1135-1176` | 3 single-result MTL apply paths (drawer Apply, All Script Apply Selected, F8 poll) mutate AST without rollback if `undo_journal.record()` raises (unlike `mtl_batch_dialog` & `glossary_host_kernel`). |
-| **S06-B04** | **P2** | GPT `#3` | `SOURCE-OBSERVED` | `ui/kernels/xuat_host_kernel.py:244-260`; `ui/mtl_drawer_helpers.py:406-409` | `_supersede_xuat_build()` clears `_xuat_index_callbacks` and notifies only singleton `_xuat_on_superseded`, silently dropping joined live-auto waiters. |
-| **S06-B05** | **P2** | Qwen `SEG06-B02` | `SOURCE-OBSERVED` | `ui/kernels/xuat_host_kernel.py:264,309,387,459` (`_publish_xuat`) | Kernel def requires keyword-only `unavailable` with no default; 3 internal call sites omit it (masked only by `misora.py:3229` wrapper; breaks direct kernel hosts and wedges `_xuat_loading=True`). |
-| **S06-B06** | **P2** | Qwen `SEG06-B03` | `SOURCE-OBSERVED` | `ui/kernels/xuat_host_kernel.py:486-521` (`on_import_from_xuat`) | Runs blocking sync `build_xuat_index` on Tk thread and drops 3-category snapshot (`_publish_xuat(None)`) *before* checking if Import dialog is already open. |
-| **S06-B07** | **P2** | Qwen `SEG06-B06` | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:1310-1322` (`_flush_mtl_all_scratchpad`) | Silently discards user-typed All-Script scratchpad text whenever XUAT is transiently unusable (e.g. background scan loading). |
-| **S06-B08** | **P2** | Qwen `SEG06-B07` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_assistant_dialog.py:969-988` (`_on_apply`) | Records `BoxEditDelta` without `old_seg_texts`/`new_seg_texts` and uses raw `old_box.uid` (diverges from batch/drawer/F8/import apply paths; breaks multi-seg Undo). |
-| **S06-B09** | **P2** | Qwen `SEG06-B08` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_assistant_dialog.py:862,904-930` (`_on_fetch_all`) | Queries paid engines (`DeepL`, `LLM / OpenAI`) in parallel with zero consent prompt and zero rate-limit delay. |
-| **S06-B10** | **P2** | Qwen `SEG06-B09` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_assistant_dialog.py:689-693` (`_on_engine_change`) | Mutates `app.mtl_config.active_engine` in place bypassing `commit_mtl_config_transaction` (no rev bump/invalidation; later leaks into prefs when pinning a card). |
-| **S06-B11** | **P2** | Qwen `SEG06-B10` | `SOURCE-OBSERVED` | `ui/kernels/glossary_host_kernel.py:1150-1155` | Raises bare `IndexError` to Tk callback for out-of-range sparse clipboard indices instead of `messagebox.showwarning`. |
-| **S06-B12** | **P2** | Qwen `SEG06-B11` | `SOURCE-OBSERVED` | `ui/kernels/glossary_host_kernel.py:1258,1324-1340,1387-1412` | Ordinary-paste rollback fails to restore `_modified_boxes`/`_modified_box_uids`/`current_box_idx`; lipsync merged branch risks `DocumentRecordsDelta(old_records=None)`. |
-| **S06-B13** | **P2** | Qwen `SEG06-B12` | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:976-1022,1267,1622`; `core/mtl_engine.py:747` | Gate-blocked dispatches leak `req_revs` and cancel prior in-flight request; synchronous `t.start()` error leaks `_mtl_single_pending` (50 ms poll forever). |
-| **S06-B14** | **P2** | Qwen `SEG06-B13` | `SOURCE-OBSERVED` | `ui/xuat_cache.py:383-397,464-468,528-551` (`invalidate_engines`) | Resets previously `"stale"` edited-survivor card to `prov=None, stale=False`, laundering it past "Refresh required" gate. |
-| **S06-B15** | **P2** | Qwen `SEG06-B14` | `SOURCE-OBSERVED` | `ui/xuat_cache.py:667-680`; `ui/kernels/mtl_host_kernel.py:402` | XUAT card scratchpad is editable & applied at Apply time, yet unconditionally wiped on every index publish/box refresh. |
-| **S06-B16** | **P2** | Qwen `SEG06-B15` | `SOURCE-OBSERVED` | `ui/kernels/mtl_host_kernel.py:890` (`_on_mtl_all_script_apply_all`) | Omits `allow_manual_override=True`, silently skipping direct-bypass rows shown as ✓ ready in list. |
-| **S06-B17** | **P2** | Qwen `SEG06-B16` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_batch_dialog.py:235-253` | Miscounts newly-locked boxes as "unresolved", overstates fallback count across skipped rows, and shows "Engine changed" on `_is_running` re-entrancy. |
+| **S06-B02** | **P2** | **BOTH** (GPT `#1a` + Qwen `SEG06-B04`) | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:497-520,847-868`; `ui/mtl_drawer_helpers.py:330-343` | Dialogue scratchpad hand-edited drafts are silently discarded on box navigation (`reset_external`) and on Dialogue->All Script mode switch (`_set_mtl_drawer_mode` destroys card widgets with no flush). |
+| **S06-B03** | **P2** | **BOTH** (GPT `#1b` + Qwen `SEG06-B05`) | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:1189-1194,1237-1244,1377-1388`; `ui/mtl_drawer_helpers.py:293-307` | In-flight *manual* engine results unconditionally overwrite user-typed scratchpad drafts (Dialogue & All Script) and call `edit_reset()` destroying Ctrl+Z recovery (empty guard exists only for live-auto). |
+| **S06-B04** | **P2** | GPT `#2` | `SOURCE-OBSERVED` | `ui/kernels/mtl_host_kernel.py:408-429,543-568,1135-1176` | 3 single-result MTL apply paths (drawer Apply, All Script Apply Selected, F8 poll) mutate AST without rollback if `undo_journal.record()` raises (unlike `mtl_batch_dialog` & `glossary_host_kernel`). |
+| **S06-B05** | **P2** | GPT `#3` | `SOURCE-OBSERVED` | `ui/kernels/xuat_host_kernel.py:244-260`; `ui/mtl_drawer_helpers.py:406-409` | `_supersede_xuat_build()` clears `_xuat_index_callbacks` and notifies only singleton `_xuat_on_superseded`, silently dropping joined live-auto waiters. |
+| **S06-B06** | **P2** | Qwen `SEG06-B02` | `SOURCE-OBSERVED` | `ui/kernels/xuat_host_kernel.py:264,309,387,459` (`_publish_xuat`) | Kernel def requires keyword-only `unavailable` with no default; 3 internal call sites omit it (masked only by `misora.py:3229` wrapper; breaks direct kernel hosts and wedges `_xuat_loading=True`). |
+| **S06-B07** | **P2** | Qwen `SEG06-B03` | `SOURCE-OBSERVED` | `ui/kernels/xuat_host_kernel.py:486-521` (`on_import_from_xuat`) | Runs blocking sync `build_xuat_index` on Tk thread and drops 3-category snapshot (`_publish_xuat(None)`) *before* checking if Import dialog is already open. |
+| **S06-B08** | **P2** | Qwen `SEG06-B06` | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:1310-1322` (`_flush_mtl_all_scratchpad`) | Silently discards user-typed All-Script scratchpad text whenever XUAT is transiently unusable (e.g. background scan loading). |
+| **S06-B09** | **P2** | Qwen `SEG06-B07` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_assistant_dialog.py:969-988` (`_on_apply`) | Records `BoxEditDelta` without `old_seg_texts`/`new_seg_texts` and uses raw `old_box.uid` (diverges from batch/drawer/F8/import apply paths; breaks multi-seg Undo). |
+| **S06-B10** | **P2** | Qwen `SEG06-B08` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_assistant_dialog.py:862,904-930` (`_on_fetch_all`) | Queries paid engines (`DeepL`, `LLM / OpenAI`) in parallel with zero consent prompt and zero rate-limit delay. |
+| **S06-B11** | **P2** | Qwen `SEG06-B09` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_assistant_dialog.py:689-693` (`_on_engine_change`) | Mutates `app.mtl_config.active_engine` in place bypassing `commit_mtl_config_transaction` (no rev bump/invalidation; later leaks into prefs when pinning a card). |
+| **S06-B12** | **P2** | Qwen `SEG06-B10` | `SOURCE-OBSERVED` | `ui/kernels/glossary_host_kernel.py:1150-1155` | Raises bare `IndexError` to Tk callback for out-of-range sparse clipboard indices instead of `messagebox.showwarning`. |
+| **S06-B13** | **P2** | Qwen `SEG06-B11` | `SOURCE-OBSERVED` | `ui/kernels/glossary_host_kernel.py:1258,1324-1340,1387-1412` | Ordinary-paste rollback fails to restore `_modified_boxes`/`_modified_box_uids`/`current_box_idx`; lipsync merged branch risks `DocumentRecordsDelta(old_records=None)`. |
+| **S06-B14** | **P2** | Qwen `SEG06-B12` | `SOURCE-OBSERVED` | `ui/mixins/mtl_drawer.py:976-1022,1267,1622`; `core/mtl_engine.py:747` | Gate-blocked dispatches leak `req_revs` and cancel prior in-flight request; synchronous `t.start()` error leaks `_mtl_single_pending` (50 ms poll forever). |
+| **S06-B15** | **P2** | Qwen `SEG06-B13` | `SOURCE-OBSERVED` | `ui/xuat_cache.py:383-397,464-468,528-551` (`invalidate_engines`) | Resets previously `"stale"` edited-survivor card to `prov=None, stale=False`, laundering it past "Refresh required" gate. |
+| **S06-B16** | **P2** | Qwen `SEG06-B14` | `SOURCE-OBSERVED` | `ui/xuat_cache.py:667-680`; `ui/kernels/mtl_host_kernel.py:402` | XUAT card scratchpad is editable & applied at Apply time, yet unconditionally wiped on every index publish/box refresh. |
+| **S06-B17** | **P2** | Qwen `SEG06-B15` | `SOURCE-OBSERVED` | `ui/kernels/mtl_host_kernel.py:890` (`_on_mtl_all_script_apply_all`) | Omits `allow_manual_override=True`, silently skipping direct-bypass rows shown as ✓ ready in list. |
+| **S06-B18** | **P2** | Qwen `SEG06-B16` | `SOURCE-OBSERVED` | `ui/dialogs/mtl_batch_dialog.py:235-253` | Miscounts newly-locked boxes as "unresolved", overstates fallback count across skipped rows, and shows "Engine changed" on `_is_running` re-entrancy. |
 
 ### 6.2 OVERENG (10 Distinct — 100% Mapped)
 - **S06-OE01 (GPT `#1`):** 5 overlapping XUAT provenance validators (`usable`, `external_miss_decision`, `cached_external`, `all_result_valid`, `external_card_valid` at `ui/xuat_cache.py:265-553`).
@@ -269,7 +305,11 @@
 - **S06-OE10 (Qwen `SEG06-O6`):** `ui/xuat_cache.py:64-65,81-84` strips `<...>` HTML tags from plain Tk label error strings, mangling `<int>`/`<urlopen error>`.
 
 ### 6.3 OPINION (15 Items — 100% Mapped)
-- **S06-OP01..05 (GPT `#1..5`):** Strong MTL stale-result discipline; conservative XUAT 3-category gating; clean cleanup preview isolation; thorough Glossary publication/apply barriers; conservative drawer pin/reorder.
+- **S06-OP01 (GPT `#1`):** Strong MTL stale-result discipline (provider rev, identity, hash, seq, provenance) — preserve when consolidating.
+- **S06-OP02 (GPT `#2`):** Conservative XUAT 3-category gating — do not weaken.
+- **S06-OP03 (GPT `#3`):** Clean cleanup preview isolation.
+- **S06-OP04 (GPT `#4`):** Thorough Glossary publication/apply barriers & XU003 ingress guards (good model for weaker MTL Apply paths).
+- **S06-OP05 (GPT `#5`):** Conservative drawer pin/reorder preserving widget undo stacks.
 - **S06-OP06 (Qwen `#1`):** Preserve strong batch/import/cleanup/glossary identity patterns.
 - **S06-OP07 (Qwen `#2`):** **XU003 guards are arming-scoped (`glossary_host_kernel.py:352-354,380-381`)** — disarming glossary after masked copy lets `[[G_...]]` tokens paste & save as literal story text; scan regardless of arming.
 - **S06-OP08 (Qwen `#3`):** Aborted glossary copy leaves masked payload on OS clipboard (`L650-655`); consider scrubbing/restoring clipboard on abort.

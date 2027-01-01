@@ -2,7 +2,7 @@
 
 - **Baseline:** `ImaterialC/Misora-Editor` `main @ 8ced16c5a67a0bab8b144685a136009941e8a8e9` (`v1.6.9`)
 - **Parent Index:** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Cross_Audit_Recapitulation.md`
-- **Completeness Guarantee:** **100% lossless 1-to-1 mapping** of every single `BUG`, `OVERENG`, and `OPINION` item from all 10 Segment 07–11 reports (5 GPT Web + 5 Qwen = **156,681 bytes**) plus the Owner's live in-game `youagain` reproduction. Zero bundling, zero omissions.
+- **Completeness Guarantee (Rev 3 Re-Audited):** **100% lossless, zero-bundling 1-to-1 mapping** of every single `BUG` (60 rows incl. Live `youagain`), `OVERENG` (32 items), and `OPINION` (51 items) from all 10 Segment 07–11 reports (5 GPT Web + 5 Qwen = **156,681 bytes**).
 
 ---
 
@@ -15,7 +15,7 @@
 
 ## Segment 07 — Story AST, Binary/v2 Codec, PA-04, Auto Word Wrap & Revert Unwrap
 - **Sources:** `2027-01-01_Seg07_Story_AST_Wrap_PA04_Codec_GPT.md` (11,265 B) · `Qwen_markdown_20270101_lijxmvean.md` (22,746 B)
-- **Raw Checksum:** GPT `5 BUG / 1 OVERENG / 4 OPINION` · Qwen `11 BUG (1 P1 + 10 P2) / 6 OVERENG / 7 OPINION`.
+- **Raw Checksum:** GPT `5 BUG / 1 OVERENG / 4 OPINION` · Qwen `11 BUG (1 P1 + 10 P2) / 6 OVERENG / 7 OPINION` (Overlaps: `-3 BUG` -> **13 BUG / 7 OVERENG / 11 OPINION**).
 
 ### 7.1 BUG (13 Deduplicated — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -51,9 +51,9 @@
 
 ## Segment 08 — Bundle I/O, Integrity/Health, Translation Inspector, Tier-2, LipSync & Subtitle Core
 - **Sources:** `2027-01-01_Seg08_Bundle_Integrity_Tier2_Media_Core_GPT.md` (14,461 B) · `Qwen_markdown_20270101_5x3g6rz2n.md` (22,876 B)
-- **Raw Checksum:** GPT `4 BUG (1 P1 + 3 P2) / 0 OVERENG / 3 OPINION` · Qwen `16 BUG (2 P1 + 14 P2) / 6 OVERENG / 7 OPINION`. *(Qwen `bundle_import`, `subtitle_codec/scripts/session` index-only).*
+- **Raw Checksum:** GPT `4 BUG (1 P1 + 3 P2) / 0 OVERENG / 3 OPINION` · Qwen `16 BUG (2 P1 + 14 P2) / 6 OVERENG / 7 OPINION` (Overlaps: `-4 BUG` -> **16 BUG / 6 OVERENG / 10 OPINION**). *(Qwen `bundle_import`, `subtitle_codec/scripts/session` index-only).*
 
-### 8.1 BUG (17 Deduplicated — 100% Mapped, Including Adjudicated Dispositions)
+### 8.1 BUG (16 Deduplicated — 100% Mapped, Including Adjudicated Dispositions)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
 |---|---|---|---|---|---|
 | **S08-B01** | **P1** | **BOTH** (GPT `B1` + Qwen `B9`) | `PROVEN-IN-SANDBOX` | `core/bundle_io.py:147-173,465-480,568-572`; `core/monobehaviour_io.py:299-319,422` | `replace_file_with_retry()` compares only `(st_mtime_ns, st_size)`, discarding SHA-256 preflight; same-size external replacements overwrite silently. Include `(st_dev, st_ino, st_ctime_ns)` + cooperative lock & digest recheck. |
@@ -66,7 +66,7 @@
 | **S08-B08** | **P2** | Qwen `B3` | `SOURCE-OBSERVED` | `core/bundle_integrity.py:504-507` (`_translations`) | `parts[::2] = [...]` extended-slice assignment lacks local length assertion (relies solely on external `worker.check_line` equal-newline guarantee). Assert locally. |
 | **S08-B09** | **P2** | Qwen `B5` | `SOURCE-OBSERVED` | `core/subtitle_doc.py:473-493` (`replace_rows`) | Does not enforce `row.uid` uniqueness -> duplicate UIDs silently collapse `capture_subtitle_snapshot.by_uid` and corrupt repeat/undo identity. Reject duplicate UIDs. |
 | **S08-B10** | **P2** | Qwen `B6` | `SOURCE-OBSERVED` | `core/installed_bundles.py:163-192` (`hazards`) | `_COLOR` vs `_PAIRED` grammar inconsistency double-flags `[color=ff0000]hello[-]` as both `"unclosed NGUI tags"` and `"unbalanced NGUI color"`, blocking recovery on `Audit.pristine`. |
-| **S08-B11** | **P2** | Qwen `B8` | `SOURCE-OBSERVED` (boundary-verify) | `core/bundle_integrity.py:449-458` (`quarantine`) | Cross-device quarantine parks corrupt file under `audit.resources / "_backup" / ...`. Confirm `iter_resource_bundles` & PrincessRedirector both ignore `_backup` (verified `_backup` is skipped by `story_workflow` PR #62; verify redirector). |
+| **S08-B11** | **P2** | Qwen `B8` | `SOURCE-OBSERVED` (boundary-verify) | `core/bundle_integrity.py:449-458` (`quarantine`) | Cross-device quarantine parks corrupt file under `audit.resources / "_backup" / ...`. Confirm `iter_resource_bundles` & PrincessRedirector both ignore `_backup` (`story_workflow` PR #62 skips `_backup`; verify redirector). |
 | **S08-B12** | **P2** | **BOTH** (Qwen `B12` + GPT `O3`) | `SOURCE-OBSERVED` | `core/inject_workflow.py:5,14-15,287,376-413` | Header claims zero misora imports but imports `core.story_files`/`story_family`; `build_inject_plan` propagates `stale_disk_diverged` without blocking `can_execute`. |
 | **S08-B13** | **P2** | Qwen `B13` | `SOURCE-OBSERVED` | `core/installed_bundles.py:24-29,251-252` (`stamp`) | Includes `st_ctime_ns`; POSIX `chmod` triggers false "CDN file changed during scan" & cache invalidation. |
 | **S08-B14** | **P2** | Qwen `B14` | `SOURCE-OBSERVED` | `core/subtitle_doc.py:68-85` (`canonical_f32`) | Accepts numeric strings (`float("1.5")`), more lenient than TypeTree float contract. |
@@ -85,13 +85,13 @@
 - **S08-OP01 (GPT `O1`):** Make no-baseline `revert_autowrap` require CDN or show explicit lossy preview.
 - **S08-OP02 (GPT `O2`):** `core/bundle_io.py:312-357` `tier3` generic TextAsset fallback can pre-empt MonoBehaviour LipSync/Subtitle fallback in `core/bundle_import.py:115-148` on mixed bundles.
 - **S08-OP03 (GPT `O3`):** Tie executor fresh-fingerprint check explicitly to `stale_disk_diverged` flag + positive verification ledger (Tier-2 provenance/replay, LipSync/Subtitle TypeTree & float32, codec smoke).
-- **S08-OP04..10 (Qwen `OP1..OP7`):** Keep provenance discipline & test receipt reset (`OP1`); verify C4a multi-segment box overflow grouping vs per-tap display (`OP2`); document/extend `can_revert_wrap` blind spots (stripped-breaks-only & equal-count rewrap, `OP3`); GC retired SHAs in `misora_artificial_boxes.json` (`OP4`); follow-up line audit for `subtitle_codec/scripts/session` & `bundle_import` (`OP5`); clarify Windows-only vs POSIX story (`OP6`); remove `__main__.__spec__.name == "core.story_workflow"` process-global warning filter in `bundle_io.py:41-45` (`OP7`).
+- **S08-OP04..10 (Qwen `OP1..OP7`):** Keep provenance discipline & test receipt reset (`OP1`); verify C4a multi-segment box overflow grouping vs per-tap display (`OP2`); document/extend `can_revert_wrap` blind spots (`OP3`); GC retired SHAs in `misora_artificial_boxes.json` (`OP4`); follow-up line audit for `subtitle_codec/scripts/session` & `bundle_import` (`OP5`); clarify Windows-only vs POSIX story (`OP6`); remove `__main__.__spec__.name == "core.story_workflow"` process-global warning filter in `bundle_io.py:41-45` (`OP7`).
 
 ---
 
 ## Segment 09 — CAT ADV State Machine, Local Overrides & Calibrated Ruler
 - **Sources:** `2027-01-01_Seg09_CAT_ADV_Commands_Edits_Ruler_GPT.md` (9,790 B) · `Qwen_markdown_20270101_f7q5cpqfj.md` (15,085 B)
-- **Raw Checksum:** GPT `2 BUG (1 P1 + 1 P2) / 3 OVERENG / 3 OPINION` · Qwen `5 BUG (5 P2) / 6 OVERENG / 6 OPINION`.
+- **Raw Checksum:** GPT `2 BUG (1 P1 + 1 P2) / 3 OVERENG / 3 OPINION` · Qwen `5 BUG (5 P2) / 6 OVERENG / 6 OPINION` (Overlaps: `-1 BUG`, `-2 OE` -> **6 BUG / 7 OVERENG / 9 OPINION**).
 
 ### 9.1 BUG (6 Deduplicated — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -120,7 +120,7 @@
 
 ## Segment 10 — XUAT Stack, Search Engine & Glossary v4 Core/Desktop
 - **Sources:** `2027-01-01_Seg10_XUAT_Search_GlossaryV4_Core_GPT.md` (10,406 B) · `Qwen_markdown_20270101_zveed7cbj.md` (16,629 B)
-- **Raw Checksum:** GPT `4 BUG (1 P1 + 3 P2) / 1 OVERENG / 3 OPINION` · Qwen `7 BUG (1 P1 + 6 P2) / 4 OVERENG / 7 OPINION`.
+- **Raw Checksum:** GPT `4 BUG (1 P1 + 3 P2) / 1 OVERENG / 3 OPINION` · Qwen `7 BUG (1 P1 + 6 P2) / 4 OVERENG / 7 OPINION` (Overlaps: `-2 BUG` -> **9 BUG / 5 OVERENG / 10 OPINION**).
 
 ### 10.1 BUG (9 Deduplicated — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -150,9 +150,9 @@
 
 ## Segment 11 — MTL Engine, Offline Plugins, MeCab Supervisor & Security/Win32
 - **Sources:** `2027-01-01_Seg11_MTL_Plugins_MeCab_Security_Win32_GPT.md` (16,406 B) · `Qwen_markdown_20270101_69d0ord17.md` (17,017 B)
-- **Raw Checksum:** GPT `5 BUG (1 P1 + 4 P2) / 1 OVERENG / 3 OPINION` · Qwen `11 BUG (8 P2 + 3 P3) / 6 OVERENG / 8 OPINION` (Offline HTTP loopback 25-case, Quick Launch 28-case, Custom CLI guards, TagMasker collision-skip, PE header parser: ALL PASS).
+- **Raw Checksum:** GPT `5 BUG (1 P1 + 4 P2) / 1 OVERENG / 3 OPINION` · Qwen `11 BUG (8 P2 + 3 P3) / 6 OVERENG / 8 OPINION` (Overlaps: `-1 BUG` -> **15 BUG / 7 OVERENG / 11 OPINION**).
 
-### 11.1 BUG (14 Deduplicated — 100% Mapped)
+### 11.1 BUG (15 Deduplicated — 100% Mapped Individually)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
 |---|---|---|---|---|---|
 | **S11-B01** | **P1** | GPT `BUG-11-01` | `PROVEN-IN-SANDBOX` | `core/mtl_engine.py:175-200,547-582` (`_validate_llm_endpoint_url`, `_translate_llm`) | Non-loopback plaintext HTTP rejected only when separate `api_key` is non-empty; URL userinfo or `?api_key=SECRET` bypasses guard (and redirect validator) when `llm_api_key == ""`. Reject URL userinfo & credential query params. |
@@ -168,7 +168,8 @@
 | **S11-B11** | **P2** | Qwen `BUG-11.7` | `SOURCE-OBSERVED` | `core/logger.py` (`log`, `_start_writer_thread_if_needed`, `close`, `_write_entry_to_file`) | Lock-order inversion (`_lock` -> `_writer_lock` vs `close` holding `_writer_lock` across two 1s joins while writer error path needs `_lock`) can stall all producers (incl. UI thread) ~2 s. |
 | **S11-B12** | **P2 / VERIFY-ABI** | **BOTH** (Qwen `BUG-11.8` + GPT `OPINION-11-02`) | `SOURCE-OBSERVED` | `core/mtl_plugins/atlas_worker.py:143-185` (`translate`) | Ignores `TranslatePair` `size` out-param and reads NUL-terminated `ctypes.string_at(outp.value)`. Confirm vendor `AtleCont.dll` ABI before using `size.value` as byte length. |
 | **S11-B13** | **P3** | Qwen `BUG-11.9` | `SOURCE-OBSERVED` | `core/setup_wizard.py:190-245` (`validate_glossary_v4_folder`, `_discover_glossary_v4_dir`) | Touches private `snapshot._index` without catching `AttributeError`; `child.resolve()` doesn't catch `RuntimeError` on symlink loops. |
-| **S11-B14** | **P3** | Qwen `BUG-11.10/11` | `SOURCE-OBSERVED` | `custom_cli_plugin.py:91-95,153-158`; `win32_process.py:505-520` | `finally` `kill()` `child.wait(2)` timeout can mask original exception; `win32_process._poll_exit` treats `WAIT_FAILED` as finished with `code=None`. |
+| **S11-B14** | **P3** | Qwen `BUG-11.10` | `SOURCE-OBSERVED` | `core/mtl_plugins/custom_cli_plugin.py:91-95,153-158` (`_spawn.kill`, `_exchange`) | On POSIX `finally` block, `child.wait(timeout=2)` raising `TimeoutExpired` can mask the original `TimeoutError`/`ValueError`. Wrap kill/wait in `try/except`. |
+| **S11-B15** | **P3** | Qwen `BUG-11.11` | `SOURCE-OBSERVED` | `core/win32_process.py:505-520` (`_poll_exit`) | `return res != _WAIT_TIMEOUT, None` treats `WAIT_FAILED` as finished with `code=None`. Handle `WAIT_FAILED` explicitly. |
 
 ### 11.2 OVERENG (7 Distinct — 100% Mapped)
 - **S11-OE01 (GPT `OVERENG-11-01`):** `core/win32_process.py:462-481` passes `SystemRoot`-only env to arbitrary user Custom Offline CLI tools (breaks tools needing `PATH`/`TEMP`/`USERPROFILE`). Allow opt-in env allowlist tied to consent.

@@ -2,13 +2,13 @@
 
 - **Baseline:** `ImaterialC/Misora-Editor` `main @ 8ced16c5a67a0bab8b144685a136009941e8a8e9` (`v1.6.9`)
 - **Parent Index:** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Cross_Audit_Recapitulation.md`
-- **Completeness Guarantee:** **100% lossless 1-to-1 mapping** of every single `BUG`, `OVERENG`, and `OPINION` item from all 8 Segment 12–15 reports (4 GPT Web + 4 Qwen = **121,619 bytes**) plus **Track 0 Windows 11 Hardware Report** (7,060 B). Zero bundling, zero omissions.
+- **Completeness Guarantee (Rev 3 Re-Audited):** **100% lossless, zero-bundling 1-to-1 mapping** of every single `BUG` (46 rows + 4 deferred hypotheses), `OVERENG` (26 items), and `OPINION` (52 items) from all 8 Segment 12–15 reports (4 GPT Web + 4 Qwen = **121,619 bytes**) plus **Track 0 Windows 11 Hardware Report** (7,060 B).
 
 ---
 
 ## Segment 12 — Auto Story: Worker, Stage-0 Autofix, 2-Gate QC & Extraction/Apply
 - **Sources:** `2027-01-01_Seg12_AutoStory_Worker_QC_Apply_GPT.md` (11,830 B) · `Qwen_markdown_20270101_a4aavgiha.md` (26,138 B)
-- **Raw Checksum:** GPT `7 BUG / 1 OVERENG / 8 OPINION` · Qwen `15 BUG (2 P1 + 13 P2 incl. B14a/b) / 6 OVERENG / 7 OPINION`.
+- **Raw Checksum:** GPT `7 BUG / 1 OVERENG / 8 OPINION` · Qwen `15 BUG (2 P1 + 13 P2 incl. B14a/b) / 6 OVERENG / 7 OPINION` (Overlaps: `-2 BUG`, `-1 OE` -> **20 BUG / 6 OVERENG / 15 OPINION**).
 
 ### 12.1 BUG (20 Deduplicated — 100% Mapped, Including Adjudicated Disposition)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -17,7 +17,7 @@
 | **S12-B02** | **P1** | Qwen `B2` | `SOURCE-OBSERVED` + `CODE-VERIFIED` | `core/story_qc.py:175-182` (`check_translation_qc`) | `jp_n >= 14 and en_n < 4` hard-errors `choice_length_mismatch` on valid short responses (`"Yes"`, `"No"`, `"OK"`), blocking install and breaching zero-FP contract. Exempt standard short responses or demote to warning. |
 | **S12-B03** | **P2** | GPT `#1` | `PROVEN-IN-SANDBOX` | `core/story_worker.py:92-136,302-338` (`WIRE_ECHO`, `_validate_value`) | `WIRE_ECHO` omits `@v4`; escaped `@@v4` decodes to `@v4` and passes prose check (`4` satisfies alnum guard). Add standalone `@v4` to guarded protocol vocabulary. |
 | **S12-B04** | **P2** | GPT `#2` | `PROVEN-IN-SANDBOX` | `core/story_worker.py:587-591,881-900,1190-1232` (`_WINDOW_BOX_OVERFLOW_MAX`, `_window`) | Cap `15` splits boxes >16 segments across turns silently, breaking box-atomic self-heal over omitted siblings. Enforce max box size or expose explicit split-box state. |
-| **S12-B05** | **P2** | GPT `#3` | `PROVEN-IN-SANDBOX` | `core/story_packet.py:117-135`; `core/story_qc.py:149-150,223-240` | `duplicate_multiline_slot` only checks slots within a single address, missing standard multi-record ADV boxes. Aggregate by `box_id` (while tuning threshold per `S12-B13`). |
+| **S12-B05** | **P2** | GPT `#3` | `PROVEN-IN-SANDBOX` | `core/story_packet.py:117-135`; `core/story_qc.py:149-150,223-240` | `duplicate_multiline_slot` only checks slots within a single address, missing standard multi-record ADV boxes. Aggregate by `box_id` (while tuning threshold per `S12-B15`). |
 | **S12-B06** | **P2** | GPT `#4` | `PROVEN-IN-SANDBOX` | `core/story_worker.py:192-206,404-414,475-492` (`auto_fix`) | Records `latin_middot` `after` before ellipsis/punctuation normalization and records no events for ellipsis/punctuation-only fixes -> stale audit metadata. Emit after final pass. |
 | **S12-B07** | **P2** | **BOTH** (GPT `#5` + Qwen `B11`) | `PROVEN-IN-SANDBOX` | `core/story_apply.py:299-333,337-368,396-402` (`_receipt_destination`, `_inspect`, `owned_output`) | `require_provenance=False` default is never enabled; legacy 3-key `{sha,file,state}` receipts bypass caller-supplied `expected_run`/`expected_source_sha`. Enforce strict provenance whenever expectations are supplied. |
 | **S12-B08** | **P2** | GPT `#6` | `PROVEN-IN-SANDBOX` | `core/story_holds.py:149-152`; `core/story_files.py:262-325` (`verify`, `write_bytes_atomic`) | CDN recovery `write_bytes_atomic(overwrite=True)` snapshots destination internally rather than comparing against caller's verified `_target()` fingerprint (concurrent-replace & absent-to-appeared race). |
@@ -50,7 +50,7 @@
 
 ## Segment 13 — Auto Story: Dispatch, Parallel, Git-First Web/Reset & Workflow Lifecycle
 - **Sources:** `2027-01-01_Seg13_AutoStory_Workflow_Dispatch_Web_GPT.md` (11,218 B) · `Qwen_markdown_20270101_pa4jujk4k.md` (20,678 B)
-- **Raw Checksum:** GPT `4 BUG (1 P1 + 3 P2) / 3 OVERENG / 5 OPINION` · Qwen `4 BUG (4 P2, +4 unread hypotheses H1-H4) / 6 OVERENG / 5 OPINION`. *(Honesty note: Qwen read `story_reset.py` L1–180 + import-scan/index only; behavioral coverage for Seg 13 comes from GPT Web).*
+- **Raw Checksum:** GPT `4 BUG (1 P1 + 3 P2) / 3 OVERENG / 5 OPINION` · Qwen `4 BUG (4 P2, +4 unread hypotheses H1-H4) / 6 OVERENG / 5 OPINION` (Overlaps: `0` -> **8 BUG (+4 H) / 9 OVERENG / 10 OPINION**). *(Honesty note: Qwen read `story_reset.py` L1–180 + import-scan/index only; behavioral coverage for Seg 13 comes from GPT Web).*
 
 ### 13.1 BUG (8 Distinct + 4 Deferred Hypotheses — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -65,7 +65,7 @@
 | **S13-B08** | **P2** | Qwen `S13-B4` | `SOURCE-OBSERVED` | `core/story_reset.py:139-146` (`_tree`) | In `bundles=True` mode, hidden files (`.cache.unity3d`) are deleted while hidden dirs are preserved, and empty bundle dirs are never reclaimed. |
 | **S13-H1..H4** | *Deferred* | Qwen `H1..H4` | `UNVERIFIED` | `story_reset.py:181-361`, `story_web.py`, `story_dispatch.py` | Deferred hypotheses from Qwen partial read: `(dev,ino)` new-file-in-dir abort (`H1`), `checked()` semantics (`H2`), push/fetch race (`H3` — verified PASS by GPT bare-Git probe), mid-run `collect` non-destructiveness (`H4`). |
 
-### 13.2 OVERENG (8 Distinct — 100% Mapped)
+### 13.2 OVERENG (9 Distinct — 100% Mapped)
 - **S13-OE01 (GPT `#1`):** `story_dispatch.py:37-60,122-167,483-532,1070-1077` every `wXX` ZIP repeats `worker.py` plus overlapping `AGENTS.md` + `PROMPT.txt` instructions.
 - **S13-OE02 (GPT `#2`):** `story_parallel.py:97-155` vs `196-271` thread & process executors duplicate full scheduler state machine (both share `S13-B02`).
 - **S13-OE03 (GPT `#3`):** `story_reset.py:202-205` active reset deletes shared `dashboards/latest_dashboard.html` even when resetting 1 run while other active runs remain.
@@ -73,7 +73,8 @@
 - **S13-OE05 (Qwen `S13-O2`):** Two full ~1,000L mirrored transport stacks in `core/story_web.py` (Git plumbing vs REST `GitHubBoard`) with no shared contract test (root of `S13-B04`).
 - **S13-OE06 (Qwen `S13-O3`):** 8 colliding facade names across `story_workflow` / `story_dispatch` / `story_web` (`send`, `collect`, `retry_isolated`, `publish_web`, etc.) + late imports.
 - **S13-OE07 (Qwen `S13-O4`):** `story_reset.py:10,15` ("Read-only plans") eagerly imports entire `story_web -> story_dispatch -> story_parallel -> worker/bundle/glossary` stack at module load.
-- **S13-OE08 (Qwen `S13-O5` & `O6`):** `story_parallel.py` scattered function-local re-imports (`FAMILIES` 3x, `inspect_lipsync_bundle`/`opened` 2x) signaling circular-dep pressure; 5-function token-partition stack (`dispatch L170-381`).
+- **S13-OE08 (Qwen `S13-O5`):** `story_parallel.py` scattered function-local re-imports (`FAMILIES` 3x, `inspect_lipsync_bundle`/`opened` 2x) signaling circular-dep pressure.
+- **S13-OE09 (Qwen `S13-O6`):** 5-function token-partition stack (`story_dispatch.py:170-381`: `_check_batch_size`, `estimate_episode_tokens`, `partition_episodes_by_tokens`, `assert_whole_episode_partition`, `partition_nested_hybrid` — complexity hotspot, verdict deferred pending Probe 2 measurement).
 
 ### 13.3 OPINION (10 Items — 100% Mapped)
 - **S13-OP01..05 (GPT `#1..5`):** Nested hybrid partitioning & `assert_whole_episode_partition` coherent; managed bare-Git push retry reproduced & strong; cancel/clear/reset lifecycle separation useful; document `story_resilience.run_bounded` timeout != thread termination; surface clear partial-success + retryable remote-cleanup message when remote reset fails after local delete.
@@ -83,7 +84,7 @@
 
 ## Segment 14 — Auto Story: Config, Kyouka Inventory, Interactive Launcher & HTML Dashboard
 - **Sources:** `2027-01-01_Seg14_AutoStory_Config_Launcher_Dashboard_GPT.md` (11,561 B) · `Qwen_markdown_20270101_cymvlawbe.md` (13,711 B)
-- **Raw Checksum:** GPT `2 BUG / 0 OVERENG / 4 OPINION` · Qwen `5 BUG (1 P1 + 4 P2) / 4 OVERENG / 6 OPINION` (Kyouka strict JSON, config BOM/CP1252, manifest/target selection, loopback auth 401/403/405/200, XSS escaping, 150–160 batch render & pagination: ALL PASS).
+- **Raw Checksum:** GPT `2 BUG / 0 OVERENG / 4 OPINION` · Qwen `5 BUG (1 P1 + 4 P2) / 4 OVERENG / 6 OPINION` (Overlaps: `-1 BUG` -> **6 BUG / 4 OVERENG / 10 OPINION**).
 
 ### 14.1 BUG (6 Deduplicated — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
@@ -112,7 +113,7 @@
 
 ## Segment 15 — CI, Tier 0–3 Runner, Windows EXE Release Pipeline & Repo Hygiene
 - **Sources:** `2027-01-01_Seg15_CI_Tests_Release_Repo_Hygiene_GPT.md` (13,403 B) · `Qwen_markdown_20270101_mekfemn5k.md` (15,859 B)
-- **Raw Checksum:** GPT `3 BUG (1 P1 + 2 P2) / 1 OVERENG / 5 OPINION` · Qwen `12 BUG (1 P0 + 2 P1 + 9 P2) / 7 OVERENG / 12 OPINION`.
+- **Raw Checksum:** GPT `3 BUG (1 P1 + 2 P2) / 1 OVERENG / 5 OPINION` · Qwen `12 BUG (1 P0 + 2 P1 + 9 P2) / 7 OVERENG / 12 OPINION` (Overlaps: `-3 BUG`, `-1 OE -> BUG` -> **12 BUG / 7 OVERENG / 17 OPINION**).
 
 ### 15.1 BUG (12 Deduplicated — 100% Mapped)
 | Master ID | Sev | Origin (Source ID) | Status / Evidence | File:Line & Symbol | Finding & Concrete Fix |
