@@ -8,7 +8,7 @@
   - **Tracks 1–6 (Smart Agent — 1 track per session, NO `/plan` mode):** Implement production fixes strictly from each track's blueprint, critically challenge/improve weak seams inline, run syntax/compile check ONLY (`py -3.12 -m py_compile` on touched `.py` files + YAML/shell syntax check if applicable), commit ONE clean local checkpoint commit (`checkpoint(N/6): ...`), and hand off to `ImaterialC/A/Kyouka-Asset-Explorer/Reports/` without pushing or running test suites.
   - **Final Session (Chores / Tester Agent — Consolidated Verification & Green Release `v1.1.7`):** Restore ~17 high-signal headless test suites from `399f91a9` (`v1.1.3`), author lean regression tests for all 6 tracks, run native Windows Tk / `UnityPy` / multi-process / CP932 runtime verification, pass `ruff`, `compileall`, `run_tier --tier 2`, sync final version (`1.1.7`) & live docs (`IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, `QUALITY_AND_REUSE.md`, `LEDGER.md`, `README.md`), push branch, and publish `v1.1.7` once ALL hosted CI (`Validate (windows-latest)`, `Validate (ubuntu-latest)`, `windows-exe`) pass.
 
-## 6-Track Blueprint Register
+## 6-Track Blueprint Register (ALL 6 READY)
 
 | Track | Scope & Audit Sources | Blueprint File (`ImaterialC/A/Kyouka-Asset-Explorer/Plans/`) | Status |
 | :--- | :--- | :--- | :--- |
@@ -16,8 +16,8 @@
 | **2 / 6** | CDB Single-Copy Resilience (`10072000`+), Adapter Locking, MDB Read-Only & Full-Extract Bounds (`S01`) | `2027-01-01-track2-cdb-masterdb-plan.md` | **Blueprint Ready (`065f20c4`)** |
 | **3 / 6** | Pipeline, Delta Generation Safety, Retry Canonical Paths, Config, Locks & Media/Renamer Transactions (`S03` + `S05`) | `2027-01-01-track3-pipeline-delta-media-plan.md` | **Blueprint Ready (`3988fc5d`)** |
 | **4 / 6** | M-01/M-02 DB Browser & JSONL Identity + Unity/Parser G-07 & Extractors (`S02` + `S04`) | `2027-01-01-track4-db-browser-jsonl-unity-plan.md` | **Blueprint Ready (`bc032cc0`)** |
-| **5 / 6** | Search Precision, Presets Preservation & CLI Contracts (`S06` + `S07`) | `2027-01-01-track5-search-presets-cli-plan.md` | **Blueprint Ready (Rev 1)** |
-| **6 / 6** | GUI Lifecycle, Event Ordering, `_set_busy` Toplevel Registry & UI Hygiene (`S08` + `S09` + `S10`) | `2027-01-01-track6-gui-lifecycle-ui-plan.md` | Pending |
+| **5 / 6** | Search Precision, Presets Preservation & CLI Contracts (`S06` + `S07`) | `2027-01-01-track5-search-presets-cli-plan.md` | **Blueprint Ready (`b5a539f7`)** |
+| **6 / 6** | GUI Lifecycle, Event Ordering, `_set_busy` Toplevel Registry & UI Hygiene (`S08` + `S09` + `S10` + GUI `S06`) | `2027-01-01-track6-gui-lifecycle-ui-plan.md` | **Blueprint Ready (Rev 1)** |
 
 ## Deferred Final-Session Headless Test Restoration Target (Chores Session Only)
 To fix `S11-02` / `B1` without reintroducing brittle Tk widget-mock bloat, the Final Chores Session will selectively restore high-signal headless suites from git commit `399f91a9a124543bb528dc2e0d2d1fba88ea8479` (`v1.1.3`) and reconcile them against `v1.1.7` changes:
