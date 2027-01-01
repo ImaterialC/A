@@ -1,4 +1,4 @@
-# Implementation Plan — Marathon Track 1 of 6
+# Implementation Plan — Marathon Track 1 of 6 (Rev 2 — Sharpened Against Live Source)
 ## CI Safety Net, Docs-vs-EXE Decoupling, Release/Backup Hardening, Launchers, Py3.10 Compatibility & Stray-File Cleanup (`S11` + `S09 R1`)
 
 - **Target Repository:** `ImaterialC/Kyouka-Asset-Explorer`
@@ -6,148 +6,208 @@
 - **Shared Marathon Worktree & Branch:** `D:\Kyouka-audit-marathon` · `fix/v1-1-7-audit-remediation-marathon`
 - **Audit Evidence Closed by Track 1:** `S11-01` (`B2`, `B3`, `B4`, `B18`), `S11 B5`/`B6` (docs-vs-EXE decoupling), `S11-04` (`B12`, `B13`), `S11-05` (`B9`), `S11-06`, `S11-07` (`B7`), `S11 B8`, `S11 B10`, `S11 B11`, `S11 B14`, `S11 B15`, `S11 B17`, and `S09 R1` (Python 3.10 startup crash).
 - **Explicitly Deferred to Final Chores Session (Do NOT Do in Track 1):**
-  - Restoring headless `tests/test_*.py` suites from `399f91a9` (`S11-02`/`B1`) and writing/running `unittest` suites.
+  - Restoring headless `tests/test_*.py` suites from `399f91a9` (`S11-02`/`B1`) and authoring/running `unittest` suites.
   - Bumping `1.1.6 -> 1.1.7` in `src/__init__.py`, `README.md`, `LEDGER.md` and refreshing final test lists in `IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, `docs/ledger/QUALITY_AND_REUSE.md` (done once after Track 6 + final test suite lock so zero drift reappears).
 
 ---
 
-## 1. Live-Verified Defects & Exact Design Specifications
+## 0. Critical Live-Source Traps Caught & Locked in Rev 2
 
-### 1.1 Remove 4 Misrouted Audit Reports Committed Directly to App Repo `main`
-**Live evidence (`list_commits` @ `703ec9b4`):** Four GPT audit reports intended for `ImaterialC/A` were committed directly to `ImaterialC/Kyouka-Asset-Explorer` `main` (causing 4 consecutive red `windows-exe` runs) and have already been archived in `ImaterialC/A` (`9c654ffb`):
+Before writing a single line, every one of these 7 live traps (verified verbatim from commits `0bd7099f`, `9642c7c3`, `5b7f7f50`, `955e4465`, `06e8f993`) MUST be honored:
+
+1. **`RECOVER_TAG` `base == HEAD^1` invariant (`.github/release/release.py:234-245`):**
+   - `release.py` recovery recomputes `base = run("git", "rev-parse", sha + "^1")` and enforces `(state["sha"], state["base"], state["tag"]) == (sha, base, tag)`.
+   - Therefore, on a **releasing `push` to `main`**, `state["base"]` MUST remain `HEAD^1` — never change `state["base"]` to a different ref or `RECOVER_TAG` will break with `ValueError("Release identity conflict")`!
+2. **`fix/**` development branch trap (`.github/workflows/quality.yml:6-13`):**
+   - `quality.yml` triggers on `push` and `pull_request` for BOTH `main` and `fix/**` (including our own `fix/v1-1-7-audit-remediation-marathon`).
+   - Do **NOT** fail `validate` on `fix/**` branches for unbumped `__version__`! The release/version gate MUST enforce version increments ONLY when `(github.event_name == 'pull_request' && github.base_ref == 'main') || (github.ref == 'refs/heads/main' && !inputs.recover_tag)`.
+3. **`test_release_publication.py` `release.WEB` post-`patch.dict` seam (`tests/test_release_publication.py:13-16, 34`):**
+   - `test_release_publication.py` sets `GITHUB_REPOSITORY="owner/project"` ONLY during `spec.loader.exec_module(release)`, then **exits** `patch.dict(...)` before calling `release.WEB` and `release.publish(...)`!
+   - If `REPO`/`WEB` only read `os.environ` at call time without capturing any import-time env value, `test_release_publication.py` will crash with `KeyError`!
+   - Use import-time capture with empty fallback (`REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()`, `WEB = f"https://github.com/{REPO}" if REPO else ""`) + lazy `_repo()` / `_web()` helpers that check `REPO or os.environ.get("GITHUB_REPOSITORY", "").strip()`.
+4. **`release.py::send()` catch-all swallowing explicit rejections (`.github/release/release.py:175-188`):**
+   - Currently `except Exception: raise RuntimeError("Delivery uncertain...") from None` catches everything inside `try:`, and `400 <= status < 500` discards status code and `Retry-After`.
+   - Separate permanent/rate-limited HTTP rejections (`4xx` including exhausted `429`) from transport/5xx/malformed-receipt `uncertain` failures so `4xx` resets state to `"pending"` with HTTP status + sanitized detail (zero webhook leakage), while network/5xx errors stay `"sending"` (preserving the anti-duplicate contract!).
+5. **`tests/run_tier.py` git diff renames & quoted paths (`tests/run_tier.py:113-132`):**
+   - `git diff --name-only` without `--no-renames` emits only the new path on renames (a moved Tier 2 file could classify as Tier 0) and quotes non-ASCII/spaced paths unless `-c core.quotepath=false` is passed.
+   - Always invoke `git -c core.quotepath=false diff --no-renames --name-only ...`.
+6. **Frozen `Kyouka.exe` `cryptography` bundling check (`.github/release/build.py`):**
+   - `src/coneshell_v3.py` imports `cryptography` inside functions; `build.py` currently only runs `--app-version` and `--help`, which test neither `_MEIPASS/config/aliases.json` nor `cryptography` availability!
+   - Add offline zero-write frozen smoke probes in `build.py` for BOTH `_MEIPASS` resource loading (`--resolve-alias guildhouse`) AND `cryptography` presence (inspecting a tiny dummy V3-magic temp file via `--inspect-cdb` with `--cdb-skip-signature` and asserting `"missing_dependency"` / `"cryptography"` does NOT appear in the error/report).
+7. **Launcher fast-path contract & line endings (`run_gui.bat`, `run_cli.bat`, `run_gui.sh`):**
+   - Keep `importlib.util.find_spec(...)` fast checks (never eager `import UnityPy`), keep `cryptography>=42.0.0` install non-fatal/graceful (matching `UnityPy` fallback on Python 3.15+), and strictly preserve `CRLF` on `*.bat` and `LF` on `*.sh`.
+
+---
+
+## 1. Exact File-by-File Implementation Specifications
+
+### 1.1 Delete 4 Misrouted Audit Reports from App Repo `main`
+Already safely archived in `ImaterialC/A` (`9c654ffb`). Remove via `git rm`:
 1. `Reviews/2027-01-01-audit-s01-cdb-masterdb-gpt.md` (`ed1d5a58`)
 2. `Kyouka-Asset-Explorer/Reviews/2027-01-01-audit-s05-media-atlas-renamer-gpt.md` (`a4f64afe`)
 3. `Reviews/2027-01-01-audit-s11-release-ci-docs-gpt.md` (`66e1a317`)
 4. `Reviews/2027-01-01-audit-s10-ui-tools-infra-gpt.md` (`703ec9b4`)
 
-**Action:** Delete all four files (`git rm`) so the application repository root is clean and no longer carries stray `Reviews/` or nested `Kyouka-Asset-Explorer/Reviews/` trees.
+Confirm no empty stray `Reviews/` or `Kyouka-Asset-Explorer/` directory remains in the working tree.
 
 ---
 
-### 1.2 Fix Python 3.10 Import-Time Crash (`S09 R1`)
-**Live evidence (`src/bundle_renamer.py:13`):**
-- `from datetime import UTC, datetime` raises `ImportError` on Python 3.10 (`datetime.UTC` was added in 3.11).
-- Because `src/__init__.py` eagerly imports `dataminer -> local_bundle_reuse -> bundle_renamer`, this breaks startup on Python 3.10 even though `run_gui.bat` and `run_gui.sh` explicitly advertise Python 3.10 support.
-
-**Action (`src/bundle_renamer.py`):**
-- Replace `from datetime import UTC, datetime` with `from datetime import datetime, timezone`.
-- Replace `datetime.now(UTC)` (around line 433) with `datetime.now(timezone.utc)`.
-- Grep the rest of `src/` for any other `datetime.UTC` usage and fix identically if present (note: `.github/release/release.py` is addressed separately in §1.4 for `hashlib.file_digest`).
+### 1.2 Fix Python 3.10 Startup Crash (`src/bundle_renamer.py` — `S09 R1`)
+- In `src/bundle_renamer.py:13`: replace `from datetime import UTC, datetime` with `from datetime import datetime, timezone`.
+- Replace `datetime.now(UTC)` (line ~433) with `datetime.now(timezone.utc)`.
+- Grep the entire `src/` and `assets/` trees for any other `datetime.UTC` or `import UTC` usage and fix identically if any exists.
 
 ---
 
 ### 1.3 Harden Risk-Tiered Test Runner (`tests/run_tier.py` — `S11-01`, `B2`, `B3`, `B4`, `B18`)
-**Live evidence (`tests/run_tier.py` @ `5b7f7f50`):**
-1. **Line 104 (`lstrip("./")` bug):** `raw_path.strip().replace("\\", "/").lstrip("./")` strips ALL leading `.` characters, mutating `.github/workflows/quality.yml` → `github/workflows/quality.yml`, `.gitignore` → `gitignore`, `.github/FUNDING.yml` → `github/FUNDING.yml`. Every dotfile entry in `_TIER0_EXACT` and `_TIER2_EXACT` is dead code.
-2. **Line 57 (`".txt"` suffix bug):** `_TIER0_SUFFIXES` contains `".txt"` and runs before Tier 2 checks, classifying `requirements.txt` as **Tier 0** (0 unit tests on `UnityPy`/dependency bumps!).
-3. **Lines 74–97 (omitted Tier 2 parser/workflow/release modules):** Core Unity/DB/media/export modules (`src/asset_bundle.py`, `src/monobehaviour_extractors.py`, `src/typetree_provider.py`, `src/unity_text.py`, `src/unity_text_export.py`, `src/parser_lab.py`, `src/derivative_layout.py`, `src/atlas_utility.py`, `src/db_browser.py`, `src/mdb.py`, `src/master_db_translation.py`, `src/translation_export.py`, `src/delta_update.py`, `src/local_bundle_reuse.py`, `priconne_asset_extractor.py`, `kyouka_asset_explorer.py`, `.github/workflows/`, `.github/release/`) silently downgrade to Tier 1.
-4. **Lines 21–39 & 148–157 (orphan `test_*.py` silent ignore):** `build_suite("1")` and `build_suite("2")` load only hardcoded module names, silently skipping any newly added or restored `tests/test_*.py` file.
-5. **Lines 139–144 (unreachable `BASE_SHA` under-tiering):** When `detect_changed_files(base)` returns `None` (e.g., force-push or shallow history), `resolve_tier("auto", ...)` defaults to `"1"` instead of fail-safe `"2"`.
-
-**Exact specification for `tests/run_tier.py`:**
-1. **Path normalization (`classify_path`):**
-   - Strip whitespace and convert `\` → `/`.
-   - Remove ONLY literal leading `./` segments in a loop (`while path.startswith("./"): path = path[2:]`), then `path = path.lstrip("/")` (preserving leading `.` on `.github/...`, `.gitignore`, etc.).
-2. **Priority order in `classify_path` (fail toward MORE validation, never less):**
-   - Check **Tier 2** (`_TIER2_EXACT` and `_TIER2_PREFIXES`) **FIRST** — before Tier 0 suffixes/prefixes — so `requirements.txt` and `.github/workflows/*` can never be swallowed by `.txt` or generic doc rules.
-   - `_TIER2_EXACT`: include `requirements.txt`, `tests/run_tier.py`, `.github/workflows/quality.yml`, `priconne_asset_extractor.py`, `kyouka_asset_explorer.py`.
-   - `_TIER2_PREFIXES`: include `.github/workflows/`, `.github/release/`, `src/cli`, `src/coneshell`, `src/cdb`, `src/story_`, `src/cysp`, `src/bundle_renamer.py`, `src/local_bundle_reuse.py`, `src/db_updater.py`, `src/db_browser.py`, `src/mdb.py`, `src/master_db_translation.py`, `src/translation_export.py`, `src/asset_bundle.py`, `src/asset_inventory.py`, `src/bundle_content`, `src/monobehaviour_extractors.py`, `src/typetree_provider.py`, `src/unity_text`, `src/parser_lab.py`, `src/derivative_layout.py`, `src/atlas_utility.py`, `src/delta_update.py`, `src/files/`, and `tests/test_cli_`, `tests/test_coneshell`, `tests/test_cdb`, `tests/test_story_`, `tests/test_cysp`, `tests/test_bundle_renamer`, `tests/test_local_bundle_reuse`, `tests/test_atlas_`, `tests/test_db_browser`, `tests/test_unit_jsonl`, `tests/test_unity_text`, `tests/test_asset_inventory`, `tests/test_delta_update`, `tests/test_db_updater`, `tests/test_typetree`, `tests/test_monobehaviour`, `tests/test_parser_lab`.
-   - Check **Tier 0** next (`_TIER0_EXACT`, `_TIER0_PREFIXES`, `_TIER0_SUFFIXES`) — remove bare `".txt"` from `_TIER0_SUFFIXES` OR keep `".txt"` safely below the Tier 2 check (prefer removing bare `".txt"` unless restricted to `docs/` so future root dependency/config `.txt` files cannot silently downgrade to Tier 0).
-   - Default fallback for any unrecognized path: **Tier 1** (conservative).
-3. **Orphan test protection (`discover_unregistered_tests` + `build_suite`):**
-   - Scan `Path(__file__).resolve().parent` for `test_*.py` modules.
-   - In `build_suite("2")`: load `TIER1_MODULES` + `TIER2_MODULES` + **all discovered `tests.test_*` modules not yet listed in either tuple** (sorted deterministically, printing an explicit `[run_tier] Including unregistered test module(s) in Tier 2: ...` notice). Also handle cleanly if a listed module is absent only if intentional? No — listed modules in `TIER1_MODULES`/`TIER2_MODULES` MUST exist (fail loudly if missing).
-   - Keep `TIER1_MODULES` fast and focused (core safety), and make `TIER2` impossible to silently ignore newly added or restored headless suites.
-4. **Safe fallback on missing diff (`resolve_tier`):**
-   - When `requested == "auto"` and `detect_changed_files(base)` returns `None`, fail safe to **`"2"`** (not `"1"`).
+1. **Path normalization (`_normalize_path(raw_path: str) -> str`):**
+   - `path = raw_path.strip().replace("\\", "/")`
+   - Strip ONLY literal leading `./` prefixes (`while path.startswith("./"): path = path[2:]`), then `path = path.lstrip("/")`.
+   - Never call `.lstrip("./")`, so `.github/workflows/quality.yml`, `.gitignore`, `.github/FUNDING.yml`, and `.github/copilot-instructions.md` retain their leading dot!
+2. **Classification priority in `classify_path(raw_path)` (Tier 2 checked FIRST → Tier 0 → Tier 1 default):**
+   - **Tier 2 (`_TIER2_EXACT` & `_TIER2_PREFIXES` — checked BEFORE Tier 0):**
+     - `_TIER2_EXACT`:
+       - `".github/workflows/quality.yml"`
+       - `"tests/run_tier.py"`
+       - `"requirements.txt"`
+       - `"priconne_asset_extractor.py"`
+       - `"kyouka_asset_explorer.py"`
+     - `_TIER2_PREFIXES`:
+       - `".github/workflows/"`
+       - `".github/release/"`
+       - `"src/cli"` (covers `src/cli.py` and `src/cli_json_reports.py`)
+       - `"src/coneshell"`, `"src/cdb"`, `"src/story_"`, `"src/cysp"`
+       - `"src/bundle_renamer.py"`, `"src/local_bundle_reuse.py"`
+       - `"src/db_updater.py"`, `"src/db_browser.py"`, `"src/mdb.py"`
+       - `"src/master_db_translation.py"`, `"src/translation_export.py"`
+       - `"src/asset_bundle.py"`, `"src/asset_inventory.py"`, `"src/bundle_content"`
+       - `"src/monobehaviour_extractors.py"`, `"src/typetree_provider.py"`, `"src/unity_text"`
+       - `"src/parser_lab.py"`, `"src/derivative_layout.py"`, `"src/atlas_utility.py"`
+       - `"src/delta_update.py"`, `"src/files/"`
+       - Test prefixes: `"tests/test_cli_"`, `"tests/test_coneshell"`, `"tests/test_cdb"`, `"tests/test_story_"`, `"tests/test_cysp"`, `"tests/test_bundle_renamer"`, `"tests/test_local_bundle_reuse"`, `"tests/test_atlas_"`, `"tests/test_db_browser"`, `"tests/test_unit_jsonl"`, `"tests/test_unity_text"`, `"tests/test_asset_inventory"`, `"tests/test_delta_update"`, `"tests/test_db_updater"`, `"tests/test_typetree"`, `"tests/test_monobehaviour"`, `"tests/test_parser_lab"`.
+   - **Tier 0 (`_TIER0_EXACT`, `_TIER0_PREFIXES`, `_TIER0_SUFFIXES`):**
+     - Remove bare `".txt"` from `_TIER0_SUFFIXES` (keep `".md"`, `".png"`, `".jpg"`, `".jpeg"`, `".gif"`, `".webp"`, `".ico"`, `".svg"`).
+     - Keep `_TIER0_PREFIXES = ("assets/", "src/ui/", "docs/")` and `_TIER0_EXACT` (`.gitignore`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `run_gui.bat`, `run_cli.bat`, `run_gui.sh`, `src/__init__.py`, `.github/FUNDING.yml`, `.github/copilot-instructions.md`, `.gdrive-sync-filter`).
+   - **Fallback:** Return `1` (core safety) for all other files (including `src/dataminer.py`, `src/config.py`, `src/downloader.py`, `src/version_finder.py`, `src/path_safety.py`, `src/preset_store.py`, `src/gui.py`, etc.).
+3. **Git diff hardening (`detect_changed_files`):**
+   - Use `["git", "-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", ...]`.
+   - Handle `base` unreachable/missing cleanly by returning `None`.
+4. **Fail-safe default (`resolve_tier`):**
+   - When `requested == "auto"` and `detect_changed_files(base)` returns `None` or empty, fail safe to **`"2"`** (never silently downgrade to `"1"` on shallow/broken history).
+5. **Orphan test protection (`build_suite`):**
+   - Add `discover_test_modules() -> tuple[str, ...]` scanning `Path(__file__).resolve().parent` for `test_*.py` sorted alphabetically as `f"tests.{p.stem}"`.
+   - In `build_suite("1")`: load `TIER1_MODULES`.
+   - In `build_suite("2")`: load `TIER1_MODULES` + `TIER2_MODULES` + **every discovered `tests.test_*` module not already in either tuple** (preserving deterministic order, deduplicating, and printing `[run_tier] Including N unregistered test module(s) in Tier 2: ...` when non-empty). Missing modules listed explicitly in `TIER1_MODULES`/`TIER2_MODULES` still fail loudly!
+   - In `build_suite("all")`: keep `loader.discover(...)`.
+   - *(See §3 point 2 — Smart Agent may also evaluate making `tier == "2"` always run the full discovered suite while verifying `TIER1_MODULES` exist.)*
 
 ---
 
-### 1.4 Decouple Docs-Only Commits from Release Gate & Harden Release Pipeline (`.github/release/release.py`, `.github/release/build.py`, `.github/workflows/quality.yml` — `B5`, `B6`, `B7`, `B8`, `B14`, `B15`, `B17`, `S11-06`)
-**Live evidence (`PR #209`, `PR #210`, `5b7f7f50`):**
-1. **`release.py:16` import-time crash (`B14`):** `REPO = os.environ["GITHUB_REPOSITORY"]` runs at import time; importing `build.py` or `release.py` locally fails with `KeyError`.
-2. **`release.py:55` Python 3.10 incompatibility (`B15`):** `hashlib.file_digest` requires Python 3.11+.
-3. **`release.py:41-50` & `quality.yml` docs-only redness (`B5`):** `windows-exe` runs unconditionally on every `main` push and PR, calling `build.py` → `revision()`, which raises `ValueError("Unexpected version transition (1, 1, 6) -> (1, 1, 6)")` whenever `__version__` did not increment.
-4. **`release.py:155-171` single-shot 43 MB upload (`B8`):** One `http.client.HTTPSConnection("uploads.github.com", timeout=120)` POST with zero retry on transient network/5xx error, and cross-run recovery fails if a rebuilt EXE has a new digest.
-5. **`release.py:179-180` Discord `429` treated as permanent rejection (`B7`, `S11-07`):** `if 400 <= response.status < 500: return None` drops status code, body, and `Retry-After`, causing `announce()` to abort with `"Discord rejected the post. Fix the webhook before retrying."`.
-6. **`quality.yml:129-131` (`B17`):** `publish` job holds `contents: write` without `persist-credentials: false` on `actions/checkout`.
-7. **`build.py:24-33` (`S11-06`):** Frozen EXE smoke checks `--app-version`, `--help`, and `KyoukaData` isolation, but does not verify bundled `_MEIPASS` resource resolution or frozen parser/crypto availability.
+### 1.4 Release Gate, Docs-vs-EXE Decoupling & Resilient Release Automation (`.github/release/release.py`, `.github/release/build.py`, `.github/workflows/quality.yml` — `B5`, `B6`, `B7`, `B8`, `B14`, `B15`, `B17`, `S11-06`)
 
-**Exact specification:**
-1. **Lazy env resolution & Py3.10+ digest (`release.py` & `build.py`):**
-   - Replace module-level `REPO = os.environ["GITHUB_REPOSITORY"]` and `WEB = ...` with helper functions `_repo()` / `_web()` (preserving compatibility if existing `tests/test_release_publication.py` reads `release.WEB` or monkeypatches `os.environ` — **CRITICAL SEAM CHECK:** `tests/test_release_publication.py:34` reads `release.WEB`! Keep `REPO` / `WEB` populated when `GITHUB_REPOSITORY` is set in env at import time OR resolve dynamically via module `__getattr__` / fallback `os.environ.get("GITHUB_REPOSITORY", "")` so `import build` / `import release` works without `GITHUB_REPOSITORY` AND `test_release_publication.py`'s `release.WEB` still works seamlessly!).
-   - In `digest(path)`: use `hashlib.file_digest(stream, "sha256").hexdigest()` when available (`hasattr(hashlib, "file_digest")`), else stream 1 MiB chunks into `hashlib.sha256()`.
-   - In `build.py`: support `--local` (or fallback when `GITHUB_SHA` is absent) to read `__version__` directly from `src/__init__.py` for local developer builds, while CI mode still enforces `revision()`.
-2. **Docs-only vs Release-required gate (`release.py` + `quality.yml`):**
-   - Define a clear, conservative `is_docs_only_change(files: Sequence[str]) -> bool` predicate in `release.py`: returns `True` ONLY when `files` is non-empty and EVERY changed path is strictly documentation/meta (`*.md`, `docs/**`, `Reviews/**`, `Kyouka-Asset-Explorer/Reviews/**`, `.github/copilot-instructions.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`) — NEVER `src/**`, `assets/**`, `config/**`, `requirements.txt`, `run_*`, `tests/**`, `.github/workflows/**`, or `.github/release/**`.
-   - Add a `check` / `should-release` action (or extend `quality.yml`'s `validate` / lightweight gate job) that compares `base` vs `head` (`base = github.event.pull_request.base.sha` on PR, `github.event.before` or `HEAD^1` on `push`):
-     - If `old_version == new_version` AND `is_docs_only_change(changed_files)` is `True`: output `release_needed=false` (exit `0`). `windows-exe` and `publish` skip cleanly; CI stays **GREEN** and no EXE or Discord noise is produced!
-     - If `old_version == new_version` AND `is_docs_only_change(changed_files)` is `False`: **fail closed** with an actionable error (`Code/config/CI changed without incrementing __version__ in src/__init__.py`).
-     - If `new_version` is valid (`(1, 1, old[2] + 1)` or `(1, 0, *) -> (1, 1, 0)`): output `release_needed=true` and proceed with `windows-exe` + `publish` + `announce`.
-     - If `new_version` is an invalid jump (e.g., `+2` or downgrade): **fail closed** regardless of changed files.
-   - **Important compatibility check:** On `workflow_dispatch` with `recover_tag`, keep existing recovery routing intact (bypass `windows-exe`, run `publish` → `announce` only).
-3. **Resilient 43 MB EXE Upload (`release.py::publish`):**
-   - Retry upload up to 3 attempts with bounded backoff (`2s, 6s`) on `OSError`, `http.client.HTTPException`, `TimeoutError`, or HTTP `5xx`/`429`.
-   - Before each retry attempt, re-fetch `api(endpoint)` to check if the asset actually landed on the draft (avoiding duplicate-asset `422` if the server completed the upload after a read timeout).
-   - Keep the existing `verify_asset` SHA-256 verification before flipping `draft=False` and again after publication.
-4. **Discord `429` Rate-Limit Handling & Diagnostics (`release.py::send` & `announce`):**
-   - Preserve the anti-duplicate guarantee: invoke `before_send()` (`record("sending")`) **once** before the first POST; keep network/5xx/malformed-receipt errors as `uncertain` (`sending`) without blind retries!
-   - When `response.status == 429`: read the response body (bounded, e.g., ≤ 8 KiB) and `Retry-After` header / JSON `retry_after` field. Since Discord explicitly rejected delivery with `429` (no message was created), sleep `min(max(retry_after, 1.0), 30.0)` and retry up to 2 times (total 3 attempts) within the same run. If still `429` after retries, return a distinct retryable/rate-limited rejection so `announce()` resets state to `pending` and raises a clear message including HTTP `429` and retry delay (never logging the webhook URL/token).
-   - For other `4xx` (`400`, `401`, `403`, `404`, etc.): capture the HTTP status code and a short sanitized excerpt (redacting any URL/token) into the raised error after resetting state to `pending`, so operators can distinguish bad webhook (`401/404`) from payload error (`400`) from rate limit (`429`).
-5. **Frozen EXE Self-Check (`build.py` — `S11-06`):**
-   - Keep the existing `--app-version`, `--help`, and isolated `KyoukaData` + empty-temp-CWD assertions.
-   - Add one fast, zero-network frozen smoke check that exercises `_MEIPASS` bundled resource loading (e.g., running `Kyouka.exe --resolve-alias kyouka` from the temp CWD and confirming exit `0` + valid JSON output without writing to temp CWD — Smart Agent must verify live `--resolve-alias` needs zero network and loads `RESOURCE_ROOT/config/aliases.json` cleanly in frozen mode, or propose an even cleaner built-in `--self-check` / alternative smoke if `--resolve-alias` touches DB).
-6. **`quality.yml` Credentials Hygiene (`B17`):**
-   - Add `persist-credentials: false` to `actions/checkout` in the `publish` job (verify `git ls-remote origin` and `gh api` continue working because `GH_TOKEN` is passed via `env:` and the repo is public — or if `git ls-remote` needs token on private forks, keep `api(...)` or pass no persisted credential).
+#### A. `.github/release/release.py`
+1. **Import-safe `REPO`/`WEB` + Py3.10+ `digest()` (`B14`, `B15`):**
+   - `REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()`
+   - `WEB = f"https://github.com/{REPO}" if REPO else ""`
+   - Add `_repo() -> str` and `_web() -> str` resolving `REPO or os.environ.get("GITHUB_REPOSITORY", "").strip()` (raising `ValueError("Missing GITHUB_REPOSITORY")` only when an API/URL action actually runs without it, preserving `release.WEB` for `test_release_publication.py`!).
+   - In `digest(path)`: use `hashlib.file_digest(stream, "sha256").hexdigest()` when `hasattr(hashlib, "file_digest")`, else stream `1024 * 1024` byte chunks into `hashlib.sha256()`.
+2. **Docs-only vs Release-required Gate (`gate` subcommand — `B5`, `B6`):**
+   - Add `is_docs_only_change(files: Sequence[str]) -> bool`:
+     - Normalize paths identically (`\` → `/`, strip literal `./` and `/`).
+     - Return `True` iff `files` is non-empty AND EVERY path satisfies one of:
+       - ends with `.md` (case-insensitive)
+       - starts with `docs/`, `Reviews/`, or `Kyouka-Asset-Explorer/Reviews/`
+       - exact match in `{"LICENSE", "THIRD_PARTY_NOTICES.md", ".github/copilot-instructions.md", ".github/FUNDING.yml"}`
+     - NEVER return `True` if any path touches `src/`, `assets/`, `config/`, `tests/`, `requirements.txt`, `run_*`, `*.py`, `.github/workflows/`, or `.github/release/` (including `src/__init__.py`!).
+   - Add `evaluate_release_gate(base_ref: str | None = None) -> tuple[bool, str, str]`:
+     - Resolve `sha = run("git", "rev-parse", "HEAD")` (verify `sha == os.environ["GITHUB_SHA"]` when `GITHUB_SHA` is set).
+     - Resolve `base`: use `base_ref.strip()` if provided and non-zero (`!= "0" * 40`), else `run("git", "rev-parse", "HEAD^1")`.
+     - Read `old, new = version(base), version(sha)` and `files = run("git", "-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", base, sha).splitlines()`.
+     - **Case 1 (`old == new`):**
+       - If `is_docs_only_change(files)` → return `(False, "", "docs-only change; skipping Windows EXE build and release")`.
+       - Else → raise `ValueError(f"Non-documentation changes require a version bump in src/__init__.py (still {old})")` (**fail closed**!).
+     - **Case 2 (valid transition `(old[:2] == (1, 0) and new == (1, 1, 0))` or `(old[:2] == (1, 1) and new == (1, 1, old[2] + 1))`):**
+       - Return `(True, "v" + ".".join(map(str, new)), f"release required for v{'.'.join(map(str, new))}")`.
+     - **Case 3 (any other jump/downgrade):**
+       - Raise `ValueError(f"Unexpected version transition {old} -> {new}")` (**fail closed**!).
+   - Expose CLI action `python .github/release/release.py gate` (accepting optional `--base` or env `BASE_SHA`): writes `release_needed=true|false` and `tag=...` to `GITHUB_OUTPUT` (when set) and prints a clear status line.
+   - Keep `revision()` intact for `preview`/`publish`/`announce`, preserving `base = HEAD^1` on `push` so `RECOVER_TAG` (`sha + "^1"`) stays 100% consistent!
+3. **Resilient 43 MB EXE Upload (`publish()` — `B8`):**
+   - Extract `_upload_exe_asset(endpoint: str, state: dict) -> dict`:
+     - Up to 3 attempts (`backoff = (2, 6)` seconds).
+     - On attempts 2–3, re-fetch `current = api(endpoint)` first; if an asset named `EXE.name` with matching `size` is already attached, return `current` immediately (avoiding duplicate-asset `422` after a read timeout!).
+     - Upload via `http.client.HTTPSConnection("uploads.github.com", timeout=180)` streaming `EXE.open("rb")`.
+     - Retry on `OSError`, `TimeoutError`, `http.client.HTTPException`, or HTTP `429` / `5xx`; fail immediately on permanent `4xx` (other than `429`) with HTTP status included in the `RuntimeError`.
+4. **Discord `429` Rate-Limit Retry & Sanitized Diagnostics (`send()` & `announce()` — `B7`, `S11-07`):**
+   - Define internal `_DiscordRejectedError(RuntimeError)` carrying `status: int`, `detail: str`, `retryable: bool`.
+   - Call `before_send()` (`record("sending")`) **once** before the first HTTP request.
+   - Inside `send()`: loop up to 3 attempts (fresh `HTTPSConnection` per attempt):
+     - If `response.status == 200`: parse JSON `id`, validate `^\d{15,22}$`, return `message`.
+     - If `response.status == 429`: read bounded body (`<= 8192` bytes), parse retry delay from JSON `retry_after` or `Retry-After` header (clamped to `[1.0, 30.0]` seconds). Since `429` guarantees no message was posted, if attempts remain, sleep delay and retry; if attempts exhausted, raise `_DiscordRejectedError(429, f"HTTP 429 rate limited (retry_after={delay:.1f}s)", retryable=True)`.
+     - If `400 <= response.status < 500` (non-`429`): read bounded body (`<= 512` bytes), strip any URLs/tokens, raise `_DiscordRejectedError(response.status, safe_excerpt, retryable=False)`.
+     - Any `5xx`, network error, timeout, or invalid receipt → raise `RuntimeError("Delivery uncertain. Check Discord before resuming.")` (leaving state as `"sending"` so operator resolves safely without risking duplicates!).
+   - In `announce()`: catch `_DiscordRejectedError as exc` → `record("pending")` → raise `RuntimeError(f"Discord rejected the post (HTTP {exc.status}): {exc.detail}")` (never logging webhook URL/token).
+
+#### B. `.github/release/build.py` (`S11-06`, `B14`)
+- Add optional `--local` flag (or auto-fallback when `GITHUB_SHA` is absent): reads `__version__` directly from `src/__init__.py` via `VERSION` regex so local developers can run `python .github/release/build.py --local` without CI env vars; in CI (when `GITHUB_SHA` is set), still validates via `revision()`.
+- Inspect `src/coneshell_v3.py` live to confirm whether PyInstaller `6.16.0` automatically collects `cryptography` (or add `--collect-submodules cryptography` / `--hidden-import` if needed).
+- Extend the isolated `tempfile.TemporaryDirectory(prefix="Kyouka portable ")` smoke battery after packaging `dist/Kyouka.exe`:
+  1. Existing: `["--app-version"]` (contains `tag`) and `["--help"]` (contains `--cli`).
+  2. **NEW `_MEIPASS` resource check:** `["--resolve-alias", "guildhouse"]` → exit `0`, valid JSON stdout containing `"room_unit_comments"` (proves `RESOURCE_ROOT/config/aliases.json` bundled and loaded inside `_MEIPASS` with zero network).
+  3. **NEW frozen `cryptography` check:** write a minimal 64-byte dummy file with Coneshell V3 magic (`b"\xda\x7a\x00\x03"` + 60 zero bytes) into a *separate* temp dir `probe_dir` (NOT `other`, so `list(Path(other).iterdir()) == []` stays strict!), run `[str(EXE.resolve()), "--inspect-cdb", str(dummy_cdb), "--cdb-skip-signature"]` with `cwd=other`, and verify stdout/stderr does NOT report `"cryptography"` missing / `missing_dependency` (proves `cryptography` is bundled and importable inside frozen `Kyouka.exe`).
+  4. Existing: assert `(EXE.parent / "KyoukaData").is_dir()` and `not list(Path(other).iterdir())`.
+
+#### C. `.github/workflows/quality.yml` (`B5`, `B6`, `B17`)
+- Add a fast `release-gate` job (runs only on release-eligible events: `(github.event_name == 'pull_request' && github.base_ref == 'main') || (github.ref == 'refs/heads/main' && !inputs.recover_tag)` — NEVER fails `fix/**` development pushes!):
+  - `runs-on: ubuntu-latest`, `permissions: { contents: read }`, `actions/checkout@v4` (`fetch-depth: 0`, `persist-credentials: false`), `actions/setup-python@v5` (`3.12`), runs `python .github/release/release.py gate` with `BASE_SHA` (`github.event.pull_request.base.sha` on PR, empty/`HEAD^1` on `push`/`workflow_dispatch`).
+  - Exposes `outputs.release_needed` and `outputs.tag`.
+- Update `windows-exe`:
+  - `needs: [validate, release-gate]`
+  - `if: needs.release-gate.outputs.release_needed == 'true' && ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.ref == 'refs/heads/main' && !inputs.recover_tag))`
+- Update `publish`:
+  - Keep `needs: [validate, windows-exe]` (when `windows-exe` skips on docs-only `push` to `main`, `publish` automatically skips cleanly; when `workflow_dispatch` has `inputs.recover_tag != ''`, `publish` still runs recovery cleanly!).
+  - Add `persist-credentials: false` to `actions/checkout@v4` in `publish` (`B17`) — verify `git ls-remote origin` works on public repo without persisted git credentials (or pass no persisted creds since `gh api` uses `GH_TOKEN`).
 
 ---
 
 ### 1.5 Harden `.github/workflows/backup-to-gdrive.yml` (`S11-04`, `B12`, `B13`)
-**Live evidence (`955e4465`):**
-- Missing `permissions:` block (inherits default repo token scope).
-- `cancel-in-progress: true` cancels active `rclone sync` mid-run on rapid pushes.
-- `branches:` still lists legacy `master`.
-- `|| (curl -fsSL https://rclone.org/install.sh | sudo bash)` executes unpinned remote shell script as root.
-- `rclone sync ... --delete-excluded` has no `--max-delete` safety ceiling.
-- `actions/checkout@v4` omits `persist-credentials: false`.
-
-**Action (`.github/workflows/backup-to-gdrive.yml`):**
+Apply directly to `.github/workflows/backup-to-gdrive.yml`:
 - Add top-level `permissions: { contents: read }`.
-- Change `cancel-in-progress: true` → `cancel-in-progress: false`.
 - Remove legacy `master` from `push.branches` (keep `main`).
+- Change `concurrency.cancel-in-progress: true` → `false`.
 - Add `with: { persist-credentials: false }` to `actions/checkout@v4`.
-- Remove the `|| (curl -fsSL https://rclone.org/install.sh | sudo bash)` fallback; rely strictly on `sudo apt-get update -qq && sudo apt-get install -y -qq rclone` (fail cleanly if unavailable).
-- Add `--max-delete 500` to `rclone sync` commands as a destructive-mirror guardrail (note: still allows normal cleanup while blocking accidental total-repo wipe from a filter typo).
+- Remove `|| (curl -fsSL https://rclone.org/install.sh | sudo bash)` from `Install rclone` step; use strictly `sudo apt-get update -qq && sudo apt-get install -y -qq rclone`.
+- Add `--max-delete 500` to BOTH `rclone sync` invocations (`--filter-from` branch and fallback branch).
 
 ---
 
 ### 1.6 Fix Launchers (`run_gui.bat`, `run_cli.bat`, `run_gui.sh` — `S11-05`/`B9`, `B11`)
-**Live evidence (`06e8f993`, `6f0c2f2b`, `023a0acf`):**
-1. **Missing `cryptography>=42.0.0` & unbounded `UnityPy>=1.10.18`:** All three launchers check/install only `requests`, `Pillow`, and `UnityPy>=1.10.18`, omitting `cryptography>=42.0.0` from `requirements.txt` (needed for Coneshell V3 `0003.cdb` decoding/export).
-2. **`run_gui.sh` swallows `--cli` (`B11`):** Always executes `exec "$PY_CMD" kyouka_asset_explorer.py --gui "$@"`, so `./run_gui.sh --cli` launches the GUI instead of CLI.
-3. **Branding consistency:** `run_gui.bat` & `run_cli.bat` still print `Kyouka: Asset Explorer` (colon) instead of `Kyouka Asset Explorer` (`v1.1.5` branding).
-4. **Line endings (CRITICAL `.gitattributes`):** Preserve `CRLF` on `*.bat` and `LF` on `*.sh`.
-
-**Action:**
-- **`run_gui.bat` & `run_cli.bat`:**
-  - Include `u.find_spec('cryptography')` in the fast-ready check alongside `requests`, `PIL`, `UnityPy`.
-  - In the dependency install flow, install/verify `cryptography>=42.0.0` (if pip fails on an exotic Python version like 3.15+, print a clear non-fatal warning that `0003.cdb` decryption requires `cryptography>=42.0.0` and continue launching — matching the graceful `UnityPy` behavior).
-  - Align the `UnityPy` install spec with `requirements.txt` (`UnityPy==1.25.4`, falling back or warning cleanly if unavailable on Python 3.14+/3.15+ so users aren't blocked from Raw Download mode).
-  - Update echo banners to `PriconneRe:TL - Kyouka Asset Explorer [GUI]` / `[CLI]` (drop colon) while keeping existing `find_spec` fast-path semantics.
-- **`run_gui.sh`:**
-  - Add `cryptography` spec check + graceful install (`cryptography>=42.0.0`) and align `UnityPy==1.25.4` install.
-  - Fix argument forwarding (`B11`): if `$# -eq 0`, exec `"$PY_CMD" kyouka_asset_explorer.py --gui`; if arguments are supplied (e.g., `./run_gui.sh --cli`, `--help`, `--manifest ...`), exec `"$PY_CMD" kyouka_asset_explorer.py "$@"` without prepending `--gui`.
+- **`run_gui.bat` & `run_cli.bat` (PRESERVE `CRLF`):**
+  - Fast-ready spec check: require `requests`, `PIL`, `UnityPy`, AND `cryptography` via `importlib.util.find_spec(...)` (no eager imports).
+  - After ensuring `requests>=2.31.0` and `Pillow>=10.0.0`, add a `:check_crypto` step that checks `u.find_spec('cryptography')` and installs `cryptography>=42.0.0` (verifying `import cryptography` after install; if install/import fails on an exotic Python like 3.15+, print a clear non-fatal `[WARNING]` that official `0003.cdb` decryption requires `cryptography>=42.0.0` and continue to `:check_unitypy`).
+  - Align `UnityPy` install spec with `requirements.txt` (`UnityPy==1.25.4`, keeping non-fatal Raw Download fallback warning if unavailable).
+  - Update banner text to `PriconneRe:TL - Kyouka Asset Explorer [GUI]` / `[CLI]` (drop colon to match `v1.1.5` branding).
+- **`run_gui.sh` (PRESERVE `LF`):**
+  - Add `u.find_spec('cryptography')` to fast-ready check + graceful `cryptography>=42.0.0` install step + align `UnityPy==1.25.4` install.
+  - Fix argument forwarding (`B11`):
+    ```sh
+    if [ "$#" -eq 0 ]; then
+      exec "$PY_CMD" kyouka_asset_explorer.py --gui
+    else
+      exec "$PY_CMD" kyouka_asset_explorer.py "$@"
+    fi
+    ```
 
 ---
 
 ### 1.7 Targeted Doc Hygiene Owned by Track 1 (`README.md`, `AGENTS.md`)
-- **`README.md` (`B10` + `S09 R8`):**
-  - Remove the exact duplicate 516-char boundary paragraph (`README.md:94` vs `:96`; inspect live lines first and keep one clean copy).
-  - Add a 1-line note under manual Python installation mentioning that `pystray` is optional for system-tray minimization when running from source.
-  - Do **NOT** bump `Version 1.1.6` yet (version sync happens once at the end of the marathon).
+- **`README.md` (`B10`, `S09 R8`):**
+  - Inspect lines ~90–100 and remove the exact duplicate boundary paragraph (keep one clean copy).
+  - Add a concise 1-line note under manual install that `pystray` is optional for system-tray minimization when running from source.
+  - Do **NOT** bump `Version 1.1.6` yet (bumped once to `1.1.7` in Final Chores Session).
 - **`AGENTS.md`:**
-  - Update `## Versioning rule` to reflect docs-only decoupling: code, dependency, packaging, or CI-behavior merges increment `1.1.x` by 1; pure documentation PRs/commits do not require a version bump or EXE/Discord release.
-  - Update `## Validation and pull-request discipline` so Tier 2 explicitly notes `requirements.txt`, workflows/release scripts, and all Unity/DB/CDB/CLI parsers, and notes that new `tests/test_*.py` modules are automatically picked up by Tier 2.
+  - Update `## Versioning rule` to codify docs-only decoupling: code, dependency, packaging, or CI-behavior merges to `main` increment `1.1.x` by 1; strictly documentation-only merges/commits do not require a version bump and skip Windows EXE/Discord release.
+  - Update `## Validation and pull-request discipline` so Tier 2 explicitly covers `requirements.txt`, `.github/workflows/`, `.github/release/`, and all Unity/DB/CDB/CLI parsers, and notes that Tier 2 automatically includes any newly added/restored `tests/test_*.py` modules.
 
 ---
 
@@ -159,7 +219,7 @@
   - `Reviews/2027-01-01-audit-s11-release-ci-docs-gpt.md`
   - `Reviews/2027-01-01-audit-s10-ui-tools-infra-gpt.md`
 - **Modify:**
-  - `src/bundle_renamer.py` (1-line `timezone.utc` fix for Python 3.10; grep `src/` for any other `datetime.UTC`)
+  - `src/bundle_renamer.py` (+ any other `datetime.UTC` hit in `src/` or `assets/`)
   - `tests/run_tier.py`
   - `.github/release/release.py`
   - `.github/release/build.py`
@@ -168,24 +228,24 @@
   - `run_gui.bat`, `run_cli.bat`, `run_gui.sh`
   - `README.md`, `AGENTS.md`
 
-**Strictly OUT OF SCOPE for Track 1 (reserved for Tracks 2–6 & Final Chores):**
+**Strictly OUT OF SCOPE for Track 1:**
 - Any `tests/test_*.py` authoring, restoration, or execution (`unittest`/`pytest` deferred to Final Chores).
-- `src/__init__.py` version bump, `LEDGER.md`, `IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, `docs/ledger/*` (deferred to Final Chores after Tracks 2–6 complete).
-- Any production code in `src/` other than the Python 3.10 `datetime.UTC` fix in `src/bundle_renamer.py` (and any other `datetime.UTC` hit in `src/`).
+- `src/__init__.py` version bump, `LEDGER.md`, `IMPLEMENTATION_STATUS.md`, `ROADMAP.md`, `docs/ledger/*`.
+- Any production code in `src/` other than the Python 3.10 `datetime.UTC` fix.
 - No `git push`, PR creation, or merge.
 
 ---
 
 ## 3. Open Critique & Alternative Solutions Space for Smart Agent (Senior AI Peer)
 
-Smart Agent is explicitly encouraged to inspect the live files at `703ec9b4` and **challenge, simplify, or propose a cleaner solution** on any of these design points before coding inline:
+Smart Agent is explicitly encouraged to inspect the live files at `703ec9b4` and **push back, simplify, or propose a cleaner solution** on any of these points before implementing inline:
 
-1. **Docs-only detection in `quality.yml` vs `release.py`:** Is a lightweight `release-gate` job in `quality.yml` (computing `release_needed` output once and gating both `windows-exe` and `publish`) cleaner than duplicating skip logic inside `build.py` and `release.py`? Also check how `base` SHA behaves cleanly on BOTH `pull_request` (`github.event.pull_request.base.sha`) and `push` to `main` (`github.event.before`, handling first-push/zero-SHA and multi-commit pushes where prior commits were docs-only).
-2. **`tests/run_tier.py` Tier 2 = `discover(tests)` vs explicit tuple + orphan union:** Since `v1.1.4` removed all brittle GUI mocks and the Final Chores Session will only restore lean headless suites (~30 files total), is making Tier 2 simply **discover all `tests/test_*.py`** (while Tier 1 stays the fast 9–12 module core subset) simpler and more drift-proof than maintaining a second static `TIER2_MODULES` tuple? Evaluate trade-offs honestly.
-3. **Frozen EXE `_MEIPASS` self-check in `build.py`:** Verify live whether `Kyouka.exe --resolve-alias kyouka` is 100% offline/zero-DB-write and exercises `RESOURCE_ROOT/config/aliases.json` cleanly, or whether a different existing CLI flag (or small frozen probe) is cleaner without adding bloated CLI flags.
-4. **`release.py` `REPO`/`WEB` compatibility with `tests/test_release_publication.py`:** Verify `tests/test_release_publication.py` lines 1–64 live so removing the import-time `KeyError` never breaks `release.WEB` or existing monkeypatches.
-5. **Launcher `UnityPy==1.25.4` vs `UnityPy>=1.10.18`:** Weigh whether `run_gui.bat`/`run_cli.bat`/`run_gui.sh` should install `UnityPy==1.25.4` directly (matching `requirements.txt`) or run `pip install -r requirements.txt` with a fallback if `UnityPy`/`cryptography` fails on newer Python versions.
-6. **GitHub Action SHA pinning (`S11-08` / `B17`):** Do NOT guess or fabricate commit SHAs for `actions/checkout`, `actions/setup-python`, or `actions/upload-artifact` if unverified offline — leave tag pins intact unless exact verified SHAs are known, and note it cleanly in the handoff report.
+1. **`release-gate` job vs step inside `validate` (`quality.yml`):** Verify cleanly how `release-gate` behaves across ALL 5 workflow triggers: (a) `pull_request` to `main` (docs-only vs code bump vs unbumped code), (b) `pull_request` to `fix/**`, (c) `push` to `fix/**`, (d) `push` to `main` (docs-only vs release merge), and (e) `workflow_dispatch` with and without `recover_tag`. If an inline `release-gate` job has any subtle GitHub Actions `if:` edge case (remember `needs.release-gate.result == 'skipped'` when `release-gate` is skipped!), tighten the `if:` expression or propose a cleaner wiring!
+2. **`tests/run_tier.py` Tier 2 = `discover(tests)` vs `TIER1 + TIER2 + unregistered`:** Evaluate whether making `build_suite("2")` simply verify `TIER1_MODULES` exist and run `discover(tests)` is cleaner than maintaining `TIER2_MODULES` + orphan union — especially since Final Chores will restore ~17 lean headless suites (zero GUI mocks).
+3. **`build.py` frozen `cryptography` check (`--inspect-cdb` vs direct probe):** Inspect `src/coneshell_v3.py` and `src/cli.py::_run_noninteractive` (`--inspect-cdb`) live to verify the exact exit code / stdout output on a dummy 64-byte V3-magic file with `--cdb-skip-signature`, and verify whether `PyInstaller==6.16.0` needs `--collect-submodules cryptography` or already collects `cryptography` cleanly.
+4. **Launchers `UnityPy==1.25.4` vs `pip install -r requirements.txt`:** Weigh whether `run_gui.bat`/`run_cli.bat`/`run_gui.sh` installing `UnityPy==1.25.4` could fail on Python 3.13/3.14 if wheels for `1.25.4` differ from `>=1.10.18` (check whether `UnityPy==1.25.4` has Python 3.10–3.13 wheels; if unsure, installing `UnityPy==1.25.4` with fallback to `UnityPy>=1.10.18` or keeping non-fatal fallback is safest).
+5. **Discord `429` retry vs `announce()` testability:** Keep `send(text, before_send)` cleanly mockable so Final Chores can add deterministic unit tests for `429` retry + `401` rejection + `500` uncertain delivery in `tests/test_release_publication.py` without hitting real Discord.
+6. **GitHub Action SHA pinning (`S11-08`):** Do NOT fabricate commit SHAs offline — keep existing `@v4`/`@v5` tags intact unless verified, and note it honestly in the handoff report.
 
 ---
 
@@ -193,13 +253,13 @@ Smart Agent is explicitly encouraged to inspect the live files at `703ec9b4` and
 
 1. Verify syntax ONLY (do NOT run `unittest` or `pytest`):
    - `py -3.12 -m py_compile src/bundle_renamer.py tests/run_tier.py .github/release/build.py .github/release/release.py`
-   - Parse `.github/workflows/quality.yml` and `.github/workflows/backup-to-gdrive.yml` with `yaml.safe_load` (or verify YAML syntax cleanly).
-   - Verify `run_gui.bat` / `run_cli.bat` remain CRLF and `run_gui.sh` remains LF (`bash -n run_gui.sh` if bash is present).
-   - Confirm zero raw Japanese characters in all modified lines.
+   - Parse `.github/workflows/quality.yml` and `.github/workflows/backup-to-gdrive.yml` with `yaml.safe_load` (verify valid YAML + expected job `needs:` / `if:` wiring).
+   - Verify `run_gui.bat` / `run_cli.bat` remain `CRLF` and `run_gui.sh` remains `LF` (`bash -n run_gui.sh` if bash is available).
+   - Run `git diff --check` and confirm zero raw Japanese characters in all modified lines.
 2. Create ONE clean local checkpoint commit in `D:\Kyouka-audit-marathon` on branch `fix/v1-1-7-audit-remediation-marathon`:
    - `checkpoint(1/6): harden CI tier runner, release/backup workflows, launchers, and Py3.10 compat`
    - Do **NOT** `git push`, open a PR, or merge.
 3. Publish a concise handoff report to `D:\A\Kyouka-Asset-Explorer\Reports\2027-01-01-track1-implementation-report.md` (on `main` of `D:\A`) ending with `[HANDOFF: READY FOR TRACK 2 (S01) — TESTS DEFERRED]`, recording:
    - Local checkpoint SHA & changed/deleted files.
    - Exact contracts implemented (including any design improvements or pushback adopted from §3).
-   - Exact Remaining Verification checklist for the Final Chores Session (unit test cases to add in `test_release_publication.py` & new `test_run_tier.py`, live Windows `.bat`/EXE checks).
+   - Exact Remaining Verification checklist for the Final Chores Session (new unit tests for `test_run_tier.py` and `test_release_publication.py`, plus live Windows `.bat`/frozen EXE checks).
