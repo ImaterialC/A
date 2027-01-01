@@ -6,13 +6,13 @@ Source: `fix/v1610-wave0-ci-youagain-hygiene` at `f39ad886e2c800548d531cdf881ccc
 
 ## Outcome
 
-**INCOMPLETE. No source push or PR.** G0 passed, G1 compile/hygiene passed, G2 was partially exercised, and all four G3 disposable bundle checks passed. The complete Tier 2 and browser security checks could not be executed in this session. G4 was not performed. No production-logic failure was established. No merge, tag, or release workflow was initiated.
+**INCOMPLETE. No source push or PR.** G0 and G1 compile/hygiene passed previously, and G3 passed 4/4 at the pinned source. Additional live Tk and browser behavior checks were completed. Full Tier 2 and the remaining browser checks are unverified. A menu focus probe did not establish restoration under its synthetic setup; production impact is undetermined. G4 was not performed. No merge, tag, or release workflow was initiated.
 
 | Gate | Result |
 |---|---|
 | G0 | PASS |
 | G1 | PARTIAL — compile and hygiene passed; full Tier 2 unverified |
-| G2 | PARTIAL — selected live Tk checks passed; full matrix unverified |
+| G2 | PARTIAL — additional live Tk and browser behavior checks passed; menu focus and remaining browser checks unverified |
 | G3 | PASS — four disposable checks; original hashes unchanged |
 | G4 | NOT RUN — no source commits, index generation, push or PR |
 
@@ -33,7 +33,29 @@ A disposable tracked copy and separate temporary application data directories we
 - The locked dialogue remained disabled in Preview Off, Split and Legacy, and returned to normal when unlocked. Empty AutoWordWrapDialog Apply was disabled and its grab was released.
 - Preview color parsing was checked for the exercised tag forms and reset behavior. This was parser evidence only, without a complete visual rendering assessment. No callback errors were recorded in the corrected probe.
 - An initial probe asserted the wrong widget (`txt_box0_summary`) and reported `AssertionError ('off', 'normal')`. The corrected probe checked `txt_dialogue` after the actual lock action and passed. This was a probe error.
-- Remaining Phase 2, focus/selection, full preview rendering, console, dual-view, menu and nested-modal cases and the real-browser dashboard matrix remain unverified. Temporary probe directories were removed after processes exited.
+### Additional live checks
+
+- Read-only viewer Ctrl+Shift+V returned `break` without a text change. The AI prompt's auxiliary Ctrl+V stayed local.
+- Focused Split line 4 accepted typing and the FocusOut path re-evaluated after restoring the same document.
+- Both the ruby Canvas and compiled Text preview were exercised. Color/reset rendering and Text tag ordering below `search_hit` and `sel` passed.
+- DebugConsole survived an injected one-off formatting exception and retained scroll position.
+- A synthetic 16-box document exercised Dual View at five scroll positions and refreshed the target after an edit. All Script cleared a ghost selection when focus moved and restored the dialogue caret to `1.5` on exit.
+- Nested modal grabs were restored. BatchTranslateDialog closed with a bad spinbox value and released its grab.
+- DarkMenuBar header hopping passed. An outside-click focus assertion returned `None` under a synthetic setup. Initial OS focus was not independently established, so restoration remains unverified. The probe did not establish a production defect.
+- In real Chrome, a two-batch dashboard retained a collapsed section after filtering. A simulated HTTP 503 displayed the stale notice, then a successful response cleared it. The other requested browser checks remain unverified.
+
+### Probe diagnostics
+
+The first focus probe attempted `app._dark_menubar` while the light theme used the native menu and raised `AttributeError: '_tkinter.tkapp' object has no attribute '_dark_menubar'`. This was a probe setup error. A second disposable probe explicitly constructed DarkMenuBar. Its command was `py -3.12 -B -W error::SyntaxWarning <TEMP>\\misora-gui-menu-…\\probe.py` with a temporary tracked source copy and isolated application data. It returned exit 1:
+
+```text
+Traceback (most recent call last):
+  File "<TEMP>\\misora-gui-menu-…\\probe.py", line 20, in <module>
+    assert app.focus_get() is target,(app.focus_get(),target)
+AssertionError: (None, <tkinter.Text object .!panedwindow.!frame2.!panedwindow.!frame.!frame6.!frame.!frame.!panedwindow.!frame.!frame2.!text2>)
+```
+
+The temporary paths have been normalized above. The caret and 16-box probes exited 0. All task-created probe directories were removed after exit. The source remained clean with 0 `.pyc` and 0 `__pycache__`.
 
 ## G3 real bundle evidence
 
@@ -60,4 +82,4 @@ The following table is reproduced from the runbook. The LipSync observation abov
 
 ## Delivery and residuals
 
-No W0f documentation changes, Commit A, Commit B, source push or PR were made. Source remains clean at the pinned SHA. The incomplete G1/G2 checks must be resolved before the requested green-gate delivery. D2 remains a release-merge hold.
+No W0f documentation changes, Commit A, Commit B, source push or PR were made. Source remains clean at `f39ad886e2c800548d531cdf881ccca6edb3f36b`. The full 37-suite counts remain unknown. Resolve the outstanding G1/G2 checks before green-gate delivery. D2 remains a release-merge hold.
