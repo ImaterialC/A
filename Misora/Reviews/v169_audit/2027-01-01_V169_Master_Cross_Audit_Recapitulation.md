@@ -1,4 +1,4 @@
-# Misora `v1.6.9` — Master Cross-Audit Recapitulation (Rev 3: Re-Audited & Mathematically Reconciled Across All 31 Reports · 488,354 B + Live Game)
+# Misora `v1.6.9` — Master Cross-Audit Recapitulation (Rev 3.1: Live-Code Adjudicated Across All 31 Reports · 488,354 B + Live Game)
 
 - **Date:** 2027-01-01
 - **Target Repository:** `ImaterialC/Misora-Editor`
@@ -8,10 +8,13 @@
   - **15 GPT Web Reports:** `174,313 B` (`2027-01-01_Seg01..Seg15_*_GPT.md`)
   - **15 Qwen Reports:** `306,981 B` (`Qwen_markdown_20270101_*.md`)
   - **1 Track 0 Hardware Report:** `7,060 B` (`2027-01-01_Track0_Windows_LiveTk_UnityPy_Report.md`)
-- **100% Lossless Traceability Pack (Zero Bundling, Zero Skipped Findings, Zero Checksum Drift):**
-  - **Ledger A (Seg 01–06 · GUI, Mixins, Kernels, Dialogs, MTL/XUAT/Glossary UI):** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_A_GUI_Seg01_to_Seg06.md`
-  - **Ledger B (Seg 07–11 + Live Game · Core AST, Wrap, Bundle/Integrity/Media, CAT ADV, XUAT/Search/Glossary, MTL/MeCab/Win32):** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md`
-  - **Ledger C (Seg 12–15 + Track 0 · Auto Story Worker/QC/Apply/Workflow/Dashboard, CI/Release/Hygiene & Windows Hardware):** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_C_AutoStory_CI_Seg12_to_Seg15_Track0.md`
+- **100% Lossless Traceability Pack:**
+  - **Ledger A (Seg 01–06):** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_A_GUI_Seg01_to_Seg06.md`
+  - **Ledger B (Seg 07–11 + Live Game):** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_B_Core_Seg07_to_Seg11.md`
+  - **Ledger C (Seg 12–15 + Track 0):** `Misora/Reviews/v169_audit/2027-01-01_V169_Master_Ledger_C_AutoStory_CI_Seg12_to_Seg15_Track0.md`
+- **Lead Implementation Plans:**
+  - **6-Wave Master Roadmap:** `Misora/Plans/2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md`
+  - **Wave 0 (`v1.6.10`) Execution Plan:** `Misora/Plans/2027-01-01_Wave0_v1610_Implementation_Plan.md`
 - **No Premature Fix Claims:** Every item below reflects the audited baseline `8ced16c5a67a` — zero production code fixes have been applied yet.
 
 ---
@@ -34,17 +37,17 @@
 | **12** | `Seg12_GPT` (11,830) | `a4aavgiha` (26,138) | 7 / 1 / 8 | 15 / 6 / 7 | -2 | -1 | **20 / 6 / 15** (`S12-*`, incl. 1 adj.) | Ledger C |
 | **13** | `Seg13_GPT` (11,218) | `pa4jujk4k` (20,678) | 4 / 3 / 5 | 4 / 6 / 5 | 0 | 0 | **8 (+4 H) / 9 / 10** (`S13-*`) | Ledger C |
 | **14** | `Seg14_GPT` (11,561) | `cymvlawbe` (13,711) | 2 / 0 / 4 | 5 / 4 / 6 | -1 | 0 | **6 / 4 / 10** (`S14-*`) | Ledger C |
-| **15** | `Seg15_GPT` (13,403) | `mekfemn5k` (15,859) | 3 / 1 / 5 | 12 / 7 / 12 | -3 | -1* | **12 / 7 / 17** (`S15-*`) | Ledger C |
+| **15** | `Seg15_GPT` (13,403) | `mekfemn5k` (15,859) | 3 / 1 / 5 | 12 / 7 / 12 | -3 | -1* | **12 / 7 / 17** (`S15-*`, incl. 1 adj.) | Ledger C |
 | **Live** | Owner Screenshot + Raw | — | — | — | — | — | **1 P1** (`LIVE-B01` `youagain`) | Ledger B |
 | **Track 0** | `Track0_Report` (7,060) | — | — | — | — | — | Hardware Pass + Deferred Queue | Ledger C |
 | **TOTAL** | **181,373 B** *(GPT 174,313 + T0 7,060)* | **306,981 B** | **58 / 23 / 62** | **181 / 93 / 114** *(+4 H)* | **-26** | **-6** | **214 BUG / 110 OE / 176 OP** | **488,354 B** |
 
-*\*Seg 15 `-1` OE overlap: GPT `OVERENG-15-01` (unignored PyInstaller build files) merges into BUG `S15-B05` alongside Qwen `P2#4`.*
+*\*Seg 15 `-1` OE overlap: GPT `OVERENG-15-01` merges into BUG `S15-B05` alongside Qwen `P2#4`.*
 *Exact Accounting Proof:*
-- **BUG:** `58 (GPT) + 181 (Qwen) + 1 (Live) - 26 (BUG-BUG overlaps) = 214` individual rows across Ledgers A/B/C (`1 P0` + `24 Confirmed P1` + `1 Trade-Off P2 [S01-B04]` + `3 Adjudicated P3 [S08-B02, S08-B03, S12-B01]` + `185 P2/P2-lite/P3` = **`214`**).
-- **OVERENG:** `23 (GPT) + 93 (Qwen) - 6 (overlaps/bug-merge) = 110` individual items across Ledgers A/B/C.
-- **OPINION:** `62 (GPT) + 114 (Qwen) = 176` individual items across Ledgers A/B/C.
-- **Grand Total Raw Entries Reconciled:** `(58+23+62) + (181+93+114) + 1 = 143 + 388 + 1 = 532` (+ 4 unread hypotheses `S13-H1..H4`), **0 unmapped**.
+- **BUG:** `58 (GPT) + 181 (Qwen) + 1 (Live) - 26 (BUG-BUG overlaps) = 214` individual rows across Ledgers A/B/C (`1 P0` + `24 Confirmed P1` + `1 Trade-Off P2 [S01-B04]` + `4 Adjudicated False/Overstated [S08-B02, S08-B03, S12-B01, S15-B08]` + `184 P2/P2-lite/P3` = **`214`**).
+- **OVERENG:** `23 (GPT) + 93 (Qwen) - 6 = 110`.
+- **OPINION:** `62 (GPT) + 114 (Qwen) = 176`.
+- **Grand Total Raw Entries Reconciled:** `532` (+ 4 unread hypotheses `S13-H1..H4`), **0 unmapped**.
 
 ---
 
@@ -57,6 +60,7 @@
 | **ADJ-03** | GPT Seg 01 `#2` + Qwen Seg 01 `BUG-04` (`S01-B04`) | **INTENTIONAL `v1.6.9` GUARD — OWNER CALL** | `ui/live_preview.py:525-534` early-return while typing in Split preview was added intentionally in `v1.6.9` so typing line 4 does not suddenly yank user into read-only Legacy mid-sentence. Do NOT delete blindly; decide UX policy & update docstring. |
 | **ADJ-04** | GPT Seg 01 `#1` vs Qwen Seg 01 `BUG-03` (`S01-B03`) | **CONFIRMED — GPT DIRECTION EXACT** | Verified real host attr is `self._ai_prompt_panel` (`side_drawer.py:203-209`). Typo is in `misora.py:1920` (`_is_auxiliary_input_widget` reading `ai_prompt_panel`), leaking `Ctrl+L`/`Ctrl+Shift+V`/`Ctrl+Alt+*` from AI Prompt. |
 | **ADJ-05** | Qwen Seg 02/03/07/10/15 extractor artifacts | **SELF-RETRACTED / NON-ISSUES** | `misora_announce.py` `footer`, `GRADIENT_RE`, `inactiveslectbackground`, `side_drawer.py` `\\n`, `UNIT_VARIANT_RE`, `_directory` UNC tuple verified intact on raw git blobs. |
+| **ADJ-06** | Qwen Seg 15 `P2#3` (`S15-B08`) | **FALSE POSITIVE (LIVE-CODE DISPROVEN)** | Verified verbatim in `.github/workflows/backup-to-gdrive.yml` (commit `6176c162`, lines 41–42): `COMMIT_SHA: ${{ github.sha }}` and `COMMIT_MSG: ${{ github.event.head_commit.message }}` are already correct. Skip completely. |
 
 ---
 
@@ -94,19 +98,18 @@
 ---
 
 ## 3. Remaining Coverage Blind Spots (Honest Inventory)
-Even after 31 reports (488,354 B), the following areas remain **partially audited** and should be covered during post-fix verification:
 1. **No Live Windows Tk Execution (Phase 2 of Track 0):** Modal grabs, selection/scroll yank, tag stacking, `<B1-Motion>`, All Script/Dual borders, `RubyCanvasView`, `DarkMenuBar` hops/outside-click, Preview Split/Legacy focus, `txt_box0_summary` Cut/Paste, AST/dirty/Undo commit.
 2. **No Real `UnityPy` Execution for 3 Bundle Flows (Phase 2 of Track 0):** Movie Subtitle `.rows` round-trip, non-dummy LipSync (`love`/`shiori`/`gacha`), and `check_integrity` + `revert_autowrap` (including multi-segment `youagain`).
-3. **Single-Auditor-Only Body Reads (where Qwen hit sandbox quota):** `core/story_workflow.py`, `core/story_dispatch.py`, `core/story_web.py`, `core/story_parallel.py`, `core/story_resilience.py`, `core/story_progress.py` (GPT Seg 13 audited); `ui/kernels/replace_kernel.py`, `ui/mixins/search_replace.py`, `ui/kernels/word_wrap_kernel.py`, `ui/kernels/box_clipboard_raw_kernel.py`, `ui/mixins/shell_integration.py` (GPT Seg 04 audited); `ui/dialogs/options_tabs/paths_tab.py`, `ui/dialogs/mtl_settings_dialog.py`, `ui/dialogs/xuat_cleanup_dialog.py` (GPT Seg 05/06 audited); `core/subtitle_{codec,scripts,session}.py` & `core/bundle_import.py` (GPT Seg 08 audited); `ui/widgets.py` & `assets/preview_frames.py` (GPT Seg 02 audited).
+3. **Single-Auditor-Only Body Reads (where Qwen hit sandbox quota):** `core/story_{workflow,dispatch,web,parallel,resilience,progress}.py`, `ui/kernels/{replace_kernel,word_wrap_kernel,box_clipboard_raw_kernel}.py`, `ui/mixins/{search_replace,shell_integration}.py`, `ui/dialogs/options_tabs/paths_tab.py`, `ui/dialogs/{mtl_settings_dialog,xuat_cleanup_dialog}.py`, `core/subtitle_{codec,scripts,session}.py`, `core/bundle_import.py`, `ui/widgets.py`, `assets/preview_frames.py` (all body-audited by GPT Web).
 4. **No Real Glossary v4 / `master_cdb_derived.db` Attached in Web Sandboxes:** `units.resolve()` census and real DB-backed glossary fixtures were not run in GPT/Qwen sandboxes.
 
 ---
 
-## 4. Recommended Multi-Wave Remediation Roadmap
-
-| Wave | Target | Included Master IDs |
-|---|---|---|
-| **Wave 0 (`v1.6.10`)** | CI/Release Unblock + Live Game Bug + Hygiene | `S15-B01..B08`, `LIVE-B01` (multi-segment `youagain` in `bundle_integrity`/`word_wrap`/`story_apply`/`story_qc`) |
-| **Wave 1 (`v1.6.11`)** | Core Data Integrity, Security & Pipeline P1s + Core P2s | `S08-B01,B04..B16`, `S04-B01..B23`, `S13-B01..B08`, `S11-B01..B15`, `S10-B01..B09`, `S07-B01..B13`, `S09-B01..B06`, `S12-B02..B20` |
-| **Wave 2 (`v1.6.12`)** | Desktop GUI, Shortcuts, Preview, Highlights, MTL, Dialogs & Dashboard + Full Track 0 Windows Sign-Off | `S01-B01..B13`, `S02-B01..B22`, `S03-B01..B20`, `S05-B01..B12`, `S06-B01..B18`, `S14-B01..B06`, plus deferred Track 0 Live Tk & UnityPy matrix |
-| **Wave 3 (Refactor / OVERENG)** | High-Payoff Structural Simplification | Unified widget taxonomy, table-driven theme applier, shared modal-grab helper, O(1) revision caches, single `TagMasker` truth, logger 1-lock simplification, shared supervisor/scheduler base, remove production mock-introspection branches |
+## 4. Recommended 6-Wave Execution Roadmap (See `Misora/Plans/2027-01-01_V169_Master_Implementation_Roadmap_6Waves.md`)
+- **Wave 0 (`v1.6.10`):** CI/Release Unblock + Live Game `youagain` + Tier Routing + Hygiene (**Plan published**).
+- **Wave 1 (`v1.6.11`):** Core AST, Wrap, PA-04, Encoding, Bundle I/O, Integrity, Media & CAT ADV (`Seg 07–09`).
+- **Wave 2 (`v1.6.12`):** Security, Search ReDoS, XUAT Sync, Glossary v4 & MTL/MeCab/Logger Backend (`Seg 10–11`).
+- **Wave 3 (`v1.6.13`):** Auto Story CLI v4 Pipeline, QC, Web/Reset & HTML Dashboard (`Seg 12–14`).
+- **Wave 4 (`v1.6.14`):** Desktop Core Kernels: Doc I/O, Persistence, Undo, Replace & Raw/Clipboard (`Seg 04`).
+- **Wave 5 (`v1.6.15`):** Desktop GUI: Shortcuts, Focus, Preview, WCAG, Mixins, Dialogs & MTL/XUAT UI (`Seg 01–03, 05–06`) + Full **Track 0 Live Windows Tk & Real `UnityPy`** Sign-Off.
+- **Wave 6 (Optional):** Pure Structural `OVERENG` Refactors.
