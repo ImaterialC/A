@@ -14,8 +14,8 @@
 | :--- | :--- | :--- | :--- |
 | **1 / 6** | CI Safety Net (`run_tier.py`), Docs-vs-EXE Decoupling, Release/Discord/GDrive Hardening, Launchers, Py3.10 Fix & Stray Audit Cleanup (`S11` + `S09 R1`) | `2027-01-01-track1-ci-release-launchers-plan.md` (`516aa1c8`, Rev 2) | **DONE (`07978947`)** · Report `550b9bef` |
 | **2 / 6** | CDB Single-Copy Resilience (`10072000`+), Reentrant Per-Path DB Locks, Adapter Isolation & Transactions, MDB Read-Only & Bounded Full-Extract Sort (`S01`) | `2027-01-01-track2-cdb-masterdb-plan.md` (`e097a01f`, Rev 3) | **DONE (`635000ac`)** · Report `ca918a6e` |
-| **3 / 6** | Pipeline, Delta Generation Safety, Canonical Media Retry Paths, Config/Lock/Downloader Resilience & Media/Renamer Transactions (`S03` + `S05`) | `2027-01-01-track3-pipeline-delta-media-plan.md` (`336d0f9e`, Rev 3) | **In Progress** |
-| **4 / 6** | M-01/M-02 DB Browser & JSONL Identity + Unity/Parser G-07, Pre-Read Bounds, Story Strictness & Cache/Layout Safety (`S02` + `S04`) | `2027-01-01-track4-db-browser-jsonl-unity-plan.md` | **Blueprint Rev 2 (Ultra-Surgical) — Ready After Track 3** |
+| **3 / 6** | Pipeline, Delta Generation Safety, Canonical Media Retry Paths, Config/Lock/Downloader Resilience & Media/Renamer Transactions (`S03` + `S05`) | `2027-01-01-track3-pipeline-delta-media-plan.md` (`336d0f9e`, Rev 3) | **DONE (`00e1ef52`)** · Report `f5243931` |
+| **4 / 6** | M-01/M-02 DB Browser & JSONL Identity + Unity/Parser G-07, Pre-Read Bounds, Story Strictness & Cache/Layout Safety (`S02` + `S04`) | `2027-01-01-track4-db-browser-jsonl-unity-plan.md` | **Blueprint Rev 3 (Ultra-Surgical) — Ready to Run Now** |
 | **5 / 6** | Search Precision, Presets Preservation & CLI Contracts (`S06` + `S07`) | `2027-01-01-track5-search-presets-cli-plan.md` | **Blueprint Ready (`b5a539f7`)** |
 | **6 / 6** | GUI Lifecycle, Event Ordering, `_set_busy` Toplevel Registry & UI Hygiene (`S08` + `S09` + `S10` + GUI `S06`) | `2027-01-01-track6-gui-lifecycle-ui-plan.md` | **Blueprint Ready (`da457383`)** |
 

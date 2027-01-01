@@ -1,102 +1,99 @@
-# Implementation Plan — Marathon Track 4 of 6 (Rev 2 — Ultra-Surgical Precision)
+# Implementation Plan — Marathon Track 4 of 6 (Rev 3 — Ultra-Surgical Precision)
 ## M-01/M-02 DB Browser & Unit JSONL Identity + Unity/Parser G-07, Pre-Read Bounds, Story Strictness & Cache/Layout Safety (`S02` + `S04`)
 
 - **Target Repository:** `ImaterialC/Kyouka-Asset-Explorer`
-- **Active Marathon Worktree & Branch:** `D:\Kyouka-audit-marathon` · `fix/v1-1-7-audit-remediation-marathon` (continuing directly on top of Track 3 `checkpoint(3/6)`). Leave `D:\Kyouka-Asset-Explorer` untouched.
+- **Active Marathon Worktree & Branch:** `D:\Kyouka-audit-marathon` · `fix/v1-1-7-audit-remediation-marathon`
+- **Verified Parent Checkpoint:** Track 3 `checkpoint(3/6)` @ `00e1ef520c49c9887de7f84af786234ae28fda24` (handoff `ImaterialC/A` @ `f5243931`, `Kyouka-Asset-Explorer/Reports/2027-01-01-track3-implementation-report.md`). Leave `D:\Kyouka-Asset-Explorer` untouched.
 - **Audit Evidence Closed by Track 4:**
   - `S02`: `GPT S02-01`..`S02-08`, `Qwen H-01`, `M-01`..`M-04`, `L-01`, `L-02`, `L-04`..`L-06`.
   - `S04`: `GPT S04-01`..`S04-06`, `Qwen M-1`..`M-3`, `M-5`..`M-7`, `H-2` (balanced without weakening A-11), `L-1`, `L-3`, `L-4`, `L-6`.
 - **Explicitly Excluded / By-Design (Do NOT Change):**
-  - `Qwen S04 M-4` (`AssetInventory.has_current_text_scan()` returning `False` for `"partial"` scans): **BY-DESIGN** (`docs/ledger/UNITY_PIPELINE.md` explicitly mandates fail-closed for `partial`/`failed` scans, locked by `tests/test_asset_inventory.py`).
-  - `src/translation_export.py` **pure-stdlib zero-internal-import leaf contract** (enforced by AST in `tests/test_unit_jsonl_export.py`).
-  - `src/ui/db_browser_tab.py` **strict G-09 isolation** (stdlib + `tkinter` + `.palette` + `.tooltips` ONLY; zero `sqlite3`, `src.gui`, `src.config`, `UnityPy`, `PIL`, `pystray`).
-  - `INDEX_FORMAT_VERSION = 6` in `src/bundle_content_index.py` (do NOT bump to `7` — fix `S04-05` cleanly inside v6 `lookup()`).
-  - Do NOT break `tests/test_typetree_provider.py::test_same_stamp_provider_rewrite_refreshes_definitions` (A-11).
+  - `Qwen S04 M-4` (`AssetInventory.has_current_text_scan()` returning `False` for `"partial"` scans): **BY-DESIGN** (`docs/ledger/UNITY_PIPELINE.md` explicitly mandates fail-closed for `partial`/`failed` scans).
+  - `src/translation_export.py` **pure-stdlib zero-internal-import leaf contract** (`tests/test_unit_jsonl_export.py::test_translation_export_is_pure_stdlib`).
+  - `src/ui/db_browser_tab.py` **strict G-09 isolation** (stdlib + `tkinter` + `.palette` + `.tooltips` ONLY; zero `sqlite3`, `src.gui`, `src.config`, `src.db_browser`, `UnityPy`, `PIL`, `pystray`).
+  - `INDEX_FORMAT_VERSION = 6` in `src/bundle_content_index.py` (do NOT bump to `7` — validate `local_sha256` cleanly inside v6 `lookup()`).
+  - `tests/test_typetree_provider.py::test_same_stamp_provider_rewrite_refreshes_definitions` (A-11) — MUST stay green.
   - Do NOT rewrite `monobehaviour_extractors.py` (2,500L) or unify all 3 Unity readers in this bugfix track (Wave 4 P3).
   - Do NOT author/run `unittest`/`pytest` suites, bump `1.1.7`, edit root docs, or push/PR (deferred to Final Chores Session).
 
 ---
 
-## 0. Fourteen Live-Source Traps & Exact Invariants Locked in Rev 2
+## 0. Seventeen Live-Source Traps & Exact Invariants Locked in Rev 3
 
-Every seam below was verified verbatim against live commits (`da5552f6`, `PR #208`, `31008209`, `bb169ff7`, `239149a9`, `c69d274c`, `693b09f7`, `11e1563f`, `4fabfa7b`):
+Every seam below was verified verbatim against live commits (`da5552f6`, `c20f5d21`, `31008209`, `bb169ff7`, `239149a9`, `a0ac42d5`, `ea2f140a`, `11e1563f`, `4fabfa7b`):
 
-1. **`src/translation_export.py` pure-stdlib leaf contract (`tests/test_unit_jsonl_export.py`):**
-   - AST tests reject any internal (`from .` / `src.*`) import in `src/translation_export.py`, whereas `src/db_browser.py` ALREADY imports from `.translation_export`.
-   - **Lock:** Place shared pure-stdlib `validate_export_destination()` (rejecting empty/NUL, raw `".."`, symlinks/reparse points, game dirs, directories, and pre-existing files when `overwrite=False`) and `commit_staged_export_file()` inside `src/translation_export.py`, and reuse BOTH in `src/db_browser.py` (deleting duplicated helpers, closing `S02-01`, `S02-02`, `L-02`, `L-05`).
-2. **True atomic no-clobber POSIX fallback (`S02-01`, `S02-02`):**
-   - Never fall back from `os.link` error to `if os.path.lexists(dest): ... os.replace(tmp, dest)`.
-   - On unsupported-hardlink POSIX `OSError` (`EPERM`, `EXDEV`, `EOPNOTSUPP`, `ENOSYS`, `ENOTSUP`, `EINVAL` — NEVER `FileExistsError`), open `dest` via kernel-atomic **`os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)`**, stream-copy from `tmp_path` in 1 MiB chunks, `flush` + `os.fsync`, close, and unlink `tmp_path` (unlinking `dest` on copy failure before completion). Keep Windows `os.rename(tmp_path, dest)` for `overwrite=False`.
-3. **CSV negative numbers vs `spreadsheet_safe_cell()` formula-injection tests (`Qwen M-01`, `L-01`):**
-   - `tests/test_translation_export_formats.py` asserts that `spreadsheet_safe_cell()` prefixes string formula markers (including `"-..."`) while leaving Python numeric values (`int`/`float`) unprefixed! `db_browser.py` broke `-5` ONLY because it called `_format_cell_full(cell)` (turning `int(-5)` into `str("-5")`) *before* `spreadsheet_safe_cell()`.
-   - **Lock:** Keep `spreadsheet_safe_cell()` string sanitization intact (plus extend `_SPREADSHEET_FORMULA_PREFIX_RE` with Unicode Cf format chars `\u200b\u200c\u200d\u200e\u200f\u2060\u2066-\u2069` for `L-01`). In `src/db_browser.py`, add `_csv_safe_cell(value: Any) -> str` returning `str(value)` directly when `isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)`, else `spreadsheet_safe_cell(_format_cell_full(value))`. Use `_csv_safe_cell(cell)` on raw SQLite cells in `export_table_query_to_csv()` and `export_rows_to_csv()` (headers stay routed through `spreadsheet_safe_cell`).
-4. **Unit JSONL composite-PK, BLOB-PK & `rowid` identity WITHOUT breaking readable integer keys (`GPT S02-03`, `S02-04`, `Qwen H-01`, `L-06`):**
+1. **`src/translation_export.py` pure-stdlib leaf contract & shared export helpers (`S02-01`, `S02-02`, `L-02`, `L-05`):**
+   - `tests/test_unit_jsonl_export.py` parses `src/translation_export.py` AST and forbids ANY `from src.*` / internal relative import; `src/db_browser.py` ALREADY imports from `.translation_export`.
+   - **Lock:** House shared pure-stdlib `validate_export_destination(destination, *, overwrite: bool, label: str = "Output")` (rejecting empty/NUL, raw `".."` in `expanded.parts`, symlinks/reparse points, game dirs, directories, and pre-existing files when `overwrite=False`) and `commit_staged_export_file(tmp_path, dest, *, overwrite: bool)` inside `src/translation_export.py`, and reuse BOTH in `src/db_browser.py` (removing duplicated `_validate_export_destination` / `_commit_staged_file` / `_is_redirect` / `_is_game_dir`).
+   - Also add `handle.flush(); os.fsync(handle.fileno())` before `commit_staged_export_file(...)` inside BOTH `db_browser.export_table_query_to_csv()` and `db_browser.export_rows_to_csv()`!
+2. **True atomic no-clobber promotion on BOTH Windows and POSIX (`S02-01`, `S02-02`):**
+   - Inside `commit_staged_export_file(tmp_path: Path, dest: Path, *, overwrite: bool)`:
+     - When `overwrite=True`: re-verify `not _is_redirect(dest)` and `not (os.path.lexists(dest) and dest.is_dir())` immediately before `os.replace(tmp_path, dest)`.
+     - When `overwrite=False` and `os.name == "nt"`: call `os.rename(tmp_path, dest)` (atomic fail-if-exists on Win32 — never call `os.link` first on Windows where FAT32/exFAT falls through!).
+     - When `overwrite=False` and `os.name != "nt"`: try `os.link(tmp_path, dest)` then `tmp_path.unlink(missing_ok=True)`. On `FileExistsError`, re-raise. ONLY on unsupported-hardlink `OSError` (`exc.errno in {errno.EPERM, errno.EXDEV, errno.EOPNOTSUPP, errno.ENOSYS, errno.ENOTSUP, errno.EINVAL}`): reserve `dest` via kernel-atomic **`os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)`**, stream-copy from `tmp_path` in 1 MiB chunks, `flush` + `os.fsync`, close, and `tmp_path.unlink(missing_ok=True)` (on copy exception before completion: close and `dest.unlink(missing_ok=True)`). **NEVER** fall back to `os.path.lexists(dest)` + `os.replace()`.
+3. **CSV negative numbers WITHOUT breaking `spreadsheet_safe_cell()` formula tests (`Qwen M-01`, `L-01`):**
+   - `tests/test_translation_export_formats.py` asserts `spreadsheet_safe_cell("-...")` prefixes string formula markers while leaving numeric `int`/`float` untouched. Live `db_browser.py:846` broke `-5` ONLY because it called `_format_cell_full(cell)` (turning `int(-5)` into `"-5"`) BEFORE `spreadsheet_safe_cell()`.
+   - **Lock:** Extend `_SPREADSHEET_FORMULA_PREFIX_RE` in `src/translation_export.py` with Unicode Cf format chars (`\u200b\u200c\u200d\u200e\u200f\u2060\u2066-\u2069`) while keeping `spreadsheet_safe_cell()`'s string prefix behavior intact. In `src/db_browser.py`, add `_csv_safe_cell(value: Any) -> str` returning `str(value)` directly when `isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)`, else `spreadsheet_safe_cell(_format_cell_full(value))`. Use `_csv_safe_cell(cell)` in `export_table_query_to_csv()` and `export_rows_to_csv()` (keeping headers on `spreadsheet_safe_cell`).
+4. **Unit JSONL BLOB-PK separation (zero BLOB leakage into `context`) + injective composite/`rowid` keys (`GPT S02-03`, `S02-04`, `Qwen H-01`, `L-06`):**
    - In `src/master_db_translation.py::_emit_table_rows`:
-     - Separate `non_blob_cols` (used for Japanese scanning & `context`) from `pk_cols` (which may include BLOB PK columns!). Fetch `select_cols = list(col_names) + [c for c in pk_cols if c not in col_names]`.
-     - If `not pk_cols` and `"id"` not in `col_names`: inspect `sqlite_master.sql` for `WITHOUT ROWID`; if not `WITHOUT ROWID`, pick the first unshadowed alias from `("_rowid_", "rowid", "oid")` not in `{c.casefold() for c in all_col_names}`, select it, and pass `rowid=rid` into `_build_record_key(...)`.
-     - In `_build_record_key(pk_cols, row_dict, *, rowid=None)`:
-       - Fast readable path: when `pk_cols` is non-empty and ALL PK values are non-bool `int`, keep `"unit_id=103601,id=1"` unchanged!
-       - General injective path (any str / None / float / bytes / mixed PK): encode each component as `f"{col}={tag}:{encoded}"` with explicit type tags (`null`, `i`, `f:<ieee_hex>`, `b:<len>:<sha256_16>`, `s:<pct_escaped>`) escaping `%`→`%25`, `,`→`%2C`, `=`→`%3D`, `:`→`%3A` so commas, equals, `None` vs `"None"`, `1` vs `"1"`, and distinct BLOBs NEVER collide!
-     - Unify `chara_story_status` with `db_browser.py`: check `"unit_id"` first, else scan all `^chara_id_(\d+)$` columns sorted numerically with `chara_ids = [uid]` + (`[uid // 100]` if `uid >= 100_000` else `[]`).
-     - Validate `out_path = validate_export_destination(destination, overwrite=overwrite, label="JSONL output")` up front in `export_unit_translation_jsonl()` and return that absolute `Path` in `UnitJsonlExportReport.output_path`.
-5. **Follow Value exact binding + full-column CSV + deterministic pagination + wall-clock timeout (`src/db_browser.py`, `src/ui/db_browser_tab.py`, 4 lines in `src/gui.py` — `M-02`, `M-03`, `M-04`, `S02-05`, `S02-07`, `S02-08`, `L-04`):**
-   - `DbTableQueryRequest` & `DbTableExportRequest` (in `db_browser_tab.py`) + `query_table_page()` & `export_table_query_to_csv()` (in `db_browser.py`): add optional `exact_column_filter: tuple[str, str] | None = None` (default `None` preserves all callers). When set, bind directly as a parameterized predicate bypassing `parse_column_filter_text` (handling `;`, newlines, `"null"`, padded spaces cleanly); clear it in `DbBrowserTab` on manual column-filter edit or manual table switch.
-   - `DbBrowserTab._export_table_csv`: pass `visible_columns=None` so per-page `"Hide 0/empty"` never drops columns from multi-page CSV export (`M-02`).
-   - `_build_order_by`: when `sort_column is None`, default to declared PK columns (`pk > 0` sorted by `pk`, ASC), else unshadowed rowid alias (`ORDER BY _rowid_ ASC`) on non-`WITHOUT ROWID` tables (`M-04`).
-   - `_open_readonly_db`: add `timeout_seconds: float | None = 30.0` alongside existing `max_ticks` (`test_cancel_event_and_tick_timeout(max_ticks=1)` stays green!); check `time.monotonic() >= deadline` every 64 ticks (`S02-07`).
-   - `build_character_map`: change `skill_by_id` and `sa_by_id` to `dict[int, list[dict[str, Any]]]` so composite-key duplicates are preserved (`S02-05`).
-   - `_find_value_references_conn`: for empty/no-affinity `col_type`, match `WHERE col = ? OR col = ?` with `(parsed_int, value_text)` when `parsed_int is not None` (`L-04`).
-   - `DbBrowserTab.open_quick_find`: store `(query_var, trace_id)` in an aux-trace map and detach via `query_var.trace_remove("write", trace_id)` inside `_close_aux_window` (`S02-08`).
-6. **`src/parser_lab.py` G-07 pre-`UnityPy.load()` chokepoint (`GPT S04-01`, `Qwen M-1`):**
-   - Call `_validate_unity_bundle_input(path)` (from `.asset_bundle`) inside `_inspect_unity_bundle()` BEFORE `unitypy.load(str(path))`. Catch `ValueError` and return a structured failed report (`status="failed"`, stage `format_dispatch` or `unitypy_load`, message containing `"non-Unity"`) so `UnityPy.load()` is NEVER called on SQLite/Coneshell/CDB files renamed to `.unity3d`/`.asset`!
-7. **Pre-read `obj.byte_size` gating across all 3 Unity readers WITHOUT breaking synthetic mocks (`GPT S04-02`, `Qwen M-2`):**
-   - Helper `_object_declared_byte_size(obj: Any) -> int | None`: returns `raw` iff `isinstance(raw, int) and not isinstance(raw, bool) and raw > 0`, else `None` (so `FakeUnityObject` mocks without `byte_size` keep working seamlessly!).
-   - Before calling `obj.read()` on any `TextAsset` in `asset_bundle.inspect_bundle_details()`, `unity_text_export.export_unity_bundle_texts()`, and `parser_lab._inspect_unity_bundle()`: if `declared = _object_declared_byte_size(obj)` exceeds the per-object or remaining bundle TextAsset byte budget, skip `obj.read()` completely (never materializing the huge payload!), mark object/bundle `partial` with truncation reason `"max_raw_text_bytes"` (or raise `BundleInspectionLimitError` where `asset_bundle.inspect_bundle_details()`'s existing hard-limit contract requires it — verify live `asset_bundle.py:415-445`!).
-8. **Legacy Story negative-length strictness & payload-aware `BundleFile.is_storydata()` (`GPT S04-03`, `Qwen L-1`, `M-7`, `L-3`):**
-   - Verify live `tests/test_story_deserializer.py`: existing tests only use zero-length `bytes(4)` terminators, NOT negative lengths (`length < 0`).
-   - Add `strict_negative_length: bool = False`, `max_commands: int | None = None`, `max_arguments: int | None = None` to `deserialize_story_raw()` and `deserialize_story()` (or reject `length < 0` unconditionally if live `tests/test_story_deserializer.py` confirms zero negative-length-as-terminator tests — see §3 point 2!).
-   - In `src/files/bundle_file.py`:
-     - Update `is_storydata(self, payload: bytes | str | None = None)` and pass the read `m_Script` payload into `classify_text_asset_name(name, payload=payload)` inside `_extract_text()` so JSON TextAssets named `storydata_*` extract as JSON/text instead of failing Story binary parsing (`Qwen M-7`).
-     - Call `deserialize_story(raw_bytes, strict_negative_length=True, max_commands=100_000, max_arguments=2_000_000)` inside `BundleFile._extract_text()` so negative-length framing corruption triggers `.raw` recovery (`S04-03`).
-     - Fix `.raw` double-collision message (`Qwen L-3`): when `fallback_path.exists()` and `not overwrite`, compare existing bytes with `raw_bytes` (only say `"original bytes were preserved at ..."` when written or byte-identical; otherwise state clearly that preservation was skipped because a different file occupied `fallback_path`).
-9. **`src/unity_text_export.py` scan-entry budget & stage-file cleanup ordering (`GPT S04-04`, `S04-06`, `Qwen L-6`):**
-   - Add `max_scan_entries: int = 100_000` to `UnityExportLimits`. Count every visited filesystem entry BEFORE recording into `source_canonicals`/`source_dev_inos`; stop walking and record `discovery_truncated = True` + warning when `scanned_entries >= limits.max_scan_entries` (and avoid retaining canonical identities of skipped non-Unity files unless needed for output-alias collision).
-   - In `export_unity_bundle_texts()` (`L1659-1672`): append `coverage_stage` and `report_stage` to `staged_all` **immediately** after `_create_stage_file()` (before write/flush/fsync), and move the pre-promotion verification loop inside `_promote_staged_outputs()`'s `try:` block.
-10. **`src/bundle_content_index.py` v6-compatible `local_sha256` validation (`GPT S04-05`):**
-    - Keep `INDEX_FORMAT_VERSION = 6` (zero breakage to v6 schema tests!).
-    - In `lookup()`: whenever caller passes a non-empty valid 64-hex `local_sha256`, ALWAYS require `str(entry.get("local_sha256", "") or "").strip().casefold() == normalized_sha256` (returning `None` cache miss on mismatch or missing stored SHA-256), EVEN WHEN `manifest_content_md5` is also present!
-11. **`src/asset_inventory.py` local-only basename collision guard (`Qwen M-3`):**
-    - Keep `AssetBundle.from_local()` backward-compatible (`raw_path = p.name`), and add optional `local_path: Path | str | None = None` to `AssetInventory.contains_bundle()` and `has_current_text_scan()`: when `version == 0 and not manifest_name and local_path is not None`, also require normalized `local_path` equality (so `dir1/storydata_1.unity3d` and `dir2/storydata_1.unity3d` never collide on local-only rows when `local_sha256` is omitted!). Keep `has_current_text_scan()` fail-closed for `"partial"` scans (`M-4` is by-design).
-12. **`src/derivative_layout.py` prefix delimiter & eliminating lazy session race (`Qwen M-6`, `L-4`):**
-    - In `claimed_paths_for_source_prefix()`: match `owner == prefix or owner.startswith(prefix + "|")` (never bare `startswith`).
-    - In `DerivativeLayoutSession.resolve_and_claim(..., persist_claim=True)`: when `source_identity not in self._preclaimed_paths`, delegate directly to `self.preclaim_batch([DerivativeClaimRequest(base_dir, rel_dir, filename, source_identity)])` so EVERY persistent claim acquires `_layout_transaction_lock` atomically before any file write (eliminating the two-session overwrite race while keeping preclaimed batches O(1) cache hits!).
-13. **`src/typetree_provider.py` keeping A-11 green while removing duplicate hash on attach (`Qwen H-2`, `M-5`):**
-    - **KEEP** `_digests_match(cached_provider._file_digests)` inside `load_typetree_provider()` so `tests/test_typetree_provider.py::test_same_stamp_provider_rewrite_refreshes_definitions` (A-11) stays 100% green!
-    - Eliminate the redundant SECOND full-folder re-hash inside `_create_generator_with_warnings()` when called from a freshly verified `TypeTreeProvider` (`attach_to_environment(env, *, verify_digests: bool = False)` default `False` on freshly loaded/verified provider, or skip re-hash if `_digests_match` already verified the exact same `self._file_digests` on `load_typetree_provider` within the same `TypeTreeProvider` load!).
-    - Ensure DummyDll effective Unity version resolved from `SerializedFile.unity_version` is exposed cleanly on attachment/reporting (`M-5`).
-14. **`src/gui.py` surgical boundary (4 lines ONLY):**
-    - Forward `exact_column_filter=request.exact_column_filter` in `_dispatch_db_browser_table_page()` and `_dispatch_db_browser_export_table_csv()` ONLY — leave all other `src/gui.py` fixes strictly to Track 6!
+     - Keep `col_names = [str(c["name"]) for c in non_blob_cols]` STRICTLY for `display_dict` (Japanese text scan, `_build_row_title`, and `build_translation_context` — NEVER put raw BLOB bytes into `display_dict` or `context`!).
+     - Fetch `extra_pk_cols = [c for c in pk_cols if c not in col_names]` separately in `SELECT` and build `pk_row_dict` (combining `display_dict` + `extra_pk_cols`) solely for `_build_record_key(...)`.
+     - If `not pk_cols and "id" not in col_names`: query `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`; unless `re.search(r"\bWITHOUT\s+ROWID\b", create_sql, re.IGNORECASE)`, pick the first unshadowed alias in `("_rowid_", "rowid", "oid")` not in `{str(c["name"]).casefold() for c in col_infos}`, select it, pass `rowid=rid` to `_build_record_key(...)`, AND order by that `rowid` alias in `_order_by_clause(...)`!
+     - In `_build_record_key(pk_cols, pk_row_dict, *, rowid=None)`:
+       - Fast readable path: when `pk_cols` is non-empty and ALL PK values are non-bool `int`, return `",".join(f"{col}={pk_row_dict[col]}" for col in pk_cols)` (100% compatible with existing readable keys like `"unit_id=103601,id=1"`!).
+       - General injective path (any str / None / float / bytes / bool / mixed PK): encode each component as `f"{col}={tag}:{encoded}"` with explicit type tags (`null`, `i:<int>`, `f:<float.hex()>`, `b:<len>:<sha256_16>`, `s:<pct_escaped>` escaping `%`→`%25`, `,`→`%2C`, `=`→`%3D`, `:`→`%3A`). Zero collisions across commas, equals, `None` vs `"None"`, `1` vs `"1"`, or distinct BLOBs!
+   - In `export_unit_translation_jsonl()`: call `out_path = validate_export_destination(destination, overwrite=overwrite, label="JSONL output")` **BEFORE** opening `MDB(validated_db)`, and return that validated absolute `out_path` in `UnitJsonlExportReport.output_path`!
+   - In `iter_unit_translation_entries()` `chara_story_status` (`L848-858`): preserve `has_text` check, match `db_browser.py:1750-1771` (`"unit_id"` first, else all `^chara_id_(\d+)$` sorted numerically with `chara_ids = [uid]` + (`[uid // 100]` if `uid >= 100_000` else `[]`)).
+5. **`src/db_browser.py::_open_readonly_db` — `PRAGMA trusted_schema = OFF` & wall-clock `timeout_seconds` (`S02-07`):**
+   - Immediately after `PRAGMA query_only = ON`, execute `PRAGMA trusted_schema = OFF` (before installing `set_authorizer`).
+   - Add `timeout_seconds: float | None = 30.0` alongside `max_ticks` in `_open_readonly_db` and thread `timeout_seconds` through `execute_readonly_sql()`. Compute `deadline = time.monotonic() + timeout_seconds` when `timeout_seconds is not None`; inside `_progress()`, check `deadline` every 64 ticks (`(state["ticks"] & 63) == 0`) while keeping exact `state["ticks"] > tick_limit` intact (`max_ticks=1` tests stay instant!).
+6. **`src/db_browser.py::_build_skills_sections()` list-valued maps + `seen_sa` variant bug (`S02-05`):**
+   - Change `skill_by_id` and `sa_by_id` to `dict[int, list[dict[str, Any]]]`.
+   - Iterate ALL records in `skill_by_id.get(sid) or [{}]` (emitting a concise warning if `len(variants) > 1`).
+   - **CRITICAL:** Do NOT key `seen_sa` on `(sid, aid)` alone (that would still drop the 2nd `skill_action` variant!). Deduplicate pairs via `for sid, aid in dict.fromkeys(skill_action_links):` and emit EVERY `rec` in `sa_by_id.get(aid, ())` (logging a warning if `len(sa_by_id[aid]) > 1`)!
+7. **`src/db_browser.py` deterministic default `ORDER BY` + untyped-column reference search (`Qwen M-04`, `L-04`):**
+   - `_build_order_by(conn, table_name, col_schemas, sort_column, sort_desc)`: when `sort_column is None`, default to declared PK columns (`pk > 0` sorted by `pk`, ASC); if no declared PK and table is NOT `WITHOUT ROWID`, default to the first unshadowed alias in `("_rowid_", "rowid", "oid")` ASC!
+   - `_find_value_references_conn`: when `not matched_col.col_type.strip()` and `parsed_int is not None`, execute `WHERE {quoted_col} = ? OR {quoted_col} = ?` with `(parsed_int, value_text)` so untyped columns match both integer and text storage classes (`L-04`).
+8. **`src/ui/db_browser_tab.py` Follow Value `exact_column_filter` (preventing double-parse!) + full-column CSV + Quick Find trace cleanup (`M-02`, `M-03`, `S02-08`):**
+   - Add `exact_column_filter: tuple[str, str] | None = None` to `DbTableQueryRequest`, `DbTableExportRequest`, `query_table_page()`, `export_table_query_to_csv()`, and `_build_table_where()` (when set, bind directly as a parameterized predicate bypassing `parse_column_filter_text` — matching int affinity if `_parse_int_strict` succeeds, else exact `CAST(col AS TEXT) = ?` or `IS NULL` if needed).
+   - In `DbBrowserTab`: store `self._exact_column_filter: tuple[str, str] | None = None` and watch `self.col_filter_var` via `_watch` (guarded by `self._suppress_col_filter_edit`) so ANY manual edit clears `self._exact_column_filter = None`. When `show_value_references_popup` jumps via `_open_table(..., exact_column_filter=(target_col, value))`, display a readable preview in `col_filter_var` under `_suppress_col_filter_edit = True`, and in `_dispatch_table_query()` & `_export_table_csv()` pass `column_filter_text=""` whenever `self._exact_column_filter is not None` so `db_browser.py` never re-parses the display preview!
+   - In `DbBrowserTab._export_table_csv()`: ALWAYS pass `visible_columns=None` (full columns across pages; never drop page-1 hidden 0/empty columns).
+   - In `DbBrowserTab`: add `self._aux_traces: dict[str, list[tuple[tk.Variable, str]]] = {}`; record `open_quick_find`'s `(query_var, trace_token)` under `"quick_find"` and detach+clear in BOTH `_close_aux_window(key)` AND `_create_aux_window`'s `_on_destroy` handler!
+9. **`src/gui.py` surgical boundary (4 lines ONLY):**
+   - Forward `exact_column_filter=request.exact_column_filter` ONLY in `_dispatch_db_browser_table_page()` and `_dispatch_db_browser_export_table_csv()`. Leave all other `src/gui.py` fixes strictly to Track 6!
+10. **`src/parser_lab.py` G-07 pre-`UnityPy.load()` chokepoint (`GPT S04-01`, `Qwen M-1`):**
+    - Import `_validate_unity_bundle_input` from `.asset_bundle` and call it at the start of `_inspect_unity_bundle()` BEFORE `unitypy.load(str(path))`. On `ValueError`, add a `"failed"` stage (e.g. `unitypy_load` with the `"non-Unity"` error message) and return immediately — `UnityPy.load()` is NEVER invoked on SQLite/Coneshell/CDB files renamed to `.unity3d`/`.asset`!
+11. **Pre-read `obj.byte_size` gating across all 3 Unity readers preserving each reader's exact contract (`GPT S04-02`, `Qwen M-2`):**
+    - Add mock-safe helper `_object_declared_byte_size(obj: Any) -> int | None`: returns `raw` ONLY when `isinstance(raw, int) and not isinstance(raw, bool) and raw > 0` (so `FakeUnityObject` mocks without `byte_size` keep working!).
+    - In `src/asset_bundle.py::inspect_bundle_details()`: before `obj.read()` for `TextAsset`, if `declared = _object_declared_byte_size(obj)` and `raw_text_bytes + declared > max_japanese_text_bytes`, raise **`BundleInspectionLimitError`** immediately (matching `UNITY_PIPELINE.md` fail-closed contract without calling `obj.read()`!).
+    - In `src/unity_text_export.py::export_unity_bundle_texts()`: before `obj.read()` for `TextAsset`, if `declared` exceeds `limits.max_raw_text_bytes_per_bundle - bundle_raw_text_bytes`, skip `obj.read()`, mark `bundle_status = "partial"`, and record `"max_raw_text_bytes"`!
+    - In `src/parser_lab.py::_inspect_unity_bundle()`: extend the existing Story-only `byte_size` preflight (`L451-530`) so ANY oversized `TextAsset` (even non-Story!) exceeding the remaining 64 MiB raw TextAsset budget is skipped before `obj.read()`, marking `object_payload_read` + `text_decode_extraction` `"partial"` while preserving Story-specific `story_text_assets` counters!
+12. **`src/story_deserializer.py` strict negative length & explicit bounds (`GPT S04-03`, `Qwen L-1`):**
+    - In `deserialize_story_raw(bytes_, *, max_commands: int | None = 100_000, max_arguments: int | None = 2_000_000)` and `deserialize_story(...)`:
+      - Separate `if length == 0: break` from `if length < 0: raise ValueError(...)`!
+      - Enforce `max_commands` and `max_arguments` (raising `ValueError` if exceeded), so `BundleFile._extract_text()` routes both negative-length corruption and pathological payloads safely into `.raw` fallback!
+13. **`src/files/bundle_file.py` payload-aware `is_storydata()` & honest `.raw` collision message (`Qwen M-7`, `L-3`):**
+    - Add optional `payload: Any = None` to `BundleFile.is_storydata(self, payload: Any = None) -> bool` forwarding `payload=payload` into `classify_text_asset_name(self.raw_name, self._parent_bundle_name, payload=payload)`.
+    - Inside `_extract_text()`: call `self.is_storydata(payload=self.script)` so a JSON TextAsset named `storydata_*` extracts cleanly as UTF-8 JSON/text instead of failing Story binary deserialization! (Verify `BundleFile.extention` / `extract()` target naming remains consistent for lazy pre-read `.json` vs `.txt`!)
+    - Fix `.raw` double-collision message (`L-3`): when `fallback_path.exists()` and `not overwrite`, check whether existing bytes equal `raw_bytes` before claiming `"original bytes were preserved at ..."`; if different bytes occupy `fallback_path`, report explicitly that preservation was skipped to avoid overwriting a different file!
+14. **`src/unity_text_export.py` total scan-entry budget & stage-file cleanup ordering (`GPT S04-04`, `S04-06`, `Qwen L-6`):**
+    - Add `max_scan_entries: int = 100_000` to `UnityExportLimits`. Increment `scanned_entries` for every visited entry BEFORE adding to `source_canonicals`/`source_dev_inos`; stop walking and record `discovery_truncated = True` + warning when `scanned_entries >= limits.max_scan_entries`, and only retain non-Unity canonical paths when needed for output-alias collision.
+    - In `export_unity_bundle_texts()` (`L1659-1672`): append `coverage_stage` and `report_stage` to `staged_all` **immediately** after `_create_stage_file()` (before write/flush/fsync), and keep pre-promotion verification inside the cleanup `try:` block.
+15. **`src/bundle_content_index.py` v6-safe `local_sha256` lookup validation (`GPT S04-05`):**
+    - Keep `INDEX_FORMAT_VERSION = 6`. Inside `lookup()`: whenever caller passes a non-empty valid 64-hex `local_sha256`, ALWAYS require `str(entry.get("local_sha256", "") or "").strip().casefold() == normalized_sha256`, even when `manifest_content_md5` is also present!
+16. **`src/asset_inventory.py` local-only path disambiguation (`Qwen M-3`, keeping `M-4` by-design):**
+    - Keep `has_current_text_scan()` fail-closed for `"partial"` (`M-4` is by-design).
+    - Add optional `local_path: Path | str | None = None` to `contains_bundle()` and `has_current_text_scan()`: when `truth_version == 0 and not manifest_name and local_path is not None`, also require `local_path` equality so `dir1/storydata_1.unity3d` and `dir2/storydata_1.unity3d` never collide on local-only rows!
+17. **`src/derivative_layout.py` & `src/typetree_provider.py` (`Qwen M-6`, `L-4`, `H-2`, `M-5`):**
+    - `derivative_layout.py`: match `owner == prefix or owner.startswith(prefix + "|")` in `claimed_paths_for_source_prefix()`, and delegate un-preclaimed `persist_claim=True` calls in `DerivativeLayoutSession.resolve_and_claim()` through `self.preclaim_batch(...)`.
+    - `typetree_provider.py`: **KEEP** `_digests_match()` in `load_typetree_provider()` (preserving A-11 `test_same_stamp_provider_rewrite_refreshes_definitions`), remove the redundant second `_digests_match()` inside `_create_generator_with_warnings()` when already verified during `load_typetree_provider()`, and expose effective DummyDll Unity version cleanly on attachment/reporting (`M-5`).
 
 ---
 
-## 1. Exact File-by-File Scope (Track 4 of 6)
+## 1. Files Strictly in Scope (Track 4 of 6)
 
-- **S02 (M-01 / M-02):**
-  - `src/translation_export.py` (shared pure-stdlib `validate_export_destination` + `commit_staged_export_file` with `O_CREAT|O_EXCL` fallback + Unicode Cf formula regex)
-  - `src/master_db_translation.py` (unified `chara_story_status` `chara_id_N` + `>= 100_000`, injective composite/BLOB/`rowid` PK identity, validated absolute `output_path`)
-  - `src/db_browser.py` (reuse shared staging/validation, `_csv_safe_cell`, `exact_column_filter`, default `ORDER BY` PK/`rowid`, `timeout_seconds=30.0`, list-valued `skill_by_id`/`sa_by_id`, untyped-column ref search)
-  - `src/ui/db_browser_tab.py` (G-09 isolated: `exact_column_filter` on Follow Value, `visible_columns=None` on table CSV export, Quick Find trace cleanup)
-  - `src/gui.py` *(ONLY 4 lines forwarding `exact_column_filter` in `_dispatch_db_browser_table_page` & `_dispatch_db_browser_export_table_csv`)*
-- **S04 (Unity / Extractors / Caches):**
-  - `src/parser_lab.py` (G-07 `_validate_unity_bundle_input` preflight + pre-read `byte_size` gate)
-  - `src/asset_bundle.py` (pre-read `byte_size` gate before `obj.read()`)
-  - `src/files/bundle_file.py` (payload-aware `is_storydata(payload=...)`, strict bounded Story call, honest `.raw` double-collision message)
-  - `src/story_deserializer.py` (strict negative-length rejection + command/argument caps on `deserialize_story_raw`/`deserialize_story`)
-  - `src/unity_text_export.py` (pre-read `byte_size` gate, `max_scan_entries=100_000`, immediate `staged_all.append` + verify inside `try:`)
-  - `src/asset_inventory.py` (local-only `local_path` disambiguation in `contains_bundle`/`has_current_text_scan`)
-  - `src/bundle_content_index.py` (always validate supplied `local_sha256` on `lookup()` inside v6)
-  - `src/derivative_layout.py` (`|` delimiter boundary in `claimed_paths_for_source_prefix` + locked `preclaim_batch` delegation in `resolve_and_claim`)
-  - `src/typetree_provider.py` (avoid redundant second re-hash in `_create_generator_with_warnings` while keeping A-11 `_digests_match` on `load_typetree_provider`, plus DummyDll effective Unity version alignment)
+- **S02 (M-01 / M-02):** `src/translation_export.py`, `src/master_db_translation.py`, `src/db_browser.py`, `src/ui/db_browser_tab.py`, `src/gui.py` *(ONLY 4 lines forwarding `exact_column_filter` in `_dispatch_db_browser_table_page` & `_dispatch_db_browser_export_table_csv`)*
+- **S04 (Unity / Extractors / Caches):** `src/parser_lab.py`, `src/asset_bundle.py`, `src/files/bundle_file.py`, `src/story_deserializer.py`, `src/unity_text_export.py`, `src/asset_inventory.py`, `src/bundle_content_index.py`, `src/derivative_layout.py`, `src/typetree_provider.py`
 
 **Strictly OUT OF SCOPE for Track 4:**
 - `src/metadata_catalog.py`, `src/metadata_asset_links.py`, `src/preset_*`, `src/cli.py`, `src/cdn_explorer_tree.py`, `src/glossary.py`, `src/ui/*` (except `src/ui/db_browser_tab.py`), `tests/*`, version/doc bumps, `git push`, PR, or merge.
@@ -107,12 +104,12 @@ Every seam below was verified verbatim against live commits (`da5552f6`, `PR #20
 
 Smart Agent is explicitly encouraged to inspect live files in `D:\Kyouka-audit-marathon` and **challenge, simplify, or propose a cleaner solution** on any of these points:
 
-1. **Unconditional vs opt-in negative-length rejection in `deserialize_story_raw()` (`Trap 8`):** Inspect live `tests/test_story_deserializer.py` — if zero tests pass negative lengths expecting a terminator, rejecting `length < 0` with `ValueError` unconditionally (with optional `max_commands`/`max_arguments`) is cleaner than adding a `strict_negative_length` flag!
-2. **`export_rows_to_csv()` numeric strings (`Trap 3`):** In `db_browser.py::export_rows_to_csv()`, SQL Console rows arrive from `SqlQueryResult.rows` as strings (`tuple[tuple[str, ...], ...]`). Evaluate whether `SqlQueryResult` should stay string-formatted (or whether plain negative numeric strings like `"-5"` / `"-0.5"` in `export_rows_to_csv` should also bypass apostrophe while `"-SUM(1)"` stays prefixed — careful not to weaken formula safety!).
-3. **`AssetBundle.inspect_bundle_details()` pre-read `byte_size` error vs partial (`Trap 7`):** Verify live `src/asset_bundle.py:415-445` and `tests/test_bundle_content_filter.py` (or `UNITY_PIPELINE.md`) to ensure pre-read `obj.byte_size` checking matches whether `inspect_bundle_details` raises `BundleInspectionLimitError` or marks `partial` on exceeding `max_japanese_text_bytes`.
-4. **`BundleContentIndex.store(..., persist=True)` (`Qwen S04 H-1`):** Inspect all production call sites of `content_index.store(` in `src/dataminer.py` — confirm whether production batch runs already pass `persist=False` + `content_index.save()` in `finally:`. Only adjust if a real loop calls `persist=True`.
-5. **`TypeTreeProvider` DummyDll cache re-hashing (`Trap 13`, `Qwen H-2`):** Verify whether `load_typetree_provider()` itself is called inside per-bundle workers in `dataminer_workers.py` / `asset_bundle.py` / `unity_text_export.py`; if so, evaluate whether preserving full A-11 `_digests_match` on `load_typetree_provider()` while skipping the duplicate re-hash in `_create_generator_with_warnings()` is the exact right balance, or if a per-process short stat+digest optimization is safe without failing `test_same_stamp_provider_rewrite_refreshes_definitions`.
-6. **`CommandId._missing_` (`Qwen L-2`):** Check `src/story_deserializer.py` live — confirm whether `CommandId._missing_` needs a small fix or if leaving `CommandId["UNKNOWN_300"]` alone avoids unbounded `_member_map_` growth.
+1. **`export_rows_to_csv()` numeric strings (`Trap 3`):** SQL Console `SqlQueryResult.rows` currently stores strings (`tuple[tuple[str, ...], ...]`). Evaluate whether storing raw cells or safely passing plain finite numeric strings (`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`) unprefixed while keeping `"-SUM(1)"` prefixed is cleaner — without weakening `spreadsheet_safe_cell()` on formula-like strings!
+2. **`DbBrowserTab._open_follow_value_picker` whitespace handling (`Trap 8`):** Live `db_browser_tab.py:1579` does `clean = val.strip()` and `db_browser.py:885` does `value_text = str(value).strip()`. Confirm whether preserving raw unstripped `val` for non-blank strings (so `" foo "` can be followed accurately via `exact_column_filter`) is cleanly compatible with `find_value_references()`.
+3. **`BundleFile.extract()` extension for JSON named `storydata_*` (`Trap 13`):** Inspect live `src/files/bundle_file.py` around `extention` and `_extract_text()`: when a TextAsset named `storydata_meta` turns out to be JSON (not binary Story), verify whether its output extension (`.json`) is already consistent before and after `process_data()` without colliding with `preclaim_batch`.
+4. **`BundleContentIndex.store(..., persist=True)` (`Qwen S04 H-1`):** Verify live `src/dataminer.py` calls to `content_index.store(` — confirm whether batch loops already pass `persist=False` + `save()` in `finally:`; only change if a real batch caller passes `persist=True`.
+5. **`TypeTreeProvider` DummyDll cache re-hashing (`Trap 17`, `Qwen H-2`):** Inspect how `load_typetree_provider()` and `attach_to_environment()` interact in `asset_bundle.py`, `parser_lab.py`, and `unity_text_export.py` so eliminating the duplicate re-hash in `_create_generator_with_warnings()` never weakens A-11 `test_same_stamp_provider_rewrite_refreshes_definitions` (including if someone holds a `TypeTreeProvider` across mutations).
+6. **`CommandId._missing_` (`Qwen L-2`):** Inspect `src/story_deserializer.py` live and confirm whether leaving `CommandId["UNKNOWN_300"]` alone avoids unbounded `_member_map_` growth or if a tiny clean adjustment is worthwhile.
 
 ---
 
@@ -120,9 +117,9 @@ Smart Agent is explicitly encouraged to inspect live files in `D:\Kyouka-audit-m
 
 1. Verify syntax & isolation hygiene ONLY (do NOT run `unittest` or `pytest`):
    - `py -3.12 -m py_compile` on every modified `.py` file in Track 4.
-   - Verify `src/translation_export.py` has ZERO internal (`from .` / `src.`) imports (AST check) and `src/ui/db_browser_tab.py` retains strict G-09 isolation (only stdlib + `tkinter` + `.palette` + `.tooltips`).
+   - AST check confirming ZERO internal (`from .` / `src.`) imports in `src/translation_export.py` and strict G-09 isolation in `src/ui/db_browser_tab.py` (stdlib + `tkinter` + `.palette` + `.tooltips` ONLY).
    - Run `git diff --check` and confirm zero raw Japanese characters in all added/modified lines.
-2. Create ONE clean local checkpoint commit in `D:\Kyouka-audit-marathon` on `fix/v1-1-7-audit-remediation-marathon` directly on top of Track 3 `checkpoint(3/6)`:
+2. Create ONE clean local checkpoint commit in `D:\Kyouka-audit-marathon` on `fix/v1-1-7-audit-remediation-marathon` directly on top of Track 3 `checkpoint(3/6)` (`00e1ef52`):
    - `checkpoint(4/6): harden M-01/M-02 DB browser & JSONL identity, pure-stdlib atomic no-clobber, ParserLab G-07, and Unity extractor bounds`
    - Do **NOT** `git push`, open a PR, or merge.
 3. Publish a concise handoff report to `D:\A\Kyouka-Asset-Explorer\Reports\2027-01-01-track4-implementation-report.md` (on `main` of `D:\A`) ending with `[HANDOFF: READY FOR TRACK 5 (S06+S07) — TESTS DEFERRED]`, recording local checkpoint SHA (`4/6`), changed files, decisions on §2 critique items, and the Remaining Verification checklist for the Final Chores Session.
