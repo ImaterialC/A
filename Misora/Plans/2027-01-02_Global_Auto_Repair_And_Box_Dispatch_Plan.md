@@ -2,23 +2,28 @@
 
 2 Januari 2027 · **Revisi 3** · Rencana implementasi · Belum diimplementasikan
 
-**Satu rekap, satu pilihan dispatch, satu tugas Agent untuk semua kandidat yang instruksinya cocok.** Kategori integritas menjelaskan kondisi file kepada pengguna. Misora menggabungkan pekerjaan sebelum membuat tugas agent. Agent hanya menerima bagian yang belum diterjemahkan dan disetujui.
+**Pengguna menyetujui episode atau kelompok. Misora menentukan box dan segmen secara otomatis.** Rekap menampilkan bukti dan isi kiriman. Semua episode dengan instruksi yang cocok masuk satu tugas Agent meskipun kategori integritasnya berbeda.
 
-Auto Repair melengkapi isi yang terbukti hilang. Ukuran keberhasilannya adalah semua tambahan terpasang tepat satu kali dan seluruh isi lama yang dipertahankan tetap utuh. Jumlah box akhir boleh berbeda dari JP jika Global memiliki adegan tersendiri.
+| Kondisi | Sumber hasil | Yang dikirim setelah persetujuan |
+|---|---|---|
+| Global dibuang karena tidak ada terjemahan berguna | Seluruh episode dari CDN JP, tanpa mengambil isi Global | Semua bagian JP yang dapat diterjemahkan oleh Auto Story |
+| Global masih berguna tetapi tidak lengkap | Gabungkan terjemahan Global dan edit lokal yang sah dengan bagian yang hilang dari CDN JP | Hanya bagian yang masih perlu diterjemahkan setelah penggabungan |
+
+Contoh dua episode dengan urutan CDN yang sama, `A X B C Y D`. Jika keenam box berisi dialog JP, episode pertama mengirim enam box. Jika episode kedua sudah punya terjemahan `A B C D`, episode itu hanya mengirim `X Y`. Hasilnya **8 box dalam 1 tugas Agent** bila instruksinya sama. Tidak ada langkah memilih box satu per satu.
 
 ## 1. Dari pemeriksaan ke tindakan
 
 1. **Check Integrity** membaca seluruh instalasi tanpa mengubah bundle, konfigurasi atau antrean dan tanpa mengunduh. Setelah pemeriksaan selesai, buat dua HTML lokal di luar instalasi dan buka rekap. CLI dan desktop menampilkan ringkasan yang sama. Jangan meminta keputusan selama iterasi file.
 2. **Pilih tindakan per kelompok.** Tampilkan **Auto Repair**, **Tinjau penggantian Global**, **Tinjau file tanpa teks**, **Periksa konflik** dan **Siapkan Auto Story**, beserta jumlah dan alasan bila nonaktif. Izinkan penyaringan, pemilihan satu atau banyak file, pengecualian dan pembatalan. Auto Repair tetap terlihat saat nol. Penghapusan tidak ikut tombol repair massal.
-3. **Auto Repair** mencadangkan dan melengkapi semua kekurangan yang lolos pada pilihan pengguna dari CDN JP tanpa konfirmasi per baris. Pisahkan hasil perbaikan container, sisipan box, isian segmen dan file yang dilewati. Jangan menjalankan rename, rewrap atau karantina sebagai efek samping.
-4. **Satu tawaran Auto Story.** Buka ulang hasil yang berubah, verifikasi ulang, gabungkan dengan kandidat valid yang tidak perlu ditulis, lalu tampilkan satu daftar final. Sertakan yang dipilih dari alur CDN. Tampilkan family, episode, nomor box dan segmen setelah repair, sumber temuan, jumlah tugas Agent dan alasan bila lebih dari satu. Pengguna bisa mengurangi pilihan. Perbarui hitungan dan nonaktifkan tombol kirim saat kosong. Persetujuan repair, penghapusan, masuk query, dispatch dan publikasi Web tetap terpisah.
-5. **Nanti** atau menutup dialog menyimpan pilihan yang sudah disetujui secara lokal tanpa mengirim. Mode noninteraktif tidak memberi persetujuan implisit. Buka lagi melalui **Check Integrity → Pending Auto Story**. Tampilkan job aktif dan opsi melanjutkannya. Scan berikutnya tidak membuat job ulang. **Collect & Apply** melaporkan bagian selesai, tertunda dan perlu diperiksa.
+3. **Auto Repair** otomatis melengkapi semua kekurangan yang terbukti dari CDN JP pada salinan kerja. Pisahkan perbaikan container, sisipan box, isian segmen dan file yang dilewati. Jika masih perlu terjemahan, tampilkan hasil sebagai draf sampai selesai. Jika tak ada pekerjaan penerjemahan dan hasil sudah tervalidasi, pasang perbaikan yang disetujui dengan backup. Hindari rename, rewrap atau karantina sebagai efek samping.
+4. **Satu tawaran Auto Story.** Buka ulang dan verifikasi draf. Gabungkan sisa pekerjaan dengan episode campuran yang tidak memerlukan repair serta episode CDN yang disetujui. Tampilkan family, episode, box dan segmen, asal temuan, jumlah tugas Agent dan alasan bila lebih dari satu. Pengguna dapat menyertakan atau mengecualikan episode. Perbarui hitungan dan nonaktifkan kirim saat kosong. Persetujuan repair, penghapusan, masuk query, dispatch dan publikasi Web tetap terpisah.
+5. **Nanti** atau menutup dialog menyimpan pekerjaan yang disetujui secara lokal tanpa mengirim. Selama draf belum selesai, instalasi Global yang dipertahankan tetap utuh. Jika Global sudah dilepas, status CDN tetap tertunda. Mode noninteraktif tidak memberi persetujuan implisit. Buka kembali melalui **Check Integrity → Pending Auto Story**. Lanjutkan job aktif tanpa membuat duplikat. **Collect & Apply** melaporkan bagian selesai, tertunda dan perlu diperiksa.
 
-> **Contoh setelah repair** · Global 4 box · JP 6 box · Hasil 6 box
+> **Contoh draf Auto Repair** · Global 4 box · JP 6 box · Draf 6 box
 >
 > Dua box ditambahkan. Empat terjemahan lama tetap utuh. Box 2 memuat dua bagian JP dan box 5 satu bagian JP.
 >
-> **Kirim 2 box ke Auto Story** · **Lihat daftar** · **Nanti**
+> **Kirim episode ke Auto Story (2 box · 3 segmen)** · **Lihat bukti** · **Nanti**
 
 ## 2. Keputusan per file
 
@@ -31,7 +36,7 @@ Gunakan tiga salinan untuk episode dan keluarga yang sama. **G** adalah Global a
 | Lengkap dan selesai | Pertahankan | Tidak |
 | Ada terjemahan berguna dan konten hilang di G serta L | Lengkapi otomatis dari J saat Auto Repair | Hanya bagian yang masih belum diterjemahkan |
 | Ada Inggris dan JP, termasuk saat jumlah box sama | Lindungi terjemahan lama | Hanya bagian JP terverifikasi |
-| Global seluruhnya JP atau kosong, L tidak punya terjemahan berguna, J memiliki teks | Tawarkan **Buang Global & Gunakan CDN** | Opsional setelah beralih ke J |
+| Global seluruhnya JP atau kosong, L tidak punya terjemahan berguna, J memiliki teks | Tawarkan **Buang Global & Gunakan CDN** | Jika disetujui, semua bagian J yang layak otomatis masuk |
 | G, L dan J terbukti tanpa teks tampilan | Tawarkan **Hapus & Ingat** | Dikecualikan |
 | Pasangan tidak unik atau berbeda struktur | Bandingkan dan selesaikan pemetaan | Hanya bagian independen yang sudah aman |
 | Identitas file, bahasa atau pembacaan tidak meyakinkan | Pertahankan dan jelaskan bukti yang kurang | Tahan cakupan yang tidak dapat dipercaya |
@@ -52,7 +57,7 @@ Setelah pemeriksaan di bagian 4, tampilkan titik kegagalan beserta pasangan alte
 
 - Tunjukkan jumlah dan sampel G/L/J serta alasan tidak ada terjemahan yang akan hilang. Setelah konfirmasi, cadangkan L di luar direktori yang dipindai, keluarkan salinan aktif dan periksa ulang duplikat, varian yang menjadi aktif dan registry. Jika tujuan masih terisi, tahan dan tampilkan konflik.
 - Gunakan J terverifikasi langsung sebagai sumber Auto Story. Jangan memasang JP mentah sebagai terjemahan. Bedakan sumber Misora dari perilaku fallback game yang perlu diuji. Catat **Pending CDN Translation** agar tetap dapat ditemukan setelah restart. Tanpa pilihan masuk query, jangan menyertakannya otomatis melalui jalur New atau job lain.
-- Masuk query tidak mengirim data. Keputusan dispatch dilakukan sekali di bagian 5. Setelah hasil sah, pasang melalui jalur instalasi yang sesuai. Jangan menandai kasus ini sebagai tanpa teks.
+- Masuk query tidak mengirim data. Gunakan seluruh J tanpa donor G/L dan tanpa pemilih box. Misora menentukan seluruh cakupan terjemahan episode itu secara otomatis. Setelah persetujuan dispatch dan validasi hasil, pasang ke tujuan yang masih kosong. Jangan menandai kasus ini sebagai tanpa teks.
 
 ### 2.3 Tidak ada teks pada kedua sisi
 
@@ -79,7 +84,7 @@ Selisih jumlah box memicu pemeriksaan. Tawaran ditentukan oleh bagian yang memen
 | Selisih hanya PRINT, pemenggalan, PA-04 atau format | Jangan menambah berdasarkan jumlah | Selisih ini sendiri tidak menghasilkan kandidat |
 | Sumber berubah, audio baru tidak terbukti atau penyimpanan gagal | Jangan pasang hasil file itu. Lanjutkan file aman lain | Tahan file itu dan tampilkan alasannya |
 
-**Contoh posisi.** Jika G berurutan `A B C D` dan J berurutan `A X B C Y D`, pertahankan teks lokal A, B, C, D. Hanya X dan Y yang ditambahkan. Bila X sudah ada di L dalam bentuk terjemahan, hanya Y yang ditambahkan dan ditawarkan. Mengambil dua box terakhir akan salah.
+**Hitung ulang dari draf.** Pada contoh `A X B C Y D`, jika X sudah diterjemahkan di L, pertahankan hasil tersebut dan kirim hanya Y. Jangan mengambil dua box terakhir atau menganggap setiap perbedaan sebagai kekurangan.
 
 ## 3. Apa yang dibuktikan oleh data pengguna
 
@@ -110,8 +115,8 @@ Perbandingan sebelumnya mencatat hanya satu dari 2.366 pasangan ADV dengan Globa
 2. **Petakan dua kali.** Cocokkan G dengan J untuk menemukan kekurangan regional, kemudian cocokkan keduanya dengan L untuk mendeteksi sisipan lama, edit dan konflik. Setiap alamat tujuan hanya boleh dipakai sekali. Gunakan urutan langsung hanya ketika struktur berurutan identik tanpa kelanjutan sintetis. Saat struktur berubah, cocokkan konteks cabang, cue unik, peran, batas adegan, kontrol dan perubahan pembicara. Teks yang kebetulan sama tidak membuktikan identitas.
 3. **Bedakan tiga jenis tambahan.** Untuk kolom kosong, wajib ada satu pasangan dengan teks bermakna. Untuk segmen atau box baru, buktikan batas kiri dan kanan yang unik, termasuk awal atau akhir adegan. Rentang lokal di antara batas harus kosong pada posisi tambahan atau seluruh isinya sudah terpetakan satu-ke-satu. Jika perbedaan bisa dijelaskan oleh penggabungan, pemecahan, perpindahan atau redaksi ulang, tahan untuk review. Jangan menganggap semua record JP yang tidak terpetakan sebagai sisipan.
 4. **Periksa isi tanpa mengubahnya.** Kenali spasi, pemisah fisik dan literal sesuai aturan escape AST, placeholder, markup tanpa teks, tanda baca dan simbol tunggal. Jangan memakai `str.strip()` saja untuk menilai apakah sumber bermakna. Pertahankan markup, jeda dan variabel di sekitar teks nyata. Periksa setiap kemunculan, termasuk teks yang identik pada box berbeda.
-5. **Validasi hasil sesuai format.** Untuk ADV, salin hanya rentang perintah yang terbukti milik sisipan. Pastikan VO, TOUCH, tujuan cabang, pilihan, batas box dan referensi aset tetap valid. Tolak rentang dengan dependensi melintas batas yang tidak dapat dibuktikan. `AUDIO_UNVERIFIED` pada cue lama tidak menghalangi isian teks yang tidak mengubah audio. Cue baru wajib memiliki bukti audio yang sesuai. Untuk movie, cocokkan metadata unik dan jaga timing float32. Untuk LipSync, cocokkan voice ID dan status aktif, lindungi placeholder dan baris nonaktif. Baris utuh yang hilang memerlukan bukti posisi dan metadata yang unik. Varian ganda tanpa target aktif yang jelas masuk review.
-6. **Buktikan preservasi.** Untuk Auto Repair, mulai dari salinan L. Setelah simpan sementara dan buka ulang, hapus secara konseptual hanya sisipan terdaftar dan kembalikan nilai kosong yang diisi. Urutan record, argumen, teks, metadata dan aset lain harus kembali setara dengan L sebelum repair. Periksa juga setiap tambahan terhadap J. Jika satu pemeriksaan gagal, batalkan transaksi file itu.
+5. **Validasi hasil sesuai format.** Untuk ADV, buktikan bahwa setiap perubahan perintah memang diperlukan oleh sisipan. Pastikan VO, TOUCH, tujuan cabang, pilihan, batas box dan referensi aset tetap valid. Tolak rentang dengan dependensi melintas batas yang tidak dapat dibuktikan. `AUDIO_UNVERIFIED` pada cue lama tidak menghalangi isian teks yang tidak mengubah audio. Cue baru wajib memiliki bukti audio yang sesuai. Untuk movie, cocokkan metadata unik dan jaga timing float32. Untuk LipSync, cocokkan voice ID dan status aktif, lindungi placeholder dan baris nonaktif. Baris utuh yang hilang memerlukan bukti posisi dan metadata yang unik. Varian ganda tanpa target aktif yang jelas masuk review.
+6. **Buktikan preservasi.** Untuk Global yang dilepas, validasi hasil terhadap J dan daftar terjemahan yang diterima. Untuk Global yang dipertahankan, utamakan terjemahan lokal sah, lalu terjemahan G yang cocok, lalu J untuk kekurangan yang terbukti. Jangan mengembalikan penghapusan lokal yang disengaja. Jika ada konflik, tahan file. Buka ulang draf dan hasil akhir. Setelah mengabaikan hanya tambahan terdaftar dan perubahan teks yang disetujui, urutan, argumen, teks lama, metadata dan aset yang dilindungi harus tetap setara dengan L. Cocokkan tambahan dengan J. Jika ada isi lokal yang hilang atau tak punya tujuan aman, pertahankan instalasi dan tampilkan buktinya di rekap.
 
 ## 5. Satu query hingga tugas agent
 
@@ -119,28 +124,28 @@ Perbandingan sebelumnya mencatat hanya satu dari 2.366 pasangan ADV dengan Globa
 
 ### 5.1 Penggabungan dan kualitas terjemahan
 
-1. **Gabungkan** bagian JP hasil repair, sisa JP di file campuran, bagian terverifikasi setelah pemetaan manual dan kandidat dari sumber CDN yang disetujui. Sertakan sisa pilihan tertunda yang dipilih kembali. Kategori hanya menjadi label bukti lokal. Jangan memasukkan backlog lain tanpa pilihan pengguna.
+1. **Gabungkan** sisa JP dari draf, segmen JP terverifikasi di file campuran, hasil pemetaan manual, serta seluruh bagian layak dari episode CDN yang disetujui. Sertakan episode tertunda yang dipilih kembali. Kategori hanya menjadi label bukti lokal. Jangan memasukkan backlog lain tanpa pilihan pengguna.
 2. **Hilangkan duplikasi berdasarkan identitas.** Gunakan family, episode, revisi sumber, box logis dan alamat bagian yang telah dipetakan. Satu bagian dari tiga temuan hanya keluar sekali. Dua kemunculan dialog identik pada posisi berbeda tetap dua bagian. Jika versi sumber, tujuan atau pemetaan saling bertentangan, tahan konflik. Jangan memilih salah satunya secara diam-diam.
 3. **Tentukan instruksi yang diperlukan.** Pertahankan urutan arc, episode dan box. Terapkan aturan umum sekali dan aturan khusus yang kompatibel pada cakupan yang tepat. Perbedaan speaker, istilah, sumber, folder instalasi, status repair dan metode apply ditangani per item. Semuanya dapat berada di tugas yang sama. Jangan meminta agent memilih cara instalasi atau menangani kategori integritas.
 4. **Pisahkan tugas penerjemah hanya jika instruksi benar-benar bertentangan dan menggabungkannya berisiko menurunkan mutu.** Contoh, aturan subtitle movie mengharuskan teks ringkas, mempertahankan vokalisasi dan melarang tebakan speaker. Jika aturan ini dapat dibatasi secara andal pada item movie, tetap gabungkan. Jika aturan satu prompt akan merusak atribusi dialog ADV, pisahkan hanya kelompok tersebut. Nama family saja tidak cukup. Tampilkan aturan yang bertentangan, dampaknya dan jumlah tugas sebelum persetujuan.
-5. **Pertahankan batas teknis metode yang dipilih.** Estimasikan token setelah seleksi. Pertahankan batas transport, ukuran, slot dan urutan arc yang berlaku untuk Hybrid/ZIP/Web. Bila perlu beberapa paket atau langkah worker, pertahankan satu penugasan logis dan satu progres untuk instruksi yang kompatibel. Jangan mengubah segmen teknis menjadi tugas agent per kategori. Bila metode tidak mampu memuat pilihan secara aman, jelaskan batasnya dan tawarkan metode yang mendukung atau pengurangan pilihan sebelum kirim. Jangan menghilangkan item diam-diam.
-6. **Pisahkan penulisan hasil di Misora.** Simpan relasi lokal dari ID worker ke sumber dan tujuan per episode. Patch hanya alamat yang disetujui pada L yang masih cocok. Untuk CDN setelah pelepasan Global, periksa kembali ketiadaan target, gunakan sumber J yang terikat dan jalur instalasi baru yang tervalidasi. Jangan memasang salinan mentah atau menimpa instalasi baru. Satu kegagalan lokal tidak membatalkan hasil sah episode lain.
+5. **Pertahankan batas teknis metode yang dipilih.** Estimasikan token setelah seleksi. Pertahankan batas transport, ukuran, slot dan urutan arc yang berlaku untuk Hybrid/ZIP/Web. Bila perlu beberapa paket atau langkah worker, pertahankan satu penugasan logis dan satu progres untuk instruksi yang kompatibel. Jangan mengubah segmen teknis menjadi tugas agent per kategori. Bila metode tidak mampu memuat pilihan secara aman, jelaskan batasnya dan tawarkan metode yang mendukung atau pengurangan jumlah episode sebelum kirim. Jangan menghilangkan item diam-diam.
+6. **Pasang per episode.** Misora memetakan hasil ke alamat di salinan kerja. Untuk Global yang dipertahankan, periksa hash L dan cadangkan sebelum mengganti file di lokasi semula. Untuk Global yang dilepas, pastikan tujuan masih kosong dan versi J tetap cocok. Setelah semua bagian wajib episode itu lolos, buka ulang dan validasi hasil sebelum memasangnya sekali secara atomik. Jangan menimpa instalasi baru atau mengubah sumber CDN. Kegagalan satu episode tidak menahan episode lain.
 
 **Contoh wajib untuk mode Agent** — semua kandidat di bawah memakai instruksi ADV yang sama.
 
-| Episode ilustratif | Asal temuan | Bagian terpilih | Cara memasang hasil |
+| Episode ilustratif | Asal temuan | Cakupan otomatis | Tujuan hasil |
 |---|---|---|---|
-| A | Dua box dipulihkan dari J | Box 2 dan 5 | Patch L |
+| A | Dua box dipulihkan dari J | Box 2 dan 5 | Lokasi L setelah penggabungan |
 | A | Pemeriksa juga menemukan JP di box 5 | Bagian yang sama di box 5 | Alamat yang sama, hitung sekali |
-| B | Campuran Inggris dan JP | Box 3 segmen 2 | Patch L |
-| C | Global seluruhnya JP, pengguna memilih CDN | Box 1 dan 2 dari J | Instalasi dari J |
-| D | Pemetaan manual selesai | Box 7 | Patch L |
+| B | Campuran Inggris dan JP | Box 3 segmen 2 | Lokasi L, hanya segmen itu berubah |
+| C | Global seluruhnya JP, pengguna menyetujui CDN | Seluruh dialog J, yaitu box 1 dan 2 | Instalasi baru dari J |
+| D | Pemetaan manual selesai | Box 7 | Lokasi L setelah validasi |
 
-Dengan satu segmen per box terpilih, rekap menunjukkan **4 episode · 6 box unik · 6 segmen · 1 tugas Agent**. Menukar urutan temuan atau menambah label integritas tidak boleh mengubah isi, urutan atau jumlah tugas. Tidak ada prompt terpisah untuk A, B, C atau D.
+Dengan satu segmen per box yang perlu diterjemahkan, rekap menunjukkan **4 episode · 6 box unik · 6 segmen · 1 tugas Agent**. Menukar urutan temuan atau menambah label integritas tidak boleh mengubah isi, urutan atau jumlah tugas. Tidak ada prompt terpisah untuk A, B, C atau D.
 
 ### 5.2 Hanya bagian yang belum diterjemahkan
 
-**Unit pilihan ADV adalah box. Unit pengiriman dan penulisan adalah bagian teks terkecil yang bisa diidentifikasi dengan aman.** Jumlah box Global dan JP boleh sama. Contoh berikut berlaku setelah pengguna menyetujui semua kandidat.
+**Pengguna menyetujui episode. Misora menghitung box dan mengirim bagian teks terkecil yang aman.** Dalam satu box campuran, pertahankan bagian Inggris secara lokal. Contoh berikut berlaku juga bila jumlah box Global dan JP sama.
 
 | Box hasil | Isi | Yang keluar |
 |---|---|---|
@@ -154,11 +159,11 @@ Hasilnya **2 box, 3 bagian**. Setelah 2.1 dan 3.2 diterima, retry hanya boleh be
 
 ### 5.3 Seleksi dan pemeriksaan paket
 
-- Untuk ADV, pilih dialog atau narasi dalam box yang baru dipulihkan, bagian lokal yang terpetakan unik dan sama persis dengan JP, atau bagian dari J setelah pengguna memilih penggunaan CDN. Syaratnya adalah JP bermakna dan belum ada terjemahan yang diterima. Periksa juga riwayat sebelum penggantian. Kecualikan bagian yang sengaja dipertahankan, label bersama, judul, pilihan, lokasi dan kolom di luar box. Tampilkan sisa di luar cakupan secara terpisah. Bila teks lama dan JP bercampur tanpa batas aman, tahan bagian itu.
+- Untuk ADV, periksa dialog dan narasi dalam box. Setelah Global dilepas, periksa seluruh J. Untuk Global yang dipertahankan, periksa draf gabungan atau L jika tidak perlu repair. Ambil JP bermakna dari sisipan atau segmen yang cocok dengan J dan belum memiliki terjemahan sah. Lindungi riwayat edit dan bagian yang sengaja dipertahankan. Kecualikan label bersama, judul, pilihan, lokasi dan kolom di luar cakupan box. Laporkan teks di luar cakupan. Jika Inggris dan JP tidak bisa dipisahkan dengan aman, tahan untuk tinjauan dan jangan tandai episode selesai.
 - Untuk movie dan LipSync, gunakan jalur serta identitas asli masing-masing. Pilih hanya baris aktif yang belum diterjemahkan dan terverifikasi. Jangan mengubahnya menjadi box ADV. Hitung baris terpisah dari box. Lindungi timing, pemisah, placeholder dan batas suara. Jika filter per bagian tidak bisa dijamin untuk suatu format, tahan item itu dengan alasan. Jangan mengirim satu episode penuh sebagai pengganti.
-- Simpan daftar izin lokal berisi family, ID episode, hash sumber dan target atau bukti target belum ada, identitas box, indeks record, argumen, segmen, posisi bagian serta hash teks sebelum perubahan. Gunakan alamat sumber yang stabil sebagai identitas meskipun nomor tampilan berubah. Petakan ulang sesudah sisipan. Setiap ID worker harus menunjuk tepat satu bagian yang disetujui. Jangan menggabungkan dua kemunculan teks yang sama.
-- Hitung **bagian yang boleh keluar = pilihan pengguna ∩ kandidat yang masih sah − bagian selesai − bagian yang sedang dikerjakan job lain**. Terapkan per episode sebelum penggabungan akhir. Jika input berubah, batalkan pilihan lama dan hitung ulang. Kandidat baru memerlukan persetujuan baru.
-- Saring dengan daftar izin, hilangkan duplikasi menurut bagian 5.1, lalu bentuk assignment, konteks dan estimasi token dari hasilnya. Sertakan hanya teks sumber terpilih beserta informasi pembicara, istilah dan token yang diperlukan. Jangan sertakan terjemahan lama, teks tetangga, metadata cerita lain, hasil sebelumnya, cadangan atau salinan episode lengkap.
+- Simpan daftar izin lokal berisi family, episode, hash sumber dan tujuan atau bukti tujuan kosong, box, record, argumen, segmen, posisi dan hash teks. Petakan ulang sesudah penggabungan. Ikat setiap ID worker ke job, percobaan dan alamat bagian asal. Nomor tampilan atau urutan paket dapat berubah. Bila retry hanya berisi 2.2, ID `1` di paket baru tetap menuju 2.2. Tolak balasan lama. Jangan menggabungkan dua kemunculan teks yang sama.
+- Hitung **bagian yang boleh keluar = cakupan otomatis episode yang disetujui − bagian selesai − bagian yang sedang dikerjakan job lain**. Saat input berubah, hentikan pekerjaan terdampak dan hitung ulang sebelum meminta persetujuan baru. Jika daftar kosong, lewati pembuatan paket. Jika masih ada bagian yang belum dapat dinilai atau sedang dikerjakan, jangan tandai selesai atau pasang draf. Jangan memakai seluruh dokumen sebagai cadangan.
+- Saring dengan daftar izin dan hilangkan duplikasi sebelum membentuk assignment, konteks dan estimasi token. Sertakan hanya teks sumber yang perlu diterjemahkan beserta pembicara, istilah dan token yang diperlukan. Seluruh dialog J bisa memenuhi syarat pada alur CDN. Jangan sertakan bundle mentah, terjemahan lama, teks tetangga di luar cakupan, metadata cerita lain, hasil sebelumnya atau cadangan.
 - Periksa dua batas keluaran, yaitu berkas Agent/ZIP/Hybrid/Web sebelum dipublikasikan dan permintaan yang ditampilkan worker pada setiap langkah. Setiap bagian harus berasal dari daftar izin. Gabungan ID dalam satu metode pengiriman harus tepat sama dengan pilihan yang masih sah, tanpa duplikasi antarbatch. Mode yang gagal memenuhinya tidak boleh beralih ke dispatch episode penuh.
 
 ## 6. Dua laporan HTML per sesi
@@ -169,7 +174,7 @@ Simpan tepat dua berkas HTML lokal dalam `IntegrityReports/<waktu-ID-sesi>/`. Ke
 
 - Tampilkan rekap berdasarkan tindakan, lalu detail yang dapat dibuka. Awali dengan cakupan pemeriksaan, jumlah file terinstal, episode unik, box, segmen dan baris. Sertakan file sehat, varian nonaktif, konflik dan yang gagal dibaca. Satu file fisik mendapat satu kategori utama. Urutan prioritasnya adalah gagal verifikasi, konflik, tinjau penghapusan atau penggantian, repair, JP tersisa, sehat. Gunakan label tambahan untuk temuan lain. Jumlah kategori harus sama dengan total file pada snapshot tersebut. Pisahkan riwayat file yang dikeluarkan, Verified No Text dan kandidat CDN dari jumlah instalasi aktif.
 - Sediakan pencarian ID, nama dan path, filter family, kondisi dan rekomendasi. Per file tampilkan lokasi dan varian aktif, G/L/J berdampingan, jumlah box logis/fisik, PRINT, VO, teks Inggris/JP/kosong/tidak pasti, contoh teks dan alamat segmen, bukti pencocokan, alasan kegagalan, pemeriksaan yang belum selesai, tindakan yang ditawarkan dan dampaknya. Bedakan **tidak diperiksa**, **tidak ditemukan** dan **terbukti kosong**.
-- Perlihatkan sebelum dan sesudah, terjemahan yang dilindungi, daftar tepat bagian yang akan keluar, jumlah tugas agent, status pending, hasil apply dan undo. Kelompokkan bukti berdasarkan kategori tanpa mengubah daftar dispatch. HTML bersifat baca saja. Konfirmasi tindakan dilakukan di Misora.
+- Bedakan **instalasi awal**, **draf**, **menunggu terjemahan** dan **selesai dipasang**. Perlihatkan asal setiap bagian yang dipertahankan atau ditambahkan, daftar tepat yang akan keluar, jumlah tugas Agent, hasil apply dan undo. Kelompokkan bukti tanpa mengubah dispatch. HTML bersifat baca saja. Konfirmasi di Misora.
 
 ### integrity_log.html — bukti teknis
 
@@ -182,49 +187,45 @@ Catat urutan kejadian dengan waktu, versi, sumber, manifest dan hash, cakupan pa
 | Pemilik | Risiko pada alur saat ini dan perubahan yang direncanakan |
 |---|---|
 | `installed_bundles.py`, `regional_integrity.py`, `translation_inspector.py` | `Slot.blank` memakai `strip()` dan `align` mengembalikan pasangan. Tambahkan klasifikasi isi serta bukti sisipan terpisah dari pasangan yang belum terselesaikan. |
-| `bundle_integrity.py`, `regional_merge.py`, `global_reference.py` | Pertahankan `Health.can_repair` khusus container, `protect` dan `INSTALL_ENABLED` untuk alur lama. Beri izin terbatas untuk operasi pengisian terverifikasi dan pembatalannya. Tahap `_stage` lama dimulai dari JP sehingga tidak cocok untuk penyuntingan L. |
-| `story_workflow.py`, `story_dispatch.py` | `Library.eligible` dan `send` dapat melewati instalasi aktif. Tambahkan koordinasi lintas sumber dengan ikatan tujuan per episode dan per family. Pertahankan validasi jalur biasa. Periksa `_reserves_episode` pada scan, dispatch, resume, collect, apply dan cancel. |
+| `bundle_integrity.py`, `regional_merge.py`, `global_reference.py` | Pertahankan `Health.can_repair` khusus container, `protect` dan sakelar `INSTALL_ENABLED` yang nonaktif. Untuk usulan berbasis J, gunakan kembali pemetaan dan pola `_stage` setelah pembuktian bagian 4. `preview_merge` membutuhkan G, sehingga alur tanpa donor memakai sumber CDN langsung. `remaining` hanya petunjuk karena deteksi JP mencakup kolom campuran dan penggantian saat ini mensyaratkan salinan JP persis. |
+| `story_workflow.py`, `story_dispatch.py` | `Library.eligible` dan `send` dapat melewati instalasi aktif. Status terpasang saja tidak membuktikan sisa pekerjaan selesai. Periksa daftar tersisa dan `_reserves_episode` saat scan, dispatch, resume, collect, apply dan cancel. Pertahankan validasi jalur biasa. |
 | `story_dispatch.py`, `story_family.py` | `_batch_prompts` dan `render_agents_md` saat ini menerima satu family. Satukan pilihan sebelum `send`, pembentukan instruksi dan pembagian paket. Gunakan identitas family pada setiap item, termasuk bila beberapa jalur internal berbagi satu tugas. Periksa instruksi awal, aturan di folder dan setiap langkah worker agar konsisten. |
 | `story_packet.py`, `story_worker.py` | Saring `fields` sebelum `build`. Jangan sertakan `prev`, `_build_retry_ctx`, `box_siblings` yang sudah valid, `_retry_seed` atau hasil siap pakai. Konteks penuh tidak boleh memperluas cakupan. Simpan kemajuan secara lokal. Pertahankan worker standalone stdlib. |
-| `story_apply.py`, `story_workflow.py` | Periksa ulang izin dan QC saat replay dan collect. Bedakan patch instalasi dari instalasi baru sesuai bagian 5.1. Lindungi label bersama dan word wrap di luar pilihan. |
+| `story_apply.py`, `story_workflow.py` | Terapkan ke draf, periksa izin dan mutu pada replay dan collect. Periksa kembali hasil setelah penyimpanan dan word wrap agar tidak mengubah label bersama atau alamat di luar izin. Pisahkan tujuan instalasi sesuai bagian 5.1. |
 | `story_config.py`, `story_workflow.py` | Validasi dan simpan pengecualian melalui `save_workflow_config`. Terapkan di discovery, status, pemilihan dan unduhan. Pisahkan daftar CDN tertunda dari pengecualian. |
 | `story_launcher.py`, `story_dashboard.py`, `ui/dialogs/bundle_integrity_dialog.py`, `ui/dialogs/bundle_audit_common.py` | Gunakan satu hasil keputusan dari core untuk rekap, tombol, batch, HTML dan daftar tertunda. Gunakan pola `open_dashboard` untuk membuka rekap. Worker tidak menyentuh Tk. Tampilkan hasil di thread UI. |
 
 ## 8. Kegagalan, kelanjutan dan undo
 
 - **Sebelum menulis**, periksa kembali kepemilikan path, mode baca saja, duplikat, konflik registry, dokumen kotor, job aktif, versi CDN dan hash file. Gunakan satu pemilik lock pada setiap operasi. Lepaskan saat menunggu pilihan pengguna dan validasi ulang setelahnya. Reservasi episode harus bertahan lintas proses selama job aktif.
-- **Repair dan Apply memiliki transaksi terpisah.** Catat hash sebelum dan sesudah, backup terverifikasi, pemetaan, pilihan dan status pekerjaan secara lokal. Simpan jurnal sebelum penggantian atomik. Jika aplikasi terhenti, cocokkan hash lama untuk membatalkan atau hash baru untuk memverifikasi dan menyelesaikan pencatatan. Hash ketiga menandakan perubahan eksternal. Jangan menimpanya. Bila validasi atau pencatatan gagal, pulihkan backup hanya jika hasil masih dimiliki transaksi.
+- **Draf dan instalasi.** Menyiapkan draf tidak menulis ke instalasi. Untuk tiap perubahan instalasi, simpan jurnal berisi hash sebelum dan sesudah, backup terverifikasi, pemetaan dan status pekerjaan sebelum penggantian atomik. Saat aplikasi terhenti, gunakan hash lama untuk membatalkan atau hash baru untuk memverifikasi dan menyelesaikan pencatatan. Hash ketiga berarti perubahan eksternal. Jangan menimpanya. Pulihkan backup hanya jika hasil masih dimiliki transaksi.
 - **Pengiriman terputus.** Jika pasti belum terkirim, pertahankan daftar tertunda. Jika status publikasi belum pasti, cek identitas job dan hasil publikasi sebelum mencoba lagi. Jangan menciptakan job kedua. Pembatalan job melepaskan reservasi dan menolak balasan terlambat tanpa menghapus isi hasil repair.
-- **Balasan parsial.** Tolak paket yang identitas job, versi, cakupan atau ID-nya tidak dapat dipercaya, termasuk ID asing dan ganda. Jika identitas sah dan hanya mutu teks yang gagal, simpan bagian valid dan sisakan yang gagal. Perbarui hash target serta pemetaan sisa setelah setiap apply yang berhasil. Pengiriman ulang jawaban yang sama tidak boleh menulis dua kali. Resume melanjutkan tugas yang sama. Untuk retry, gabungkan hanya sisa bagian yang gagal sesuai bagian 5.1 tanpa memecahnya menurut kategori awal. Bila hasil CDN parsial sudah terpasang, ikat sisa pekerjaan ke hash instalasi itu sebelum patch lanjutan.
-- **Undo berurutan.** Batalkan setiap Apply dari yang terbaru sampai kembali ke hasil repair, lalu Undo Repair mengembalikan file semula. Periksa hash pada setiap langkah, batalkan pekerjaan terkait dan segarkan hasil pemeriksaan. Patch tanpa repair hanya memiliki Undo Apply.
+- **Balasan parsial.** Tolak paket dengan identitas job, percobaan, versi, cakupan atau ID yang tidak sah, asing atau ganda. Jika 10 box CDN memerlukan terjemahan dan 9 lolos, simpan 9 hasil sah secara lokal. Setelah restart, kirim ulang hanya 1 yang gagal dalam tugas yang sama. Pasang episode setelah 10 lolos. Balasan ulang tidak boleh menulis dua kali. Berlaku juga untuk sisa pekerjaan pada draf gabungan. Episode lain yang sudah siap dapat langsung dipasang.
+- **Undo per episode.** Untuk draf yang belum dipasang, pembatalan tidak memerlukan pemulihan L. Untuk hasil gabungan yang dipasang sekali, satu undo mengembalikan L sebelum perubahan. Jika sebelumnya ada repair yang sudah dipasang terpisah, urungkan dalam urutan terbalik. Periksa hash, batalkan pekerjaan terkait dan segarkan pemeriksaan.
 - **Pelepasan Global dan konfigurasi.** Catat niat, bukti, backup dan keadaan registry/config sebelumnya dalam jurnal yang dapat dipulihkan. Verifikasi pengeluaran file sebelum menyimpan status pending atau pengecualian. Jika langkah berikut gagal, pulihkan file dan status milik transaksi tanpa menimpa perubahan lain. Jika tidak aman, tampilkan konflik pemulihan dan tahan dispatch. Jangan biarkan pengecualian aktif untuk penghapusan yang gagal.
 - **Undo penggantian atau penghapusan.** Batalkan reservasi terkait, mundurkan apply terkait lebih dahulu, pulihkan backup dan status sebelumnya termasuk registry, hapus hanya entri pending atau pengecualian milik transaksi, lalu pindai ulang. Jangan menyentuh sumber CDN. Perubahan eksternal memerlukan review.
 
-### Pertanyaan terbuka — kapan hasil CDN pertama kali dipasang?
+### Keputusan terbuka — struktur hasil saat Global tidak lengkap
 
-Bagian 2.2 mengeluarkan Global dari instalasi. Jika hanya sebagian terjemahan lolos, bagian 5.1 perlu menentukan kapan tujuan yang masih kosong berubah menjadi file terpasang. Keputusan ini hanya menyangkut instalasi pertama dari J. Episode lain dalam tugas yang sama tetap diproses.
+Kedua cara mempertahankan terjemahan yang sah dan hanya mengirim sisa JP. Perbedaannya terlihat ketika episode CDN menyisipkan adegan dengan perintah baru di tengah dua adegan lama.
 
-**Contoh.** Dari 10 box JP, pengguna memilih 2. Satu terjemahan lolos dan satu gagal. Simpan hasil sah. Hanya satu box yang gagal boleh ditawarkan untuk retry. Delapan box di luar pilihan tetap memerlukan persetujuan baru, termasuk setelah restart.
-
-| Pilihan | Dampak saat ini | Setelah retry berhasil |
+| Basis hasil akhir | Contoh G = `A B`, L = `A* B`, J = `A X B` | Konsekuensi |
 |---|---|---|
-| Pasang hasil parsial saat Collect & Apply | File berisi 1 box Inggris dan 9 JP. Status tetap parsial. | Perbarui satu box pada file yang sama setelah memeriksa hash. |
-| Tunggu seluruh pilihan lolos | Simpan 1 hasil sah secara lokal. Tujuan masih kosong. | Pasang file berisi 2 box Inggris dan 8 JP setelah memastikan tujuan masih kosong. |
+| Salinan JP yang telah digabung | Tempatkan edit lokal `A*` dan terjemahan B di J, terjemahkan X, pasang hasil di lokasi L | Struktur adegan mengikuti J. Semua isi lama yang dilindungi harus punya tujuan aman. |
+| Salinan lokal yang dilengkapi | Sisipkan X beserta perintah yang diperlukan ke salinan L, terjemahkan X, pasang hasil di lokasi L | Pertahankan struktur lokal. Perlu membuktikan batas sisipan dan menyesuaikan referensi cabang. |
 
-**Usulan untuk ditinjau.** Tunggu seluruh bagian yang dipilih untuk episode itu lolos, lalu pasang sekali. Alur saat ini [menyimpan bagian yang lolos](https://github.com/ImaterialC/Misora-Editor/blob/8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81/core/story_workflow.py#L1128-L1132) dan [melewati episode yang masih bermasalah](https://github.com/ImaterialC/Misora-Editor/blob/8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81/core/story_workflow.py#L1233-L1238). Pemasangan lebih awal mengubah tujuan retry karena [pengiriman biasa melewati episode terinstal](https://github.com/ImaterialC/Misora-Editor/blob/8d9bd2d3e5048f8635e834efcc97b5f0e7c7fc81/core/story_dispatch.py#L903-L906).
-
-Uji dengan menutup dan membuka kembali Misora sebelum retry. Daftar kirim harus tetap berisi tepat satu box. Jangan pasang J mentah jika tidak ada hasil sah.
+**Usulan.** Gunakan salinan JP untuk kasus struktur tidak lengkap yang lolos pemeriksaan. Ini memanfaatkan pola penggabungan yang sudah ada dan menghindari dua cara penyisipan. Pilih satu cara saat implementasi. Jika L juga memiliki adegan C yang tidak terpetakan di J, jangan hilangkan C atau beralih otomatis ke cara lain. Biarkan L utuh, tampilkan C di HTML dan arahkan ke bagian 2.1. Untuk perbaikan teks saja dengan struktur lengkap, cukup ubah alamat terverifikasi di salinan L.
 
 ## 9. Syarat penerimaan
 
 | Tahap | Bukti yang harus ditunjukkan |
 |---|---|
 | 1. Deteksi | Uji keputusan bagian 2 dan kasus bagian 3. Sertakan sisipan awal, tengah, akhir, segmen kosong, cue berulang, percabangan, PA-04, hitungan sama dengan JP tersisa, teks Inggris hanya di metadata, pilihan Inggris yang terlihat, simbol ambigu dan edit lokal. Scan tidak mengubah instalasi atau konfigurasi. |
-| 2. Repair | Uji buka ulang dan preservasi bagian 4. Repair kedua menghasilkan nol tambahan dan hash tetap. Uji mode baca saja, CDN berubah, backup gagal, interupsi, konflik varian, undo dan playback untuk sisipan struktural. |
+| 2. Repair | Uji contoh `A*` di bagian 8, X sudah diterjemahkan, dan C eksklusif tanpa tujuan. Buka ulang dan buktikan preservasi bagian 4. Repair kedua menghasilkan nol tambahan dan hash tetap. Uji CDN berubah, mode baca saja, backup gagal, konflik varian, interupsi, undo dan playback sisipan. |
 | 3. Penggantian dan pengecualian | Uji JP penuh, Global kosong dengan J berisi teks, kedua sisi tanpa teks, parser gagal dan sumber hilang. Uji pertahankan, ganti tanpa query, masuk query tanpa kirim, backup gagal, varian aktif baru, kegagalan simpan konfigurasi, restart, simpan ulang CLI/desktop, invalidasi bukti dan undo. Pastikan hanya kasus tanpa teks yang sah dikecualikan. |
 | 4. Satu tugas nyata | Jalankan contoh bagian 5.1. Hitung tugas, folder, instruksi dan antrean aktual serta enam ID unik. Ubah label dan urutan temuan, hasil harus identik. Uji instruksi khusus yang bisa dibatasi per item lalu dua instruksi yang sungguh bertentangan. Hanya kasus kedua memerlukan pemisahan dengan alasan. Uji batas paket teknis tanpa pembagian per kategori. |
-| 5. Isi kiriman | Uji bagian 5.2–5.3 pada Agent, ZIP, Hybrid dan Web secara offline. Periksa direktori, arsip, data sebelum publikasi, keluaran worker, resume dan retry. Cocokkan ID persis. Letakkan penanda unik pada terjemahan lama dan pastikan tidak muncul di keluaran agent. Uji dua proses bersamaan dan nol kandidat. |
-| 6. Collect dan pemulihan | Dalam satu tugas, buktikan patch L dan instalasi dari J menuju target masing-masing. Uji hasil parsial, ID asing/ganda, hash berubah, target terisi sesudah persetujuan, edit setelah Nanti, restart, cancel, undo berulang dan satu file gagal di tengah batch. Repair container dan Auto Story biasa tetap berfungsi. |
+| 5. Isi kiriman | Uji dua episode pembuka, tepat 6 + 2 box tanpa pemilih box. Periksa Agent, ZIP, Hybrid dan Web secara offline hingga worker, resume dan retry. Cocokkan ID persis. Penanda unik pada terjemahan lama harus absen dari semua keluaran. Uji dua proses bersamaan dan nol kandidat tanpa paket. |
+| 6. Collect dan pemulihan | Uji dua tujuan dalam satu tugas. Untuk 9 dari 10 lolos, restart, kirim ulang 1 dan pasang sekali. Uji penomoran ulang 2.2, balasan lama, ID asing/ganda, hash berubah, tujuan terisi, edit setelah Nanti, cancel, undo dan satu episode gagal di tengah batch. Repair container dan Auto Story biasa tetap berfungsi. |
 | 7. Rekap | Uji nol, banyak file, varian, scan parsial dan kategori bertumpuk. Rekonsiliasi total aktif dan pengecualian. Verifikasi tepat dua HTML, navigasi dua arah, detail bukti, escape teks, pembukaan otomatis satu kali, `--no-open`, browser gagal dan pembaruan setelah tindakan. Bandingkan CLI, desktop dan HTML menggunakan sesi yang sama. |
 
 Mulai pengujian mendatang dari `tests/test_v162_integrity_and_translation_inspection.py` dan `tests/test_story_workflow_headless_contract.py`. Lanjutkan Tier 1, Tier 2 dan QA Windows dengan salinan terpisah. Semua pemeriksaan implementasi di atas masih direncanakan.
