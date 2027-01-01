@@ -125,7 +125,7 @@ Consequently, a database version where a story row relates through chara_id_2, c
 
 **Severity:** Low/Medium  
 **Evidence:** [STATIC-VERIFIED]  
-**Location:** src/db_browser.py:29-31 (DEFAULT_PROGRESS_TICK_LIMIT); src/db_browser.py:277-285 and 290 (_open_readonly_db)
+**Location:** src/db_browser.py:35 (DEFAULT_PROGRESS_TICK_LIMIT); src/db_browser.py:277-285 and 290 (_open_readonly_db)
 
 The progress handler runs once per 1,000 SQLite VM opcodes, and the default tick limit is 5,000,000. The resulting budget is approximately five billion VM opcodes before the callback interrupts the query. That is an operation-count threshold, not a practical elapsed-time timeout. Pathological recursive queries or expensive pure-read functions may still occupy a worker for a long time before it fires. sqlite3.connect(timeout=2.0) is a lock/busy timeout and does not provide a wall-clock execution deadline.
 
