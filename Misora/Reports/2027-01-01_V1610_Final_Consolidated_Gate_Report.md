@@ -2,11 +2,11 @@
 
 Date: 2027-01-01  
 Runbook: [8755f105](https://github.com/ImaterialC/A/commit/8755f1059b58f4aab0b6b5b99b051aa8e4559680)  
-Source: `fix/v1610-wave0-ci-youagain-hygiene` at `1c09c0040319ce62fb516d87e837aebef120a6ea` (pinned implementation baseline `8f558366a001239522eaa4a06686f6210f402729`)
+Source: `fix/v1610-wave0-ci-youagain-hygiene` at `6027fbd91590d233318706c46809556248025bda` (original implementation baseline `8f558366a001239522eaa4a06686f6210f402729`)
 
 ## Outcome
 
-**G4 PREP COMPLETE; MERGE BLOCKED.** The source branch is pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) targets `main`. G0 and G1 pass on the pinned implementation baseline, G2 is partial, and G3 passes 4/4. Hosted PR CI is pending. D2 (`S03-B03` / `S03-B06`) still blocks merge pending explicit owner acceptance or closure. STOP BEFORE MERGE. No merge, tag, or release workflow was initiated.
+**G4 PREP COMPLETE; MERGE BLOCKED.** The source branch is pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) targets `main`. G0 and G1 pass on the pinned implementation baseline, G2 is partial, and G3 passes 4/4. D2 (`S03-B03` / `S03-B06`) is closed at `abcfe9a7` after focused headless and live Tk verification. Hosted Ubuntu and Windows CI is pending on the updated head. STOP BEFORE MERGE. No merge, tag, or release workflow was initiated.
 
 | Gate | Result |
 |---|---|
@@ -14,7 +14,7 @@ Source: `fix/v1610-wave0-ci-youagain-hygiene` at `1c09c0040319ce62fb516d87e837ae
 | G1 | PASS — 697 tests: 690 PASS / 7 SKIP / 0 FAIL / 0 ERROR; compile and hygiene pass |
 | G2 | PARTIAL PASS — Phase 1 34/34 shortcuts, Phase 2 live Tk, and real Chrome W3 dashboard checks passed; DarkMenuBar OS-foreground focus and native 125% DPI visual QA open |
 | G3 | PASS — four disposable checks; original hashes unchanged |
-| G4 | PASS — Commits A/B created, symbol index check passed, branch pushed, PR #87 opened; Hosted CI and D2 owner decision pending before merge |
+| G4 | PASS — D2 documentation and symbol index commits pushed to PR #87. N-4 check passed. Hosted CI pending on the updated head. |
 
 ## G0 and G1
 
@@ -71,15 +71,24 @@ The fourth check reconstructed the multi-segment ADV fixture on a disposable cop
 
 ## Runbook dispositions
 
-The following table is reproduced from the runbook. The LipSync observation above is limited to the tested sample.
+The table records the runbook dispositions with the verified D2 closure. The LipSync observation above is limited to the tested sample.
 
 | Status | IDs | Disposition | Release Impact |
 |---|---|---|---|
-| **P1 HOLD (`D2`)** | `S03-B03`, `S03-B06` | Side-drawer Pin button held pending Lead UX decision (narrow-collapse pin vs removal). | **Blocks release merge** unless Lead explicitly accepts residual risk for `v1.6.10` (or approves a focused pre-merge closure). Does NOT block running `G0`–`G3` verification now. |
+| **Closed (`D2`)** | `S03-B03`, `S03-B06` | Session pin, responsive collapse, tab restore, and manual-close precedence verified at `abcfe9a7`. | D2 merge hold cleared. |
 | **Policy HOLD** | `S06-OP07`, `S11-B09`, `S11-B12`, `S08-B15`, `S08-B16` | XU003 stays armed-only; non-Windows DPAPI fallback stays Ubuntu-CI-compatible; `atlas_worker.py` stays untouched pending licensed Windows ABI check; LipSync `disabled`/case expansion pending real-bundle inspection in `G3`. | Non-blocking with explicit residual-risk record (`G3` step 3 gathers real LipSync evidence for `S08-B15/B16`). |
 | **Quarantine / Design** | `S08-B02`, `S12-B01` (`ADJ-01`), `S08-B03` (`ADJ-02`), `S01-B04` (`ADJ-03`/`D3`), `S15-B08` (`ADJ-06`), `S03-B07` (`ADJ-08`), `S02-B21/B22` | Disproven false positives or intentional UX/compat guards preserved by design. | Closed. |
 | **Hypotheses** | `S13-H1..H4` | Separate unread Seg 13 hypotheses (`story_reset.py` new dir child, `checked()`, push/fetch drift, non-destructive partial collect). | Record observed evidence separately if exercised; never conflate with the 214 ledger rows. |
 
-## Delivery and residuals
+## W0f D2 verification
 
-W0f Commit A: `edfb0d77ab09728ec56a6f0a719f016fcc7769d8`. N-4 Commit B: `1c09c0040319ce62fb516d87e837aebef120a6ea`; `py -3.12 -B tools/generate_symbol_index.py --check` passed. The branch was pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) opened targeting `main`. G4 is complete; Hosted CI and the D2 owner decision remain pending. STOP BEFORE MERGE. The working source checkout was clean after the commits, with 0 `.pyc` and 0 `__pycache__` directories.
+- Baseline `abcfe9a74533898f3b720a6796e0976d859930e4` matched the requested branch and parent `8ca6c7b195720790ffa9aebe6b6b424a37e985dc`. The tree was clean. Root, MTL and release-tool versions agreed at `1.6.10`.
+- On Windows Python 3.12.10 with `PYTHONDONTWRITEBYTECODE=1` and `PYTHONUTF8=1`, `py -3.12 -B -W error::SyntaxWarning -m unittest tests.test_pa01_layout_helpers tests.test_architecture_guard -v` ran 33 tests in 0.791 s (33 PASS, 0 SKIP, 0 FAIL, 0 ERROR). BOM-safe UTF-8-SIG in-memory compilation passed for all 208 tracked Python files listed by `git ls-files -z`.
+- The disposable `%TEMP%` tracked copy and isolated profile ran a real Tk 8.6.15 probe at 96 window DPI with Python 3.12.10, `-B` and `-W error::SyntaxWarning`. The drawer started unpinned with 📍, stayed open while pinned at 946 and 804 px, collapsed at 803 px, and restored the active AI Prompt tab at 1280 px. Invoking the close button cleared pending restore. The pin button toggled both ways at 946 px. The probe exited 0 and its temporary directory was removed.
+- Commit A (W0f docs) is `cd03658a567553315f44d9a3eac74d0b0c1328d7`. `PROJECT_STATE.md` is 14,351 / 15,360 bytes and `AGENTS.md` is 5,880 / 8,192 bytes.
+- Commit B (N-4) is `6027fbd91590d233318706c46809556248025bda` and changes only `docs/architecture/MISORA_SYMBOL_INDEX.md`. The generator and its `--check` pass ran via `py -3.12 -B tools/generate_symbol_index.py`. The diff records the D2 source revision and changes in the two indexed drawer/layout modules.
+- PR #87 reports Commit B as its open head. The final source scan found a clean tree, 0 `.pyc` files and 0 `__pycache__` directories. The full tier was deferred to hosted Ubuntu and Windows CI. DarkMenuBar OS-foreground focus and native 125% DPI visual QA remain open. Delivery stopped before merge, tagging or release.
+
+## Original G4 delivery
+
+W0f Commit A: `edfb0d77ab09728ec56a6f0a719f016fcc7769d8`. N-4 Commit B: `1c09c0040319ce62fb516d87e837aebef120a6ea`; `py -3.12 -B tools/generate_symbol_index.py --check` passed. The branch was pushed and [PR #87](https://github.com/ImaterialC/Misora-Editor/pull/87) opened targeting `main`. This records the original G4 delivery before the D2 follow-up. The working source checkout was clean after the commits, with 0 `.pyc` and 0 `__pycache__` directories.
