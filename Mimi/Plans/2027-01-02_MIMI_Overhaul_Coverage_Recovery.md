@@ -1,139 +1,117 @@
-# Mimi overhaul for automatic recovery and 100% translation coverage
+# Mimi Coverage & Conflict-Recovery Implementation Plan (Rev 2 — Sharpened)
 
-Mimi turns the latest complete MasterDB into a verified English translation package. It should reuse valid work, resolve predictable cases in code, and send only the remaining language work through the selected translation method. The operator should be able to run the usual sync, translate, and apply workflow without repairing individual rows or choosing between duplicate translations.
+- **Date:** 2027-01-02
+- **Target Repo & Baseline:** `ImaterialC/Leave-it-to-Mimi` `main` @ `1f41785aa899c8acadca72926ec5aa97fd32085b`
+- **Supersedes:** Rev 1 (`ImaterialC/A@c778359293f036e1674284d348e2df5788971549`)
+- **Authoritative Related Contracts:**
+  - `PriconneBossDescFixup` Rev 4 Contract (`ImaterialC/A@8c77a117`): literal-only `0_MasterDB/Enemies.txt`, native `UILabel.set_text` 1:1 MasterDB matching
+  - Boss Detail `Assembly-CSharp.dll` Boundary (`ImaterialC/A@022023e0`): `getBossSkillDescription(int _skillId, string _displaySkillNumber, out int _dispOrder)`
 
-## Implementation order
+---
 
-Keep the current launcher and translation methods. Run recovery inside the existing workflow. The paths below are relative to `src/mimi/`. This document describes planned work. The baseline is the only measured result.
+## 1. Problem Statement & Verified Live Baseline (Snapshot `10072000`)
 
-| Step | Work | Exit check |
-|---|---|---|
-| 1. Establish the baseline | In `extract/extractor.py` and `ops/auto_flow.py`, capture the active source inventory, existing output ownership, and original case membership before changing data. Record the snapshot and package versions. | Every source has a destination, a documented exclusion, or a visible failure. Preserve a reversible baseline for all 10,803 cases. |
-| 2. Fix key generation | In `xuat/ownership.py` and `xuat/exporter.py`, map each source to its actual display keys before checking conflicts. Validate main and special slots separately against the schema and client behavior. | Verify main slots 1, 4, 5, and 10, special slots 1 and 3, and an invalid mapping. No raw slot placeholder passes as a concrete key. |
-| 3. Prevent duplicate work | Group compatible uses before `workpack/splitter.py` divides jobs. Reuse valid translations in `workpack/materialize.py`. Check every linked use in `workpack/importer.py`. | Splitting across workers or changing the arrival order produces the same output and no duplicate assignments. |
-| 4. Recover the backlog | Extend `ops/isolation.py`, `ops/retry_isolated.py`, and `ops/auto_flow.py` with the recovery rules below. Process the original 92 groups, 40 holds, and six slot errors through the same path as new failures. | Each original member is linked to a verified result, a confirmed retirement, or a specific outstanding failure. Outstanding failures keep the repair incomplete. |
-| 5. Verify and apply | Stage managed changes and deletions. Extend `xuat/simulator.py` to check actual replacements and package precedence. Verify the installed files after apply. | An incorrect winning rule, stale ZIP entry, missing standalone key, or unexpected deletion fails verification. Restore the affected output using the existing undo mechanism. |
-| 6. Validate the rollout | Run the acceptance checks below on a working copy, then repeat against the installed package. Apply the English-only rules throughout steps 1–5 and audit existing materials here. | Publish one report with coverage, recovery counts, removals, runtime evidence, and the undo reference. |
+Real in-game inspection and read-only DB queries on `D:\Leave-it-to-Mimi\data\mimi.db` confirmed that already-translated (`REVIEWED`, `ACTIVE`) entries are silently disappearing from `0_MasterDB/Enemies.txt` and other managed outputs because of four concrete defects in Mimi's isolation, export-slot, and recovery pipeline:
 
-## Scope
-
-- **End-to-end coverage.** Track extraction, translation, export, literal and regex matching, text assembly, and the final result in the game. Keep unverified paths visible.
-- **Automatic recovery.** Save valid results and isolate identifiable failures. Resume interrupted work without losing history or repeating attempts that make no progress.
-- **Reconcile all 92 original conflict groups.** Trace each group to every required output key, even when a single template splits into several keys.
-- **Remove obsolete text.** Remove translations whose last source has disappeared from the latest complete MasterDB. An event ending does not establish that its text has disappeared.
-- **Monster regression cases.** Cover the Sagittarius description, physical Skill 2, magic Skill 3, and Mesarthim's Skill 5. Include slots above four and check how the game interprets `disp_order`.
-- **English only.** Use English for all project-authored text across Mimi. Preserve Japanese source data and exact lookup keys.
-
-## English-only acceptance criteria
-
-- Review existing and new code, identifiers, comments, documentation, menus, prompts, logs, error messages, reports, and worker instructions. Correct mixed-language text at its source, including the templates that generate operator and worker materials.
-- Inspect representative output from normal operation, isolation, recovery, and failure paths. Every instruction, explanation, and suggested action must be in English.
-- Keep original game text, matching patterns, and verbatim evidence intact. Verify that language cleanup does not change lookup behavior or break stored data and worker contracts.
-
-## Baseline
-
-The initial inspection of Mimi snapshot `10072000` found 10,803 open cases. These counts describe ledger records. The number of missing player-facing strings still needs to be measured.
-
-| Reason | Open cases | Evidence required |
+| Reason (`isolation_ledger`, `state='OPEN'`, `retry_count=0`) | Open Rows | Unique Root Scope |
 |---|---:|---|
-| `CONFLICT_UNRESOLVABLE` | 10,757 | Account for every member of all 92 original groups, including groups split by skill slot. |
-| `ASSIGNMENT_HOLD` | 40 | Identify the next action and verify its outcome for each case. |
-| `INVALID_ENEMY_SLOT` | 6 | Verify skill numbering and display order against the game's assembled text. |
+| `CONFLICT_UNRESOLVABLE` | `10,757` | **92 groups** (`87` literal, `4` `caravan_buddy` `template_regex`, `1` Glossary v4 reserved name `ラビリスタ（ニューイヤー）` with 5 agreeing + 4 untranslated). Provenance: `9,675` `worker_agent`, `1,078` `worker_github`, `4` untranslated, **`0` human / `0` APPROVED**. |
+| `ASSIGNMENT_HOLD` | `40` | 40 held entries awaiting empirical triage (stale host rule vs genuine defect). |
+| `INVALID_ENEMY_SLOT` | `6` | Enemy skill templates with slot `> 4` and/or `{disp_order=N}` prefix (`{disp_order=2|4|5}【スキル{0}】`). |
+| **Total** | **`10,803`** | All 4 owner-reported monster regressions live inside these cases. |
 
-The 92 groups comprise 87 literal conflicts, four `template_regex` conflicts in `caravan_buddy`, and one glossary V4 reserved name conflict. Four members of the name group have no translation row. Include them when collecting the group.
+### Four Owner-Reported Monster Regressions (Must All Pass End-to-End)
+1. **Ominous Star Mesarthim Skill 5** (`unit_id=300303`, `skill_id=3003036`, `main_skill_5`): `【スキル５】\n・前から敵１体に魔法ダメージ` — omitted by **both** pre-expansion `CONFLICT_UNRESOLVABLE` (shared `{0}` template with Basilisk Skill 3) **and** `_ENEMY_SLOT_INDEX_RE` `[1-4]` cap in `src/mimi/xuat/exporter.py:64`.
+2. **Sagittarius Description** (`unit_enemy_data.comment` `301804` vs `enemy_comment_override.comment` `410111001`): `【物理】星穹の神殿を守護する射手座の魔星獣。...` — omitted by `CONFLICT_UNRESOLVABLE` between two `worker_*` wordings (*"Temple of the Starry Vault"* vs *"Celestial Temple"*).
+3. **Physical Skill 2** (`【スキル２】\n・前から敵１体に物理ダメージ`, 9 shared rows): omitted by `CONFLICT_UNRESOLVABLE` caused solely by a trailing period difference (`.` vs no `.`).
+4. **Magic Skill 3** (`【スキル３】\n・前から敵１体に魔法ダメージ`, Basilisk ×3): omitted inside the same pre-expansion conflict group as Mesarthim Skill 5.
 
-### Why translations disappear
+---
 
-A read-only check joined open conflict cases to the active entries sharing their keys and then to `translations`. All 10,757 entries were accounted for. Of these, 9,675 came from `worker_agent`, 1,078 from `worker_github`, and four had no translation. All 10,753 existing translations were `REVIEWED`. None had origin `human` or status `APPROVED`. Reconciliation of these groups requires no human translation step.
+## 2. Explicitly Pruned Scope Creep & False Alarms (Do NOT Implement)
 
-Each of the 87 literal and four regex groups contains one decoded Japanese source and multiple English outputs. In 46 literal groups the alternatives came from the same worker channel. Differences can arise even within a single translation method.
+Rev 1 (`c778359`) mixed genuine root-cause fixes with unnecessary overhaul layers. The following items are **explicitly excluded** from this work:
 
-- **Magic damage.** Separate GitHub jobs translated the same Japanese template as “Deals magic damage to the frontmost enemy” and “Deals magic damage to 1 enemy in front.” The template still contained `{0}` in both jobs.
-- **Physical damage.** The nine rows differ only in the final period of the English sentence.
-- **Sagittarius.** Enemy `410111001` and unit `301804` share a description. The two jobs used different wording, including “Celestial Temple” and “Temple of the Starry Vault.”
-- **Reserved name.** For `ラビリスタ（ニューイヤー）`, five rows already agree on “Labyrista (New Year's)” and four lack a translation. Check the reserved glossary value before filling the gap. There is no choice between competing worker translations here.
+1. **Do NOT enable `11,186` `skill_action_regex` rows:** `include_skill_action_regex=False` is intentional because `PriconneTLFixup.dll` joins actions into whole popups already covered by `data/skill_effects/state.json` (`clauses_v2`).
+2. **Do NOT build a new `REMOVED` cleanup/retirement subsystem:** `REMOVED = 0` on a single-snapshot fresh DB is normal. Full-tree `export --apply` already regenerates `0_MasterDB/` from active rows and prunes orphan files (`compute_managed_orphans`), and `retry_isolated.py` already closes cases whose source changed or became inactive (`source_changed_or_inactive`).
+3. **Do NOT run a repo-wide English-only copy-edit sweep:** Mimi's codebase/UI is already English. Keep all newly written/edited code, messages, and docs in English without touching unrelated files.
+4. **Do NOT add `.zip` + PowerShell `.NET` `simulator.py` scans to `auto_sync()`:** `src/mimi/repair/corpus.py` already handles offline full-corpus + ZIP + `.NET` audits; keep `auto_sync()` fast.
+5. **Do NOT add a manual approval queue:** Zero human conflict-review queues for unprotected machine-vs-machine conflicts; preserve existing `APPROVED` / `human` / `mimi_repair` protections strictly.
 
-The literal check compares English candidates before skill slot expansion. When they differ, isolation omits the conflicting entries from export (`src/mimi/xuat/ownership.py`, lines 1106–1117 and 1421–1424). A separate limit in `src/mimi/xuat/exporter.py` (lines 65–85) accepts only slots 1 through 4. Fixing the wording alone still leaves slot 5 unsupported.
+---
 
-Skill `3003036` is `REVIEWED`, yet its standalone key `【スキル５】\n・前から敵１体に魔法ダメージ` was absent from `Enemies.txt`. Three longer descriptions contained the same text. Those occurrences do not establish that a separate Skill 5 lookup will succeed.
+## 3. Focused 4-Pillar Implementation Scope
 
-The default export path in `src/mimi/xuat/ownership.py` skips direct export of 11,186 active `skill_action_regex` rows. The client can request several effects as a single string, as documented in `docs/ledger/PLUGINS_AND_SKILL_HOOKS.md`. Check assembled messages before counting gaps or enabling raw rules.
+### Pillar 1 — Future-Proof Modular Enemy Skill Expansion & `{disp_order=N}` (`relations.py`, `ownership.py`, `exporter.py`, `boss_desc.py`, `boss_coverage.py`)
+- **Support all enemy skill slots (`main_skill_1..10`, `sp_skill_1..10`, etc.):**
+  - Remove the hard `[1-4]` cap in `src/mimi/xuat/exporter.py` (`_ENEMY_SLOT_INDEX_RE`) so slots `1..10` (and any future positive slot index present in `unit_skill_data`) expand cleanly into fullwidth JP (`１`..`１０` or client-exact format — verify `10` formatting against game/DB!) and ASCII EN (`1`..`10`).
+  - Audit `src/mimi/extract/relations.py` (`_ingest_unit_skill_table`) and `src/mimi/xuat/ownership.py` (`_collect_enemy_skill_slots`, `_determine_key_destination`) so:
+    - All enemy unit IDs and enemy skill slot columns in `master_cdb_derived.db` are linked reliably.
+    - A single unlinked/orphan sibling `skill_data` row never acts as a "poison pill" that wipes out `_collect_enemy_skill_slots()` or misroutes a shared `【スキル{0}】` template out of `0_MasterDB/Enemies.txt` into `Skills_Shared.txt`.
+- **Empirical `{disp_order=N}` verification & handling (the 6 `INVALID_ENEMY_SLOT` cases):**
+  - Inspect all 6 open `INVALID_ENEMY_SLOT` entries in `data/mimi.db` and `master_cdb_derived.db`, and verify against `PriconneBossDescFixup` / `Assembly-CSharp.dll` (`getBossSkillDescription(..., out int _dispOrder)`) whether the client strips `{disp_order=N}` before passing the text to `noColorStringToLineStringList` / XUAT or retains it.
+  - Handle `{disp_order=N}【スキル{0}】` strictly according to verified client behavior (never guess) so future bosses with `disp_order` metadata expand cleanly with zero raw `{0}` leaks and zero `r:`/`sr:` rules in `0_MasterDB/Enemies.txt`.
 
-## Automatic recovery
+### Pillar 2 — Close the `retry_isolated.py` Premature-Resolve Loop (`retry_isolated.py`, `isolation.py`, `auto_flow.py`)
+- **Root bug verified at `src/mimi/ops/retry_isolated.py:83` (`_ordinary()`):**
+  - Currently, any row with `tl_status in ("REVIEWED", "APPROVED")` that passes single-row `_valid()` is immediately closed as `independently_resolved` — even when the isolation reason is a **group/export defect** (`CONFLICT_UNRESOLVABLE`, `INVALID_ENEMY_SLOT`, `ENEMY_LITERAL_COLLISION`, `CODEC_ROUNDTRIP_FAIL`).
+  - Running Stage-0 / Option 5 therefore marks export conflicts `RESOLVED` without resolving them, only for the next `export` to re-isolate the exact same rows.
+- **Required contract:**
+  - Group/export-level isolations may be marked `RESOLVED` **only** when the actual group/export cause is gone (single clean canonical value across compatible members, valid slot expansion, no collision, or source retired/changed).
+  - Preserve stagnation protection: never loop infinitely on an unchanged failure; re-evaluate automatically when source, glossary, slot mapping, validator/normalizer, or sibling translation changes.
 
-For Mesarthim, expand the shared Japanese template into the concrete keys for Basilisk's Skill 3 and Mesarthim's Skill 5 before comparing translations. Validate the slot against the source schema and the client's numbering rules. Keep display order separate. If the resulting keys differ, the two English descriptions can coexist.
+### Pillar 3 — Zero-Token Deterministic Reconciliation + 1-Per-Group Worker Resolution & Duplicate Prevention (`ownership.py`, `retry_isolated.py`, `boss_desc.py`, `splitter.py`, `importer.py`, `auto_flow.py`, `materialize.py`)
+- **A. Deterministic 0-token reconciliation first (must clear the majority of the 92 groups with 0 AI tokens):**
+  1. **Formatting & safe punctuation canonicalization:** Unify benign formatting drift before declaring a conflict — specifically boss/enemy skill bullet trailing periods (e.g., `► Deals physical damage to the frontmost enemy.` vs without `.`), whitespace/newline formatting (`format_boss_description_en()`), and deterministic Glossary v4 / `auto_fix_v4_avoid_en` / `normalize_latin_middot_en` forms.
+  2. **Glossary v4 reserved names:** Ensure canonical Glossary v4 values (e.g., `ラビリスタ（ニューイヤー）` with 5 agreeing rows + 4 untranslated rows) resolve and populate missing siblings cleanly at 0 tokens without deadlocking on `CONFLICT_UNRESOLVABLE`.
+  3. **Shared-key sibling convergence & duplicate-dispatch prevention:**
+     - During convergence (`_converge_zero_token_unlocked`) and `splitter.py` planning, ensure that when a shared effective key already has a single clean `REVIEWED`/`APPROVED` translation, untranslated compatible siblings are synced at 0 tokens instead of being dispatched separately to produce conflicting wordings.
+     - Audit how 46 of the 87 literal conflict groups diverged even within a single worker channel (e.g., cross-wave or cross-category splits sharing an effective key) and close the root gap in `splitter.py` / `materialize.py` / `importer.py` so future content updates do not re-create duplicate conflicts.
+  4. **`caravan_buddy` `template_regex` (4 groups):** Inspect empirically in `data/mimi.db`; normalize mechanically if formatting-only, otherwise route through the same 1-per-group reconciliation path below.
+- **B. 1-per-group AI reconciliation for genuinely divergent unprotected groups (e.g., Sagittarius):**
+  - For any remaining group where multiple semantically distinct `worker_*` wordings compete (and zero `APPROVED`/`human`/`mimi_repair` rows would be overridden), dispatch **1 consolidated reconciliation item per group** through the existing Option 5 (`retry-isolated`) worker lane, supplying the JP source, competing English candidates (clearly marked untrusted), and affected contexts.
+  - **Critical monotonic-guard interaction (`src/mimi/workpack/importer.py`):** Normal `importer.py` fan-out treats existing current-source `REVIEWED` `worker_*` rows (rank `<= 4`) as protected against overwrite. For an **explicitly authorized conflict-reconciliation retry** targeting a `CONFLICT_UNRESOLVABLE` group, allow the validated winner to atomically supersede the competing rank-4 `worker_*` rows in that group (while keeping rank-0 `APPROVED`/`human`/`mimi_repair` strictly immutable) and resolve all open conflict cases for that group.
+  - Record clear provenance/history (`translation_history` + `origin_ref`) so existing `undo` and audit trails remain intact.
 
-1. **Inventory the work.** Save group membership for the 92 original conflicts before repair. Include active sources with no translation. Track new conflicts separately and link any split or retired keys to the original group.
-2. **Resolve each failure at its cause.** Compare candidates for the same effective key and scope. Merge identical formatted results. Validate template captures and replacements for the four regex groups. Check the reserved name against glossary V4. For holds, restore the missing assignment or report the dependency. For invalid slots, repair the mapping before retrying.
-3. **Verify the result.** Export valid changes, read back the actual files, and verify every affected key. A valid individual translation in `src/mimi/ops/retry_isolated.py` cannot by itself prove that an export conflict was resolved. Keep the runtime result separate from the export result.
-4. **Resume safely.** Reuse the existing isolation ledger. On restart, reconcile interrupted work against the current snapshot and output before issuing another assignment. Stop repeating an unchanged failure. Show the affected keys, cause, next action, and retry trigger for every outstanding case, including reserved work.
+### Pillar 4 — Triage 40 `ASSIGNMENT_HOLD` Cases & Honest Export Visibility (`retry_isolated.py`, `auto_flow.py`, `boss_coverage.py`)
+- Empirically inspect the 40 open `ASSIGNMENT_HOLD` rows in `data/mimi.db`:
+  - Recover any that are now valid under current host rules via Stage-0 (`0` tokens).
+  - Route any genuinely defective holds cleanly via Option 5 (`retry-isolated`) without stalling unrelated work.
+- Keep launcher/CLI reporting honest and lightweight:
+  - Distinguish **translated in DB** vs **actually exported vs open isolations** (never imply 100% export coverage while open `isolation_ledger` rows or omitted keys remain).
+  - Ensure `mimi audit-boss-coverage` flags any unexpanded `{0}`, unmapped enemy slot, or omitted enemy comment/skill loudly.
 
-Check the result by repeating the same sync, interrupting recovery between export and verification, and changing one source after a repair. The same snapshot should produce no duplicate assignments or edits. Changed sources must invalidate affected evidence. A completed worker batch alone cannot establish full coverage.
+---
 
-### Recovery during normal operation
+## 4. Open Technical Questions for Smart Agent to Verify Against Live Data
 
-Apply verified changes and isolate identifiable failures. If 29 of 30 independent entries pass, save the 29 and recover the remaining entry. If a malformed response makes entry identity unreliable, reject the affected submission without partial writes and rebuild it from the original assignment. Keep unrelated submissions moving.
+Smart Agent is explicitly encouraged to verify empirically against read-only `D:\Leave-it-to-Mimi\data\mimi.db` and `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db`, and push back or simplify wherever the data reveals a cleaner design:
 
-| Trigger | Required behavior |
-|---|---|
-| `auto_sync` | Compare current sources and dependencies with the last attempt. Recheck unresolved cases, including legacy `REVIEW` rows. Recover an abandoned `RESERVED` case only after checking its job and receipts. Resume existing work before issuing replacements. |
-| `auto_start` | Run deterministic repairs first. Reserve one job for each remaining group that needs language work. Include the previous failure and relevant contexts. Use the selected translation method. |
-| `auto_collect_apply` | Validate the response against the current group. Stage valid output, apply it, and read it back. Resolve a conflict only when all required keys pass or their sources have been confirmed removed. Keep retirement distinct from successful translation. |
-| Interrupted run | Reconcile the job receipt, ledger, and actual files. If a write already succeeded, finish verification without repeating the job. Restore the last consistent version if a partial write cannot be verified. |
-| Repeated failure | Allow one targeted correction for a defective response. If it fails again with unchanged inputs, keep the case open with the exact reason and retry trigger. Resume automatically when the source, glossary, mapping, validator, translation, or relevant dependency changes. Retry transient I/O failures on the next run without resending valid translation work. |
+1. **Exact `{disp_order=N}` runtime key:** Does `Elements.PartsDialogMonsterDetail.getBossSkillDescription` strip `{disp_order=N}` before passing lines to `noColorStringToLineStringList` / XUAT (and how does `PriconneBossDescFixup` Rev 4 capture it)? Verify before deciding whether `Enemies.txt` keys should omit `{disp_order=N}` or preserve it.
+2. **Pre-expansion vs canonical-template unification for `【スキル{0}】`:** Should shared `【スキル{0}】` templates be unified to 1 canonical template translation (so Basilisk Skill 3 and Mesarthim Skill 5 share consistent wording AND never conflict even if two bosses share the same slot), or are there legitimate cases where two skills sharing identical `【スキル{0}】` JP text actually require different English per slot?
+3. **Exact breakdown of the 92 conflict groups & 40 `ASSIGNMENT_HOLD` rows:** Report how many of the 92 groups resolve at 0 tokens (punctuation/formatting, Glossary v4, single clean donor) vs how many genuinely need 1-per-group AI reconciliation, and what causes the 40 holds.
+4. **Cleanest mechanism for authorized rank-4 superseding in `importer.py`:** Decide the cleanest, fail-closed way for a `CONFLICT_UNRESOLVABLE` retry pack to supersede competing `REVIEWED` `worker_*` rows without weakening the general monotonic guard for normal dispatches or ever touching `APPROVED`/`human`/`mimi_repair`.
 
-Every active failure must appear in the normal run summary with its affected key, last attempt, cause, next action, and trigger. A blocked case must remain in coverage counts. A new sync must detect missing output even if a previous run marked its case resolved. No separate repair command is required.
+---
 
-### Prevent duplicate work and repair existing groups
+## 5. Hard Invariants & Safety Constraints
 
-Before splitting work into jobs, collect all uses of each shared source. Determine the concrete keys, lookup scope, placeholder requirements, and glossary constraints. Reuse one translation for compatible uses and keep the links to each source. Separate distinct runtime keys where context requires different text. Recheck group membership at collection so late results cannot overwrite a newer decision.
+- Python 3.12 stdlib-only runtime; `SCHEMA_VERSION = "2"` preserved; `src/mimi/ops/protocol.py` retains **zero `mimi.*` imports**.
+- `0_MasterDB/Enemies.txt` stays **100% literal-only** (zero `r:`/`sr:` rules, zero raw `{0}` leaks).
+- Never overwrite or downgrade `APPROVED`, `human`, or `mimi_repair` translations.
+- Never mutate live `D:\Kyouka-Asset-Explorer-Beta\master_cdb_derived.db`, `D:\Leave-it-to-Mimi\data\mimi.db`, `C:\[Gacha]\PriconneRe-TL`, or untracked local files during development/verification (use disposable copies in `tempfile.TemporaryDirectory()`). Never run `rm -rf`, `mktemp`, or `git clean`.
+- Keep changes lean and maintain existing `undo` / `archive_runs` compatibility.
 
-| Condition | Automatic action |
-|---|---|
-| Different skill slots produce distinct keys | Expand every valid slot and verify each output independently. |
-| Only approved formatting differences remain | Apply the formatter once. For the physical damage example, limit punctuation handling to the relevant skill format. Preserve numbers, targets, placeholders, and effect text. |
-| A single valid Glossary V4 value applies | Use it for all compatible members, including missing translations. Check the resulting names against the source and glossary. |
-| Several valid wordings still compete for one key | Send one assignment through the existing translation method with the source, candidates, and relevant contexts. Validate the result across every use. For Sagittarius, resolve the temple name once for both records. |
-| A rule, identity, or validation failure prevents a safe result | Retain the last valid output where still applicable. Keep the failed key visible and continue independent work. Do not count it as verified. |
+---
 
-Record the selected text, reason, and affected entries for undo. Preserve existing safeguards for unrelated data. Do not add a manual approval queue or a new translation method. Verify the same result when job order changes, when a duplicate response arrives, and when the same source appears in a later update.
+## 6. Verification & Acceptance Criteria
 
-## Cleanup during synchronization
-
-Reuse the `REMOVED` marker in `src/mimi/extract/extractor.py` (lines 621–636). The inspected Mimi database contained 201,985 active entries and zero entries marked `REMOVED`. Older output files may still contain obsolete keys. Compare Mimi's previous output against the current source inventory.
-
-| Source change | Response |
-|---|---|
-| The final source for a key disappears from a complete snapshot | Remove the key from active output and recovery queues. Record its retirement separately from successful translations. |
-| Mesarthim disappears but Basilisk still uses the same template | Remove the Skill 5 form only if it has no remaining users. Keep Skill 3 and the shared template. |
-| A table fails to load, an optional column is missing, or ownership is unclear | Defer affected deletions and report the reason. Preserve shared rules and files outside Mimi's control. |
-| A source returns in a later update | Revalidate the source and translation before restoring the key. |
-
-Retain internal history for recovery. Read the output back after synchronization. Repeating the operation on the same snapshot should produce no additional deletions.
-
-## Coverage checks
-
-Build the required inventory from source data independently of the exporter. Map each source to the forms the game requests. Report verified, failed, and unverified counts for each stage against the same game version, plugin build, and translation package.
-
-| Stage | Mesarthim Skill 5 example |
-|---|---|
-| Extraction | Unit `300303` references skill `3003036` and the expected Japanese template. |
-| Translation | The English text preserves the slot, target, and damage type. |
-| Effective export | Check the loaded package, ZIP contents, load order, winning rule, and replacement text for the standalone key. |
-| In-game result | Compare the requested key, selected translation, and final Monster Details label. Identify machine translation fallback separately. |
-
-The current simulator skips ZIP files and can count a regex match without checking its replacement (`src/mimi/xuat/simulator.py`, lines 55–67 and 166–182). A successful simulation alone cannot establish runtime coverage.
-
-**Every synchronization.** Automatically check every required active key against the exported package offline. Count each required key once per lookup scope and retain links to every source. Include missing, blocked, and unverified keys in the denominator. A key passes only when the winning rule produces the expected translation. Reuse the .NET replacement checks in `src/mimi/skill/dotnet.py` where applicable.
-
-**In the game.** Test reported defects and cases where the result is ambiguous or a display change puts it at risk. Start with the four reported monster cases. Use existing logs first. If the client still displays the wrong text, reopen the affected case even when its offline check passed. Keep unobserved outcomes and uncertain attribution marked as unverified.
-
-Report export coverage separately from direct observations. If every required key passes the export check and four cases were observed in the game, report “100% export coverage, four cases observed in game.” A sample cannot establish 100% runtime coverage.
-
-## Acceptance checks
-
-1. **Reconcile the baseline.** For snapshot `10072000`, reconcile 87 literal groups, four regex groups, and one reserved name group. For each original group, list all resulting keys and verify every surviving member. Require zero unresolved members, holds, or invalid slots before declaring the backlog cleared. Report later additions separately.
-2. **Prove coverage.** Report verified keys divided by all required active keys. Require a complete source inventory, zero unmapped required sources, zero missing or incorrect results, and zero unverified required export keys for 100% export coverage. An empty or incomplete inventory cannot pass. Report known runtime defects separately and require all targeted in-game checks to pass before closing the overhaul.
-3. **Prove recovery.** Exercise a mixed batch, an unidentifiable submission, an abandoned reservation, an interrupted apply, and a duplicate response. Change one dependency after a repeated failure and confirm only affected work resumes. Require zero lost valid results and zero cases without a next action.
-4. **Prove cleanup and rollback.** Remove one of two shared sources, remove the last source, restore it, and simulate an incomplete snapshot. Confirm only obsolete managed keys disappear. Restore the prior package and matching ledger state from the undo record and verify the original files.
-5. **Prove convergence.** Repeat the same successful run with unchanged inputs. Require zero new jobs, duplicate cases, output edits, and deletions. Verify the four reported monster cases in game and check that generated instructions, summaries, and errors are in English.
+1. **Disposable Live-DB Dry-Run (using a read-only copy of `data/mimi.db` + `master_cdb_derived.db`):**
+   - Zero-token convergence + staged export clears all mechanically resolvable conflict groups, all 6 `INVALID_ENEMY_SLOT` cases (verified against `{disp_order=N}` behavior and slots `1..10`), and any recoverable `ASSIGNMENT_HOLD` rows.
+   - All 4 owner monster regressions (Mesarthim Skill 5, Sagittarius, Physical Skill 2, Magic Skill 3) are either immediately emitted in staged `0_MasterDB/Enemies.txt` or queued cleanly as 1-per-group reconciliation items that emit cleanly on simulated reply replay — with zero raw `{0}` leaks.
+   - Running convergence + staged export a second time on the same snapshot is 100% idempotent (0 new isolations, 0 loop re-openings, 0 churn).
+2. **Quality Gates (Chores Agent pass after Smart Agent coding handoff):**
+   - Focused lean regression tests covering slots `1..10`, `{disp_order=N}`, `retry_isolated` non-premature close on export conflicts, 0-token punctuation/Glossary-v4 reconciliation, 1-per-group authorized rank-4 superseding with rank-0 protection, and duplicate-dispatch prevention.
+   - `ruff` clean on touched files, full `pytest` green, `git diff --check` clean, zero live DB mutations.
+3. **Owner In-Game Check (Post-Apply):**
+   - Verify Mesarthim Skill 5, Sagittarius, Physical Skill 2, and Magic Skill 3 directly in Monster Details after applying to `0_MasterDB/`.
