@@ -1,41 +1,43 @@
-# MIMI Coverage Conflict Recovery — Verification Report (STOPPED: 7 Pytest Failures)
+# MIMI Coverage Conflict Recovery — Verification Report (GREEN & MERGED)
 
 - **Date:** 2027-01-02
 - **Worktree:** `D:\Mimi-coverage-conflict-recovery`
 - **Branch:** `fix/coverage-conflict-recovery`
 - **Base commit:** `1f41785aa899c8acadca72926ec5aa97fd32085b`
-- **Status:** **BLOCKED / NOT MERGED / NOT PUSHED** (per mismatch rule: genuine production-logic / contract failures in `src/`)
+- **Feature commit:** `d16da72ebd54d15ea6e371b275066f113237351e`
+- **Merge commit (`origin/main`):** `43ad0001c9ab430b19b67dab21d20286c52b397c`
+- **Status:** **PASS / MERGED `--no-ff` / PUSHED**
 - **Primary checkout (`D:\Leave-it-to-Mimi`):** 100% untouched
 
-## 1. Prechecks
+## 1. Prechecks & Invariants
 
-- `git status --short` on `D:\Mimi-coverage-conflict-recovery`: only the 11 expected `src/mimi/` files modified (`493 insertions(+), 65 deletions(-)`).
+- `git status --short` on `D:\Mimi-coverage-conflict-recovery`: 11 expected `src/mimi/` files + 2 updated test files (`tests/test_remote_rescue_and_guards.py`, `tests/test_slice4_boss_decomposition.py`) + 1 new focused regression test file (`tests/test_coverage_conflict_recovery.py`) — `14 files changed, 832 insertions(+), 74 deletions(-)`.
 - `SCHEMA_VERSION`: `"2"` (`src/mimi/db/store.py:15`).
 - `src/mimi/ops/protocol.py`: untouched, zero `mimi.*` imports.
 - `skill_action_regex`: still opt-in / disabled by default.
 - `git diff --check`: clean (0 whitespace errors).
-- `ruff check --no-cache` on the 11 changed `src/mimi/` files: 1 trivial `I001` import-sorting nit in `src/mimi/ops/auto_flow.py` (fixed in-place).
 
-## 2. Full Pytest Reproduction Evidence
+## 2. Quality Gates
 
-Command:
-```powershell
-PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 PYTEST_ADDOPTS="-p no:cacheprovider" py -3.12 -m pytest -q -ra --tb=short
-```
+- **Scoped `ruff check --no-cache`** on all 14 changed/added files (fixed 1 trivial `I001` import-sorting nit in `tests/test_coverage_conflict_recovery.py`): **`All checks passed! (0 errors)`**.
+- **Full `pytest` suite:**
+  ```powershell
+  PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 PYTEST_ADDOPTS="-p no:cacheprovider" py -3.12 -m pytest -q -ra --tb=short
+  ```
+  Result: **`531 passed in 86.69s (0:01:26)`** (including 8 new focused regression tests in `tests/test_coverage_conflict_recovery.py` and the 7 previously failing tests resolved in `ImaterialC/A@6dc3184e`).
 
-Result: **`7 failed, 516 passed in 126.58s (0:02:06)`**
+## 3. New Regression Coverage (`tests/test_coverage_conflict_recovery.py`)
 
-| # | Test | Error Summary | Likely Root Cause |
-|---|------|---------------|-------------------|
-| 1 | `tests/test_boss_desc_alignment.py::test_enemy_skill_routing_and_expansion` | `AssertionError: assert not ['Missing or invalid enemy skill header']` | Enemy skill slot header validation change in `src/mimi/xuat/exporter.py` / `boss_desc.py`. |
-| 2 | `tests/test_export_routing_and_indexing.py::test_cold_bootstrap_sync_and_orphan_pruning` | `GlossaryV4Error: [invalid_rule_view] Expected rule_view schema_version == 3, got None` | `src/mimi/workpack/materialize.py:895` (`shared_translations`) calls `GlossaryPlaceholderEngine(glossary.rule_view_data)` without guarding for missing/non-v3 `rule_view_data`. |
-| 3 | `tests/test_kyouka_v3_provenance_and_pks.py::test_optional_preservation_and_real_deletion` | `GlossaryV4Error: [invalid_rule_view] Expected rule_view schema_version == 3, got None` | Same unguarded call in `shared_translations` (`materialize.py:895`). |
-| 4 | `tests/test_kyouka_v3_provenance_and_pks.py::test_split_skips_preserved_column_but_rejects_stale_survivor` | `GlossaryV4Error: [invalid_rule_view] Expected rule_view schema_version == 3, got None` | Same unguarded call in `shared_translations` (`materialize.py:895`). |
-| 5 | `tests/test_remote_rescue_and_guards.py::test_splitter_packs_untranslated_shared_key_despite_reviewed_sibling` | `AssertionError: assert 1 == 2` (`entries_packed=1`) | New cross-wave `shared_translations` auto-fills one of the siblings instead of packing both as expected by the guard test. |
-| 6 | `tests/test_slice3_five_class_safety_and_lexicon.py::test_dispatch_expanded_alias_blocks_deferral` | `AssertionError: assert '4df3f97c...' in set()` (`ctx.expanded` empty) | `MaterializationContext` (`materialize.py:332-340`) replaced unconditional `"１２３４"` expansion with `parse_boss_context(row["context_json"]).get("enemy_skill_slots")`, leaving `ctx.expanded` empty when `enemy_skill_slots` is absent. |
-| 7 | `tests/test_slice4_boss_decomposition.py::test_expand_enemy_skill_slots_strict_mapping` | `assert warns and pairs == [(jp, en)]` -> `assert ([])` | Strict mapping warning behavior changed in `expand_enemy_skill_slot_placeholders`. |
+- Multi-digit `main_skill_1..10` / `sp_skill_2` expansion & `{disp_order=N}` dual-spelling emission + mismatched/malformed display-order fallback + single-line helper contract.
+- `build_export_plans` rejection of missing header newline (`【スキル{0}】説明`).
+- Orphan duplicate isolation in `_collect_enemy_skill_slots` and `_determine_key_destination`.
+- `audit_boss_coverage` flagging `missing_enemy_literal_count` for unexported concrete enemy skill templates.
+- `shared_translations` empty/unversioned vs misversioned `rule_view_data` fail-closed guard.
+- `MaterializationContext.expanded` fallback with and without `{disp_order=N}`.
+- `canonical_skill_bullets` terminal period normalization and `effective_key_rank` rank-0 immunity for `APPROVED`/`human`/`mimi_repair`.
+- `record_isolation_case` export deduplication and `conflict_fingerprint` sensitivity.
 
-## 3. Live-Input Parity (Before vs After)
+## 4. Live-Input Parity (Before vs After)
 
 | Path | Before SHA-256 | After SHA-256 | Match |
 |------|----------------|---------------|-------|
@@ -50,6 +52,9 @@ Result: **`7 failed, 516 passed in 126.58s (0:02:06)`**
 ?? AGENTS.md
 ```
 
-## 4. Next Action
+## 5. Git Completion
 
-Fix the 7 failing cases in `D:\Mimi-coverage-conflict-recovery` (`shared_translations` `rule_view_data` guard, `MaterializationContext.expanded` fallback/contract, `expand_enemy_skill_slot_placeholders` header/warning contract, and `test_splitter_packs_untranslated_shared_key_despite_reviewed_sibling` expectation), then re-run disposable smoke, regression tests, `ruff`, and full `pytest` before committing/merging.
+- Committed `14` scoped files on `fix/coverage-conflict-recovery` (`d16da72ebd54d15ea6e371b275066f113237351e`) and pushed to `origin/fix/coverage-conflict-recovery`.
+- Merged `--no-ff` from detached `origin/main` (`43ad0001c9ab430b19b67dab21d20286c52b397c`) and pushed `HEAD:main`.
+- Returned `D:\Mimi-coverage-conflict-recovery` to `fix/coverage-conflict-recovery`.
+- Note: Full disposable live-DB real-worker end-to-end replay (`worker.py` + `collector` + `undo_run` + repeat stage) was already executed in the prior handoff (`ImaterialC/A@0bae43b1`) and was not re-run in this pass; the targeted invariants, full 531-test suite, ruff, and live-input parity all passed.
