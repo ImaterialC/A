@@ -69,12 +69,19 @@ Jika ID atau nama Inggris belum dapat dipastikan, usulannya adalah mencatat ID i
 
 Kedua berkas tetap ada. Laporan tidak menjamin versi mana yang akan muncul di gim.
 
-## Pemuatan oleh AlphaSwap
+## Batas integrasi AlphaSwap
+
+**Perubahan hanya di Quria.** Quria memberi peringatan jika konfigurasi AlphaSwap menyaring nama Caravan. Pengguna mengelola konfigurasi plugin sendiri. Pemeriksaan ini tidak mengubah konfigurasi PriconneRe-TL dan tidak menghalangi pembuatan draf, Preview atau Promote.
 
 Di salinan lokal PriconneRe-TL, `AutoTranslatorConfig.ini` memilih `en` dan `ExtraFolders` di `src/BepInEx/config/local.alphaswap.cfg` mencakup subfolder `Other\Alpha\Caravan`. Namun, daftar aktif `NamePrefixes` tidak menerima `caravan_buddy_name_101001.png`. Awalan `caravan_buddy_` hanya tercantum dalam komentar nilai bawaan.
 
 SHA-256 DLL lokal cocok dengan [audit AlphaSwap](../Reviews/2026-12-18-serif-part-1-pass-alphaswap-binary-audit.md#lead-direct-static-verification--exact-alphaswap-dll). Berdasarkan pemeriksaan kode DLL dan konfigurasi tersebut, AlphaSwap akan menyaring PNG Caravan meskipun Promote berhasil. Pemuatan di gim belum diuji.
 
-## Pertanyaan terbuka
+Usulan teknisnya adalah memakai [status WARNING pada pemeriksaan awal Quria](https://github.com/ImaterialC/Quria-Texture-Studio/blob/7cefd5e729655ba1e2c5358a7d64a30c4d6156a6/src/quria/core/config.py#L376-L385). Periksa apakah nama PNG cocok dengan salah satu awalan aktif, termasuk awalan yang lebih umum. Daftar kosong menerima semua nama. Jika konfigurasi tidak dapat dibaca, laporkan bahwa pemuatan belum bisa dipastikan.
 
-- Apakah pekerjaan mencakup perubahan konfigurasi terpisah di PriconneRe-TL? Usulannya adalah menambahkan hanya `caravan_buddy_name_` ke daftar aktif `NamePrefixes` sambil mempertahankan awalan lain. Cakupannya terbatas pada tekstur nama. Alternatifnya, batasi pekerjaan pada Quria dan tampilkan peringatan saat konfigurasi belum menerima PNG Caravan. Run Pipeline dan Promote tidak mengubah konfigurasi plugin.
+## Kriteria penerimaan
+
+- Pada inventaris di atas, pemindaian menemukan 99 nama, melewati 83 ID manual dan memilih 16 kandidat. Hitung ulang ketika isi folder berubah.
+- Preview memperlihatkan teks Inggris lengkap beserta tanda seru dan garis tepi pada kanvas 512 × 128. Bandingkan dengan JP pada ukuran asli, termasuk untuk nama terpanjang.
+- Hanya PNG yang disetujui dan masih memenuhi syarat saat Promote yang masuk ke satu folder Caravan. Jika terjadi konflik, laporan memuat ID dan kedua jalur, dan kedua berkas tetap utuh.
+- Dengan konfigurasi AlphaSwap lokal saat ini, Quria memberi peringatan dan tetap mengizinkan Promote. Pengaturan Name dan Serif, sumber CDN, DB, terjemahan manual dan konfigurasi plugin tetap utuh.
