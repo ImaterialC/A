@@ -28,13 +28,17 @@ Pada 2 Januari 2027, folder buddy berisi 297 PNG. Pola `caravan_buddy_name_<6 di
 | 127801 | `caravan_buddy_name_127801 [88BDB24FDB-CD16F0C9F9].png` | Wyrm appears! |
 | 132301 | `caravan_buddy_name_132301 [0A863FDCE4-EC3B9B245F].png` | Louise Marie appears! |
 
-## Usulan sumber nama
+## Sumber nama yang dipilih
+
+**Caravan menggunakan DB JP dan kamus terjemahan Quria.**
 
 Gunakan enam digit utuh sebagai `unit_data.unit_id`. [Pembaca DB untuk Name](https://github.com/ImaterialC/Quria-Texture-Studio/blob/7cefd5e729655ba1e2c5358a7d64a30c4d6156a6/src/quria/core/database.py#L264) mengelompokkan ID menjadi empat digit. Caravan perlu mempertahankan ID lengkap saat mencari nama.
 
-DB lokal yang dipilih saat ini, `D:\Kyouka-Asset-Explorer\master.db`, memuat 15 dari 16 kandidat. Usulannya adalah memilih `D:\Kyouka-Asset-Explorer\master_cdb_derived.db` untuk Caravan tanpa mengubah pilihan Name dan Serif. DB JP ini mencakup semua kandidat. Baca DB dalam mode hanya baca dan gunakan [aturan nama Quria](https://github.com/ImaterialC/Quria-Texture-Studio/blob/7cefd5e729655ba1e2c5358a7d64a30c4d6156a6/src/quria/core/name_resolver.py) untuk ejaan khusus, lalu `Text/Character/1_Names.txt` dan nama utama di `Other/unit_names.txt` jika diperlukan.
+Pada mesin ini, `D:\Kyouka-Asset-Explorer\master_cdb_derived.db` mencakup semua kandidat. `master.db` yang dipilih saat ini hanya memuat 15 dari 16 kandidat. Usulan konfigurasi untuk Caravan adalah memilih DB JP lengkap secara terpisah agar pengaturan Name dan Serif tetap sama.
 
-| ID | Temuan | Usulan teks |
+Baca DB dalam mode hanya baca dan gunakan [aturan nama Quria](https://github.com/ImaterialC/Quria-Texture-Studio/blob/7cefd5e729655ba1e2c5358a7d64a30c4d6156a6/src/quria/core/name_resolver.py) untuk ejaan khusus, lalu `Text/Character/1_Names.txt` dan nama utama di `Other/unit_names.txt` jika diperlukan.
+
+| ID | Temuan | Teks yang diharapkan |
 |---|---|---|
 | 101001 | マホ cocok dengan kamus utama. | Maho appears! |
 | 118201 | ミソラ memakai nama pertama dari `Misora;Doruru`. | Misora appears! |
@@ -44,8 +48,22 @@ DB lokal yang dipilih saat ini, `D:\Kyouka-Asset-Explorer\master.db`, memuat 15 
 
 Kamus utama mencakup 14 kandidat dan kamus cadangan melengkapi dua lainnya. Konfigurasi lokal belum menunjuk ke kamus cadangan. Angka 16/16 menunjukkan ketersediaan data. Alur Caravan belum diimplementasikan.
 
+Jika ID atau nama Inggris belum dapat dipastikan, usulannya adalah mencatat ID itu, melewatinya tanpa membuat PNG, lalu melanjutkan kandidat lain. Jangan memasukkan teks Jepang ke hasil Inggris.
+
+## Usulan penyimpanan hasil
+
+[Quria saat ini](https://github.com/ImaterialC/Quria-Texture-Studio/blob/7cefd5e729655ba1e2c5358a7d64a30c4d6156a6/src/quria/gui/main_window.py#L509-L518) memisahkan pembuatan draf dan penyimpanan ke folder aktif. Contoh berikut memakai ID `101001` yang belum diterjemahkan manual.
+
+| Tindakan | Hasil yang diusulkan |
+|---|---|
+| Run Pipeline | Buat draf `Maho appears!` di folder kerja. Tampilkan JP dan Inggris berdampingan. |
+| Promote | Periksa kembali folder manual. Jika ID masih memenuhi syarat, simpan `Other\Alpha\Caravan\caravan_buddy_name_101001.png` tanpa hash atau subfolder. |
+| Terjemahan manual hadir sebelum Promote | Lewati ID tersebut meski draf sudah tersedia. Biarkan berkas manual tetap utuh. |
+
+Alternatif satu langkah menyimpan semua PNG yang lolos saat Run Pipeline. Pengguna dapat melihat hasil setelah berkas berada di folder aktif.
+
 ## Pertanyaan terbuka
 
-- Apakah Caravan memakai DB JP lengkap dan kedua kamus di atas? Usulannya, jika ID atau nama Inggris belum pasti, laporkan ID itu dan lanjutkan kandidat lain tanpa membuat PNG untuk ID tersebut.
-- Kapan Quria menulis ke folder akhir dan bagaimana menangani hasil lama jika kemudian muncul terjemahan manual?
+- Kapan Quria menulis hasil ke folder akhir, saat Promote atau langsung saat Run Pipeline?
+- Bagaimana menangani hasil lama jika kemudian muncul terjemahan manual?
 - Apakah cakupan juga mencakup aktivasi di gim? Dalam `src/BepInEx/config/local.alphaswap.cfg` lokal, `ExtraFolders` mencakup `Other\Alpha`, tetapi daftar aktif `NamePrefixes` belum mencantumkan `caravan_buddy_name_` atau `caravan_buddy_`. Pemuatan di gim belum diverifikasi.
