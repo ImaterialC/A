@@ -50,20 +50,22 @@ Kamus utama mencakup 14 kandidat dan kamus cadangan melengkapi dua lainnya. Konf
 
 Jika ID atau nama Inggris belum dapat dipastikan, usulannya adalah mencatat ID itu, melewatinya tanpa membuat PNG, lalu melanjutkan kandidat lain. Jangan memasukkan teks Jepang ke hasil Inggris.
 
-## Usulan penyimpanan hasil
+## Penyimpanan hasil
+
+**Run Pipeline → Preview → Promote.** Hanya Promote yang menyimpan PNG yang disetujui ke folder akhir.
 
 [Quria saat ini](https://github.com/ImaterialC/Quria-Texture-Studio/blob/7cefd5e729655ba1e2c5358a7d64a30c4d6156a6/src/quria/gui/main_window.py#L509-L518) memisahkan pembuatan draf dan penyimpanan ke folder aktif. Contoh berikut memakai ID `101001` yang belum diterjemahkan manual.
 
-| Tindakan | Hasil yang diusulkan |
+| Tindakan | Perilaku Caravan |
 |---|---|
-| Run Pipeline | Buat draf `Maho appears!` di folder kerja. Tampilkan JP dan Inggris berdampingan. |
+| Run Pipeline | Buat draf `Maho appears!` di folder kerja. Folder akhir tetap utuh. |
+| Preview | Tampilkan JP dan Inggris berdampingan untuk diperiksa. |
 | Promote | Periksa kembali folder manual. Jika ID masih memenuhi syarat, simpan `Other\Alpha\Caravan\caravan_buddy_name_101001.png` tanpa hash atau subfolder. |
 | Terjemahan manual hadir sebelum Promote | Lewati ID tersebut meski draf sudah tersedia. Biarkan berkas manual tetap utuh. |
 
-Alternatif satu langkah menyimpan semua PNG yang lolos saat Run Pipeline. Pengguna dapat melihat hasil setelah berkas berada di folder aktif.
-
 ## Pertanyaan terbuka
 
-- Kapan Quria menulis hasil ke folder akhir, saat Promote atau langsung saat Run Pipeline?
-- Bagaimana menangani hasil lama jika kemudian muncul terjemahan manual?
+- Jika terjemahan manual untuk `101001` muncul setelah Promote, apa yang harus dilakukan dengan PNG lama di `Other\Alpha\Caravan`? Run Pipeline akan melewati ID itu dan menandai konflik. Usulan pertama adalah menawarkan pengarsipan saat Promote. Alternatifnya, cukup laporkan konflik dan biarkan kedua berkas di tempatnya.
+  - Jika pengarsipan dipilih, tampilkan ID yang akan dipindahkan sebelum persetujuan. Pindahkan hanya PNG keluaran Quria yang masih cocok dengan jalur dan hash pada catatan Promote, ke arsip di folder kerja di luar jalur aktif. Simpan catatan di folder kerja agar folder akhir hanya berisi PNG.
+  - Jika catatan hilang, isi PNG sudah berubah, atau asalnya tidak pasti, cukup laporkan. Jangan pindahkan atau timpa berkas tersebut. Terjemahan manual tetap hanya dibaca.
 - Apakah cakupan juga mencakup aktivasi di gim? Dalam `src/BepInEx/config/local.alphaswap.cfg` lokal, `ExtraFolders` mencakup `Other\Alpha`, tetapi daftar aktif `NamePrefixes` belum mencantumkan `caravan_buddy_name_` atau `caravan_buddy_`. Pemuatan di gim belum diverifikasi.
