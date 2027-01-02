@@ -47,3 +47,14 @@ The failure gate stopped delivery before pytest, staging, commit, push or PR cre
 Astra's prefix normalization is present in the Eris working tree, and one direct-hit Union Burst regression test was added in `compiler/tests/test_packager_and_validate.py`. The direct-hit assertion passed, confirming the emitted value begins `{disp_order=1}[Union Burst]` exactly once.
 
 The compiler suite did not pass. The added prefix-only assertion failed because the builder emitted `{disp_order=2}[Union Burst]` for the separate prefix-only row. This exposed a fixture collision with the shared Union Burst lookup path and means the requested rejection assertion is not yet satisfied. Result: **1 failed, 51 passed, 2 skipped**. Stop condition applied. No fresh rebuild, Eris staging, commit, push, or PR was performed. Previous validated pack remains at `D:\Eris-Artifacts\universal-ui-parity-smoke\pack`, but does not include this follow-up test or constitute final verification. Local CMake, CTest, and Clang++ were absent from PATH.
+
+## Final verification and delivery
+
+Final verification passed. The [Eris PR #41](https://github.com/ImaterialC/Eris/pull/41) targets `main` at head `1a5d460a96ee7085fd7c7f7bafc22ab6ae3776dd`. The commit contains exactly the 14 scoped files.
+
+- The regression uses distinct keys for the direct Union Burst hit and the prefix-only rejection. Compiler pytest reported **52 passed, 2 skipped**.
+- The pack rebuilt against the cached database with SHA-256 `cde13af0a75f0edbc79eb8c2d03d0a4b7deabe7b9501ca7e147d664813d304c9`. The build emitted 190352 master entries, 136341 UI entries, and two fonts. `validate-pack --verify-font-objects` passed.
+- The core ZIP preserved **8/8** exact display-order prefixes and translated **59/59** skill templates to `[Skill {0}]`. Rows 3025021 and 3259001 start with `{disp_order=1}[Union Burst]`. Rows 3259002 and 3259005 start with `{disp_order=2}[Skill {0}]` and `{disp_order=3}[Skill {0}]`, respectively.
+- `ui_paths.json["*"]["データ連携"]` equals `Data Link`. Column 19 is absent from both `skill_action` and `labyrinth_skill_action_replace`.
+- Both composite-v1 font bundle hashes match coverage metadata. `font_base.unity3d` matches `cfe62b249f28c598da8a7e88cf4a3a0b89980fc54d4203c5aae434249d8121f9`. `font_nunitoextrabold.unity3d` matches `80815643f0b26f0428400dfe58f5ba7d3a4db3cfee927043c3464dba55aff68d`.
+- The scoped whitespace check passed. Local C++ and CTest checks were skipped per scope. Hosted Runtime CI remains unverified. MuMu #0 QA remains pending, with the pack retained at `D:\Eris-Artifacts\universal-ui-parity-smoke\pack`.
