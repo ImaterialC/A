@@ -9,7 +9,13 @@ Mimi must account for every required text in the latest complete MasterDB snapsh
 - **Reconcile all 92 original conflict groups.** Trace each group to every required output key, even when a single template splits into several keys.
 - **Remove obsolete text.** Remove translations whose last source has disappeared from the latest complete MasterDB. An event ending does not establish that its text has disappeared.
 - **Monster regression cases.** Cover the Sagittarius description, physical Skill 2, magic Skill 3, and Mesarthim's Skill 5. Include slots above four and check how the game interprets `disp_order`.
-- **Consistent project language.** Use English throughout this plan. Audit Mimi's menus, prompts, errors, recovery instructions, generated reports, and maintained documentation for mixed language. Preserve Japanese source data, exact lookup keys, identifiers, and quoted test inputs. The proposed standard for the application and maintained documents is English.
+- **English only.** Use English for all project-authored text across Mimi. Preserve Japanese source data and exact lookup keys.
+
+## English-only acceptance criteria
+
+- Review existing and new code, identifiers, comments, documentation, menus, prompts, logs, error messages, reports, and worker instructions. Correct mixed-language text at its source, including the templates that generate operator and worker materials.
+- Inspect representative output from normal operation, isolation, recovery, and failure paths. Every instruction, explanation, and suggested action must be in English.
+- Keep original game text, matching patterns, and verbatim evidence intact. Verify that language cleanup does not change lookup behavior or break stored data and worker contracts.
 
 ## Baseline
 
@@ -26,6 +32,17 @@ The 92 groups comprise 87 literal conflicts, four `template_regex` conflicts in 
 Skill `3003036` is `REVIEWED`, yet its standalone key `【スキル５】\n・前から敵１体に魔法ダメージ` was absent from `Enemies.txt`. Three longer descriptions contained the same text. Those occurrences do not establish that a separate Skill 5 lookup will succeed.
 
 The default export path in `src/mimi/xuat/ownership.py` skips direct export of 11,186 active `skill_action_regex` rows. The client can request several effects as a single string, as documented in `docs/ledger/PLUGINS_AND_SKILL_HOOKS.md`. Check assembled messages before counting gaps or enabling raw rules.
+
+## Proposed recovery flow
+
+For Mesarthim, expand the shared Japanese template into the concrete keys for Basilisk's Skill 3 and Mesarthim's Skill 5 before comparing translations. Validate the slot against the source schema and the client's numbering rules. Keep display order separate. If the resulting keys differ, the two English descriptions can coexist.
+
+1. **Inventory the work.** Save group membership for the 92 original conflicts before repair. Include active sources with no translation. Track new conflicts separately and link any split or retired keys to the original group.
+2. **Resolve each failure at its cause.** Compare candidates for the same effective key and scope. Merge identical formatted results. Validate template captures and replacements for the four regex groups. Check the reserved name against glossary V4. For holds, restore the missing assignment or report the dependency. For invalid slots, repair the mapping before retrying.
+3. **Verify the result.** Export valid changes, read back the actual files, and verify every affected key. A valid individual translation in `src/mimi/ops/retry_isolated.py` cannot by itself prove that an export conflict was resolved. Keep the runtime result separate from the export result.
+4. **Resume safely.** Reuse the existing isolation ledger. On restart, reconcile interrupted work against the current snapshot and output before issuing another assignment. Stop repeating an unchanged failure. Show the affected keys, cause, next action, and owner for every outstanding case, including reserved work and cases awaiting review.
+
+Check the result by repeating the same sync, interrupting recovery between export and verification, and changing one source after a repair. The same snapshot should produce no duplicate assignments or edits. Changed sources must invalidate affected evidence. A completed worker batch alone cannot establish full coverage.
 
 ## Proposed cleanup during synchronization
 
@@ -59,7 +76,6 @@ Report export coverage separately from direct observations. If every required ke
 
 ## Open questions
 
-1. Should all maintained Mimi documentation and application text use English?
-2. Should routine checks cover every active key offline, with targeted in-game verification and explicit reporting of unobserved cases?
-3. When may Mimi choose between conflicting meanings or protected human translations automatically?
-4. What should happen when automatic recovery stops making progress?
+1. Should routine checks cover every active key offline, with targeted in-game verification and explicit reporting of unobserved cases?
+2. When may Mimi choose between conflicting meanings or protected human translations automatically?
+3. What should happen when automatic recovery stops making progress?
