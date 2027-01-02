@@ -44,6 +44,18 @@ For Mesarthim, expand the shared Japanese template into the concrete keys for Ba
 
 Check the result by repeating the same sync, interrupting recovery between export and verification, and changing one source after a repair. The same snapshot should produce no duplicate assignments or edits. Changed sources must invalidate affected evidence. A completed worker batch alone cannot establish full coverage.
 
+### Proposed rules for choosing a translation
+
+Apply the existing protections in `src/mimi/xuat/ownership.py` (lines 1050–1064) to every member before choosing a result. The current literal check can report a generic conflict first (lines 1106–1117). Check the underlying rows even if the recorded reason says only `literal`.
+
+| After expanding the key | Proposed action |
+|---|---|
+| The keys differ, or all candidates produce the same valid output | Keep separate keys or emit the shared output once. Preserve each source link. |
+| The same key has competing translations and none is protected | Send one assignment with the Japanese source, all candidates, and all affected contexts to the existing translation worker. Validate its choice against every use before applying it. |
+| A proposed change would override protected wording, or the meanings cannot be reconciled | Preserve the existing text and present one review decision for the group. Keep unrelated work moving. |
+
+For Sagittarius, check both English versions of the same Japanese description for protection before assigning the group. Record the winning text, reason, and affected entries so the decision can be reversed. Never choose by row order or majority count alone.
+
 ## Proposed cleanup during synchronization
 
 Reuse the `REMOVED` marker in `src/mimi/extract/extractor.py` (lines 621–636). The inspected Mimi database contained 201,985 active entries and zero entries marked `REMOVED`. Older output files may still contain obsolete keys. Compare Mimi's previous output against the current source inventory.
@@ -57,7 +69,7 @@ Reuse the `REMOVED` marker in `src/mimi/extract/extractor.py` (lines 621–636).
 
 Retain internal history for recovery. Read the output back after synchronization. Repeating the operation on the same snapshot should produce no additional deletions.
 
-## Proposed coverage checks
+## Coverage checks
 
 Build the required inventory from source data independently of the exporter. Map each source to the forms the game requests. Report verified, failed, and unverified counts for each stage against the same game version, plugin build, and translation package.
 
@@ -70,12 +82,13 @@ Build the required inventory from source data independently of the exporter. Map
 
 The current simulator skips ZIP files and can count a regex match without checking its replacement (`src/mimi/xuat/simulator.py`, lines 55–67 and 166–182). A successful simulation alone cannot establish runtime coverage.
 
-**Proposed minimum.** Check all active keys against the exported package without launching the game on every sync. Reuse the .NET replacement checks in `src/mimi/skill/dotnet.py` where applicable. Verify reported defects, changed display paths, and ambiguous results in the game using existing logs first. Leave uncertain attribution unverified.
+**Every synchronization.** Automatically check every required active key against the exported package offline. Count each required key once per lookup scope and retain links to every source. Include missing, blocked, and unverified keys in the denominator. A key passes only when the winning rule produces the expected translation. Reuse the .NET replacement checks in `src/mimi/skill/dotnet.py` where applicable.
+
+**In the game.** Test reported defects and cases where the result is ambiguous or a display change puts it at risk. Start with the four reported monster cases. Use existing logs first. If the client still displays the wrong text, reopen the affected case even when its offline check passed. Keep unobserved outcomes and uncertain attribution marked as unverified.
 
 Report export coverage separately from direct observations. If every required key passes the export check and four cases were observed in the game, report “100% export coverage, four cases observed in game.” A sample cannot establish 100% runtime coverage.
 
 ## Open questions
 
-1. Should routine checks cover every active key offline, with targeted in-game verification and explicit reporting of unobserved cases?
-2. When may Mimi choose between conflicting meanings or protected human translations automatically?
-3. What should happen when automatic recovery stops making progress?
+1. May a translation worker resolve competing unprotected translations automatically after validation, with protected wording and unresolved meanings reserved for human review?
+2. What should happen when automatic recovery stops making progress?
