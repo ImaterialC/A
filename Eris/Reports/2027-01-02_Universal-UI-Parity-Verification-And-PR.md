@@ -1,24 +1,43 @@
-# Universal UI parity verification
+# Universal UI parity — fresh DB verification
 
-**Blocked by real-pack output mismatch.** No Eris commit, push or PR was made. The previous flag concern was clarified as intentional and is not the blocker.
+**Blocked for Eris delivery.** Escalate to Smart Agent. No Eris commit, push or PR was made.
 
-## Results
+## Scope and results
 
-- Preflight confirmed `feat/universal-ui-wrap-sizing-detail-parity` at `62e996441868258ea098aa10af11df9167be9d1c`, matching `origin/main`, with exactly the 10 expected source modifications. Scoped whitespace checks passed.
-- Extended the four specified existing test files. Compiler suite: **51 passed, 2 skipped** using `python -B -X utf8 -m pytest tests -q -p no:cacheprovider --tb=short`. Host CTest skipped as directed. C++ regressions remain unexecuted pending hosted CI.
-- Fresh build succeeded with master=189352, ui=136350, fonts=2, bundles=345 and tex2d=16842. `validate-pack --verify-font-objects` passed.
-- Retained pack at `D:\Eris-Artifacts\universal-ui-parity-smoke\pack`. Translation checkout HEAD `9690108a81c7d7eab0108f268ecd3ca50ef1f7f8`.
+- Eris branch `feat/universal-ui-wrap-sizing-detail-parity`, working HEAD `62e996441868258ea098aa10af11df9167be9d1c`; exactly the 14 scoped files remain modified and nothing is staged. The referenced `6878d59a` object was not available locally.
+- Fresh `--fetch-master-db --fetch-font-donors` build succeeded using the default Expugn URL. DB SHA-256 `cde13af0a75f0edbc79eb8c2d03d0a4b7deabe7b9501ca7e147d664813d304c9`. The upstream last DB change was [5927c9f](https://github.com/Expugn/priconne-database/commit/5927c9f408f0d118a198f88bff459ee2eed2aa00). TruthVersion 10072000 was not independently verified.
+- Build counts were master 190352, UI 136341, stories 2603, story dictionary 124117, fonts 2, bundles 345 and tex2d 16842. `validate-pack --verify-font-objects` passed.
+- Live PC `master.mdb` was absent at the specified path. No live comparison was possible.
 
-## Direct core ZIP evidence
+## SQLite evidence
 
-- `ui_paths.json["*"]["データ連携"]` is `Data Link`.
-- `master.json` has 2967 `skill_data` rows, 2916 with column 46. **0** column 46 values contain `{disp_order=`; 38 contain `[Skill {0}]`; **0** contain both. The required boss-skill output proof is missing.
-- A read-only extraction from the supplied `master_jp.db` likewise produced 2967 skill rows, 2916 column 46 values, 0 with `{disp_order=`, and 38 with `【スキル{0}】`. Neither requested Goblin Lancer Japanese damage substring appeared in those extracted values. Confirm the intended DB snapshot and extraction before attributing the mismatch to compiler logic.
-- Column 19 is absent from both `skill_action` and `labyrinth_skill_action_replace`.
-- `fonts/composite-v1/coverage.json` is present. Bundle SHA-256s match its entries.
-  - `font_base.unity3d` `cfe62b249f28c598da8a7e88cf4a3a0b89980fc54d4203c5aae434249d8121f9`
-  - `font_nunitoextrabold.unity3d` `80815643f0b26f0428400dfe58f5ba7d3a4db3cfee927043c3464dba55aff68d`
+Read-only scan of all 1013 fresh DB tables. Column index below is the physical SQLite index. The column name is the physical SQLite identifier. Counts are matching rows for each requested substring.
 
-## Delivery
+| Table | Index | Column name | `{disp_order=` | `前から敵２体に魔法ダメージ` | `前から敵１体に物理／魔法ダメージ` |
+|---|---:|---|---:|---:|---:|
+| enemy_comment_override | 1 | 09034af9f938f41a2b57604b8c85735124d66002076d1572f0760874908e9a7a | 0 | 8 | 7 |
+| skill_data | 28 | c3dc38a23a694e31c05329a6b8aa36448e800eafe238375c9640d9b84c222333 | 8 | 1 | 1 |
+| unit_enemy_data | 11 | 59f12e776589a9901836f3941ee38f274da96dc9238b15608d0c8818d8143b6e | 0 | 11 | 19 |
+| Live PC master.mdb | — | absent | — | — | — |
 
-The requested mismatch rule prevented staging, push and PR creation. Source and test changes remain in the working tree. No CI polling or MuMu access occurred. Resume after obtaining the intended boss-skill source evidence and verifying it in a fresh pack.
+The physical `skill_data` table is `v1_febe932bb349508650ebbbb4753688afc44fa28ad0741dc22c97018cc4d881eb`. Its physical column 28 resolves to logical column 46, so the physical index alone is not an extraction error.
+
+## Pack comparison and blocker
+
+`master_deobfuscator.extract()` returned 3030 skill rows, 2979 with logical column 46, 8 with `{disp_order=` and 59 with `【スキル{0}】`. In the rebuilt core ZIP all 59 template rows contain `[Skill {0}]`. Six of eight source prefixes survive. Two translated Union Burst rows lose `{disp_order=1}` in the output.
+
+| Row | SQLite logical column and sample | Rebuilt column 46 |
+|---|---|---|
+| 3025021 | 46, `{disp_order=1}【ユニオンバースト】` | Begins `[Union Burst]`, prefix absent |
+| 3259001 | 46, `{disp_order=1}【ユニオンバースト】` | Begins `[Union Burst]`, prefix absent |
+| 3259002 | 46, `{disp_order=2}【スキル{0}】・前から敵２体に魔法ダメージ` | Begins `{disp_order=2}[Skill {0}]` |
+| 3259005 | 46, `{disp_order=3}【スキル{0}】・前から敵１体に物理／魔法ダメージ` | Begins `{disp_order=3}[Skill {0}]` |
+
+The missing prefixes on 3025021 and 3259001 are the output defect. Inspect the direct-lookup return in `_lookup_boss_skill` in `compiler/eris_compiler/builders/master.py`, which can return before the prefix-preserving fallback. No source changes were made.
+
+`ui_paths.json["*"]["データ連携"]` equals `Data Link`. Column 19 is absent from both `skill_action` and `labyrinth_skill_action_replace`. Composite font SHA-256s match coverage metadata.
+
+- `font_base.unity3d` `cfe62b249f28c598da8a7e88cf4a3a0b89980fc54d4203c5aae434249d8121f9`
+- `font_nunitoextrabold.unity3d` `80815643f0b26f0428400dfe58f5ba7d3a4db3cfee927043c3464dba55aff68d`
+
+The failure gate stopped delivery before pytest, staging, commit, push or PR creation. No CI polling or MuMu access occurred. The build and pack remain in the requested external artifact directory.
