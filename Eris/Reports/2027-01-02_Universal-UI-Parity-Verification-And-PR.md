@@ -1,19 +1,24 @@
 # Universal UI parity verification
 
-**Stopped — production logic mismatch.** Escalated for Smart Agent review. No Eris commit, push or PR was made.
+**Blocked by real-pack output mismatch.** No Eris commit, push or PR was made. The previous flag concern was clarified as intentional and is not the blocker.
 
-## Evidence
+## Results
 
-- Branch: `feat/universal-ui-wrap-sizing-detail-parity`; HEAD and `origin/main` both `62e996441868258ea098aa10af11df9167be9d1c`. The working tree contained exactly the 10 requested modified source files. Initial `git diff --check` passed.
-- `runtime/src/data/translation_store.cpp:1091-1116` only normalizes numbered `[Skill N]` headings to `[Skill {0}]` when `!skill`. The new digit support remains behind this condition.
-- `runtime/src/hooks/skill_detail_hook.cpp:679-680` calls `IsMonsterTranslation(source, true)`. Likewise `runtime/src/hooks/monster_probe.cpp:280-281` passes `b.shadow` as the flag. A numbered heading matching only an indexed `[Skill {0}]` template therefore returns false with the true flag, even for ASCII or fullwidth digits. Exact hash matches and the separate output-provenance check can mask the failure.
-- Example from code inspection. Index `{disp_order=2}[Skill {0}]
-► Deals magic damage`, then query `[Skill 2]` with `skill=true`. The indexed first line is `[Skill {0}]` and the query misses the exact hash; the normalization branch is skipped. The same applies to `[Skill ２]`. This is a static finding, not an executed test.
+- Preflight confirmed \`feat/universal-ui-wrap-sizing-detail-parity\` at \`62e996441868258ea098aa10af11df9167be9d1c\`, matching \`origin/main\`, with exactly the 10 expected source modifications. Scoped whitespace checks passed.
+- Extended the four specified existing test files. Compiler suite: **51 passed, 2 skipped** using \`python -B -X utf8 -m pytest tests -q -p no:cacheprovider --tb=short\`. Host CTest skipped as directed. C++ regressions remain unexecuted pending hosted CI.
+- Fresh build succeeded with master=189352, ui=136350, fonts=2, bundles=345 and tex2d=16842. \`validate-pack --verify-font-objects\` passed.
+- Retained pack at \`D:\Eris-Artifacts\universal-ui-parity-smoke\pack\`. Translation checkout HEAD \`9690108a81c7d7eab0108f268ecd3ca50ef1f7f8\`.
 
-## Status
+## Direct core ZIP evidence
 
-The requested regression edits, pytest, CTest, fresh pack build, font validation and direct ZIP inspection were not run after the stop condition. Local `cmake`, `ctest` and `clang++` were absent from PATH. Pack contents, font hashes and coverage remain unverified. No MuMu access or CI polling occurred.
+- \`ui_paths.json["*"]["データ連携"]\` is \`Data Link\`.
+- \`master.json\` has 2967 \`skill_data\` rows, 2916 with column 46. **0** column 46 values contain \`{disp_order=\`; 38 contain \`[Skill {0}]\`; **0** contain both. The required boss-skill output proof is missing.
+- A read-only extraction from the supplied \`master_jp.db\` likewise produced 2967 skill rows, 2916 column 46 values, 0 with \`{disp_order=\`, and 38 with \`【スキル{0}】\`. Neither requested Goblin Lancer Japanese damage substring appeared in those extracted values. Confirm the intended DB snapshot and extraction before attributing the mismatch to compiler logic.
+- Column 19 is absent from both \`skill_action\` and \`labyrinth_skill_action_replace\`.
+- \`fonts/composite-v1/coverage.json\` is present. Bundle SHA-256s match its entries.
+  - \`font_base.unity3d\` \`cfe62b249f28c598da8a7e88cf4a3a0b89980fc54d4203c5aae434249d8121f9\`
+  - \`font_nunitoextrabold.unity3d\` \`80815643f0b26f0428400dfe58f5ba7d3a4db3cfee927043c3464dba55aff68d\`
 
-## Handoff
+## Delivery
 
-Review the flag semantics and ensure numbered skill headings match templates on the actual true-flag call path. Add regressions for both flag values and retain negative checks for unrelated prose before resuming the requested verification and delivery.
+The requested mismatch rule prevented staging, push and PR creation. Source and test changes remain in the working tree. No CI polling or MuMu access occurred. Resume after obtaining the intended boss-skill source evidence and verifying it in a fresh pack.
