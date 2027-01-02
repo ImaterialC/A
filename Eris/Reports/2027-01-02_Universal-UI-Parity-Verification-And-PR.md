@@ -41,3 +41,9 @@ The missing prefixes on 3025021 and 3259001 are the output defect. Inspect the d
 - `font_nunitoextrabold.unity3d` `80815643f0b26f0428400dfe58f5ba7d3a4db3cfee927043c3464dba55aff68d`
 
 The failure gate stopped delivery before pytest, staging, commit, push or PR creation. No CI polling or MuMu access occurred. The build and pack remain in the requested external artifact directory.
+
+## Follow-up verification — prefix fix and delivery stopped
+
+Astra's prefix normalization is present in the Eris working tree, and one direct-hit Union Burst regression test was added in `compiler/tests/test_packager_and_validate.py`. The direct-hit assertion passed, confirming the emitted value begins `{disp_order=1}[Union Burst]` exactly once.
+
+The compiler suite did not pass. The added prefix-only assertion failed because the builder emitted `{disp_order=2}[Union Burst]` for the separate prefix-only row. This exposed a fixture collision with the shared Union Burst lookup path and means the requested rejection assertion is not yet satisfied. Result: **1 failed, 51 passed, 2 skipped**. Stop condition applied. No fresh rebuild, Eris staging, commit, push, or PR was performed. Previous validated pack remains at `D:\Eris-Artifacts\universal-ui-parity-smoke\pack`, but does not include this follow-up test or constitute final verification. Local CMake, CTest, and Clang++ were absent from PATH.
