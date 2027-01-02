@@ -1,63 +1,65 @@
-# Perombakan Mimi untuk pemulihan otomatis dan cakupan 100%
+# Mimi overhaul for automatic recovery and 100% translation coverage
 
-Mimi harus melacak setiap teks yang wajib diterjemahkan hingga ada bukti bahwa terjemahannya tersedia bagi pemain. Jika proses terhenti, pengguna harus bisa melihat apa yang tertinggal, penyebabnya, dan bagaimana Mimi akan melanjutkannya.
+Mimi must account for every required text in the latest complete MasterDB snapshot, from extraction to what players see. When a translation is missing, the operator should see why, what happens next, and what evidence will close the case.
 
-## Ruang lingkup
+## Scope
 
-- **Cakupan 100% hingga tampilan dalam game.** Telusuri sumber, ekstraksi, terjemahan, ekspor, aturan literal dan regex, perakitan teks modular, hingga hasil yang dilihat pemain. Selama ada jalur wajib yang belum terbukti, Mimi harus melaporkan cakupan belum lengkap.
-- **Hapus teks yang sudah hilang dari MasterDB.** Gunakan isi DB terbaru yang lengkap sebagai acuan. Event yang sudah tutup bisa saja masih memiliki sumber aktif. Sebaliknya, teks yang benar-benar sudah dihapus tidak perlu dicari di dalam game.
-- **Pemulihan otomatis.** Simpan hasil yang valid, pisahkan kegagalan yang dapat diidentifikasi, dan lanjutkan pekerjaan lain. Pulihkan kasus lama dan baru tanpa kehilangan riwayat atau mengulang pekerjaan yang sama tanpa kemajuan.
-- **Rekonsiliasi 92 kelompok konflik.** Lacak setiap kelompok awal sampai seluruh kunci yang dibutuhkan memiliki hasil terverifikasi. Catat hubungan dengan kelompok awal saat satu templat menghasilkan beberapa kunci.
-- **Kasus regresi monster.** Periksa deskripsi Sagittarius, Skill 2 fisik, Skill 3 sihir, dan Skill 5 Mesarthim secara terpisah. Sertakan slot di atas empat dan metadata `disp_order`.
+- **End-to-end coverage.** Track extraction, translation, export, literal and regex matching, text assembly, and the final result in the game. Keep unverified paths visible.
+- **Automatic recovery.** Save valid results and isolate identifiable failures. Resume interrupted work without losing history or repeating attempts that make no progress.
+- **Reconcile all 92 original conflict groups.** Trace each group to every required output key, even when a single template splits into several keys.
+- **Remove obsolete text.** Remove translations whose last source has disappeared from the latest complete MasterDB. An event ending does not establish that its text has disappeared.
+- **Monster regression cases.** Cover the Sagittarius description, physical Skill 2, magic Skill 3, and Mesarthim's Skill 5. Include slots above four and check how the game interprets `disp_order`.
+- **Consistent project language.** Use English throughout this plan. Audit Mimi's menus, prompts, errors, recovery instructions, generated reports, and maintained documentation for mixed language. Preserve Japanese source data, exact lookup keys, identifiers, and quoted test inputs. The proposed standard for the application and maintained documents is English.
 
-## Titik awal
+## Baseline
 
-Pemeriksaan awal pada snapshot Mimi `10072000` menemukan 10.803 kasus terbuka. Angka ini menghitung baris kasus. Jumlah kunci yang hilang dari hasil akhir masih perlu diukur.
+The initial inspection of Mimi snapshot `10072000` found 10,803 open cases. These counts describe ledger records. The number of missing player-facing strings still needs to be measured.
 
-| Alasan | Kasus terbuka | Hal yang perlu dibuktikan |
+| Reason | Open cases | Evidence required |
 |---|---:|---|
-| `CONFLICT_UNRESOLVABLE` | 10.757 | Seluruh 92 kelompok awal terlacak, termasuk setelah pemisahan berdasarkan nomor skill. |
-| `ASSIGNMENT_HOLD` | 40 | Setiap kasus punya jalur tindak lanjut yang dapat dijalankan. |
-| `INVALID_ENEMY_SLOT` | 6 | Urutan tampilan dan nomor skill cocok dengan cara game menyusun teks. |
+| `CONFLICT_UNRESOLVABLE` | 10,757 | Account for every member of all 92 original groups, including groups split by skill slot. |
+| `ASSIGNMENT_HOLD` | 40 | Identify the next action and verify its outcome for each case. |
+| `INVALID_ENEMY_SLOT` | 6 | Verify skill numbering and display order against the game's assembled text. |
 
-Skill `3003036` sudah berstatus `REVIEWED`, tetapi kunci mandiri `【スキル５】\n・前から敵１体に魔法ダメージ` tidak ditemukan di `Enemies.txt`. Teks yang sama muncul di dalam tiga deskripsi panjang. Kemunculan itu belum membuktikan bahwa game dapat menemukan terjemahan saat meminta Skill 5 saja.
+The 92 groups comprise 87 literal conflicts, four `template_regex` conflicts in `caravan_buddy`, and one glossary V4 reserved name conflict. Four members of the name group have no translation row. Include them when collecting the group.
 
-Dari 92 kelompok awal, 87 merupakan konflik literal, 4 konflik `template_regex` pada `caravan_buddy`, dan 1 konflik nama yang diatur glossary V4. Empat anggota kelompok nama belum memiliki baris terjemahan. Inventaris perlu mencakup anggota tersebut agar semuanya dapat ditelusuri.
+Skill `3003036` is `REVIEWED`, yet its standalone key `【スキル５】\n・前から敵１体に魔法ダメージ` was absent from `Enemies.txt`. Three longer descriptions contained the same text. Those occurrences do not establish that a separate Skill 5 lookup will succeed.
 
-Konfigurasi standar di `src/mimi/xuat/ownership.py` melewati ekspor langsung 11.186 baris aktif `skill_action_regex`. Menurut `docs/ledger/PLUGINS_AND_SKILL_HOOKS.md`, game dapat meminta gabungan beberapa efek sekaligus. Periksa teks gabungan sebelum menyimpulkan ada terjemahan yang hilang. Jangan mengaktifkan seluruh aturan mentah hanya untuk menaikkan angka cakupan.
+The default export path in `src/mimi/xuat/ownership.py` skips direct export of 11,186 active `skill_action_regex` rows. The client can request several effects as a single string, as documented in `docs/ledger/PLUGINS_AND_SKILL_HOOKS.md`. Check assembled messages before counting gaps or enabling raw rules.
 
-## Usulan pembersihan saat sinkronisasi
+## Proposed cleanup during synchronization
 
-Gunakan kembali penanda `REMOVED` dari `src/mimi/extract/extractor.py` (baris 621–636). DB Mimi yang diperiksa memuat 201.985 entri aktif dan nol entri bertanda `REMOVED`. Hitungan ini belum membuktikan bahwa berkas lama bersih. Bandingkan juga keluaran lama milik Mimi dengan kebutuhan aktual dari DB terbaru.
+Reuse the `REMOVED` marker in `src/mimi/extract/extractor.py` (lines 621–636). The inspected Mimi database contained 201,985 active entries and zero entries marked `REMOVED`. Older output files may still contain obsolete keys. Compare Mimi's previous output against the current source inventory.
 
-| Perubahan sumber | Tindakan Mimi yang diusulkan |
+| Source change | Proposed response |
 |---|---|
-| Sumber terakhir sebuah kunci hilang dari snapshot lengkap | Hapus kunci dari keluaran aktif Mimi dan antrean pemulihan. Catat alasan penghapusan secara terpisah dari keberhasilan penerjemahan. |
-| Mesarthim hilang, Basilisk tetap ada dan keduanya memakai templat yang sama | Hapus hanya bentuk Skill 5 jika sudah tidak dipakai. Pertahankan Skill 3 dan templat yang masih dibutuhkan. |
-| Tabel gagal dibaca, kolom opsional hilang, atau kepemilikan teks belum jelas | Tunda penghapusan yang terdampak dan laporkan alasannya. Lindungi aturan bersama dan berkas di luar kendali Mimi. |
-| Sumber kembali pada pembaruan berikutnya | Periksa ulang sumber dan terjemahan sebelum menerbitkan kembali. |
+| The final source for a key disappears from a complete snapshot | Remove the key from active output and recovery queues. Record its retirement separately from successful translations. |
+| Mesarthim disappears but Basilisk still uses the same template | Remove the Skill 5 form only if it has no remaining users. Keep Skill 3 and the shared template. |
+| A table fails to load, an optional column is missing, or ownership is unclear | Defer affected deletions and report the reason. Preserve shared rules and files outside Mimi's control. |
+| A source returns in a later update | Revalidate the source and translation before restoring the key. |
 
-Usul awalnya mempertahankan riwayat internal agar penghapusan bisa dipulihkan. Periksa ulang keluaran setelah sinkronisasi. Pengulangan pada DB yang sama seharusnya tidak menghapus apa pun lagi.
+Retain internal history for recovery. Read the output back after synchronization. Repeating the operation on the same snapshot should produce no additional deletions.
 
-## Usulan pembuktian cakupan
+## Proposed coverage checks
 
-Bangun daftar teks wajib dari sumber secara terpisah dari hasil ekspor. Tautkan setiap sumber ke semua bentuk teks yang diminta game. Tampilkan jumlah yang terbukti, gagal, dan belum diperiksa pada tiap tahap untuk versi game, plugin, dan paket terjemahan yang sama.
+Build the required inventory from source data independently of the exporter. Map each source to the forms the game requests. Report verified, failed, and unverified counts for each stage against the same game version, plugin build, and translation package.
 
-| Tahap | Bukti yang diusulkan untuk Skill 5 Mesarthim |
+| Stage | Mesarthim Skill 5 example |
 |---|---|
-| Ekstraksi | Unit `300303` merujuk ke skill `3003036` dan templat Jepang yang sesuai. |
-| Terjemahan | Hasil Inggris tetap sesuai dengan sumber, nomor skill, target, dan jenis kerusakan. |
-| Ekspor efektif | Periksa kembali paket yang dimuat, termasuk ZIP, urutan pemuatan, aturan yang menang, dan teks hasil penggantian untuk kunci mandiri Skill 5. |
-| Dalam game | Cocokkan permintaan asli dengan terjemahan yang dipilih dan tampilan akhir di Monster Details. Tandai hasil terjemahan otomatis dari luar paket sebagai fallback. |
+| Extraction | Unit `300303` references skill `3003036` and the expected Japanese template. |
+| Translation | The English text preserves the slot, target, and damage type. |
+| Effective export | Check the loaded package, ZIP contents, load order, winning rule, and replacement text for the standalone key. |
+| In-game result | Compare the requested key, selected translation, and final Monster Details label. Identify machine translation fallback separately. |
 
-Simulator saat ini melewati ZIP dan dapat menghitung kecocokan pola tanpa memeriksa teks penggantinya (`src/mimi/xuat/simulator.py`, baris 55–67 dan 166–182). Bukti simulator saja belum memenuhi target runtime.
+The current simulator skips ZIP files and can count a regex match without checking its replacement (`src/mimi/xuat/simulator.py`, lines 55–67 and 166–182). A successful simulation alone cannot establish runtime coverage.
 
-**Usulan sederhana.** Pada setiap sinkronisasi, periksa semua kunci aktif terhadap paket hasil ekspor tanpa membuka game. Gunakan pemeriksaan penggantian .NET yang tersedia di `src/mimi/skill/dotnet.py` jika sesuai. Uji langsung kasus yang dilaporkan, jalur baru atau berubah, serta hasil yang meragukan. Mulai dari Monster Details dan gunakan log yang sudah tersedia. Jika asal teks tidak dapat dibuktikan, tandai belum terverifikasi.
+**Proposed minimum.** Check all active keys against the exported package without launching the game on every sync. Reuse the .NET replacement checks in `src/mimi/skill/dotnet.py` where applicable. Verify reported defects, changed display paths, and ambiguous results in the game using existing logs first. Leave uncertain attribution unverified.
 
-Laporkan cakupan ekspor dan hasil pengamatan dalam game secara terpisah. Misalnya, bila seluruh kunci aktif lolos dan baru empat kasus dilihat dalam game, laporkan “ekspor 100%, empat kasus diamati”. Pemeriksaan sampel tidak membuktikan cakupan runtime 100%.
+Report export coverage separately from direct observations. If every required key passes the export check and four cases were observed in the game, report “100% export coverage, four cases observed in game.” A sample cannot establish 100% runtime coverage.
 
-## Pertanyaan terbuka
+## Open questions
 
-1. Apakah cukup memeriksa seluruh kunci aktif secara otomatis dan menguji kasus berisiko dalam game, dengan klaim cakupan dibatasi oleh bukti yang ada?
-2. Sejauh mana Mimi boleh memilih satu terjemahan otomatis ketika arti atau terjemahan manusia yang dilindungi saling bertentangan?
-3. Bagaimana Mimi harus menindaklanjuti kasus yang tetap gagal setelah pemulihan otomatis tidak lagi menghasilkan kemajuan?
+1. Should all maintained Mimi documentation and application text use English?
+2. Should routine checks cover every active key offline, with targeted in-game verification and explicit reporting of unobserved cases?
+3. When may Mimi choose between conflicting meanings or protected human translations automatically?
+4. What should happen when automatic recovery stops making progress?
