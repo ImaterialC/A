@@ -63,9 +63,18 @@ Jika ID atau nama Inggris belum dapat dipastikan, usulannya adalah mencatat ID i
 | Promote | Periksa kembali folder manual. Jika ID masih memenuhi syarat, simpan `Other\Alpha\Caravan\caravan_buddy_name_101001.png` tanpa hash atau subfolder. |
 | Terjemahan manual hadir sebelum Promote | Lewati ID tersebut meski draf sudah tersedia. Biarkan berkas manual tetap utuh. |
 
+### Jika terjemahan manual muncul setelah Promote
+
+**Lewati dan laporkan saja.** Misalnya, setelah `101001` dipromosikan, muncul `caravan_buddy_name_101001 [hash].png` di `Texture\Caravan`. Pada pemindaian berikutnya, laporkan ID dan kedua jalur agar pengguna dapat meninjau konflik. Lewati pembuatan draf dan Promote untuk ID tersebut. Jangan memindahkan, mengarsipkan, menimpa atau menghapus salah satu berkas. Lanjutkan ID lain.
+
+Kedua berkas tetap ada. Laporan tidak menjamin versi mana yang akan muncul di gim.
+
+## Pemuatan oleh AlphaSwap
+
+Di salinan lokal PriconneRe-TL, `AutoTranslatorConfig.ini` memilih `en` dan `ExtraFolders` di `src/BepInEx/config/local.alphaswap.cfg` mencakup subfolder `Other\Alpha\Caravan`. Namun, daftar aktif `NamePrefixes` tidak menerima `caravan_buddy_name_101001.png`. Awalan `caravan_buddy_` hanya tercantum dalam komentar nilai bawaan.
+
+SHA-256 DLL lokal cocok dengan [audit AlphaSwap](../Reviews/2026-12-18-serif-part-1-pass-alphaswap-binary-audit.md#lead-direct-static-verification--exact-alphaswap-dll). Berdasarkan pemeriksaan kode DLL dan konfigurasi tersebut, AlphaSwap akan menyaring PNG Caravan meskipun Promote berhasil. Pemuatan di gim belum diuji.
+
 ## Pertanyaan terbuka
 
-- Jika terjemahan manual untuk `101001` muncul setelah Promote, apa yang harus dilakukan dengan PNG lama di `Other\Alpha\Caravan`? Run Pipeline akan melewati ID itu dan menandai konflik. Usulan pertama adalah menawarkan pengarsipan saat Promote. Alternatifnya, cukup laporkan konflik dan biarkan kedua berkas di tempatnya.
-  - Jika pengarsipan dipilih, tampilkan ID yang akan dipindahkan sebelum persetujuan. Pindahkan hanya PNG keluaran Quria yang masih cocok dengan jalur dan hash pada catatan Promote, ke arsip di folder kerja di luar jalur aktif. Simpan catatan di folder kerja agar folder akhir hanya berisi PNG.
-  - Jika catatan hilang, isi PNG sudah berubah, atau asalnya tidak pasti, cukup laporkan. Jangan pindahkan atau timpa berkas tersebut. Terjemahan manual tetap hanya dibaca.
-- Apakah cakupan juga mencakup aktivasi di gim? Dalam `src/BepInEx/config/local.alphaswap.cfg` lokal, `ExtraFolders` mencakup `Other\Alpha`, tetapi daftar aktif `NamePrefixes` belum mencantumkan `caravan_buddy_name_` atau `caravan_buddy_`. Pemuatan di gim belum diverifikasi.
+- Apakah pekerjaan mencakup perubahan konfigurasi terpisah di PriconneRe-TL? Usulannya adalah menambahkan hanya `caravan_buddy_name_` ke daftar aktif `NamePrefixes` sambil mempertahankan awalan lain. Cakupannya terbatas pada tekstur nama. Alternatifnya, batasi pekerjaan pada Quria dan tampilkan peringatan saat konfigurasi belum menerima PNG Caravan. Run Pipeline dan Promote tidak mengubah konfigurasi plugin.
